@@ -11,7 +11,7 @@
 
     <application
         android:name="${applicationName}"
-        android:label="uniqque"
+        android:label="Uniqque"
         android:icon="@mipmap/launcher_icon">
         
         <!-- Add this for FCM notification channel -->

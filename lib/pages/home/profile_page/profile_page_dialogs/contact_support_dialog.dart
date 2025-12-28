@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Color palette
@@ -13,6 +14,17 @@ const Color lightGrey = Color(0xFFF0F0F0);
 
 class ContactSupportDialog extends StatelessWidget {
   const ContactSupportDialog({super.key});
+
+  void _copyToClipboard(BuildContext context, String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$label copied to clipboard'),
+        duration: const Duration(seconds: 2),
+        backgroundColor: Colors.green,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +77,8 @@ class ContactSupportDialog extends StatelessWidget {
                   IconButton(
                     icon: Icon(Icons.close_rounded, color: black),
                     onPressed: () => Navigator.pop(context),
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints(),
                   ),
                 ],
               ),
@@ -83,15 +97,151 @@ class ContactSupportDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
+                    'admin_profile_page.customer_support'.tr(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: black,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  
+                  // Email Section
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: greyBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: lightGrey),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.email_rounded,
+                            color: secondaryRed,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Email',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: greyText,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'admin-support@uniqque.com',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: black,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.copy_rounded, color: primaryYellow, size: 20),
+                          onPressed: () => _copyToClipboard(
+                            context,
+                            'admin-support@uniqque.com',
+                            'Email',
+                          ),
+                          tooltip: 'Copy email',
+                        ),
+                      ],
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 12),
+                  
+                  // Phone Section
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: greyBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: lightGrey),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.phone_rounded,
+                            color: secondaryRed,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Phone',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: greyText,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '+212 522 123 456',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: black,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.copy_rounded, color: primaryYellow, size: 20),
+                          onPressed: () => _copyToClipboard(
+                            context,
+                            '+212 522 123 456',
+                            'Phone',
+                          ),
+                          tooltip: 'Copy phone',
+                        ),
+                      ],
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 24),
+                  
+                  Text(
                     'profile_page.support_team_available'.tr(),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 14,
                       color: greyText,
                       height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  
+                  const SizedBox(height: 24),
                   
                   // Close Button
                   SizedBox(

@@ -24,18 +24,145 @@
     "open_settings": "Ouvrir les paramètres",
     "notifications_enabled": "Notifications activées avec succès!",
     "new_rating": "Nouvelle évaluation (0-5)",
+    "success.refresh_success": "Actualisation réussie",
     "enter_rating": "Entrez une note entre 0 et 5",
     "invalid_rating": "Veuillez entrer une note valide entre 0 et 5"
 
   },
-    "privacy_policy": {
-    "section1_title": " 1. Informations que nous collectons",
-    "section1_content": "Nous collectons les informations que vous nous fournissez directement, y compris votre nom, votre adresse e-mail et d'autres détails de contact.",
-    "section2_title": "2. Comment nous utilisons vos informations",
-    "section2_content": "Nous utilisons les informations que nous collectons pour fournir, maintenir et améliorer nos services.",
-    "section3_title": "3. Sécurité des données",
-    "section3_content": "Nous mettons en œuvre des mesures de sécurité appropriées pour protéger vos informations personnelles."
+    
+  "privacy": {
+    "app_bar": "Politique de Confidentialité",
+    "main_title": "POLITIQUE DE CONFIDENTIALITÉ",
+    "last_updated": "Dernière mise à jour le 17 décembre 2025",
+    "intro_text": "La présente Politique de Confidentialité d'OramaDev (faisant affaire sous le nom uniqque) (\"nous\", \"notre\" ou \"nos\"), décrit comment et pourquoi nous pouvons accéder, collecter, stocker, utiliser et/ou partager (\"traiter\") vos informations personnelles lorsque vous utilisez nos services (\"Services\"), y compris lorsque vous :",
+    "intro_bullet1": "Téléchargez et utilisez notre application mobile (uniqque), ou toute autre application de notre part qui renvoie à cette Politique de Confidentialité",
+    "intro_bullet2": "Utilisez uniqque - application de livraison. Uniqque est une application de livraison au Maroc conçue pour permettre aux utilisateurs de demander et de suivre les services de livraison. L'application est destinée aux utilisateurs au Maroc et vise à fournir une expérience de livraison simple et sécurisée",
+    "intro_bullet3": "Interagissez avec nous de toute autre manière connexe, y compris tout marketing ou événements",
+    "qs_title": "Des questions ou des préoccupations ?",
+    "qs_body": "La lecture de cette Politique de Confidentialité vous aidera à comprendre vos droits en matière de confidentialité et vos choix. Nous sommes responsables des décisions concernant le traitement de vos informations personnelles. Si vous n'acceptez pas nos politiques et pratiques, veuillez ne pas utiliser nos Services. Si vous avez encore des questions ou des préoccupations, veuillez nous contacter à oramadev.agency@gmail.com.",
+  
+    "summary_title": "RÉSUMÉ DES POINTS CLÉS",
+    "summary_intro": "Ce résumé présente les points clés de notre Politique de Confidentialité, mais vous pouvez obtenir plus de détails sur l'un de ces sujets en cliquant sur le lien suivant chaque point clé ou en utilisant notre table des matières ci-dessous pour trouver la section que vous recherchez.",
+    "sum_q1": "Quelles informations personnelles traitons-nous ?",
+    "sum_a1": "Lorsque vous visitez, utilisez ou naviguez sur nos Services, nous pouvons traiter des informations personnelles en fonction de la façon dont vous interagissez avec nous et avec les Services, des choix que vous faites et des produits et fonctionnalités que vous utilisez.",
+    "sum_q2": "Traitons-nous des informations personnelles sensibles ?",
+    "sum_a2": "Certaines informations peuvent être considérées comme \"spéciales\" ou \"sensibles\" dans certaines juridictions, par exemple vos origines raciales ou ethniques, votre orientation sexuelle et vos croyances religieuses. Nous pouvons traiter des informations personnelles sensibles lorsque cela est nécessaire avec votre consentement ou tel que permis par la loi applicable.",
+    "sum_q3": "Collectons-nous des informations auprès de tiers ?",
+    "sum_a3": "Nous ne collectons aucune information auprès de tiers.",
+    "sum_q4": "Comment traitons-nous vos informations ?",
+    "sum_a4": "Nous traitons vos informations pour fournir, améliorer et administrer nos Services, communiquer avec vous, pour la sécurité et la prévention de la fraude, et pour nous conformer à la loi. Nous pouvons également traiter vos informations à d'autres fins avec votre consentement.",
+    "sum_q5": "Dans quelles situations et avec quelles parties partageons-nous des informations personnelles ?",
+    "sum_a5": "Nous pouvons partager des informations dans des situations spécifiques et avec des tiers spécifiques.",
+    "sum_q6": "Comment protégeons-nous vos informations ?",
+    "sum_a6": "Nous avons mis en place des processus et procédures organisationnels et techniques adéquats pour protéger vos informations personnelles. Cependant, aucune transmission électronique sur Internet ou technologie de stockage d'informations ne peut être garantie à 100% sécurisée.",
+    "sum_q7": "Quels sont vos droits ?",
+    "sum_a7": "Selon votre localisation géographique, la loi sur la confidentialité applicable peut signifier que vous avez certains droits concernant vos informations personnelles.",
+    "sum_q8": "Comment exercez-vous vos droits ?",
+    "sum_a8": "Le moyen le plus simple d'exercer vos droits est de visiter la section accessible via le profil utilisateur dans l'application, ou de nous contacter. Nous examinerons et traiterons toute demande conformément aux lois applicables sur la protection des données.",
+    "sum_q9": "Vous voulez en savoir plus sur ce que nous faisons avec les informations que nous collectons ?",
+    "sum_a9": "Consultez la Politique de Confidentialité dans son intégralité.",
+    
+    "toc_title": "TABLE DES MATIÈRES",
+    "toc_1": "QUELLES INFORMATIONS COLLECTONS-NOUS ?",
+    "toc_2": "COMMENT TRAITONS-NOUS VOS INFORMATIONS ?",
+    "toc_3": "QUAND ET AVEC QUI PARTAGEONS-NOUS VOS INFORMATIONS PERSONNELLES ?",
+    "toc_4": "COMBIEN DE TEMPS CONSERVONS-NOUS VOS INFORMATIONS ?",
+    "toc_5": "COMMENT PROTÉGEONS-NOUS VOS INFORMATIONS ?",
+    "toc_6": "QUELLES SONT VOS DROITS EN MATIÈRE DE CONFIDENTIALITÉ ?",
+    "toc_7": "CONTRÔLES DES FONCTIONNALITÉS NE PAS SUIVRE",
+    "toc_8": "APPORTONS-NOUS DES MISES À JOUR À CET AVIS ?",
+    "toc_9": "COMMENT POUVEZ-VOUS NOUS CONTACTER AU SUJET DE CET AVIS ?",
+    "toc_10": "COMMENT POUVEZ-VOUS CONSULTER, METTRE À JOUR OU SUPPRIMER LES DONNÉES QUE NOUS COLLECTONS ?",
+    
+    "s1_title": "1. QUELLES INFORMATIONS COLLECTONS-NOUS ?",
+    "s1_sub1": "Informations personnelles que vous nous divulguez",
+    "s1_short1": "Nous collectons les informations personnelles que vous nous fournissez.",
+    "s1_body1": "Nous collectons les informations personnelles que vous nous fournissez volontairement lorsque vous vous inscrivez aux Services, exprimez un intérêt à obtenir des informations sur nous ou nos produits et Services, lorsque vous participez à des activités sur les Services, ou lorsque vous nous contactez.",
+    "s1_sub2": "Informations personnelles fournies par vous",
+    "s1_body2": "Les informations personnelles que nous collectons dépendent du contexte de vos interactions avec nous et avec les Services, des choix que vous faites et des produits et fonctionnalités que vous utilisez. Les informations personnelles que nous collectons peuvent inclure les éléments suivants :",
+    "s1_item1": "numéros de téléphone",
+    "s1_item2": "mots de passe",
+    "s1_sub3": "Informations sensibles",
+    "s1_body3": "Lorsque cela est nécessaire, avec votre consentement ou tel que permis par la loi applicable, nous traitons les catégories suivantes d'informations sensibles :",
+    "s1_item3": "géolocalisation précise (localisation de l'utilisateur pour le suivi des livraisons et des commandes)",
+    "s1_sub4": "Données d'application",
+    "s1_body4": "Si vous utilisez notre(s) application(s), nous pouvons également collecter les informations suivantes si vous choisissez de nous donner l'accès ou l'autorisation :",
+    "s1_item4": "Informations de géolocalisation : Nous pouvons demander l'accès ou l'autorisation de suivre les informations basées sur la localisation depuis votre appareil mobile, soit en continu soit pendant que vous utilisez notre(s) application(s) mobile(s), pour fournir certains services basés sur la localisation. Si vous souhaitez modifier notre accès ou nos autorisations, vous pouvez le faire dans les paramètres de votre appareil.",
+    "s1_item5": "Accès à l'appareil mobile : Nous pouvons demander l'accès ou l'autorisation à certaines fonctionnalités de votre appareil mobile, y compris l'appareil photo de votre appareil mobile, les messages SMS, la localisation et d'autres fonctionnalités. Si vous souhaitez modifier notre accès ou nos autorisations, vous pouvez le faire dans les paramètres de votre appareil.",
+    "s1_item6": "Notifications push : Nous pouvons demander à vous envoyer des notifications push concernant votre compte ou certaines fonctionnalités de l'(des) application(s). Si vous souhaitez vous désinscrire de ces types de communications, vous pouvez les désactiver dans les paramètres de votre appareil.",
+    "s1_body5": "Ces informations sont principalement nécessaires pour maintenir la sécurité et le fonctionnement de notre(s) application(s), pour le dépannage et pour nos analyses internes et nos rapports.",
+    "s1_body6": "Toutes les informations personnelles que vous nous fournissez doivent être vraies, complètes et exactes, et vous devez nous informer de tout changement apporté à ces informations personnelles.",
+    "s1_sub5": "Informations collectées automatiquement",
+    "s1_short2": "Certaines informations - telles que votre adresse de protocole Internet (IP) et/ou les caractéristiques de votre navigateur et de votre appareil - sont collectées automatiquement lorsque vous visitez nos Services.",
+    "s1_body7": "Nous collectons automatiquement certaines informations lorsque vous visitez, utilisez ou naviguez sur les Services. Ces informations ne révèlent pas votre identité spécifique (comme votre nom ou vos coordonnées) mais peuvent inclure des informations sur l'appareil et l'utilisation, telles que votre adresse IP, les caractéristiques de votre navigateur et de votre appareil, votre système d'exploitation, vos préférences linguistiques, les URL de référence, le nom de l'appareil, le pays, la localisation, des informations sur la façon et le moment où vous utilisez nos Services, et d'autres informations techniques. Ces informations sont principalement nécessaires pour maintenir la sécurité et le fonctionnement de nos Services, et pour nos analyses internes et nos rapports.",
+    "s1_body8": "Les informations que nous collectons incluent :",
+    "s1_item7": "Données de l'appareil : Nous collectons des données sur l'appareil telles que des informations sur votre ordinateur, téléphone, tablette ou autre appareil que vous utilisez pour accéder aux Services. Selon l'appareil utilisé, ces données peuvent inclure des informations telles que votre adresse IP (ou serveur proxy), les numéros d'identification de l'appareil et de l'application, la localisation, le type de navigateur, le modèle matériel, le fournisseur d'accès Internet et/ou l'opérateur mobile, le système d'exploitation et les informations de configuration système.",
+    
+    "s2_title": "2. COMMENT TRAITONS-NOUS VOS INFORMATIONS ?",
+    "s2_short": "Nous traitons vos informations pour fournir, améliorer et administrer nos Services, communiquer avec vous, pour la sécurité et la prévention de la fraude, et pour nous conformer à la loi. Nous pouvons également traiter vos informations à d'autres fins avec votre consentement.",
+    "s2_body1": "Nous traitons vos informations personnelles pour diverses raisons, en fonction de la façon dont vous interagissez avec nos Services, y compris :",
+    "s2_item1": "Pour faciliter la création et l'authentification du compte et gérer les comptes utilisateurs. Nous pouvons traiter vos informations afin que vous puissiez créer et vous connecter à votre compte, ainsi que maintenir votre compte en état de fonctionnement.",
+    "s2_item2": "Pour fournir et faciliter la livraison des services à l'utilisateur. Nous pouvons traiter vos informations pour vous fournir le service demandé.",
+    "s2_item3": "Pour répondre aux demandes des utilisateurs/offrir un support aux utilisateurs. Nous pouvons traiter vos informations pour répondre à vos demandes et résoudre tout problème potentiel que vous pourriez avoir avec le service demandé.",
+    "s2_item4": "Pour vous envoyer des informations administratives. Nous pouvons traiter vos informations pour vous envoyer des détails sur nos produits et services, les modifications de nos conditions et politiques, et d'autres informations similaires.",
+    "s2_item5": "Pour protéger nos Services. Nous pouvons traiter vos informations dans le cadre de nos efforts pour garder nos Services sûrs et sécurisés, y compris la surveillance et la prévention de la fraude.",
+    "s2_item6": "Pour évaluer et améliorer nos Services, produits, marketing et votre expérience. Nous pouvons traiter vos informations lorsque nous estimons qu'il est nécessaire d'identifier les tendances d'utilisation, de déterminer l'efficacité de nos campagnes promotionnelles, et d'évaluer et d'améliorer nos Services, produits, marketing et votre expérience.",
+    "s2_item7": "Pour identifier les tendances d'utilisation. Nous pouvons traiter des informations sur la façon dont vous utilisez nos Services pour mieux comprendre comment ils sont utilisés afin que nous puissions les améliorer.",
+    
+    "s3_title": "3. QUAND ET AVEC QUI PARTAGEONS-NOUS VOS INFORMATIONS PERSONNELLES ?",
+    "s3_short": "Nous pouvons partager des informations dans des situations spécifiques décrites dans cette section et/ou avec les tiers suivants.",
+    "s3_sub1": "Fournisseurs, conseillers et autres prestataires de services tiers",
+    "s3_body1": "Nous pouvons partager vos données avec des fournisseurs, prestataires de services, sous-traitants ou agents tiers (\"tiers\") qui effectuent des services pour nous ou en notre nom et qui ont besoin d'accéder à ces informations pour effectuer ce travail. Nous avons des contrats avec nos tiers, conçus pour aider à protéger vos informations personnelles. Cela signifie qu'ils ne peuvent rien faire avec vos informations personnelles à moins que nous ne leur ayons donné des instructions. Ils ne partageront pas non plus vos informations personnelles avec aucune organisation autre que nous. Ils s'engagent également à protéger les données qu'ils détiennent en notre nom et à les conserver pendant la période que nous leur indiquons.",
+    "s3_body2": "Les tiers avec lesquels nous pouvons partager des informations personnelles sont les suivants :",
+    "s3_item1": "Services de cloud computing\nGoogle Cloud Platform",
+    "s3_item2": "Optimisation des fonctionnalités et de l'infrastructure\nCloud Functions for Firebase",
+    "s3_item3": "Enregistrement et authentification du compte utilisateur\nFirebase Authentication",
+    "s3_item4": "Analyse Web et mobile\nGoogle Analytics for Firebase",
+    "s3_item5": "Surveillance des performances du site Web\nFirebase Crash Reporting",
+    "s3_item6": "Test de site Web\nTestFlight",
+    "s3_body3": "Nous pouvons également avoir besoin de partager vos informations personnelles dans les situations suivantes :",
+    "s3_item7": "Transferts d'entreprise. Nous pouvons partager ou transférer vos informations dans le cadre, ou pendant les négociations, de toute fusion, vente d'actifs de l'entreprise, financement ou acquisition de tout ou partie de notre activité par une autre société.",
+    
+    "s4_title": "4. COMBIEN DE TEMPS CONSERVONS-NOUS VOS INFORMATIONS ?",
+    "s4_short": "Nous conservons vos informations aussi longtemps que nécessaire pour remplir les objectifs décrits dans cette Politique de Confidentialité, sauf si la loi l'exige autrement.",
+    "s4_body1": "Nous ne conserverons vos informations personnelles que pendant la durée nécessaire aux fins énoncées dans cette Politique de Confidentialité, sauf si une période de conservation plus longue est requise ou autorisée par la loi (telle que les exigences fiscales, comptables ou autres exigences légales). Aucun objectif dans le présent avis ne nous obligera à conserver vos informations personnelles plus longtemps que la période pendant laquelle les utilisateurs ont un compte avec nous.",
+    "s4_body2": "Lorsque nous n'avons plus besoin légitime de traiter vos informations personnelles, nous les supprimerons ou les anonymiserons, ou, si cela n'est pas possible (par exemple, parce que vos informations personnelles ont été stockées dans des archives de sauvegarde), nous stockerons vos informations personnelles en toute sécurité et les isolerons de tout autre traitement jusqu'à ce que la suppression soit possible.",
+    
+    "s5_title": "5. COMMENT PROTÉGEONS-NOUS VOS INFORMATIONS ?",
+    "s5_short": "Nous visons à protéger vos informations personnelles grâce à un système de mesures de sécurité organisationnelles et techniques.",
+    "s5_body1": "Nous avons mis en œuvre des mesures de sécurité techniques et organisationnelles appropriées et raisonnables conçues pour protéger la sécurité de toute information personnelle que nous traitons. Cependant, malgré nos garanties et nos efforts pour sécuriser vos informations, aucune transmission électronique sur Internet ou technologie de stockage d'informations ne peut être garantie à 100% sécurisée, nous ne pouvons donc pas promettre ou garantir que des pirates informatiques, cybercriminels ou d'autres tiers non autorisés ne pourront pas contourner notre sécurité et collecter, accéder, voler ou modifier vos informations de manière inappropriée. Bien que nous fassions de notre mieux pour protéger vos informations personnelles, la transmission d'informations personnelles vers et depuis nos Services se fait à vos risques et périls. Vous ne devez accéder aux Services que dans un environnement sécurisé.",
+    
+    "s6_title": "6. QUELLES SONT VOS DROITS EN MATIÈRE DE CONFIDENTIALITÉ ?",
+    "s6_short": "Vous pouvez consulter, modifier ou résilier votre compte à tout moment, selon votre pays, province ou état de résidence.",
+    "s6_sub1": "Retrait de votre consentement",
+    "s6_body1": "Si nous nous appuyons sur votre consentement pour traiter vos informations personnelles, ce qui peut être un consentement exprès et/ou implicite selon la loi applicable, vous avez le droit de retirer votre consentement à tout moment. Vous pouvez retirer votre consentement à tout moment en nous contactant en utilisant les coordonnées fournies dans la section \"COMMENT POUVEZ-VOUS NOUS CONTACTER AU SUJET DE CET AVIS ?\" ci-dessous.",
+    "s6_body2": "Cependant, veuillez noter que cela n'affectera pas la licéité du traitement avant son retrait, ni, lorsque la loi applicable le permet, n'affectera le traitement de vos informations personnelles effectué en se fondant sur des bases légales de traitement autres que le consentement.",
+    "s6_sub2": "Informations du compte",
+    "s6_body3": "Si vous souhaitez à tout moment consulter ou modifier les informations de votre compte ou résilier votre compte, vous pouvez :",
+    "s6_item1": "Vous connecter aux paramètres de votre compte et mettre à jour votre compte utilisateur.",
+    "s6_item2": "Pour supprimer son compte, il doit nous contacter en utilisant les informations de contact fournies.",
+    "s6_body4": "À votre demande de résiliation de votre compte, nous désactiverons ou supprimerons votre compte et vos informations de nos bases de données actives. Cependant, nous pouvons conserver certaines informations dans nos dossiers pour prévenir la fraude, résoudre les problèmes, aider à toute enquête, faire respecter nos conditions légales et/ou nous conformer aux exigences légales applicables.",
+    "s6_body5": "Si vous avez des questions ou des commentaires sur vos droits en matière de confidentialité, vous pouvez nous envoyer un e-mail à oramadev.agency@gmail.com.",
+    
+    "s7_title": "7. CONTRÔLES DES FONCTIONNALITÉS NE PAS SUIVRE",
+    "s7_body1": "La plupart des navigateurs Web et certains systèmes d'exploitation mobiles et applications mobiles incluent une fonctionnalité ou un paramètre Ne pas suivre (\"DNT\") que vous pouvez activer pour signaler votre préférence de confidentialité de ne pas avoir de données sur vos activités de navigation en ligne surveillées et collectées. À ce stade, aucune norme technologique uniforme pour reconnaître et mettre en œuvre les signaux DNT n'a été finalisée. En tant que tel, nous ne répondons actuellement pas aux signaux DNT des navigateurs ou à tout autre mécanisme qui communique automatiquement votre choix de ne pas être suivi en ligne. Si une norme de suivi en ligne est adoptée que nous devons suivre à l'avenir, nous vous informerons de cette pratique dans une version révisée de cette Politique de Confidentialité.",
+    
+    "s8_title": "8. APPORTONS-NOUS DES MISES À JOUR À CET AVIS ?",
+    "s8_short": "Oui, nous mettrons à jour cet avis si nécessaire pour rester conformes aux lois pertinentes.",
+    "s8_body1": "Nous pouvons mettre à jour cette Politique de Confidentialité de temps à autre. La version mise à jour sera indiquée par une date \"Révisée\" mise à jour en haut de cette Politique de Confidentialité. Si nous apportons des modifications substantielles à cette Politique de Confidentialité, nous pouvons vous en informer soit en affichant de manière visible un avis de ces modifications, soit en vous envoyant directement une notification. Nous vous encourageons à consulter fréquemment cette Politique de Confidentialité pour être informé de la façon dont nous protégeons vos informations.",
+    
+    "s9_title": "9. COMMENT POUVEZ-VOUS NOUS CONTACTER AU SUJET DE CET AVIS ?",
+    "s9_body1": "Si vous avez des questions ou des commentaires sur cet avis, vous pouvez nous envoyer un e-mail à oramadev.agency@gmail.com ou nous contacter par courrier à l'adresse suivante :",
+    "s9_address1": "OramaDev",
+    "s9_address2": "dakhla",
+    "s9_address3": "dakhla",
+    "s9_address4": "Dakhlah, Sahara occidental 73000",
+    "s9_address5": "Maroc",
+    
+    "s10_title": "10. COMMENT POUVEZ-VOUS CONSULTER, METTRE À JOUR OU SUPPRIMER LES DONNÉES QUE NOUS COLLECTONS ?",
+    "s10_body1": "Sur la base des lois applicables de votre pays, vous pouvez avoir le droit de demander l'accès aux informations personnelles que nous collectons auprès de vous, des détails sur la façon dont nous les avons traitées, de corriger les inexactitudes ou de supprimer vos informations personnelles. Vous pouvez également avoir le droit de retirer votre consentement à notre traitement de vos informations personnelles. Ces droits peuvent être limités dans certaines circonstances par la loi applicable. Pour demander de consulter, mettre à jour ou supprimer vos informations personnelles, veuillez visiter : Accessible via la section profil utilisateur dans l'application."
   },
+
     "rating": {
     "rate_your_experience": "Évaluez votre expérience",
     "rate_driver_message_prefix": "Comment était votre expérience de livraison avec ",
@@ -859,5 +986,42 @@
     "login_button": "Connexion",
     "register_button": "S'inscrire",
     "footer_text": "Rapide • Fiable • Délicieux"
+  },
+  "firebase": {
+    "rate_limit": {
+      "too_many_requests": "Toutes les demandes de cet appareil ont été bloquées en raison d'une activité inhabituelle. Veuillez réessayer plus tard.",
+      "quota_exceeded": "Limite quotidienne de tentatives dépassée. Veuillez réessayer demain.",
+      "device_blocked": "Appareil temporairement bloqué. Veuillez réessayer plus tard."
+    },
+    "phone": {
+      "invalid_number": "Numéro de téléphone invalide. Veuillez entrer un numéro valide."
+    },
+    "verification": {
+      "invalid_code": "Code de vérification invalide. Veuillez entrer le code à 6 chiffres correct.",
+      "session_expired": "Code de vérification expiré. Veuillez demander un nouveau code.",
+      "invalid_id": "Session de vérification expirée. Veuillez demander un nouveau code.",
+      "timeout": "Session de vérification expirée. Veuillez demander un nouveau code et le saisir dans les 60 secondes.",
+      "code_not_sent": "Le code de vérification n'a pas encore été envoyé. Veuillez demander un nouveau code."
+    },
+    "security": {
+      "captcha_failed": "Vérification de sécurité annulée. Veuillez réessayer et compléter la vérification lorsqu'elle apparaît.",
+      "user_interaction_required": "Vérification de sécurité incomplète. Veuillez réessayer et approuver la vérification lorsqu'elle apparaît."
+    },
+    "network": {
+      "request_failed": "Erreur de connexion réseau. Veuillez vérifier votre connexion Internet et réessayer.",
+      "internal_error": "Erreur de connexion réseau. Veuillez vérifier votre connexion Internet et réessayer."
+    },
+    "config": {
+      "invalid_configuration": "Erreur de configuration système. Veuillez réessayer plus tard."
+    },
+    "integrity": {
+      "play_integrity_failed": "L'application doit être vérifiée par Google Play Store. Veuillez installer l'application depuis le Google Play Store officiel."
+    },
+    "unknown": "Une erreur inconnue s'est produite. Veuillez réessayer.",
+    "general": "Une erreur s'est produite lors de la vérification. Veuillez réessayer.",
+    "send_otp_failed": "Échec de l'envoi du code de vérification. Veuillez réessayer.",
+    "resend_failed": "Échec du renvoi du code de vérification. Veuillez réessayer.",
+    "verification_failed": "Échec de la vérification du code. Veuillez réessayer."
   }
+
 }

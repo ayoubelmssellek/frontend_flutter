@@ -25,15 +25,10 @@ void main() async {
   final String? savedLangCode = prefs.getString('locale');
   final Locale startLocale = savedLangCode != null ? Locale(savedLangCode) : const Locale('ar');
 
-  print("🔥 Starting Firebase initialization...");
 
   try {
     await Firebase.initializeApp();
-    print("✅ Firebase initialized successfully");
   } catch (e) {
-    print("❌ Firebase initialization error: $e");
-    print("⚠️  Make sure GoogleService-Info.plist is in ios/Runner directory");
-    print("⚠️  Enable Push Notifications in Xcode: Runner → Signing & Capabilities");
   }
 
   ApiClient.init();
@@ -45,7 +40,6 @@ void main() async {
     androidProvider: AndroidProvider.debug,
   );
   
-  print("🚀 Running the app...");
 
   runApp(
     EasyLocalization(
@@ -76,25 +70,21 @@ class _MyAppState extends ConsumerState<MyApp> {
   @override
   void initState() {
     super.initState();
-    print("📱 MyApp initState called");
     _initializeApp();
   }
 
   Future<void> _initializeApp() async {
     try {
-      print("🚀 Starting app initialization...");
       
       await Future.delayed(const Duration(milliseconds: 500));
 
       // 1. Initialize Notification Service
       final notificationService = ref.read(notificationServiceProvider);
       await notificationService.initialize();
-      print("✅ Notification Service ready");
 
       // 2. Initialize FCM Manager
       final fcmManager = ref.read(fcmManagerProvider);
       await fcmManager.initialize();
-      print("✅ FCM Manager ready");
 
       // 3. Check notification permission status
       await _checkNotificationPermissionStatus(fcmManager);
@@ -212,13 +202,13 @@ class _MyAppState extends ConsumerState<MyApp> {
     if (_isInitializing) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        home: const LoadingWidget(),
+        home: const ClientHomePage(),
       );
     }
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'uniqque',
+      title: 'Uniqque',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primarySwatch: Colors.deepOrange,

@@ -1,6 +1,5 @@
 // widgets/home_app_bar.dart
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/services/location_manager.dart';
@@ -63,26 +62,30 @@ class _HomeAppBarState extends State<HomeAppBar> {
     }
   }
 
-  Future<void> _loadSavedLocation() async {
-    try {
-      final location = await _locationManager.getStoredLocation();
-      if (mounted) {
-        setState(() {
-          if (location != null) {
-            _city = location.city;
-            _street = location.street;
-            _currentError = null;
-          } else {
-            _city = 'home_app_bar.getting_location'.tr();
-            _street = '';
+Future<void> _loadSavedLocation() async {
+  try {
+    final location = await _locationManager.getValidLocation();
+    if (mounted) {
+      setState(() {
+        if (location != null) {
+          _city = location.city;
+          _street = location.street;
+          _currentError = null;
+          
+          if (location.isStale) {
+            print('⚠️ Location is stale: ${location.timeAgo}');
           }
-        });
-      }
-    } catch (e) {
-      _handleLocationError();
+        } else {
+          _city = 'home_app_bar.getting_location'.tr();
+          _street = '';
+          _refreshLocation();
+        }
+      });
     }
+  } catch (e) {
+    _handleLocationError();
   }
-
+}
   Future<void> _refreshLocation() async {
     if (_isLoadingLocation) return;
 

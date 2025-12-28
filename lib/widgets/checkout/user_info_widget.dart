@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/services/location_manager.dart';
-import 'package:food_app/services/location_service.dart';
 import 'package:food_app/services/location_service.dart' as core_service;
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;

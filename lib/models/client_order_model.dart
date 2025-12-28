@@ -53,7 +53,6 @@ class ClientOrder {
 
 factory ClientOrder.fromJson(Map<String, dynamic> json) {
   try {
-    print('🔧 [ClientOrder] Parsing order ID: ${json['id']}');
     
     // Parse ID - FIXED: Handle both string (with #) and int formats
     int orderId;
@@ -77,7 +76,6 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
       }
     }
     
-    print('📊 [ClientOrder] Parsed orderId: $orderId');
 
     // Parse delivery driver
     DeliveryDriver? deliveryDriver;
@@ -91,7 +89,6 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
     String? restaurantName;
 
     if (json['items'] != null && json['items'] is List) {
-      print('📦 [ClientOrder] Items is a List with ${json['items'].length} items');
       
       final itemsList = json['items'] as List<dynamic>;
       for (int i = 0; i < itemsList.length; i++) {
@@ -108,9 +105,7 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
             restaurantName = item.businessName;
           }
           
-          print('✅ [ClientOrder] Added item: ${item.productName}');
         } catch (e) {
-          print('❌ [ClientOrder] Error parsing item at index $i: $e');
         }
       }
     } else if (json['items'] != null && json['items'] is Map) {
@@ -128,11 +123,9 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
             }
           }
         } catch (e) {
-          print('❌ [ClientOrder] Error parsing item $key: $e');
         }
       });
     } else {
-      print('⚠️ [ClientOrder] No items found or unexpected format');
     }
 
     // Parse dates
@@ -158,17 +151,10 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
       itemCount: json['item_count'] as int? ?? items.length,
     );
 
-    print('✅ [ClientOrder] Successfully created order ${order.id}');
-    print('   - Items: ${order.items.length}');
-    print('   - Restaurant: $restaurantName');
-    print('   - Total Quantity: $totalItemsQuantity');
-    print('   - Total Price: ${order.totalPrice}');
     
     return order;
-  } catch (e, stack) {
-    print('❌ [ClientOrder] CRITICAL ERROR parsing order: $e');
-    print('🔍 [ClientOrder] Stack trace: $stack');
-    print('📋 [ClientOrder] Problematic JSON: ${jsonEncode(json)}');
+  } catch (e) {
+   
     return ClientOrder.empty();
   }
 }
@@ -333,7 +319,6 @@ class ClientOrderItem {
 
  factory ClientOrderItem.fromJson(Map<String, dynamic> json) {
   try {
-    print('🍕 [ClientOrderItem] Parsing item: ${json['product_name']}');
     
     // Parse extras if they exist - FIXED for API structure
     Map<String, ClientOrderExtra>? extras;
@@ -345,10 +330,8 @@ class ClientOrderItem {
           try {
             if (value is Map<String, dynamic>) {
               extras![key] = ClientOrderExtra.fromJson(value);
-              print('➕ [ClientOrderItem] Added extra: ${value['product_name']}');
             }
           } catch (e) {
-            print('❌ [ClientOrderItem] Error parsing extra $key: $e');
           }
         });
       }
@@ -367,16 +350,10 @@ class ClientOrderItem {
       extras: extras,
     );
 
-    print('✅ [ClientOrderItem] Created item: ${item.productName}');
-    print('   - Quantity: ${item.quantity}');
-    print('   - Price: ${item.price}');
-    print('   - Extras: ${extras?.length ?? 0}');
+
     
     return item;
-  } catch (e, stack) {
-    print('❌ [ClientOrderItem] Error parsing item: $e');
-    print('🔍 [ClientOrderItem] Stack trace: $stack');
-    print('📋 [ClientOrderItem] Problematic JSON: ${jsonEncode(json)}');
+  } catch (e) {
     
     // Return a fallback item
     return ClientOrderItem(

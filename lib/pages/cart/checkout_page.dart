@@ -353,7 +353,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         
         // ✅ FIXED: Calculate totals including extras
         final double subtotal = cartService.subtotal; // This now includes extras
-        final double deliveryFee = 3.00;
+        
+        // ✅ NEW: Calculate delivery fee based on number of shops
+        // Base fee: 9 MAD, +3 MAD for each additional shop
+        final int numberOfShops = cartService.getNumberOfShops();
+        final double deliveryFee = numberOfShops > 0 
+            ? 9.00 + ((numberOfShops - 1) * 3.00) 
+            : 9.00;
+        
         final double serviceFee = 1.00;
 
         
@@ -673,9 +680,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Widget _buildBottomSheet(CartService cartService, AsyncValue<dynamic> userAsync) {
     if (cartService.isEmpty) return const SizedBox.shrink();
 
-    // ✅ FIXED: Calculate total including extras
+    // ✅ FIXED: Calculate total including extras and dynamic delivery fee
     final double subtotal = cartService.subtotal; // This includes extras
-    final double total = subtotal + 2.99 + 1.50;
+    
+    // Calculate delivery fee based on number of shops
+    final int numberOfShops = cartService.getNumberOfShops();
+    final double deliveryFee = numberOfShops > 0 
+        ? 9.00 + ((numberOfShops - 1) * 3.00) 
+        : 9.00;
+    
+    final double total = subtotal + deliveryFee + 1.00; // serviceFee is 1.00
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -703,7 +717,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             return isLoggedIn
                 ? OrderProcessingWidget(
                     isSubmitting: _isSubmittingOrder,
-                    total: total, // ✅ Now includes extras
+                    total: total, // ✅ Now includes extras and dynamic delivery fee
                     onProcessOrder: _processOrder,
                   )
                 : _buildGuestOrderWidget(total);

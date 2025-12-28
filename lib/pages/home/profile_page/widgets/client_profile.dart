@@ -721,12 +721,12 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
     return SectionWidget(
       title: _tr('profile_page.support', 'Support'),
       features: [
-        FeatureItem(
-          icon: Icons.help_center_rounded,
-          title: _tr('profile_page.help_center', 'Help Center'),
-          subtitle: _tr('profile_page.get_help_and_faqs', 'Get help and FAQs'),
-          onTap: () => _showHelpCenter(context),
-        ),
+        // FeatureItem(
+        //   icon: Icons.help_center_rounded,
+        //   title: _tr('profile_page.help_center', 'Help Center'),
+        //   subtitle: _tr('profile_page.get_help_and_faqs', 'Get help and FAQs'),
+        //   onTap: () => _showHelpCenter(context),
+        // ),
         FeatureItem(
           icon: Icons.support_agent_rounded,
           title: _tr('profile_page.contact_support', 'Contact Support'),

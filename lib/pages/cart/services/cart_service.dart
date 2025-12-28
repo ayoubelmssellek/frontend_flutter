@@ -86,6 +86,22 @@ class CartService extends ChangeNotifier {
     return null;
   }
 
+  // ✅ NEW: Get number of unique shops/restaurants in cart
+  /// Returns the number of unique business owners (shops) in the cart
+  /// Used for calculating delivery fees (9 MAD base + 3 MAD per additional shop)
+  int getNumberOfShops() {
+    final Set<String> uniqueBusinessOwnerIds = {};
+    
+    for (var item in _cartItems.values) {
+      final businessOwnerId = item['business_owner_id']?.toString();
+      if (businessOwnerId != null && businessOwnerId.isNotEmpty) {
+        uniqueBusinessOwnerIds.add(businessOwnerId);
+      }
+    }
+    
+    return uniqueBusinessOwnerIds.length;
+  }
+
   Future<void> initializeCart() async {
     final loadedCart = await loadCart();
     _cartItems.clear();
@@ -200,34 +216,25 @@ class CartService extends ChangeNotifier {
   // ✅ Debug method to check cart contents
   void debugCartContents() {
     if (kDebugMode) {
-      print('🛒 CURRENT CART CONTENTS:');
       _cartItems.forEach((key, item) {
         final itemTotal = _calculateItemTotalPrice(item);
-        print('📦 Item: ${item['product_name']}');
-        print('   Base Price: ${item['price']}');
-        print('   Quantity: ${item['quantity']}');
-        print('   Business Owner ID: ${item['business_owner_id']}');
+    
         
         final selectedExtras = item['selected_extras'] as List<dynamic>?;
         if (selectedExtras != null && selectedExtras.isNotEmpty) {
-          print('   Extras:');
           for (final extra in selectedExtras) {
             final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
             final extraQuantity = extra['quantity'] ?? 1;
             final extraTotal = extraPrice * extraQuantity;
-            print('     - ${extra['variant_name'] ?? extra['product_name']} (Qty: $extraQuantity, Price: $extraPrice, Total: $extraTotal)');
           }
         } else {
-          print('   Extras: None');
         }
         
-        print('   TOTAL ITEM PRICE: $itemTotal');
       });
       
-      print('💰 SUBTOTAL: $subtotal');
-      print('📤 ORDER DATA TO BE SENT:');
+     
       final orderFormat = toOrderFormat();
-      print(jsonEncode(orderFormat));
     }
   }
+  
 }

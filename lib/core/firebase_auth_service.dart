@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,9 +20,7 @@ class FirebaseAuthService {
       _isCodeSent = prefs.getBool('firebase_is_code_sent') ?? false;
       _currentPhone = prefs.getString('firebase_current_phone');
       
-      print('📱 Loaded state - isCodeSent: $_isCodeSent, verificationId length: ${_verificationId.length}, phone: $_currentPhone');
     } catch (e) {
-      print('❌ Error loading state: $e');
     }
   }
   
@@ -34,9 +34,7 @@ class FirebaseAuthService {
         await prefs.setString('firebase_current_phone', _currentPhone!);
       }
       
-      print('💾 Saved state - isCodeSent: $_isCodeSent, verificationId length: ${_verificationId.length}');
     } catch (e) {
-      print('❌ Error saving state: $e');
     }
   }
   
@@ -53,9 +51,7 @@ class FirebaseAuthService {
       await prefs.remove('firebase_current_phone');
       await prefs.remove('firebase_force_resending_token');
       
-      print('🧹 FirebaseAuthService state cleared');
     } catch (e) {
-      print('❌ Error clearing state: $e');
     }
   }
   
@@ -66,7 +62,6 @@ class FirebaseAuthService {
       await _clearState();
       
       String formattedPhone = _formatPhoneNumber(phoneNumber);
-      print('📱 Sending OTP to: $formattedPhone');
       
       // Store phone for later use
       _currentPhone = phoneNumber;
@@ -80,13 +75,10 @@ class FirebaseAuthService {
       await _auth.verifyPhoneNumber(
         phoneNumber: formattedPhone,
         verificationCompleted: (credential) async {
-          print('✅ FirebaseAuthService: Auto verification completed');
           
           try {
             await _auth.signInWithCredential(credential);
-            print('✅ Auto sign-in successful');
           } catch (e) {
-            print('❌ Auto sign-in failed: $e');
           }
           
           if (!completer.isCompleted) {
@@ -94,7 +86,6 @@ class FirebaseAuthService {
           }
         },
         verificationFailed: (FirebaseAuthException e) {
-          print('❌ FirebaseAuthService: Verification failed: ${e.code} - ${e.message}');
           
           // Clear state on failure
           _clearState();
@@ -104,8 +95,6 @@ class FirebaseAuthService {
           }
         },
         codeSent: (verificationId, resendToken) async {
-          print('✅ FirebaseAuthService: Code sent successfully');
-          print('✅ Verification ID received, length: ${verificationId.length}');
           
           // Store verification data
           _verificationId = verificationId;
@@ -119,15 +108,12 @@ class FirebaseAuthService {
           // Save state immediately
           await _saveState();
           
-          print('✅ State saved - _isCodeSent: $_isCodeSent, phone: $_currentPhone');
           
           if (!completer.isCompleted) {
             completer.complete();
           }
         },
         codeAutoRetrievalTimeout: (String verificationId) {
-          print('⚠️ FirebaseAuthService: Code auto retrieval timeout');
-          print('⚠️ This is NORMAL - SMS may not auto-retrieve. User will enter code manually.');
           
           // Still save the verification ID
           _verificationId = verificationId;
@@ -136,7 +122,6 @@ class FirebaseAuthService {
           // Save state
           _saveState();
           
-          print('✅ State saved after timeout - _isCodeSent: $_isCodeSent, verificationId length: ${verificationId.length}');
           
           // ✅ CRITICAL FIX: Complete the completer on timeout
           if (!completer.isCompleted) {
@@ -151,7 +136,6 @@ class FirebaseAuthService {
       await completer.future.timeout(
         const Duration(seconds: 130),
         onTimeout: () {
-          print('⚠️ FirebaseAuthService: sendOTP safety timeout after 130 seconds');
           // Complete the completer to prevent hanging
           if (!completer.isCompleted) {
             completer.complete();
@@ -160,28 +144,18 @@ class FirebaseAuthService {
         },
       );
       
-      print('✅ OTP sent successfully to $_currentPhone');
-      print('✅ Verification ID available: ${_verificationId.isNotEmpty}');
-      print('✅ Code sent status: $_isCodeSent');
+      
       
     } catch (e) {
-      print('❌ FirebaseAuthService: Error in sendOTP: $e');
-      print('❌ Error type: ${e.runtimeType}');
+ 
       
       // Clear state on error
       await _clearState();
       
       if (e is FirebaseAuthException) {
-        // Handle Play Integrity error specifically
-        if (_isPlayIntegrityError(e)) {
-          throw FirebaseAuthException(
-            code: 'play-integrity-error',
-            message: 'يحتاج التطبيق إلى التفعيل من متجر Google Play. الرجاء تثبيت التطبيق من متجر Google Play الرسمي.',
-          );
-        }
         rethrow;
       }
-      throw Exception('فشل إرسال رمز التحقق: ${_extractErrorMessage(e.toString())}');
+      rethrow;
     }
   }
   
@@ -205,18 +179,15 @@ class FirebaseAuthService {
       // Load current state
       await _loadState();
       
-      print('🔍 Verifying OTP - isCodeSent: $_isCodeSent, verificationId length: ${_verificationId.length}');
-      print('🔍 SMS Code length: ${smsCode.length}');
+    
       
       // CRITICAL: Check if we have verification ID
       if (_verificationId.isEmpty) {
-        print('❌ ERROR: _verificationId is EMPTY!');
-        throw Exception('انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد');
+        throw Exception('error.unknown');
       }
       
       if (!_isCodeSent) {
-        print('❌ ERROR: _isCodeSent is FALSE!');
-        throw Exception('لم يتم إرسال رمز التحقق بعد. يرجى طلب رمز جديد');
+        throw Exception('error.unknown');
       }
       
       // Create credential
@@ -225,14 +196,10 @@ class FirebaseAuthService {
         smsCode: smsCode,
       );
       
-      print('🔍 Signing in with credential...');
       
       // Sign in with credential
       final userCredential = await _auth.signInWithCredential(credential);
-      
-      print('✅ FirebaseAuthService: OTP verified successfully');
-      print('✅ User ID: ${userCredential.user?.uid}');
-      print('✅ Phone: ${userCredential.user?.phoneNumber}');
+     
       
       // Clear state after successful verification
       await _clearState();
@@ -240,7 +207,6 @@ class FirebaseAuthService {
       return userCredential;
       
     } on FirebaseAuthException catch (e) {
-      print('❌ FirebaseAuthException in verifyOTP: ${e.code} - ${e.message}');
       
       // Clear state on session expired
       if (e.code == 'session-expired' || 
@@ -252,19 +218,17 @@ class FirebaseAuthService {
       rethrow;
       
     } catch (e) {
-      print('❌ General error in verifyOTP: $e');
-      print('❌ Error type: ${e.runtimeType}');
-      print('❌ Error toString: ${e.toString()}');
+    
       
       // Clear state on session errors
       if (e.toString().contains('second-factor') || 
           e.toString().contains('session expired') ||
-          e.toString().contains('انتهت صلاحية')) {
+          e.toString().contains('session_expired')) {
         await _clearState();
-        throw Exception('انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد');
+        throw Exception('error.unknown');
       }
       
-      throw Exception('فشل التحقق: ${_extractErrorMessage(e.toString())}');
+      throw Exception('error.unknown');
     }
   }
   
@@ -272,7 +236,6 @@ class FirebaseAuthService {
   static Future<void> resendOTP(String phoneNumber) async {
     try {
       String formattedPhone = _formatPhoneNumber(phoneNumber);
-      print('🔄 Resending OTP to: $formattedPhone');
       
       // Store current phone
       _currentPhone = phoneNumber;
@@ -286,12 +249,10 @@ class FirebaseAuthService {
       await _auth.verifyPhoneNumber(
         phoneNumber: formattedPhone,
         verificationCompleted: (credential) async {
-          print('✅ FirebaseAuthService: Auto verification completed on resend');
           
           try {
             await _auth.signInWithCredential(credential);
           } catch (e) {
-            print('❌ Auto sign-in failed on resend: $e');
           }
           
           if (!completer.isCompleted) {
@@ -299,7 +260,6 @@ class FirebaseAuthService {
           }
         },
         verificationFailed: (FirebaseAuthException e) {
-          print('❌ FirebaseAuthService: Resend verification failed: ${e.code} - ${e.message}');
           
           // Clear state on failure
           _clearState();
@@ -309,7 +269,6 @@ class FirebaseAuthService {
           }
         },
         codeSent: (verificationId, resendToken) async {
-          print('✅ FirebaseAuthService: Code resent successfully');
           
           // Update verification data
           _verificationId = verificationId;
@@ -328,7 +287,6 @@ class FirebaseAuthService {
           }
         },
         codeAutoRetrievalTimeout: (String verificationId) {
-          print('⚠️ FirebaseAuthService: Code auto retrieval timeout on resend');
           
           _verificationId = verificationId;
           _isCodeSent = true;
@@ -336,7 +294,6 @@ class FirebaseAuthService {
           // Save state
           _saveState();
           
-          print('✅ State saved after timeout on resend - _isCodeSent: $_isCodeSent');
           
           // ✅ CRITICAL FIX: Complete the completer on timeout
           if (!completer.isCompleted) {
@@ -351,7 +308,6 @@ class FirebaseAuthService {
       await completer.future.timeout(
         const Duration(seconds: 130),
         onTimeout: () {
-          print('⚠️ FirebaseAuthService: resendOTP safety timeout after 130 seconds');
           if (!completer.isCompleted) {
             completer.complete();
           }
@@ -359,17 +315,15 @@ class FirebaseAuthService {
         },
       );
       
-      print('✅ OTP resent successfully');
       
     } catch (e) {
-      print('❌ FirebaseAuthService: Error in resendOTP: $e');
       
       await _clearState();
       
       if (e is FirebaseAuthException) {
         rethrow;
       }
-      throw Exception('فشل إعادة الإرسال: ${_extractErrorMessage(e.toString())}');
+      rethrow;
     }
   }
   
@@ -415,142 +369,149 @@ class FirebaseAuthService {
     }
   }
   
-  // Private error message helper
-  static String _extractErrorMessage(String error) {
-    if (error.contains('too-many-requests')) return 'لقد تجاوزت الحد المسموح';
-    if (error.contains('quota-exceeded')) return 'تم تجاوز الحد اليومي للمحاولات';
-    if (error.contains('invalid-verification')) return 'رمز التحقق غير صحيح';
-    if (error.contains('session-expired')) return 'انتهت صلاحية الرمز';
-    if (error.contains('blocked')) return 'تم حظر الطلبات من هذا الجهاز';
-    if (error.contains('second-factor') || error.contains('session expired')) {
-      return 'انتهت صلاحية جلسة التحقق';
-    }
-    if (error.contains('play-integrity') || error.contains('play integrity')) {
-      return 'يحتاج التطبيق إلى التفعيل من متجر Google Play';
-    }
-    return 'حدث خطأ';
-  }
-  
-  // Firebase error messages in Arabic - UPDATED WITH PLAY INTEGRITY
-  static String getFirebaseErrorMessage(FirebaseAuthException e) {
-    print('🔍 Firebase error code: ${e.code}, message: ${e.message}');
+  // Get Firebase error key for translation
+  static String getFirebaseErrorKey(FirebaseAuthException e) {
     
     // Check for Play Integrity error first
     if (_isPlayIntegrityError(e)) {
-      return 'يحتاج التطبيق إلى التفعيل من متجر Google Play. الرجاء تثبيت التطبيق من متجر Google Play الرسمي.';
+      return 'firebase.integrity.play_integrity_failed';
     }
     
     switch (e.code) {
+      // Rate limiting errors
       case 'too-many-requests':
       case '17010':
-        return 'تم حظر جميع الطلبات من هذا الجهاز بسبب نشاط غير معتاد. يرجى المحاولة مرة أخرى لاحقاً.';
+        return 'firebase.rate_limit.too_many_requests';
       
       case 'quota-exceeded':
-        return 'تم تجاوز الحد اليومي للمحاولات. يرجى المحاولة غداً.';
+        return 'firebase.rate_limit.quota_exceeded';
       
+      // Phone number errors
       case 'invalid-phone-number':
-        return 'رقم الهاتف غير صالح. يرجى التأكد من إدخال رقم هاتف صحيح.';
+        return 'firebase.phone.invalid_number';
       
+      // Verification code errors
       case 'invalid-verification-code':
-        return 'رمز التحقق غير صحيح. يرجى إدخال الرمز الصحيح المكون من 6 أرقام.';
+        return 'firebase.verification.invalid_code';
       
       case 'session-expired':
-        return 'انتهت صلاحية رمز التحقق. يرجى طلب رمز جديد.';
+        return 'firebase.verification.session_expired';
       
+      case 'invalid-verification-id':
+        return 'firebase.verification.invalid_id';
+      
+      // Security/CAPTCHA errors
       case 'missing-client-identifier':
       case 'app-not-authorized':
       case 'captcha-check-failed':
-        return 'تم إلغاء التحقق الأمني. يرجى المحاولة مرة أخرى وإكمال التحقق عندما تظهر النافذة.';
-      
-      case 'network-request-failed':
-      case 'internal-error':
-        return 'خطأ في الاتصال بالشبكة. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.';
-      
-      case 'project-not-found':
-      case 'api-key-not-valid':
-        return 'خطأ في إعدادات النظام. يرجى المحاولة مرة أخرى لاحقاً.';
+        return 'firebase.security.captcha_failed';
       
       case 'app-verification-user-interaction-failure':
       case 'ERROR_INVALID_CAPTCHA_SOLUTION':
-        return 'لم تكمل عملية التحقق الأمني. يرجى المحاولة مرة أخرى والموافقة على التحقق عند ظهور النافذة.';
+        return 'firebase.security.user_interaction_required';
       
+      // Network errors
+      case 'network-request-failed':
+        return 'firebase.network.request_failed';
+      
+      case 'internal-error':
+        return 'firebase.network.internal_error';
+      
+      // Configuration errors
+      case 'project-not-found':
+      case 'api-key-not-valid':
+        return 'firebase.config.invalid_configuration';
+      
+      // Session timeout errors
       case 'second-factor-required':
       case 'sms-retriever-timeout':
-        return 'انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد وإدخاله في غضون 60 ثانية.';
+        return 'firebase.verification.timeout';
       
-      case 'invalid-verification-id':
-        return 'انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد.';
-      
-      // Handle unknown errors with specific error codes
+      // Unknown errors with Play Integrity check
       case 'unknown':
-        if (e.message?.contains('17499') == true || e.message?.contains('18002') == true) {
-          return 'يحتاج التطبيق إلى التفعيل من متجر Google Play. الرجاء تثبيت التطبيق من متجر Google Play الرسمي.';
+        if (e.message?.contains('17499') == true || 
+            e.message?.contains('18002') == true) {
+          return 'firebase.integrity.play_integrity_failed';
         }
-        return 'حدث خطأ غير معروف. يرجى المحاولة مرة أخرى.';
+        return 'firebase.unknown';
       
       default:
-        return 'حدث خطأ أثناء التحقق. يرجى المحاولة مرة أخرى.';
+        return 'firebase.general';
     }
   }
   
-  // Extract error message from any exception
-  static String extractErrorMessage(dynamic error) {
-    print('🔍 Extracting error message from: $error, type: ${error.runtimeType}');
+  // Extract error key from any exception
+  static String extractErrorKey(dynamic error) {
     
     if (error is FirebaseAuthException) {
-      return getFirebaseErrorMessage(error);
+      return getFirebaseErrorKey(error);
     }
     
-    final errorString = error.toString();
+    final errorString = error.toString().toLowerCase();
     
     // Check for Play Integrity errors
-    if (errorString.contains('PlayIntegrity') || 
+    if (errorString.contains('playintegrity') || 
         errorString.contains('play integrity') ||
         errorString.contains('17499') ||
         errorString.contains('18002') ||
-        errorString.contains('app not recognized by play store')) {
-      return 'يحتاج التطبيق إلى التفعيل من متجر Google Play. الرجاء تثبيت التطبيق من متجر Google Play الرسمي.';
+        errorString.contains('app not recognized')) {
+      return 'firebase.integrity.play_integrity_failed';
     }
     
-    if (errorString.contains('لقد تجاوزت الحد المسموح')) {
-      return 'تم حظر جميع الطلبات من هذا الجهاز بسبب نشاط غير معتاد. يرجى المحاولة مرة أخرى لاحقاً.';
-    }
+    // Check for rate limiting
     if (errorString.contains('too-many-requests') || errorString.contains('17010')) {
-      return 'Firebase محظور مؤقتاً. يرجى المحاولة بعد 24 ساعة.';
+      return 'firebase.rate_limit.too_many_requests';
     }
+    
     if (errorString.contains('quota-exceeded')) {
-      return 'تم تجاوز الحد اليومي للمحاولات. يرجى المحاولة غداً.';
+      return 'firebase.rate_limit.quota_exceeded';
     }
+    
+    // Check for verification errors
     if (errorString.contains('invalid-verification')) {
-      return 'رمز التحقق غير صحيح. يرجى إدخال الرمز الصحيح المكون من 6 أرقام.';
+      return 'firebase.verification.invalid_code';
     }
-    if (errorString.contains('session-expired')) {
-      return 'انتهت صلاحية الرمز. يرجى طلب رمز جديد.';
+    
+    if (errorString.contains('session-expired') || 
+        errorString.contains('session expired') ||
+        errorString.contains('session_expired')) {
+      return 'firebase.verification.session_expired';
     }
-    if (errorString.contains('blocked')) {
-      return 'تم حظر الجهاز مؤقتاً. يرجى المحاولة لاحقاً.';
+    
+    if (errorString.contains('code_not_sent')) {
+      return 'firebase.verification.code_not_sent';
     }
-    if (errorString.contains('second-factor') || errorString.contains('session expired')) {
-      return 'انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد.';
-    }
+    
+    // Check for security errors
     if (errorString.contains('missing-client-identifier') || 
         errorString.contains('captcha-check-failed') ||
         errorString.contains('user-interaction-failure')) {
-      return 'تم إلغاء عملية التحقق الأمني. يرجى المحاولة مرة أخرى وإكمال التحقق.';
-    }
-    if (errorString.contains('network')) {
-      return 'خطأ في الاتصال بالشبكة. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.';
-    }
-    if (errorString.contains('انتهت صلاحية')) {
-      return 'انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد.';
+      return 'firebase.security.captcha_failed';
     }
     
-    return 'حدث خطأ أثناء العملية. يرجى المحاولة مرة أخرى.';
+    // Check for network errors
+    if (errorString.contains('network')) {
+      return 'firebase.network.request_failed';
+    }
+    
+    // Check for blocking
+    if (errorString.contains('blocked')) {
+      return 'firebase.rate_limit.device_blocked';
+    }
+    
+    // Check for send/resend failures
+    if (errorString.contains('send_otp_failed')) {
+      return 'firebase.send_otp_failed';
+    }
+    
+    if (errorString.contains('resend_failed')) {
+      return 'firebase.resend_failed';
+    }
+    
+    if (errorString.contains('verification_failed')) {
+      return 'firebase.verification_failed';
+    }
+    
+    return 'firebase.general';
   }
-  // أضف هذا في firebase_auth_service.dart
-static String getFirebaseErrorKey(FirebaseAuthException e) {
-  // 🔥 TEMPORARY - return the extracted error text as a key
-  // In the future, we'll return actual keys like 'error.too_many_requests'
-  return extractErrorMessage(e); // Returns Arabic text for now
-}
 }

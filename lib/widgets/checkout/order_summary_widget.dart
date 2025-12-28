@@ -328,7 +328,6 @@ class OrderSummaryWidget extends StatelessWidget {
             const SizedBox(height: 12),
             _buildInfoItem('• Platform maintenance and updates'),
             _buildInfoItem('• Customer support services'),
-            _buildInfoItem('• Payment processing fees'),
             _buildInfoItem('• App development and improvements'),
             _buildInfoItem('• Order management system'),
             const SizedBox(height: 16),

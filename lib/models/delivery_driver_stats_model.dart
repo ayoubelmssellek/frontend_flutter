@@ -36,7 +36,6 @@ class DeliveryDriverStats {
                 try {
                   return DriverReview.fromJson(review as Map<String, dynamic>);
                 } catch (e) {
-                  print('Error parsing review: $e, review: $review');
                   return DriverReview(
                     rating: 0.0,
                     comment: '',

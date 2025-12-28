@@ -1324,56 +1324,68 @@ Widget _buildOrderCard(Order order, bool isAcceptedByOther, bool isAccepting, bo
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Status badges - Make assigned badge more prominent
-          if (isAssignedToMe) ...[
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Color(0xFFCFC000), // primaryYellow for assigned badge
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.star, size: 12, color: Colors.white),
-                  SizedBox(width: 6),
-                  Text(
-                    'available_orders_page.assigned_to_you'.tr(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+          // ✅ UPDATED: Status badges - Show both "assigned" and "new" when applicable
+          Row(
+            children: [
+              // Assigned badge - always show if order is assigned to me
+              if (isAssignedToMe) ...[
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Color(0xFFCFC000), // primaryYellow for assigned badge
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                ],
-              ),
-            ),
-            SizedBox(height: 10),
-          ] else if (isLikelyNew) ...[
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade100,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.new_releases, size: 12, color: Colors.blue),
-                  SizedBox(width: 4),
-                  Text(
-                    'available_orders_page.new_badge'.tr(),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue.shade800,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.star, size: 12, color: Colors.white),
+                      SizedBox(width: 6),
+                      Text(
+                        'available_orders_page.assigned_to_you'.tr(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            SizedBox(height: 8),
-          ],
+                ),
+              ],
+              
+              // Add spacing between badges if both are shown
+              if (isAssignedToMe && isLikelyNew) SizedBox(width: 8),
+              
+              // New badge - show if order is new
+              if (isLikelyNew) ...[
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade100,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.new_releases, size: 12, color: Colors.blue),
+                      SizedBox(width: 4),
+                      Text(
+                        'available_orders_page.new_badge'.tr(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue.shade800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          
+          // Add spacing after badges if any badge is shown
+          if (isAssignedToMe || isLikelyNew) SizedBox(height: 10),
           
           // Order header - SAME STYLING FOR ALL ORDERS
           Row(

@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import '../config/api_config.dart';
 import 'secure_storage.dart';
 
@@ -43,25 +42,15 @@ class ApiClient {
           }
         }
 
-        if (kDebugMode) {
-          print('📤 [REQUEST] ${options.method} → ${options.uri}');
-          print('🔹 Headers: ${options.headers}');
-          print('🔹 Data: ${options.data}');
-          print('🔹 Needs Auth: $needsAuth');
-        }
+   
         return handler.next(options);
       },
       onResponse: (response, handler) {
-        if (kDebugMode) {
-          print('📥 [RESPONSE] ${response.statusCode} → ${response.data}');
-        }
+       
         return handler.next(response);
       },
       onError: (DioException e, handler) {
-        if (kDebugMode) {
-          print('❌ [ERROR] ${e.response?.statusCode} → ${e.response?.data}');
-          print('🔹 Error Type: ${e.type}');
-        }
+       
         return handler.next(e);
       },
     ));

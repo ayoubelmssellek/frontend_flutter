@@ -11,7 +11,7 @@ Future<void> saveCart(Map<String, Map<String, dynamic>> cartItems) async {
     final jsonString = jsonEncode(cartItems);
     await prefs.setString(CART_KEY, jsonString);
   } catch (e) {
-    print('Error saving cart to storage: $e');
+    // Silently handle error
   }
 }
 
@@ -24,7 +24,6 @@ Future<Map<String, Map<String, dynamic>>> loadCart() async {
     final Map<String, dynamic> decoded = jsonDecode(jsonString);
     return decoded.map((key, value) => MapEntry(key, Map<String, dynamic>.from(value)));
   } catch (e) {
-    print('Error loading cart from storage: $e');
     return {};
   }
 }
@@ -36,7 +35,7 @@ Future<void> updateCartItem(String itemId, Map<String, dynamic> item) async {
     cart[itemId] = item;
     await saveCart(cart);
   } catch (e) {
-    print('Error updating cart item: $e');
+    // Silently handle error
   }
 }
 
@@ -47,7 +46,7 @@ Future<void> removeCartItem(String itemId) async {
     cart.remove(itemId);
     await saveCart(cart);
   } catch (e) {
-    print('Error removing cart item: $e');
+    // Silently handle error
   }
 }
 
@@ -57,6 +56,6 @@ Future<void> clearCartStorage() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(CART_KEY);
   } catch (e) {
-    print('Error clearing cart storage: $e');
+    // Silently handle error
   }
 }

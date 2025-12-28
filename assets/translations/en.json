@@ -25,16 +25,45 @@
     "notifications_enabled": "Notifications enabled successfully!",
     "new_rating": "New Rating (0-5)",
     "enter_rating": "Enter rating between 0 and 5",
+    "success.refresh_success": "Refresh successful",
     "invalid_rating": "Please enter a valid rating between 0 and 5"
 
   },
-    "privacy_policy": {
-    "section1_title": "1. Information We Collect",
-    "section1_content": "We collect information that you provide directly to us, including your name, email address, and other contact details.",
-    "section2_title": "2. How We Use Your Information",
-    "section2_content": "We use the information we collect to provide, maintain, and improve our services.",
-    "section3_title": "3. Data Security",
-    "section3_content": "We implement appropriate security measures to protect your personal information."
+  "privacy": {
+    "app_bar": "Privacy Policy",
+    "main_title": "PRIVACY POLICY",
+    "last_updated": "Last updated December 17, 2025",
+    "intro_text": "This Privacy Notice for OramaDev (doing business as uniqque) (\"we,\" \"us,\" or \"our\"), describes how and why we might access, collect, store, use, and/or share (\"process\") your personal information when you use our services (\"Services\"), including when you:",
+    "intro_bullet1": "Download and use our mobile application (uniqque), or any other application of ours that links to this Privacy Notice",
+    "intro_bullet2": "Use uniqque - delivery app. Uniqque is a delivery application in Morocco designed to allow users to request and track delivery services. The app is intended for users in Morocco and focuses on providing a simple and secure delivery experience",
+    "intro_bullet3": "Engage with us in other related ways, including any marketing or events",
+    "qs_title": "Questions or concerns?",
+    "qs_body": "Reading this Privacy Notice will help you understand your privacy rights and choices. We are responsible for making decisions about how your personal information is processed. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at oramadev.agency@gmail.com.",
+  
+  "summary_title": "SUMMARY OF KEY POINTS",
+  "summary_intro": "This summary provides key points from our Privacy Notice, but you can find out more details about any of these topics by clicking the link following each key point or by using our table of contents below to find the section you are looking for.",
+  "sum_q1": "What personal information do we process?",
+  "sum_a1": "When you visit, use, or navigate our Services, we may process personal information depending on how you interact with us and the Services, the choices you make, and the products and features you use.",
+  "sum_q2": "Do we process any sensitive personal information?",
+  "sum_a2": "Some of the information may be considered \"special\" or \"sensitive\" in certain jurisdictions, for example your racial or ethnic origins, sexual orientation, and religious beliefs. We may process sensitive personal information when necessary with your consent or as otherwise permitted by applicable law.",
+  "sum_q3": "Do we collect any information from third parties?",
+  "sum_a3": "We do not collect any information from third parties.",
+  "sum_q4": "How do we process your information?",
+  "sum_a4": "We process your information to provide, improve, and administer our Services, communicate with you, for security and fraud prevention, and to comply with law. We may also process your information for other purposes with your consent.",
+  "sum_q5": "In what situations and with which parties do we share personal information?",
+  "sum_a5": "We may share information in specific situations and with specific third parties.",
+  "sum_q6": "How do we keep your information safe?",
+  "sum_a6": "We have adequate organizational and technical processes and procedures in place to protect your personal information. However, no electronic transmission over the internet or information storage technology can be guaranteed to be 100% secure.",
+  "sum_q7": "What are your rights?",
+  "sum_a7": "Depending on where you are located geographically, the applicable privacy law may mean you have certain rights regarding your personal information.",
+  "sum_q8": "How do you exercise your rights?",
+  "sum_a8": "The easiest way to exercise your rights is by visiting Accessible through the user profile section in the app, or by contacting us. We will consider and act upon any request in accordance with applicable data protection laws.",
+  "sum_q9": "Want to learn more about what we do with any information we collect?",
+  "sum_a9": "Review the Privacy Notice in full.",
+    
+  "toc_title": "TABLE OF CONTENTS",
+  "toc_1": "WHAT INFORMATION DO WE COLLECT?",
+  "toc_2": "HOW DO WE PROCESS YOUR INFORMATION?"
   },
     "rating": {
     "rate_your_experience": "Rate your experience",
@@ -868,5 +897,42 @@
     "login_button":"Login",
     "register_button":"Register",
     "footer_text":"Fast • Reliable • Delicious"
+  },
+  
+  "firebase": {
+    "rate_limit": {
+      "too_many_requests": "All requests from this device have been blocked due to unusual activity. Please try again later.",
+      "quota_exceeded": "Daily attempt limit exceeded. Please try again tomorrow.",
+      "device_blocked": "Device temporarily blocked. Please try again later."
+    },
+    "phone": {
+      "invalid_number": "Invalid phone number. Please enter a valid phone number."
+    },
+    "verification": {
+      "invalid_code": "Invalid verification code. Please enter the correct 6-digit code.",
+      "session_expired": "Verification code expired. Please request a new code.",
+      "invalid_id": "Verification session expired. Please request a new code.",
+      "timeout": "Verification session expired. Please request a new code and enter it within 60 seconds.",
+      "code_not_sent": "Verification code has not been sent yet. Please request a new code."
+    },
+    "security": {
+      "captcha_failed": "Security verification cancelled. Please try again and complete the verification when prompted.",
+      "user_interaction_required": "Security verification incomplete. Please try again and approve the verification when prompted."
+    },
+    "network": {
+      "request_failed": "Network connection error. Please check your internet connection and try again.",
+      "internal_error": "Network connection error. Please check your internet connection and try again."
+    },
+    "config": {
+      "invalid_configuration": "System configuration error. Please try again later."
+    },
+    "integrity": {
+      "play_integrity_failed": "App needs to be verified by Google Play Store. Please install the app from the official Google Play Store."
+    },
+    "unknown": "An unknown error occurred. Please try again.",
+    "general": "An error occurred during verification. Please try again.",
+    "send_otp_failed": "Failed to send verification code. Please try again.",
+    "resend_failed": "Failed to resend verification code. Please try again.",
+    "verification_failed": "Failed to verify code. Please try again."
   }
 }

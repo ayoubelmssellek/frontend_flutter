@@ -85,14 +85,12 @@ class Order {
 
   factory Order.fromJson(Map<String, dynamic> json) {
     try {
-      print('🔧 [Order] Parsing order - DB id: ${json['id']}, Display order_id: ${json['order_id']}');
-      print('📦 [Order] Items type: ${json['items']?.runtimeType}');
+     
       
       // ✅ Handle the items array from API response
       Map<String, OrderItem> items = {};
       if (json['items'] != null && json['items'] is List) {
         final itemsList = json['items'] as List;
-        print('📦 [Order] Processing ${itemsList.length} items as List');
         
         for (int i = 0; i < itemsList.length; i++) {
           final itemData = itemsList[i];
@@ -100,9 +98,7 @@ class Order {
             try {
               final item = OrderItem.fromJson(itemData);
               items[i.toString()] = item;
-              print('✅ [Order] Added item $i: ${item.productName}');
             } catch (e) {
-              print('❌ [Order] Error parsing item $i: $e');
             }
           }
         }
@@ -114,7 +110,6 @@ class Order {
       final dbId = _parseInt(json['id']); // Database ID
       final displayOrderNumber = _parseInt(json['order_id'] ?? json['id']); // Display order number
       
-      print('📝 [Order] DB ID: $dbId, Display Order Number: $displayOrderNumber');
       
       return Order(
         id: dbId, // Database ID for internal operations
@@ -133,24 +128,19 @@ class Order {
         itemCount: _parseInt(json['item_count'] ?? items.length),
       );
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error parsing Order from JSON: $e');
-        print('📦 Problematic JSON: $json');
-      }
+     
       rethrow;
     }
   }
 
   factory Order.fromApiJson(Map<String, dynamic> json) {
     try {
-      print('🔧 [Order] Parsing order from API - DB id: ${json['id']}, Display order_id: ${json['order_id']}');
-      print('📦 [Order] Items type: ${json['items']?.runtimeType}');
+    
       
       // ✅ Store both IDs
       final dbId = _parseInt(json['id']);
       final displayOrderNumber = _parseInt(json['order_id'] ?? json['id']);
       
-      print('📝 [Order] DB ID: $dbId, Display Order Number: $displayOrderNumber');
       
       return Order(
         id: dbId, // Database ID
@@ -169,10 +159,8 @@ class Order {
         itemCount: _parseInt(json['item_count'] ?? (json['items'] != null ? (json['items'] is List ? (json['items'] as List).length : (json['items'] as Map).length) : 0)),
       );
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error parsing Order from API JSON: $e');
-        print('📦 Problematic API JSON: $json');
-      }
+
+      
       rethrow;
     }
   }
@@ -341,9 +329,7 @@ class Order {
       case 'cancelled':
         return OrderStatus.cancelled;
       default:
-        if (kDebugMode) {
-          print('⚠️ Unknown order status: $statusString, defaulting to pending');
-        }
+      
         return OrderStatus.pending;
     }
   }
@@ -364,7 +350,6 @@ class Order {
   // ✅ UPDATED: Parse items to handle both List and Map formats
   static Map<String, OrderItem> _parseOrderItems(dynamic value) {
     if (value == null) {
-      print('⚠️ [Order] Items is null, returning empty map');
       return {};
     }
     
@@ -372,7 +357,6 @@ class Order {
     
     try {
       if (value is Map) {
-        print('📦 [Order] Parsing ${value.length} items as Map');
         final itemsMap = value as Map<String, dynamic>;
         
         itemsMap.forEach((key, itemData) {
@@ -380,17 +364,13 @@ class Order {
             if (itemData is Map<String, dynamic>) {
               final item = OrderItem.fromJson(itemData);
               items[key] = item;
-              print('✅ [Order] Added item $key: ${item.productName}');
             } else {
-              print('❌ [Order] Item data for key $key is not a Map: $itemData');
             }
           } catch (e) {
-            print('❌ [Order] Error parsing order item $key: $e');
           }
         });
       } 
       else if (value is List) {
-        print('📦 [Order] Parsing ${value.length} items as List - converting to Map');
         
         for (int i = 0; i < value.length; i++) {
           try {
@@ -411,21 +391,16 @@ class Order {
                 extras: null, // Flat list items don't have nested extras
               );
               items[i.toString()] = item;
-              print('✅ [Order] Added item $i: ${item.productName}');
             }
           } catch (e) {
-            print('❌ [Order] Error parsing order item at index $i: $e');
           }
         }
       }
       else {
-        print('❌ [Order] Items is neither Map nor List: ${value.runtimeType}');
       }
       
-      print('✅ [Order] Successfully parsed ${items.length} items');
       return items;
     } catch (e) {
-      print('❌ [Order] Critical error parsing items: $e');
       return {};
     }
   }
@@ -476,12 +451,10 @@ class OrderItem {
 
   factory OrderItem.fromJson(Map<String, dynamic> json) {
     try {
-      print('🍕 [OrderItem] Parsing item: ${json['product_name']}');
       
       // Parse extras as Map if they exist
       Map<String, OrderExtra>? extras;
       if (json['extras'] != null) {
-        print('➕ [OrderItem] Extras type: ${json['extras'].runtimeType}');
         
         if (json['extras'] is Map) {
           final extrasMap = json['extras'] as Map<String, dynamic>;
@@ -491,10 +464,8 @@ class OrderItem {
               try {
                 if (value is Map<String, dynamic>) {
                   extras![key] = OrderExtra.fromJson(value);
-                  print('➕ [OrderItem] Added extra $key: ${value['product_name']}');
                 }
               } catch (e) {
-                print('❌ [OrderItem] Error parsing extra $key: $e');
               }
             });
           }
@@ -515,18 +486,12 @@ class OrderItem {
         totalPrice: Order._parseDouble(json['total_price'] ?? (Order._parseDouble(json['price'] ?? 0.0) * Order._parseInt(json['quantity'] ?? 1))),
       );
 
-      print('✅ [OrderItem] Created item: ${item.productName}');
-      print('   - Quantity: ${item.quantity}');
-      print('   - Unit Price: ${item.unitPrice}');
-      print('   - Price: ${item.price}');
-      print('   - Extras: ${extras?.length ?? 0}');
+  
       
       return item;
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error parsing OrderItem from JSON: $e');
-        print('📦 Problematic JSON: $json');
-      }
+     
+      
       rethrow;
     }
   }
@@ -608,10 +573,7 @@ class OrderExtra {
         price: Order._parseDouble(json['price'] ?? 0.0),
       );
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error parsing OrderExtra from JSON: $e');
-        print('📦 Problematic JSON: $json');
-      }
+    
       rethrow;
     }
   }

@@ -121,7 +121,7 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/splash_img.png"
+  image_path: "assets/images/logo.png"
 
 # ADD THIS for notification icons
 android_notification_icons:

@@ -25,7 +25,6 @@ import 'package:food_app/widgets/home_page/custom_app_bar.dart';
 import 'package:food_app/widgets/home_page/delivery_men_section.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
 import 'package:food_app/widgets/home_page/rating_section.dart';
-import 'package:food_app/widgets/home_page/restaurants_section.dart';
 import 'package:connectivity_plus/connectivity_plus.dart'; // ADD THIS IMPORT
 
 // Color Palette from Logo
@@ -358,35 +357,38 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
     );
   }
 
-  // NEW: Initialize store suggestion logic with timer
-  Future<void> _initializeStoreSuggestion() async {
-    if (!_mounted) return;
+// NEW: Initialize store suggestion logic with timer
+Future<void> _initializeStoreSuggestion() async {
+  if (!_mounted) return;
 
-    setState(() {
-      _isCheckingStorage = true;
-    });
+  setState(() {
+    _isCheckingStorage = true;
+  });
 
-    try {
-      // Check if suggestion was already shown today
-      final shouldShow = await _shouldShowStoreSuggestion();
-      if (shouldShow && mounted) {
-        // Show after 40 s delay
-        _suggestionTimer = Timer(const Duration(seconds: 40), () {
-          if (mounted && _showSuggestionBar) {
-            _showStoreSuggestionSheet();
-          }
-        });
-      }
-    } catch (e) {
-      // Handle error silently
-    } finally {
-      if (_mounted) {
-        setState(() {
-          _isCheckingStorage = false;
-        });
-      }
+  try {
+    // Check if suggestion was already shown today
+    final shouldShow = await _shouldShowStoreSuggestion();
+    
+    if (shouldShow && mounted) {
+      // Show bar after 40 seconds delay
+      _suggestionTimer = Timer(const Duration(seconds: 40), () {
+        if (mounted) {
+          setState(() {
+            _showSuggestionBar = true;  // ✅ Show the bar after 40 seconds
+          });
+        }
+      });
+    }
+  } catch (e) {
+    // Handle error silently
+  } finally {
+    if (_mounted) {
+      setState(() {
+        _isCheckingStorage = false;
+      });
     }
   }
+}
 
   Future<bool> _shouldShowStoreSuggestion() async {
     final prefs = await SharedPreferences.getInstance();
@@ -983,10 +985,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
                                 onViewAllOrders: _navigateToAllOrders,
                               ),
 
-                              // Restaurants List
-                              ShopsList(
-                                selectedCategory: _selectedBusinessType,
-                              ),
 
                               const SizedBox(height: 24),
 

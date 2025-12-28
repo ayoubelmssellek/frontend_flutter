@@ -23,7 +23,6 @@ class DeliveryDriver {
   });
 
   factory DeliveryDriver.fromJson(Map<String, dynamic> json) {
-    print('🔧 [DeliveryDriver] Parsing driver: ${json['id']}');
     
     // Handle the typo in API response - 'avater' instead of 'avatar'
     final avatar = json['avater'] ?? json['avatar'];

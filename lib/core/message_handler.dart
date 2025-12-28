@@ -23,7 +23,6 @@ class MessageHandler {
         backgroundColor: _getColor(messageKey),
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
-        // Removed the action button
       ),
     );
   }
@@ -67,6 +66,11 @@ class MessageHandler {
   }
   
   static Color _getColor(String messageKey) {
+    // ✅ Check if it's a Firebase error first
+    if (messageKey.startsWith('firebase.')) {
+      return Colors.red; // All Firebase errors are red
+    }
+    
     final type = ErrorMapper.getMessageType(messageKey);
     switch (type) {
       case 'success': return Colors.green;
