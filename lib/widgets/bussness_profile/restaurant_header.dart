@@ -21,186 +21,118 @@ class RestaurantHeader extends StatelessWidget {
   Widget _buildCoverSection(BuildContext context) {
     return Stack(
       children: [
+        // Cover Image
         SizedBox(
-          height: 200,
+          height: 220,
           width: double.infinity,
           child: CustomNetworkImage(
             imageUrl: shop.coverImage,
             width: double.infinity,
-            height: 200,
+            height: 220,
             fit: BoxFit.cover,
             placeholder: 'cover',
           ),
         ),
+        
+        // Gradient Overlay
         Container(
-          height: 200,
+          height: 220,
           width: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withOpacity(0.3),
+                Colors.black.withOpacity(0.4),
                 Colors.transparent,
-                Colors.black.withOpacity(0.5),
+                Colors.black.withOpacity(0.7),
               ],
             ),
           ),
         ),
+        
+        // Back Button
         Positioned(
-          top: 50,
-          left: 20,
-          right: 20,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.5),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.arrow_back,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                ),
+          top: MediaQuery.of(context).padding.top + 8,
+          left: 16,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.6),
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              icon: const Icon(
+                Icons.arrow_back,
+                color: Colors.white,
+                size: 22,
               ),
-              // // Add search and share icons to the initial header as well
-              // Row(
-              //   children: [
-              //     Container(
-              //       width: 40,
-              //       height: 40,
-              //       decoration: BoxDecoration(
-              //         color: Colors.black.withOpacity(0.5),
-              //         shape: BoxShape.circle,
-              //       ),
-              //       child: IconButton(
-              //         icon: const Icon(
-              //           Icons.search,
-              //           color: Colors.white,
-              //           size: 20,
-              //         ),
-              //         onPressed: () {
-              //           // Add search functionality
-              //         },
-              //       ),
-              //     ),
-              //     const SizedBox(width: 8),
-              //     Container(
-              //       width: 40,
-              //       height: 40,
-              //       decoration: BoxDecoration(
-              //         color: Colors.black.withOpacity(0.5),
-              //         shape: BoxShape.circle,
-              //       ),
-              //       child: IconButton(
-              //         icon: const Icon(
-              //           Icons.share,
-              //           color: Colors.white,
-              //           size: 20,
-              //         ),
-              //         onPressed: () {
-              //           // Add share functionality
-              //         },
-              //       ),
-              //     ),
-              //   ],
-              // ),
-            ],
+              padding: EdgeInsets.zero,
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
         ),
+        
+        // Restaurant Info (Logo + Name)
         Positioned(
-          bottom: 20,
-          left: 20,
-          right: 20,
+          bottom: 16,
+          left: 16,
+          right: 16,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              // Restaurant Logo
               Container(
-                width: 80,
-                height: 80,
+                width: 90,
+                height: 90,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white, width: 3),
-                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white, width: 4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(14),
                   child: CustomNetworkImage(
                     imageUrl: shop.avatarImage ?? shop.coverImage ?? '',
-                    width: 80,
-                    height: 80,
+                    width: 90,
+                    height: 90,
                     fit: BoxFit.cover,
                     placeholder: 'avatar',
                   ),
                 ),
               ),
+              
               const SizedBox(width: 16),
+              
+              // Restaurant Name
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      shop.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        shadows: [Shadow(blurRadius: 10, color: Colors.black)],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: shop.isOpen ? Colors.green : Colors.red,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        shop.isOpen ? 'OPEN NOW' : 'CLOSED',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    shop.name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      shadows: [
+                        Shadow(
+                          blurRadius: 8,
+                          color: Colors.black,
+                          offset: Offset(0, 2),
                         ),
-                      ),
+                      ],
+                      letterSpacing: 0.3,
                     ),
-                    // Additional shop info
-                    if (shop.businessType.isNotEmpty &&
-                        shop.businessType != 'General')
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            shop.businessType.toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/core/privacy_policy.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_profile_widgets/admin_profile_dialogs.dart';
 
 class AdminProfileSections extends StatelessWidget {
@@ -138,11 +139,11 @@ class AdminProfileSections extends StatelessWidget {
             Colors.grey,
             () => AdminProfileDialogs.showFeedback(context),
           ),
-          _buildMenuButton(
-            'admin_profile_page.privacy_policy'.tr(),
+         _buildMenuButton(
+            'delivery_profile_sections.privacy_policy'.tr(),
             Icons.privacy_tip,
             Colors.green,
-            () => AdminProfileDialogs.showPrivacyPolicy(context),
+            () => _showPrivacyPolicy(context),
           ),
         ],
       ),
@@ -195,6 +196,12 @@ class AdminProfileSections extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+    void _showPrivacyPolicy(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => PrivacyPolicyPage()),
     );
   }
 }

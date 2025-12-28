@@ -522,11 +522,7 @@ Future<void> _showBusinessSelectionDialog(
                     'order_details_page.created'.tr(),
                     _formatDate(order.createdAt!),
                   ),
-                if (order.updatedAt != null)
-                  _buildInfoRow(
-                    'order_details_page.last_updated'.tr(),
-                    _formatDate(order.updatedAt!),
-                  ),
+             
               ],
             ),
             const SizedBox(height: 16),

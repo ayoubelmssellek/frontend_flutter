@@ -8,8 +8,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/change_password_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart';
 import 'package:food_app/pages/auth/forgot_password_page.dart';
-import 'package:food_app/pages/auth/verify_page.dart';
-import 'package:food_app/providers/auth_providers.dart';
+
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -144,7 +143,7 @@ static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> use
       context: context,
       builder: (context) => AlertDialog(
         title: Text('delivery_profile_page.contact_support'.tr()),
-        content: Text('${'delivery_profile_page.customer_support'.tr()}\nEmail: support@foodapp.com\nPhone: +212 522 123 456'),
+        content: Text('${'delivery_profile_page.customer_support'.tr()}\nEmail: support@uniqque.com\nPhone: +212 673 897 450'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -188,23 +187,7 @@ static void showFeedback(BuildContext context) {
   );
 }
 
-  static void showPrivacyPolicy(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('delivery_profile_page.privacy_policy'.tr()),
-        content: SingleChildScrollView(
-          child: Text('delivery_profile_page.privacy_policy_content'.tr()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
-  }
+
 }
 
 // Update Profile Dialog Class (Name & Avatar only) with camera functionality

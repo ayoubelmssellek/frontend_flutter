@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:food_app/core/privacy_policy.dart';
 import 'package:food_app/pages/auth/DeliveryDriverRegisterPage.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/auth/client_register_page.dart';
@@ -211,12 +212,12 @@ return Container(
     return SectionWidget(
       title: _tr("guest_profile_page.Support","Support"),
       features: [
-        FeatureItem(
-          icon: Icons.help_center_rounded,
-          title: _tr("guest_profile_page.Help_Center","Help Center"),
-          subtitle: _tr("guest_profile_page.Get_help_and_FAQs","Get help and FAQs"),
-          onTap: () => _showHelpCenter(context),
-        ),
+        // FeatureItem(
+        //   icon: Icons.help_center_rounded,
+        //   title: _tr("guest_profile_page.Help_Center","Help Center"),
+        //   subtitle: _tr("guest_profile_page.Get_help_and_FAQs","Get help and FAQs"),
+        //   onTap: () => _showHelpCenter(context),
+        // ),
         FeatureItem(
           icon: Icons.support_agent_rounded,
           title: _tr("guest_profile_page.Contact_Support","Contact Support"),
@@ -497,14 +498,14 @@ Widget _buildBenefitItem(String text, {bool isAvailable = true}) {
     );
   }
 
-  void _showHelpCenter(BuildContext context) {
-    _showStandardDialog(
-      context,
-      _tr("guest_profile_page.Help_Center","Help Center"),
-      _tr("guest_profile_page.Find_answers_to_frequently_asked_questions_and_get_help_with_common_issues","Find answers to frequently asked questions and get help with common issues."),
-      _tr("guest_profile_page.Close","Close"),
-    );
-  }
+  // void _showHelpCenter(BuildContext context) {
+  //   _showStandardDialog(
+  //     context,
+  //     _tr("guest_profile_page.Help_Center","Help Center"),
+  //     _tr("guest_profile_page.Find_answers_to_frequently_asked_questions_and_get_help_with_common_issues","Find answers to frequently asked questions and get help with common issues."),
+  //     _tr("guest_profile_page.Close","Close"),
+  //   );
+  // }
 
   void _showContactSupport(BuildContext context) {
     _showStandardDialog(
@@ -514,15 +515,14 @@ Widget _buildBenefitItem(String text, {bool isAvailable = true}) {
       _tr("guest_profile_page.Close","Close"),
     );
   }
-
-  void _showPrivacyPolicy(BuildContext context) {
-    _showStandardDialog(
-      context,
-      _tr("guest_profile_page.Privacy_Policy","Privacy Policy"),
-      _tr("guest_profile_page.Read_our_privacy_policy_to_understand_how_we_protect_and_use_your_data","Read our privacy policy to understand how we protect and use your data."),
-      _tr("guest_profile_page.Close","Close"),
-    );
-  }
+void _showPrivacyPolicy(BuildContext context) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => PrivacyPolicyPage(),
+    ),
+  );
+}
 
   void _showTermsOfService(BuildContext context) {
     _showStandardDialog(

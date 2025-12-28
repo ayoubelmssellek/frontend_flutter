@@ -30,7 +30,14 @@
 
 
   },
-   
+     "privacy_policy": {
+    "section1_title": "1. المعلومات التي نجمعها",
+    "section1_content": "نحن نجمع المعلومات التي تقدمها مباشرة لنا، بما في ذلك اسمك وعنوان بريدك الإلكتروني وتفاصيل الاتصال الأخرى.",
+    "section2_title": "2. كيفية استخدام معلوماتك",
+    "section2_content": "نحن نستخدم المعلومات التي نجمعها لتوفير وصيانة وتحسين خدماتنا.",
+    "section3_title": "3. أمان البيانات",
+    "section3_content": "نحن ننفذ تدابير أمنية مناسبة لحماية معلوماتك الشخصية."
+  },
   "auth_page": {
     "welcome_back": "أهلا بعودتك",
     "sign_in_to_account": "سجل دخولك إلى حسابك للمتابعة",
@@ -673,6 +680,11 @@
     "online_delivering": "متصل - قيد التسليم"
   },
   "available_orders_page": {
+ "assigned_to_you": "مُخصّص لك",
+"accept_assigned_order": "قبول الطلب المُخصّص لك",
+"confirm_assigned_acceptance": "تأكيد قبول الطلب المُخصّص لك",
+"confirm_assigned_acceptance_msg": "هل أنت متأكد أنك تريد قبول هذا الطلب المُخصّص لك؟",
+
     "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",
     "multiple_stores": "متاجر متعددة",
     "stores": "المتاجر",

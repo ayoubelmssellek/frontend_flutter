@@ -124,7 +124,7 @@ showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('admin_profile_page.contact_support'.tr()),
-        content: Text('${'admin_profile_page.customer_support'.tr()}\nEmail: admin-support@foodapp.com\nPhone: +212 522 123 456'),
+        content: Text('${'admin_profile_page.customer_support'.tr()}\nEmail: admin-support@uniqque.com\nPhone: +212 522 123 456'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -165,23 +165,6 @@ showDialog(
     );
   }
 
-  static void showPrivacyPolicy(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('admin_profile_page.privacy_policy'.tr()),
-        content: SingleChildScrollView(
-          child: Text('admin_profile_page.privacy_policy_content'.tr()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // Update Profile Dialog Class

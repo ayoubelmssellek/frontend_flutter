@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/privacy_policy.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/profile_dialogs.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -16,7 +17,7 @@ class DeliveryProfileSections extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = userData['data'] ?? {};
-    
+
     return Column(
       children: [
         // Profile Management Section
@@ -33,10 +34,13 @@ class DeliveryProfileSections extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileManagementSection(BuildContext context, Map<String, dynamic> userData) {
+  Widget _buildProfileManagementSection(
+    BuildContext context,
+    Map<String, dynamic> userData,
+  ) {
     final user = userData['data'] ?? {};
     final deliveryDriver = user['delivery_driver'] ?? {};
-    
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -58,22 +62,39 @@ class DeliveryProfileSections extends StatelessWidget {
             'delivery_profile_sections.update_profile_info'.tr(),
             Icons.person_outline,
             Colors.blue,
-            () => ProfileDialogs.showUpdateProfileDialog(context, userData, ref),
+            () =>
+                ProfileDialogs.showUpdateProfileDialog(context, userData, ref),
           ),
-          _buildInfoItem('delivery_profile_sections.full_name'.tr(), user['name'] ?? 'delivery_profile_sections.not_provided'.tr()),
-          _buildInfoItem('delivery_profile_sections.phone'.tr(), user['number_phone'] ?? 'delivery_profile_sections.not_provided'.tr()),
+          _buildInfoItem(
+            'delivery_profile_sections.full_name'.tr(),
+            user['name'] ?? 'delivery_profile_sections.not_provided'.tr(),
+          ),
+          _buildInfoItem(
+            'delivery_profile_sections.phone'.tr(),
+            user['number_phone'] ??
+                'delivery_profile_sections.not_provided'.tr(),
+          ),
           if (deliveryDriver.isNotEmpty) ...[
             if (deliveryDriver['vehicle_type'] != null)
-              _buildInfoItem('delivery_profile_sections.vehicle_type'.tr(), deliveryDriver['vehicle_type'].toString()),
+              _buildInfoItem(
+                'delivery_profile_sections.vehicle_type'.tr(),
+                deliveryDriver['vehicle_type'].toString(),
+              ),
             if (deliveryDriver['vehicle_number'] != null)
-              _buildInfoItem('delivery_profile_sections.vehicle_number'.tr(), deliveryDriver['vehicle_number'].toString()),
+              _buildInfoItem(
+                'delivery_profile_sections.vehicle_number'.tr(),
+                deliveryDriver['vehicle_number'].toString(),
+              ),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildSecuritySection(BuildContext context, Map<String, dynamic> user) {
+  Widget _buildSecuritySection(
+    BuildContext context,
+    Map<String, dynamic> user,
+  ) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -148,14 +169,19 @@ class DeliveryProfileSections extends StatelessWidget {
             'delivery_profile_sections.privacy_policy'.tr(),
             Icons.privacy_tip,
             Colors.green,
-            () => ProfileDialogs.showPrivacyPolicy(context),
+            () => _showPrivacyPolicy(context),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMenuButton(String title, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildMenuButton(
+    String title,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return ListTile(
       leading: Container(
         width: 40,
@@ -166,10 +192,7 @@ class DeliveryProfileSections extends StatelessWidget {
         ),
         child: Icon(icon, color: color, size: 20),
       ),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.w500),
-      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
       trailing: const Icon(Icons.chevron_right, color: Colors.grey),
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -201,6 +224,13 @@ class DeliveryProfileSections extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  void _showPrivacyPolicy(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => PrivacyPolicyPage()),
     );
   }
 }

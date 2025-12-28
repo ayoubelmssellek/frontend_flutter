@@ -50,8 +50,9 @@ class NetworkService {
 
   // Listen to connectivity changes
   Stream<bool> get connectionStream {
-    return _connectivity.onConnectivityChanged
-        .map((List<ConnectivityResult> results) {
+    return _connectivity.onConnectivityChanged.map((
+      List<ConnectivityResult> results,
+    ) {
       return results.any((result) => result != ConnectivityResult.none);
     });
   }
@@ -70,9 +71,10 @@ Future<void> saveStoreSuggestionDismissed(bool dismissed) async {
 }
 
 // Client Home State Provider - IN THE SAME FILE
-final clientHomeStateProvider = StateNotifierProvider<ClientHomeStateNotifier, ClientHomeState>((ref) {
-  return ClientHomeStateNotifier(ref);
-});
+final clientHomeStateProvider =
+    StateNotifierProvider<ClientHomeStateNotifier, ClientHomeState>((ref) {
+      return ClientHomeStateNotifier(ref);
+    });
 
 String _tr(String key, String fallback) {
   try {
@@ -147,7 +149,7 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
   Future<void> _checkAuthStatus() async {
     try {
       final isLogged = ref.read(authStateProvider);
-      
+
       state = state.copyWith(
         isLoading: true,
         isLoggedIn: isLogged,
@@ -162,7 +164,10 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: _tr('home_page.failed_to_check_auth_status','Failed to check authentication status.'),
+        errorMessage: _tr(
+          'home_page.failed_to_check_auth_status',
+          'Failed to check authentication status.',
+        ),
         hasTokenError: false,
       );
     }
@@ -170,13 +175,10 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
 
   Future<void> _loadUserData() async {
     try {
-      state = state.copyWith(
-        isLoading: true,
-        hasTokenError: false,
-      );
-      
+      state = state.copyWith(isLoading: true, hasTokenError: false);
+
       final result = await ref.read(authRepositoryProvider).getCurrentUser();
-      
+
       if (result['success'] == true && result['data'] != null) {
         state = state.copyWith(
           userData: result,
@@ -198,13 +200,17 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
           state = state.copyWith(
             isLoading: false,
             isLoggedIn: false,
-            errorMessage: result['message'] ?? _tr('profile_page.failed_to_load_user_data','Failed to load user data'),
+            errorMessage:
+                result['message'] ??
+                _tr(
+                  'profile_page.failed_to_load_user_data',
+                  'Failed to load user data',
+                ),
             hasTokenError: false,
           );
         }
       }
     } catch (e) {
-      
       if (ErrorHandlerService.isTokenError(e)) {
         state = state.copyWith(
           isLoading: false,
@@ -232,10 +238,7 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
   }
 
   void clearError() {
-    state = state.copyWith(
-      errorMessage: null,
-      hasTokenError: false,
-    );
+    state = state.copyWith(errorMessage: null, hasTokenError: false);
   }
 
   void setInitialStatusCompleted() {
@@ -265,7 +268,7 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
 
 class ClientHomePage extends ConsumerStatefulWidget {
   final int initialTab;
-  
+
   const ClientHomePage({super.key, this.initialTab = 0});
 
   @override
@@ -281,11 +284,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
   bool _isRefreshing = false;
   bool _hasHandledTokenNavigation = false;
   bool _mounted = true;
-  bool _hasShownStoreSuggestion = false;
   bool _showSuggestionBar = false;
   bool _isCheckingStorage = true;
   Timer? _suggestionTimer; // Added timer variable
-  
+
   // ADDED: NetworkService and connectivity variables
   final NetworkService _networkService = NetworkService();
   StreamSubscription<bool>? _connectionSubscription;
@@ -303,20 +305,20 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
       CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
     );
     _animationController.forward();
-    
+
     // ADDED: Initialize connectivity
     _initConnectivity();
-    
+
     // Load orders when home page initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Clear token error state before loading orders
       ref.read(clientHomeStateProvider.notifier).clearError();
-      
+
       _loadOrdersOnStartup();
       if (widget.initialTab != 0) {
         _handleTabNavigation(widget.initialTab);
       }
-      
+
       // Initialize and check for store suggestion
       _initializeStoreSuggestion();
     });
@@ -336,12 +338,12 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
   Future<void> _initConnectivity() async {
     // Check initial connection
     _hasInternet = await _networkService.isConnected();
-    
+
     // Listen for changes
     _connectionSubscription = _networkService.connectionStream.listen(
       (hasConnection) {
         if (!_mounted) return;
-        
+
         setState(() {
           _hasInternet = hasConnection;
         });
@@ -359,17 +361,17 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
   // NEW: Initialize store suggestion logic with timer
   Future<void> _initializeStoreSuggestion() async {
     if (!_mounted) return;
-    
+
     setState(() {
       _isCheckingStorage = true;
     });
-    
+
     try {
       // Check if suggestion was already shown today
       final shouldShow = await _shouldShowStoreSuggestion();
       if (shouldShow && mounted) {
-        // Show after 1 minute delay
-        _suggestionTimer = Timer(const Duration(minutes: 1), () {
+        // Show after 40 s delay
+        _suggestionTimer = Timer(const Duration(seconds: 40), () {
           if (mounted && _showSuggestionBar) {
             _showStoreSuggestionSheet();
           }
@@ -389,60 +391,30 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
   Future<bool> _shouldShowStoreSuggestion() async {
     final prefs = await SharedPreferences.getInstance();
     final lastShownDate = prefs.getString('store_suggestion_last_shown');
-    
+
     if (lastShownDate == null) {
       // Never shown before
       return true;
     }
-    
+
     final lastDate = DateTime.parse(lastShownDate);
     final now = DateTime.now();
-    
+
     // Show only once per day
     return now.difference(lastDate).inDays >= 1;
   }
 
-  // NEW: Check storage and show store suggestion bar after a delay
-  Future<void> _checkAndShowStoreSuggestionBar() async {
-    if (!_mounted) return;
-    
-    setState(() {
-      _isCheckingStorage = true;
-    });
-    
-    try {
-      // Check if user has dismissed the suggestion before from storage
-      final prefs = await SharedPreferences.getInstance();
-      final hasDismissed = prefs.getBool('store_suggestion_dismissed') ?? false;
-      
-      await Future.delayed(const Duration(seconds: 2));
-      
-      if (_mounted && !hasDismissed && !_hasShownStoreSuggestion) {
-        setState(() {
-          _hasShownStoreSuggestion = true;
-          _showSuggestionBar = true;
-        });
-      }
-    } finally {
-      if (_mounted) {
-        setState(() {
-          _isCheckingStorage = false;
-        });
-      }
-    }
-  }
-
   void _loadOrdersOnStartup() {
     if (!_mounted) return;
-    
+
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
       print('🚫 User is not logged in, skipping order loading');
       return;
     }
-    
+
     final clientId = _getClientId();
-    
+
     if (clientId != 0) {
       if (_mounted) {
         ref.read(clientOrdersProvider.notifier).loadClientOrders(clientId);
@@ -450,16 +422,18 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
     } else {
       Future.delayed(const Duration(seconds: 2), () {
         if (!_mounted) return;
-        
+
         final isStillLoggedIn = ref.read(authStateProvider);
         if (!isStillLoggedIn) {
           print('🚫 User logged out during delay, skipping order loading');
           return;
         }
-        
+
         final delayedClientId = _getClientId();
         if (delayedClientId != 0 && _mounted) {
-          ref.read(clientOrdersProvider.notifier).loadClientOrders(delayedClientId);
+          ref
+              .read(clientOrdersProvider.notifier)
+              .loadClientOrders(delayedClientId);
         }
       });
     }
@@ -467,12 +441,12 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
 
   void _showStoreSuggestionSheet() async {
     if (!_mounted) return;
-    
+
     // Save the date when suggestion is shown
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
     await prefs.setString('store_suggestion_last_shown', now.toIso8601String());
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -484,64 +458,62 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage>
     );
   }
 
-Future<void> _handleStoreSuggestion(String storeName) async {
-  try {
-    // Get the result from the provider
-    final result = await ref.read(storeClientSubmissionProvider(storeName).future);
-    
-    // Check if the submission was successful
-    if (result['success'] == true) {
-      // Save to storage so it doesn't show again
-      await saveStoreSuggestionDismissed(true);
-      
-      // Hide the bar
-      if (_mounted) {
-        setState(() {
-          _showSuggestionBar = false;
-        });
+  Future<void> _handleStoreSuggestion(String storeName) async {
+    try {
+      // Get the result from the provider
+      final result = await ref.read(
+        storeClientSubmissionProvider(storeName).future,
+      );
+
+      // Check if the submission was successful
+      if (result['success'] == true) {
+        // Save to storage so it doesn't show again
+        await saveStoreSuggestionDismissed(true);
+
+        // Hide the bar
+        if (_mounted) {
+          setState(() {
+            _showSuggestionBar = false;
+          });
+        }
+
+        // ✅ Use MessageHandler for success message
+        // The repository already returns message_key in the result
+        MessageHandler.showMessageFromResponse(context, result);
+      } else {
+        // ✅ Use MessageHandler for error message
+        // The repository already returns error_key in the result
+        MessageHandler.showMessageFromResponse(context, result);
       }
-      
-      // ✅ Use MessageHandler for success message
-      // The repository already returns message_key in the result
-      MessageHandler.showMessageFromResponse(context, result);
-    } else {
-      // ✅ Use MessageHandler for error message
-      // The repository already returns error_key in the result
-      MessageHandler.showMessageFromResponse(context, result);
+    } catch (e) {
+      // ✅ This catch block should rarely execute since repository handles errors
+      // But just in case, use ErrorMapper
+      if (e is DioException) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      } else {
+        final errorKey = ErrorMapper.handleGenericError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
     }
-  } catch (e) {
-    // ✅ This catch block should rarely execute since repository handles errors
-    // But just in case, use ErrorMapper
-    if (e is DioException) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    } else {
-      final errorKey = ErrorMapper.handleGenericError(e);
-      MessageHandler.showMessage(context, errorKey);
+  } // UPDATED: Save to storage when dismissed
+
+  Future<void> _handleDismissStoreSuggestion() async {
+    // Save to storage so it doesn't show again
+    await saveStoreSuggestionDismissed(true);
+
+    // Hide the bar
+    if (_mounted) {
+      setState(() {
+        _showSuggestionBar = false;
+      });
+    }
+
+    // ✅ Use MessageHandler for success message
+    if (_mounted) {
+      MessageHandler.showMessage(context, 'store_suggestion.dismissed_message');
     }
   }
-}// UPDATED: Save to storage when dismissed
-  
-  
-Future<void> _handleDismissStoreSuggestion() async {
-  // Save to storage so it doesn't show again
-  await saveStoreSuggestionDismissed(true);
-  
-  // Hide the bar
-  if (_mounted) {
-    setState(() {
-      _showSuggestionBar = false;
-    });
-  }
-  
-  // ✅ Use MessageHandler for success message
-  if (_mounted) {
-    MessageHandler.showMessage(
-      context,
-      'store_suggestion.dismissed_message'
-    );
-  }
-}
 
   // UPDATED: Close bar but don't save to storage
   void _closeSuggestionBar() {
@@ -554,7 +526,7 @@ Future<void> _handleDismissStoreSuggestion() async {
 
   int _getClientId() {
     if (!_mounted) return 0;
-    
+
     final userData = ref.read(currentUserProvider);
     if (userData.hasValue && userData.value != null) {
       final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
@@ -563,10 +535,11 @@ Future<void> _handleDismissStoreSuggestion() async {
         return clientId;
       }
     }
-    
+
     final clientState = ref.read(clientHomeStateProvider);
     if (clientState.userData != null) {
-      final userDataMap = clientState.userData!['data'] as Map<String, dynamic>?;
+      final userDataMap =
+          clientState.userData!['data'] as Map<String, dynamic>?;
       final clientId = userDataMap?['client_id'];
       if (clientId != null && clientId is int && clientId != 0) {
         return clientId;
@@ -584,29 +557,6 @@ Future<void> _handleDismissStoreSuggestion() async {
     return 0;
   }
 
-  int? _getUserId() {
-    if (!_mounted) return null;
-    
-    final userData = ref.read(currentUserProvider);
-    if (userData.hasValue && userData.value != null) {
-      final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-      final userId = userDataMap?['id'] as int?;
-      if (userId != null) {
-        return userId;
-      }
-    }
-    
-    final clientState = ref.read(clientHomeStateProvider);
-    if (clientState.userData != null) {
-      final userDataMap = clientState.userData!['data'] as Map<String, dynamic>?;
-      final userId = userDataMap?['id'] as int?;
-      if (userId != null) {
-        return userId;
-      }
-    }
-    return null;
-  }
-
   @override
   void didUpdateWidget(ClientHomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -618,76 +568,72 @@ Future<void> _handleDismissStoreSuggestion() async {
     }
   }
 
-Future<void> _handleRefresh() async {
-  if (_isRefreshing) return;
-  
-  // Check internet before refresh
-  if (!_hasInternet) {
-    if (_mounted) {
-      MessageHandler.showMessage(
-        context,
-        'error.no_internet'
+  Future<void> _handleRefresh() async {
+    if (_isRefreshing) return;
+
+    // Check internet before refresh
+    if (!_hasInternet) {
+      if (_mounted) {
+        MessageHandler.showMessage(context, 'error.no_internet');
+      }
+      return;
+    }
+
+    setState(() => _isRefreshing = true);
+
+    try {
+      final refreshOperations = <Future>[];
+
+      refreshOperations.add(ref.refresh(currentUserProvider.future));
+
+      refreshOperations.add(
+        ref.read(clientHomeStateProvider.notifier).refreshProfile(),
       );
-    }
-    return;
-  }
-  
-  setState(() => _isRefreshing = true);
-  
-  try {
-    final refreshOperations = <Future>[];
-    
-    refreshOperations.add(ref.refresh(currentUserProvider.future));
-    refreshOperations.add(ref.read(clientHomeStateProvider.notifier).refreshProfile());
-    
-    await Future.wait(refreshOperations);
-    
-    final clientId = _getClientId();
-    if (clientId != 0 && _mounted) {
-      await ref.read(clientOrdersProvider.notifier).refreshClientOrders(clientId);
-    }
-    
-    if (_mounted) {
-      await ref.refresh(businessOwnersProvider.future);
-      await ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();
-    }
-    
-    if (_mounted) {
-      refreshRatingSection(ref);
-    }
-    
-    await Future.delayed(const Duration(milliseconds: 500));
-    
-    if (_mounted) {
-      // ✅ Use MessageHandler for success message
-      MessageHandler.showMessage(
-        context,
-        'common.success.refresh_success'
-      );
-    }
-  } catch (e) {
-    if (_mounted) {
-      // ✅ Use ErrorMapper for error handling
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(
-          context,
-          errorKey,
-        );
-      } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
-        MessageHandler.showMessage(
-          context,
-          errorKey,
-        );
+
+      await Future.wait(refreshOperations);
+
+      final clientId = _getClientId();
+      if (clientId != 0 && _mounted) {
+        await ref
+            .read(clientOrdersProvider.notifier)
+            .refreshClientOrders(clientId);
+      }
+
+      if (_mounted) {
+        await ref.read(businessOwnersProvider.future);
+        await ref
+            .read(deliveryDriversProvider.notifier)
+            .refreshDeliveryDrivers();
+      }
+
+      if (_mounted) {
+        refreshRatingSection(ref);
+      }
+
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      if (_mounted) {
+        // ✅ Use MessageHandler for success message
+        MessageHandler.showMessage(context, 'common.success.refresh_success');
+      }
+    } catch (e) {
+      if (_mounted) {
+        // ✅ Use ErrorMapper for error handling
+        if (e is DioException) {
+          final errorKey = ErrorMapper.handleDioError(e);
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          final errorKey = ErrorMapper.handleGenericError(e);
+          MessageHandler.showMessage(context, errorKey);
+        }
+      }
+    } finally {
+      if (_mounted) {
+        setState(() => _isRefreshing = false);
       }
     }
-  } finally {
-    if (_mounted) {
-      setState(() => _isRefreshing = false);
-    }
   }
-}
+
   void _handleTokenErrors(ClientHomeState state, BuildContext context) {
     if (_hasHandledTokenNavigation || !_mounted) return;
 
@@ -706,7 +652,12 @@ Future<void> _handleRefresh() async {
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
           builder: (_) => TokenExpiredPage(
-            message: customMessage ?? _tr("home_page.token_expired","Your session has expired. Please log in again."),
+            message:
+                customMessage ??
+                _tr(
+                  "home_page.token_expired",
+                  "Your session has expired. Please log in again.",
+                ),
             allowGuestMode: true,
           ),
         ),
@@ -739,37 +690,33 @@ Future<void> _handleRefresh() async {
   void _navigateToSearchPageSimple() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const SearchPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const SearchPage()),
     );
   }
 
-void _handleTabNavigation(int index) {
-  // Check internet before navigation
-  if (!_hasInternet && _mounted) {
-    MessageHandler.showMessage(
-      context,
-      'error.no_internet'
-    );
-    return;
+  void _handleTabNavigation(int index) {
+    // Check internet before navigation
+    if (!_hasInternet && _mounted) {
+      MessageHandler.showMessage(context, 'error.no_internet');
+      return;
+    }
+
+    switch (index) {
+      case 0:
+        setState(() => _currentIndex = index);
+        break;
+      case 1:
+        _navigateToSearchPageSimple();
+        break;
+      case 2:
+        _navigateToCheckout();
+        break;
+      case 3:
+        _navigateToProfile();
+        break;
+    }
   }
-  
-  switch (index) {
-    case 0:
-      setState(() => _currentIndex = index);
-      break;
-    case 1:
-      _navigateToSearchPageSimple();
-      break;
-    case 2:
-      _navigateToCheckout();
-      break;
-    case 3:
-      _navigateToProfile();
-      break;
-  }
-}
+
   // ADDED: No Internet Widget (simple - without Retry button)
   Widget _buildNoInternetWidget() {
     return Scaffold(
@@ -781,14 +728,10 @@ void _handleTabNavigation(int index) {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // Simple WiFi Off Icon
-              Icon(
-                Icons.wifi_off_rounded,
-                size: 80,
-                color: secondaryRed,
-              ),
-              
+              Icon(Icons.wifi_off_rounded, size: 80, color: secondaryRed),
+
               const SizedBox(height: 24),
-              
+
               // Simple Title
               Text(
                 'common.no_internet_connection'.tr(),
@@ -798,20 +741,16 @@ void _handleTabNavigation(int index) {
                   color: Colors.black,
                 ),
               ),
-              
+
               const SizedBox(height: 12),
-              
+
               // Simple Message
               const Text(
                 'Please check your internet connection and try again.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: greyText,
-                  height: 1.5,
-                ),
+                style: TextStyle(fontSize: 16, color: greyText, height: 1.5),
               ),
-              
+
               // REMOVED: Retry Button
             ],
           ),
@@ -823,7 +762,9 @@ void _handleTabNavigation(int index) {
   @override
   Widget build(BuildContext context) {
     final clientHomeState = ref.watch(clientHomeStateProvider);
-    final storeSuggestionDismissedAsync = ref.watch(storeSuggestionDismissedProvider);
+    final storeSuggestionDismissedAsync = ref.watch(
+      storeSuggestionDismissedProvider,
+    );
 
     _handleTokenErrors(clientHomeState, context);
 
@@ -865,10 +806,13 @@ void _handleTabNavigation(int index) {
             items: [
               BottomNavigationBarItem(
                 icon: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: _currentIndex == 0 
-                        ? secondaryRed.withOpacity(0.1) 
+                    color: _currentIndex == 0
+                        ? secondaryRed.withOpacity(0.1)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -878,14 +822,17 @@ void _handleTabNavigation(int index) {
                     color: _currentIndex == 0 ? secondaryRed : greyText,
                   ),
                 ),
-                label: _tr('home_page.home','Home'),
+                label: _tr('home_page.home', 'Home'),
               ),
               BottomNavigationBarItem(
                 icon: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: _currentIndex == 1 
-                        ? secondaryRed.withOpacity(0.1) 
+                    color: _currentIndex == 1
+                        ? secondaryRed.withOpacity(0.1)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -895,14 +842,17 @@ void _handleTabNavigation(int index) {
                     color: _currentIndex == 1 ? secondaryRed : greyText,
                   ),
                 ),
-                label: _tr('home_page.search','Search'),
+                label: _tr('home_page.search', 'Search'),
               ),
               BottomNavigationBarItem(
                 icon: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: _currentIndex == 2 
-                        ? secondaryRed.withOpacity(0.1) 
+                    color: _currentIndex == 2
+                        ? secondaryRed.withOpacity(0.1)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -912,14 +862,17 @@ void _handleTabNavigation(int index) {
                     color: _currentIndex == 2 ? secondaryRed : greyText,
                   ),
                 ),
-                label: _tr('home_page.cart','Cart'),
+                label: _tr('home_page.cart', 'Cart'),
               ),
               BottomNavigationBarItem(
                 icon: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: _currentIndex == 3 
-                        ? secondaryRed.withOpacity(0.1) 
+                    color: _currentIndex == 3
+                        ? secondaryRed.withOpacity(0.1)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -929,7 +882,7 @@ void _handleTabNavigation(int index) {
                     color: _currentIndex == 3 ? secondaryRed : greyText,
                   ),
                 ),
-                label: _tr('home_page.profile','Profile'),
+                label: _tr('home_page.profile', 'Profile'),
               ),
             ],
           ),
@@ -976,7 +929,7 @@ void _handleTabNavigation(int index) {
                         children: [
                           // Your original HomeAppBar widget
                           const HomeAppBar(),
-                          
+
                           // Only show BusinessTypesSection when we have internet
                           // This section needs internet to load categories
                           if (_hasInternet)
@@ -986,19 +939,24 @@ void _handleTabNavigation(int index) {
                                 BusinessTypesSection(
                                   selectedBusinessType: _selectedBusinessType,
                                   onBusinessTypeSelected: (businessType) {
-                                    setState(() => _selectedBusinessType = businessType);
+                                    setState(
+                                      () =>
+                                          _selectedBusinessType = businessType,
+                                    );
                                   },
                                 ),
                                 const SizedBox(height: 24),
                               ],
                             )
                           else
-                            const SizedBox(height: 24), // Just add padding if no internet
+                            const SizedBox(
+                              height: 24,
+                            ), // Just add padding if no internet
                         ],
                       ),
                     ),
                   ),
-                  
+
                   // Main content (white background)
                   SliverToBoxAdapter(
                     child: Container(
@@ -1016,23 +974,25 @@ void _handleTabNavigation(int index) {
                             if (_hasInternet) ...[
                               // Rating Section
                               const RatingSection(),
+
                               // ProductionPhoneAuth(),
-                              
                               const SizedBox(height: 24),
-                              
+
                               // Orders Section
                               OrdersSection(
                                 onViewAllOrders: _navigateToAllOrders,
                               ),
-                              
+
                               // Restaurants List
-                              ShopsList(selectedCategory: _selectedBusinessType),
-                              
+                              ShopsList(
+                                selectedCategory: _selectedBusinessType,
+                              ),
+
                               const SizedBox(height: 24),
-                          
+
                               // Delivery Men Section
                               const DeliveryMenSection(),
-                              
+
                               const SizedBox(height: 32),
                             ] else ...[
                               // Show empty space when no internet
@@ -1064,12 +1024,12 @@ void _handleTabNavigation(int index) {
               ),
             ),
           ),
-          
+
           // Store Suggestion Bar at the bottom
           // Only show if we have internet
-          if (_hasInternet && 
-              !_isCheckingStorage && 
-              storeSuggestionDismissedAsync.value == false && 
+          if (_hasInternet &&
+              !_isCheckingStorage &&
+              storeSuggestionDismissedAsync.value == false &&
               _showSuggestionBar)
             Positioned(
               bottom: 4,
@@ -1204,10 +1164,13 @@ void _handleTabNavigation(int index) {
           items: [
             BottomNavigationBarItem(
               icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 6,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: _currentIndex == 0 
-                      ? secondaryRed.withOpacity(0.1) 
+                  color: _currentIndex == 0
+                      ? secondaryRed.withOpacity(0.1)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1217,14 +1180,17 @@ void _handleTabNavigation(int index) {
                   color: _currentIndex == 0 ? secondaryRed : greyText,
                 ),
               ),
-              label: _tr('home_page.home','Home'),
+              label: _tr('home_page.home', 'Home'),
             ),
             BottomNavigationBarItem(
               icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 6,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: _currentIndex == 1 
-                      ? secondaryRed.withOpacity(0.1) 
+                  color: _currentIndex == 1
+                      ? secondaryRed.withOpacity(0.1)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1234,14 +1200,17 @@ void _handleTabNavigation(int index) {
                   color: _currentIndex == 1 ? secondaryRed : greyText,
                 ),
               ),
-              label: _tr('home_page.search','Search'),
+              label: _tr('home_page.search', 'Search'),
             ),
             BottomNavigationBarItem(
               icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 6,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: _currentIndex == 2 
-                      ? secondaryRed.withOpacity(0.1) 
+                  color: _currentIndex == 2
+                      ? secondaryRed.withOpacity(0.1)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1251,14 +1220,17 @@ void _handleTabNavigation(int index) {
                   color: _currentIndex == 2 ? secondaryRed : greyText,
                 ),
               ),
-              label: _tr('home_page.cart','Cart'),
+              label: _tr('home_page.cart', 'Cart'),
             ),
             BottomNavigationBarItem(
               icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 6,
+                  horizontal: 12,
+                ),
                 decoration: BoxDecoration(
-                  color: _currentIndex == 3 
-                      ? secondaryRed.withOpacity(0.1) 
+                  color: _currentIndex == 3
+                      ? secondaryRed.withOpacity(0.1)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1268,7 +1240,7 @@ void _handleTabNavigation(int index) {
                   color: _currentIndex == 3 ? secondaryRed : greyText,
                 ),
               ),
-              label: _tr('home_page.profile','Profile'),
+              label: _tr('home_page.profile', 'Profile'),
             ),
           ],
         ),

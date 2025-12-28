@@ -28,7 +28,14 @@
     "invalid_rating": "Please enter a valid rating between 0 and 5"
 
   },
-  
+    "privacy_policy": {
+    "section1_title": "1. Information We Collect",
+    "section1_content": "We collect information that you provide directly to us, including your name, email address, and other contact details.",
+    "section2_title": "2. How We Use Your Information",
+    "section2_content": "We use the information we collect to provide, maintain, and improve our services.",
+    "section3_title": "3. Data Security",
+    "section3_content": "We implement appropriate security measures to protect your personal information."
+  },
     "rating": {
     "rate_your_experience": "Rate your experience",
     "rate_driver_message_prefix": "How was your delivery experience with ",
@@ -481,6 +488,10 @@
     "online_delivering": "Online - Currently delivering"
   },
   "available_orders_page": {
+     "assigned_to_you": "Assigned to You",
+"accept_assigned_order": "Accept Assigned Order",
+"confirm_assigned_acceptance": "Confirm Assigned Acceptance",
+"confirm_assigned_acceptance_msg": "Are you sure you want to accept this assigned order?",
     "session_expired_message": "Your session has expired. Please login again to continue.",
     "multiple_stores": "Multiple Stores",
     "stores": "Stores",

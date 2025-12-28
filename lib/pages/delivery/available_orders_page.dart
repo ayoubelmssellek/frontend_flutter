@@ -31,12 +31,43 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
   final Set<int> _acceptedOrderIds = {};
   bool _hasHandledTokenNavigation = false;
   final ScrollController _scrollController = ScrollController();
+  int? _currentUserId; // Add this to store current user ID
 
   @override
   void initState() {
     super.initState();
+    _loadCurrentUserId(); // Load user ID first
     _loadAvailableOrders();
     _setupFirebaseMessaging();
+  }
+
+  void _loadCurrentUserId() {
+    // Try currentUserProvider
+    final userData = ref.read(currentUserProvider);
+    if (userData.hasValue && userData.value != null) {
+      final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
+      _currentUserId = userDataMap?['delivery_driver_id'] as int?;
+    }
+
+    // If not found, try adminHomeStateProvider
+    if (_currentUserId == null) {
+      final adminState = ref.read(adminHomeStateProvider);
+      if (adminState.userData != null) {
+        final userDataMap = adminState.userData!['data'] as Map<String, dynamic>?;
+        _currentUserId = userDataMap?['id'] as int?;
+      }
+    }
+    
+    // If not found, try deliveryHomeStateProvider
+    if (_currentUserId == null) {
+      final deliveryState = ref.read(deliveryHomeStateProvider);
+      if (deliveryState.userData != null) {
+        final userDataMap = deliveryState.userData!['data'] as Map<String, dynamic>?;
+        _currentUserId = userDataMap?['id'] as int?;
+      }
+    }
+
+    print('👤 Current user ID: $_currentUserId');
   }
 
   void _setupFirebaseMessaging() {
@@ -311,8 +342,7 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
         final acceptedOrders = <int>{};
         for (final order in orders) {
-          if (order.status == OrderStatus.accepted ||
-              order.deliveryDriverId != null) {
+          if (order.status == OrderStatus.accepted) {
             acceptedOrders.add(order.id);
           }
         }
@@ -424,11 +454,14 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         return false;
       }
 
-      if (order.status == OrderStatus.accepted ||
-          order.deliveryDriverId != null) {
+      // Check if order is already accepted
+      if (order.status == OrderStatus.accepted) {
         return false;
       }
 
+      // IMPORTANT: Orders with deliveryDriverId == myId are assigned to me,
+      // NOT accepted by others! So they should still be available for me to accept.
+      
       return true;
     } catch (e) {
       print('Error checking order status: $e');
@@ -437,34 +470,7 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
   }
 
   Future<void> _acceptOrder(Order order) async {
-    int? userId;
-
-    // First try currentUserProvider
-    final userData = ref.read(currentUserProvider);
-    if (userData.hasValue && userData.value != null) {
-      final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-      userId = userDataMap?['id'] as int?;
-    }
-
-    // If not found, try adminHomeStateProvider
-    if (userId == null) {
-      final adminState = ref.read(adminHomeStateProvider);
-      if (adminState.userData != null) {
-        final userDataMap =
-            adminState.userData!['data'] as Map<String, dynamic>?;
-        userId = userDataMap?['id'] as int?;
-      }
-    }
-    // If not found, try deliveryHomeStateProvider
-    if (userId == null) {
-      final adminState = ref.read(deliveryHomeStateProvider);
-      if (adminState.userData != null) {
-        final userDataMap =
-            adminState.userData!['data'] as Map<String, dynamic>?;
-        userId = userDataMap?['id'] as int?;
-      }
-    }
-    if (userId == null) {
+    if (_currentUserId == null) {
       if (mounted) {
         MessageHandler.showMessage(
           context,
@@ -492,11 +498,11 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
-      final result = await deliveryRepo.acceptOrder(order.id, userId);
+      final result = await deliveryRepo.acceptOrder(order.id, _currentUserId!);
 
       // ✅ FIX: Check if result['success'] is true
       if (result['success'] == true && mounted) {
-        _handleSuccessfulOrderAcceptance(order, userId);
+        _handleSuccessfulOrderAcceptance(order, _currentUserId!);
 
         // // ✅ Show success message from backend if available
         // final messageKey = ErrorMapper.extractMessageKey(result);
@@ -725,6 +731,8 @@ Future<void> _showOrderTakenDialog() async {
   Widget _buildOrderDetailsSheet(Order order) {
     final businesses = _getUniqueBusinesses(order);
     final totalExtrasCount = _getTotalExtrasCount(order);
+    final isAssignedToMe = _currentUserId != null && 
+                         order.deliveryDriverId == _currentUserId;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
@@ -761,23 +769,24 @@ Future<void> _showOrderTakenDialog() async {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade100,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${order.totalPrice.toStringAsFixed(2)} MAD',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.orange,
-                        ),
-                      ),
+            // In _buildOrderDetailsSheet method, update the price container:
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade100, // Same color for all
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${order.totalPrice.toStringAsFixed(2)} MAD',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.orange, // Same color for all
                     ),
+                  ),
+                ),
                     if (totalExtrasCount > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -948,9 +957,9 @@ Future<void> _showOrderTakenDialog() async {
             ),
             child: _buildOrderButton(
               order,
-              _acceptedOrderIds.contains(order.id) ||
-                  order.status == OrderStatus.accepted,
+              _acceptedOrderIds.contains(order.id) || order.status == OrderStatus.accepted,
               _acceptingOrderIds.contains(order.id),
+              _currentUserId != null && order.deliveryDriverId == _currentUserId,
             ),
           ),
         ],
@@ -1263,15 +1272,22 @@ Future<void> _showOrderTakenDialog() async {
           itemCount: availableOrders.length,
           itemBuilder: (context, index) {
             final order = availableOrders[index];
-            final isAccepted =
-                _acceptedOrderIds.contains(order.id) ||
-                order.status == OrderStatus.accepted ||
-                order.deliveryDriverId != null;
+            
+            // Check if order is assigned to current user
+            final isAssignedToMe = _currentUserId != null && 
+                                 order.deliveryDriverId == _currentUserId;
+            
+            // Order is "accepted by other" only if:
+            // 1. It's in our accepted list (from FCM), OR
+            // 2. Status is accepted AND it's NOT assigned to me
+            final isAcceptedByOther = _acceptedOrderIds.contains(order.id) ||
+                                     (order.status == OrderStatus.accepted && !isAssignedToMe);
+            
             final isAccepting = _acceptingOrderIds.contains(order.id);
 
             return GestureDetector(
               onTap: () => _showOrderDetails(order),
-              child: _buildOrderCard(order, isAccepted, isAccepting),
+              child: _buildOrderCard(order, isAcceptedByOther, isAccepting, isAssignedToMe),
             );
           },
         ),
@@ -1279,7 +1295,7 @@ Future<void> _showOrderTakenDialog() async {
     );
   }
 
- Widget _buildOrderCard(Order order, bool isAccepted, bool isAccepting) {
+Widget _buildOrderCard(Order order, bool isAcceptedByOther, bool isAccepting, bool isAssignedToMe) {
   final businesses = _getUniqueBusinesses(order);
   
   // Check if order is recent (less than 5 minutes old)
@@ -1288,34 +1304,69 @@ Future<void> _showOrderTakenDialog() async {
 
   return Card(
     margin: const EdgeInsets.only(bottom: 16),
-    elevation: 2,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    // ADDED: Green background for new orders
-    color: isLikelyNew ? Colors.lightGreen.shade50 : Colors.white,
+    elevation: 2, // Same elevation for all cards
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: Colors.grey.shade200, width: 1), // Same border for all
+    ),
+    // Different background colors based on order status
+    color: () {
+      if (isAssignedToMe) {
+        return Color(0xFFFFF8E1); // Light yellow background for assigned orders
+      } else if (isLikelyNew) {
+        return Colors.lightGreen.shade50; // Light green background for new orders
+      } else {
+        return Colors.white; // White background for regular public orders
+      }
+    }(),
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ADDED: Green "NEW" badge for recent orders
-          if (isLikelyNew) ...[
+          // Status badges - Make assigned badge more prominent
+          if (isAssignedToMe) ...[
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Color(0xFFCFC000), // primaryYellow for assigned badge
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.star, size: 12, color: Colors.white),
+                  SizedBox(width: 6),
+                  Text(
+                    'available_orders_page.assigned_to_you'.tr(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 10),
+          ] else if (isLikelyNew) ...[
             Container(
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.green.shade100,
+                color: Colors.blue.shade100,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.new_releases, size: 12, color: Colors.green),
+                  Icon(Icons.new_releases, size: 12, color: Colors.blue),
                   SizedBox(width: 4),
                   Text(
                     'available_orders_page.new_badge'.tr(),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: Colors.green.shade800,
+                      color: Colors.blue.shade800,
                     ),
                   ),
                 ],
@@ -1324,15 +1375,16 @@ Future<void> _showOrderTakenDialog() async {
             SizedBox(height: 8),
           ],
           
-          // EVERYTHING BELOW THIS LINE IS YOUR ORIGINAL CODE - UNCHANGED
+          // Order header - SAME STYLING FOR ALL ORDERS
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'Order ${order.displayId}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
+                  color: Colors.black, // Same as public orders
                 ),
               ),
               Container(
@@ -1341,14 +1393,14 @@ Future<void> _showOrderTakenDialog() async {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade100,
+                  color: Colors.orange.shade100, // Same as public orders
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   '${order.totalPrice.toStringAsFixed(2)} MAD',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.orange,
+                    color: Colors.orange.shade800, // Same as public orders
                   ),
                 ),
               ),
@@ -1356,10 +1408,10 @@ Future<void> _showOrderTakenDialog() async {
           ),
           const SizedBox(height: 8),
 
-          // Store Information
+          // Store Information - SAME STYLING FOR ALL ORDERS
           Row(
             children: [
-              const Icon(Icons.store, size: 16, color: Colors.grey),
+              Icon(Icons.store, size: 16, color: Colors.grey), // Same as public orders
               const SizedBox(width: 4),
               Expanded(
                 child: Column(
@@ -1367,10 +1419,13 @@ Future<void> _showOrderTakenDialog() async {
                   children: [
                     Text(
                       _getBusinessesText(order),
-                      style: const TextStyle(color: Colors.grey),
+                      style: TextStyle(
+                        color: Colors.grey, // Same as public orders
+                        fontWeight: FontWeight.normal, // Same as public orders
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    // Show business badges for multiple stores
+                    // Show business badges for multiple stores - SAME AS PUBLIC ORDERS
                     if (businesses.length > 1) ...[
                       const SizedBox(height: 4),
                       Wrap(
@@ -1383,18 +1438,18 @@ Future<void> _showOrderTakenDialog() async {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.blue.shade50,
+                              color: Colors.blue.shade50, // Same as public orders
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: Colors.blue.shade100,
+                                color: Colors.blue.shade100, // Same as public orders
                                 width: 0.5,
                               ),
                             ),
                             child: Text(
                               business,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 8,
-                                color: Colors.blue,
+                                color: Colors.blue, // Same as public orders
                                 fontWeight: FontWeight.w500,
                               ),
                               maxLines: 1,
@@ -1412,9 +1467,9 @@ Future<void> _showOrderTakenDialog() async {
                                 'count': (businesses.length - 2).toString(),
                               },
                             ),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 8,
-                              color: Colors.grey,
+                              color: Colors.grey, // Same as public orders
                               fontStyle: FontStyle.italic,
                             ),
                           ),
@@ -1428,15 +1483,18 @@ Future<void> _showOrderTakenDialog() async {
 
           const SizedBox(height: 4),
 
-          // Customer Info
+          // Customer Info - SAME STYLING FOR ALL ORDERS
           Row(
             children: [
-              const Icon(Icons.person, size: 16, color: Colors.grey),
+              Icon(Icons.person, size: 16, color: Colors.grey), // Same as public orders
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   order.customerName,
-                  style: const TextStyle(color: Colors.grey),
+                  style: TextStyle(
+                    color: Colors.grey, // Same as public orders
+                    fontWeight: FontWeight.normal, // Same as public orders
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1447,12 +1505,15 @@ Future<void> _showOrderTakenDialog() async {
 
           Row(
             children: [
-              const Icon(Icons.location_on, size: 16, color: Colors.grey),
+              Icon(Icons.location_on, size: 16, color: Colors.grey), // Same as public orders
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   order.address,
-                  style: const TextStyle(color: Colors.grey),
+                  style: TextStyle(
+                    color: Colors.grey, // Same as public orders
+                    fontWeight: FontWeight.normal, // Same as public orders
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1461,9 +1522,8 @@ Future<void> _showOrderTakenDialog() async {
 
           const SizedBox(height: 8),
 
-          // Order Items
+          // Order Items - SAME STYLING FOR ALL ORDERS
           if (order.items.isNotEmpty) ...[
-            // ✅ FIXED: Use itemsList and take first 2 items
             ...order.itemsList
                 .take(2)
                 .map(
@@ -1473,9 +1533,10 @@ Future<void> _showOrderTakenDialog() async {
                       children: [
                         Text(
                           '${item.quantity}x ',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
+                            color: Colors.black, // Same as public orders
                           ),
                         ),
                         Expanded(
@@ -1484,7 +1545,11 @@ Future<void> _showOrderTakenDialog() async {
                             children: [
                               Text(
                                 item.productName,
-                                style: const TextStyle(fontSize: 12),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black, // Same as public orders
+                                  fontWeight: FontWeight.normal, // Same as public orders
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                               if (item.businessName.isNotEmpty &&
@@ -1493,9 +1558,9 @@ Future<void> _showOrderTakenDialog() async {
                                   'available_orders_page.from_store'.tr(
                                     namedArgs: {'store': item.businessName},
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
-                                    color: Colors.grey,
+                                    color: Colors.grey, // Same as public orders
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1505,9 +1570,10 @@ Future<void> _showOrderTakenDialog() async {
                         ),
                         Text(
                           '${item.totalPrice.toStringAsFixed(2)} MAD',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
+                            color: Colors.black, // Same as public orders
                           ),
                         ),
                       ],
@@ -1520,14 +1586,17 @@ Future<void> _showOrderTakenDialog() async {
                 'available_orders_page.more_items'.tr(
                   namedArgs: {'count': (order.items.length - 2).toString()},
                 ),
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(
+                  fontSize: 12, 
+                  color: Colors.grey, // Same as public orders
+                ),
               ),
             const SizedBox(height: 12),
           ],
 
           SizedBox(
             width: double.infinity,
-            child: _buildOrderButton(order, isAccepted, isAccepting),
+            child: _buildOrderButton(order, isAcceptedByOther, isAccepting, isAssignedToMe),
           ),
         ],
       ),
@@ -1535,74 +1604,89 @@ Future<void> _showOrderTakenDialog() async {
   );
 }
 
-  Widget _buildOrderButton(Order order, bool isAccepted, bool isAccepting) {
-    if (isAccepted) {
-      return ElevatedButton(
-        onPressed: null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.grey.shade300,
-          foregroundColor: Colors.grey.shade600,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.check_circle, size: 18),
-            const SizedBox(width: 8),
-            Text('available_orders_page.accepted_by_other_driver'.tr()),
-          ],
-        ),
-      );
-    } else if (isAccepting) {
-      return ElevatedButton(
-        onPressed: null,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepOrange,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        child: const SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-        ),
-      );
-    } else {
-      return ElevatedButton(
-        onPressed: () => _showAcceptOrderConfirmation(order),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepOrange,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        child: Text('available_orders_page.accept_order'.tr()),
-      );
-    }
+Widget _buildOrderButton(Order order, bool isAcceptedByOther, bool isAccepting, bool isAssignedToMe) {
+  if (isAcceptedByOther) {
+    return ElevatedButton(
+      onPressed: null,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.grey.shade300,
+        foregroundColor: Colors.grey.shade600,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.check_circle, size: 18),
+          const SizedBox(width: 8),
+          Text('available_orders_page.accepted_by_other_driver'.tr()),
+        ],
+      ),
+    );
+  } else if (isAccepting) {
+    return ElevatedButton(
+      onPressed: null,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.deepOrange,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: const SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+      ),
+    );
+  } else {
+    // Available order (both assigned and public) - ORANGE BUTTON
+    return ElevatedButton(
+      onPressed: () => _showAcceptOrderConfirmation(order),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.deepOrange,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Text('available_orders_page.accept_order'.tr()),
+    );
   }
+}
+ 
+ 
 
   Future<void> _showAcceptOrderConfirmation(Order order) async {
+    final isAssignedToMe = _currentUserId != null && 
+                         order.deliveryDriverId == _currentUserId;
+    
+    final title = isAssignedToMe 
+        ? 'available_orders_page.confirm_assigned_acceptance'.tr()
+        : 'available_orders_page.confirm_acceptance'.tr();
+        
+    final content = isAssignedToMe
+        ? 'available_orders_page.confirm_assigned_acceptance_msg'.tr(
+            namedArgs: {'id': order.displayId.toString()},
+          )
+        : 'available_orders_page.confirm_acceptance_msg'.tr(
+            namedArgs: {'id': order.displayId.toString()},
+          );
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('available_orders_page.confirm_acceptance'.tr()),
-        content: Text(
-          'available_orders_page.confirm_acceptance_msg'.tr(
-            namedArgs: {'id': order.displayId.toString()},
-          ),
-        ),
+        title: Text(title),
+        content: Text(content),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text('common.cancel'.tr()),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepOrange,
-              foregroundColor: Colors.white,
-            ),
-            child: Text('available_orders_page.accept_order'.tr()),
+     // In _showAcceptOrderConfirmation method:
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.deepOrange, // Same orange for all orders
+            foregroundColor: Colors.white,
           ),
+          child: Text('available_orders_page.accept_order'.tr()),
+        ),
         ],
       ),
     );

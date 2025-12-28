@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/core/privacy_policy.dart';
 import 'package:food_app/pages/auth/change_password_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart';
 import 'package:food_app/pages/home/ClientOrdersPage.dart';
@@ -318,11 +319,12 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
           icon: Icons.security_rounded,
           title: 'Privacy & Security',
           subtitle: 'Manage your account security',
-          onTap: () {},
+       onTap: () => _showPrivacyPolicy(context),       
         ),
       ],
     );
   }
+
 
   void _showNotificationSettingsPopup(BuildContext context) {
     // Color palette from SearchPage
@@ -764,6 +766,7 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
       ),
     );
   }
+  
 
   // ✅ ADDED: Check token before showing dialogs
   bool _checkTokenBeforeAction(BuildContext context) {
@@ -906,4 +909,14 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
       builder: (context) => const ContactSupportDialog(),
     );
   }
+    void _showPrivacyPolicy(BuildContext context) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => PrivacyPolicyPage(),
+    ),
+  );
+}
+
+  
 }

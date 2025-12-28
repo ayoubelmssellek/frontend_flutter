@@ -124,14 +124,14 @@ class BusinessTypesSection extends ConsumerWidget {
                 children: [
                   // First Row - 3 items
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: _buildRowItems(context, backendBusinessTypes, 0, 3), // Pass context here
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: _buildRowItems(context, backendBusinessTypes, 0, 3),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   // Second Row - 3 items (or remaining items)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: _buildRowItems(context, backendBusinessTypes, 3, 6), // Pass context here
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: _buildRowItems(context, backendBusinessTypes, 3, 6),
                   ),
                 ],
               ),
@@ -143,7 +143,7 @@ class BusinessTypesSection extends ConsumerWidget {
   }
 
   List<Widget> _buildRowItems(
-    BuildContext context, // Add context as first parameter
+    BuildContext context,
     List<dynamic> businessTypes, 
     int startIndex, 
     int endIndex
@@ -158,18 +158,18 @@ class BusinessTypesSection extends ConsumerWidget {
       final isSelected = selectedBusinessType == typeName;
 
       if (typeId == null) {
-        rowItems.add(const SizedBox(width: 90)); // Empty space for missing item
+        rowItems.add(const SizedBox(width: 85));
         continue;
       }
 
       rowItems.add(
         SizedBox(
-          width: 90, // Fixed width for each item
+          width: 85,
           child: GestureDetector(
             onTap: () {
               onBusinessTypeSelected(typeName);
               Navigator.push(
-                context, // Now context is available
+                context,
                 MaterialPageRoute(
                   builder: (_) => CategoryDetailsPage(
                     categoryName: typeName,
@@ -182,12 +182,12 @@ class BusinessTypesSection extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Category Image Container - Increased size
+                // Category Image Container
                 Container(
-                  width: 80, // Increased from 60
-                  height: 80, // Increased from 60
+                  width: 80,
+                  height: 80,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20), // Increased from 16
+                    borderRadius: BorderRadius.circular(20),
                     color: white,
                     boxShadow: [
                       BoxShadow(
@@ -202,15 +202,15 @@ class BusinessTypesSection extends ConsumerWidget {
                     ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18), // Increased from 14
+                    borderRadius: BorderRadius.circular(18),
                     child: Stack(
                       children: [
                         // Category Image
                         if (typeImage != null && typeImage.isNotEmpty)
                           CustomNetworkImage(
                             imageUrl: typeImage,
-                            width: 76, // Increased from 56
-                            height: 76, // Increased from 56
+                            width: 76,
+                            height: 76,
                             fit: BoxFit.cover,
                             placeholder: 'default',
                           )
@@ -218,7 +218,7 @@ class BusinessTypesSection extends ConsumerWidget {
                           Center(
                             child: Icon(
                               _getCategoryIcon(typeName),
-                              size: 36, // Increased from 28
+                              size: 36,
                               color: isSelected ? secondaryRed : greyText,
                             ),
                           ),
@@ -226,13 +226,13 @@ class BusinessTypesSection extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8), // Increased from 6
+                const SizedBox(height: 8),
                 
                 // Category Name
                 Text(
                   typeName,
                   style: TextStyle(
-                    fontSize: 13, // Increased from 12
+                    fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                     color: isSelected ? secondaryRed : greyText,
                   ),
@@ -249,7 +249,7 @@ class BusinessTypesSection extends ConsumerWidget {
     
     // Fill remaining spaces if we have less than 3 items in this row
     while (rowItems.length < 3) {
-      rowItems.add(const SizedBox(width: 90));
+      rowItems.add(const SizedBox(width: 85));
     }
     
     return rowItems;
@@ -262,9 +262,9 @@ class BusinessTypesSection extends ConsumerWidget {
         children: [
           // First Row Skeleton
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: List.generate(3, (index) => SizedBox(
-              width: 90,
+              width: 85,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -289,12 +289,12 @@ class BusinessTypesSection extends ConsumerWidget {
               ),
             )),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           // Second Row Skeleton
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: List.generate(3, (index) => SizedBox(
-              width: 90,
+              width: 85,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

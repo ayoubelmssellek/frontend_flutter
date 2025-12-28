@@ -1,17 +1,39 @@
 import 'package:flutter/material.dart';
-import 'package:easy_localization/easy_localization.dart';
 
-class LoadingWidget extends StatelessWidget {
+class LoadingWidget extends StatefulWidget {
   const LoadingWidget({super.key});
+
+  @override
+  State<LoadingWidget> createState() => _LoadingWidgetState();
+}
+
+class _LoadingWidgetState extends State<LoadingWidget>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1400),
+      vsync: this,
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFCFC000),
       body: Container(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: const [Color(0xFFCFC000), Color(0xFFFFD600)],
+            colors: [Color(0xFFCFC000), Color(0xFFE5D600)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -29,15 +51,11 @@ class LoadingWidget extends StatelessWidget {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 15,
-                      offset: const Offset(0, 4),
+                      color: Colors.black.withOpacity(0.15),
+                      blurRadius: 20,
+                      offset: const Offset(0, 5),
                     ),
                   ],
-                  border: Border.all(
-                    color: Colors.white,
-                    width: 4,
-                  ),
                 ),
                 child: ClipOval(
                   child: Image.asset(
@@ -46,7 +64,6 @@ class LoadingWidget extends StatelessWidget {
                     height: 120,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
-                      // Fallback if logo not found
                       return Container(
                         color: Colors.white,
                         child: const Center(
@@ -62,11 +79,11 @@ class LoadingWidget extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 30),
-              
+
               // App Name
-              Text(
+              const Text(
                 'uniqque',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
@@ -79,21 +96,11 @@ class LoadingWidget extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
-              
-              // CSS-inspired Animated Loader
-              _buildCssLoader(),
+              const SizedBox(height: 35),
+
+              // Enhanced Animated Loader
+              _buildProLoader(),
               const SizedBox(height: 20),
-              
-              // Loading Text
-              Text(
-                'loading',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.8),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
             ],
           ),
         ),
@@ -101,84 +108,72 @@ class LoadingWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildCssLoader() {
-    return Container(
-      width: 15,
-      height: 15,
-      decoration: BoxDecoration(
-        color: const Color(0xFFC63232), // Starting color
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.5),
-            blurRadius: 0,
-            spreadRadius: 0,
-            offset: const Offset(20, 0),
+  Widget _buildProLoader() {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return SizedBox(
+          width: 80,
+          height: 20,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _buildDot(0),
+              const SizedBox(width: 15),
+              _buildDot(1),
+              const SizedBox(width: 15),
+              _buildDot(2),
+            ],
           ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 0,
-            spreadRadius: 0,
-            offset: const Offset(-20, 0),
-          ),
-        ],
-      ),
-      child: TweenAnimationBuilder(
-        duration: const Duration(seconds: 1),
-        tween: Tween<double>(begin: 0, end: 1),
-        builder: (context, value, child) {
-          return Container(
-            decoration: BoxDecoration(
-              color: _getAnimatedColor(value),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: _getShadow1Color(value),
-                  blurRadius: 0,
-                  spreadRadius: 0,
-                  offset: const Offset(20, 0),
-                ),
-                BoxShadow(
-                  color: _getShadow2Color(value),
-                  blurRadius: 0,
-                  spreadRadius: 0,
-                  offset: const Offset(-20, 0),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+        );
+      },
     );
   }
 
-  Color _getAnimatedColor(double value) {
-    if (value < 0.33) {
-      return const Color(0xFFC63232); // Red
-    } else if (value < 0.66) {
-      return const Color(0xFFC63232).withOpacity(0.5); // Red with opacity
-    } else {
-      return const Color(0xFFC63232).withOpacity(0.5); // Red with opacity
-    }
-  }
+  Widget _buildDot(int index) {
+    // Calculate the animation phase for each dot
+    final double offset = index * 0.2;
+    double animValue = (_controller.value + offset) % 1.0;
 
-  Color _getShadow1Color(double value) {
-    if (value < 0.33) {
-      return Colors.black.withOpacity(0.5); // Dark shadow
-    } else if (value < 0.66) {
-      return Colors.black.withOpacity(0.5); // Dark shadow
-    } else {
-      return Colors.black.withOpacity(0.2); // Light shadow
-    }
-  }
+    // Create a smooth bounce effect
+    double scale = 1.0;
+    double opacity = 0.4;
+    double translateY = 0.0;
 
-  Color _getShadow2Color(double value) {
-    if (value < 0.33) {
-      return Colors.black.withOpacity(0.2); // Light shadow
-    } else if (value < 0.66) {
-      return Colors.black.withOpacity(0.2); // Light shadow
+    if (animValue < 0.5) {
+      // Going up
+      double phase = animValue / 0.5;
+      scale = 1.0 + (0.5 * phase);
+      opacity = 0.4 + (0.6 * phase);
+      translateY = -10 * phase;
     } else {
-      return Colors.black.withOpacity(0.5); // Dark shadow
+      // Going down
+      double phase = (animValue - 0.5) / 0.5;
+      scale = 1.5 - (0.5 * phase);
+      opacity = 1.0 - (0.6 * phase);
+      translateY = -10 + (10 * phase);
     }
+
+    return Transform.translate(
+      offset: Offset(0, translateY),
+      child: Transform.scale(
+        scale: scale,
+        child: Container(
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(opacity),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.white.withOpacity(opacity * 0.5),
+                blurRadius: 8,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

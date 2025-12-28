@@ -128,9 +128,20 @@ android_notification_icons:
   image_path: "assets/images/notification_icon.png"
   icon_name: "ic_notification"  # Optional - this will be the name
 
-# Configuration for splash screen
 flutter_native_splash:
   color: "#CFC000"
   image: assets/images/splash_img.png
+  android_gravity: center
+  ios_content_mode: center
+  
+  # This controls the image size (default is usually around 288px)
+  # You can make it bigger by using a larger source image
+  android_12:
+    image: assets/images/splash_img.png
+    color: "#CFC000"
+    image_dark: assets/images/splash_img.png
+    color_dark: "#CFC000"
+  
+  fullscreen: true
   android: true
   ios: true

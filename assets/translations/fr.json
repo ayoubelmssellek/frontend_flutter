@@ -28,6 +28,14 @@
     "invalid_rating": "Veuillez entrer une note valide entre 0 et 5"
 
   },
+    "privacy_policy": {
+    "section1_title": " 1. Informations que nous collectons",
+    "section1_content": "Nous collectons les informations que vous nous fournissez directement, y compris votre nom, votre adresse e-mail et d'autres détails de contact.",
+    "section2_title": "2. Comment nous utilisons vos informations",
+    "section2_content": "Nous utilisons les informations que nous collectons pour fournir, maintenir et améliorer nos services.",
+    "section3_title": "3. Sécurité des données",
+    "section3_content": "Nous mettons en œuvre des mesures de sécurité appropriées pour protéger vos informations personnelles."
+  },
     "rating": {
     "rate_your_experience": "Évaluez votre expérience",
     "rate_driver_message_prefix": "Comment était votre expérience de livraison avec ",
@@ -391,6 +399,10 @@
 }
 ,
 "available_orders_page": {
+   "assigned_to_you": "Assigné à vous",
+"accept_assigned_order": "Accept Assigned Order",
+"confirm_assigned_acceptance": "Confirm Assigned Acceptance",
+"confirm_assigned_acceptance_msg": "Are you sure you want to accept this assigned order?",
     "session_expired_message": "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
     "multiple_stores": "Magasins multiples",
     "stores": "Magasins",
