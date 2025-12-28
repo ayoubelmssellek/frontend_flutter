@@ -28,7 +28,6 @@ class OrderDetailsPage extends StatelessWidget {
 
     final Uri phoneUri = Uri.parse('tel:$formattedPhoneNumber');
 
-    print('🚀 CALLING: $formattedPhoneNumber (original: $phoneNumber)');
 
               try {
                 final bool launched = await launchUrl(
@@ -37,9 +36,7 @@ class OrderDetailsPage extends StatelessWidget {
                 );
 
                 if (launched) {
-                  print('✅ Phone app launched successfully');
                 } else {
-                  print('❌ launchUrl returned false');
                   if (context.mounted) {
                     MessageHandler.showMessage(
                       context,
@@ -48,7 +45,6 @@ class OrderDetailsPage extends StatelessWidget {
                   }
                 }
               } catch (e) {
-                print('❌ Exception: $e');
                 if (context.mounted) {
                   MessageHandler.showMessage(
                     context,
@@ -105,7 +101,6 @@ class OrderDetailsPage extends StatelessWidget {
       'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}',
     );
 
-    print('🗺️ Opening maps for: $address');
 
     try {
       final bool launched = await launchUrl(
@@ -114,12 +109,10 @@ class OrderDetailsPage extends StatelessWidget {
       );
 
       if (launched) {
-        print('✅ Maps launched successfully');
       } else {
-        print('❌ Maps launch returned false');
       }
+    // ignore: empty_catches
     } catch (e) {
-      print('❌ Maps exception: $e');
     }
   }
 

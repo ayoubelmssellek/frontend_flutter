@@ -1,6 +1,5 @@
 // widgets/checkout/cart_items_widget.dart
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -243,14 +242,7 @@ class CartItemsWidget extends ConsumerWidget {
     final int quantity = (item['quantity'] as int?) ?? 0;
     final double basePrice = double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
     
-    // Debug: Check all image-related fields
-    if (kDebugMode) {
-      print('🔍 DEBUG Cart Item Structure:');
-      print('   All keys: ${item.keys.toList()}');
-      for (var key in item.keys) {
-        print('   "$key": ${item[key]} (type: ${item[key]?.runtimeType})');
-      }
-    }
+   
     
     // Try all possible image keys - look for 'image' first since that's what CartService stores
     final String productImage = item['image']?.toString() ?? 
@@ -263,12 +255,7 @@ class CartItemsWidget extends ConsumerWidget {
     final String businessOwnerId = item['business_owner_id']?.toString() ?? '';
     final String productId = item['id']?.toString() ?? '';
     
-    if (kDebugMode) {
-      print('✅ Found image URL: "$productImage"');
-      print('✅ Image is empty: ${productImage.isEmpty}');
-      print('✅ Product Name: "$productName"');
-      print('✅ Image starts with http: ${productImage.startsWith('http')}');
-    }
+ 
     
     final selectedExtras = item['selected_extras'] as List<dynamic>? ?? [];
     final hasExtras = selectedExtras.isNotEmpty;

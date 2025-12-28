@@ -69,7 +69,6 @@ class DeliveryProfileContent extends StatelessWidget {
                             );
                           }
 
-                          print('🎯 Logout process completed');
                         }catch (e) {
                         if (context.mounted) {
                           Navigator.pop(context);
@@ -83,7 +82,6 @@ class DeliveryProfileContent extends StatelessWidget {
                             MessageHandler.showMessage(context, errorKey);
                           }
                         }
-                        print('❌ Logout error: $e');
                       }
                       },
                       child: Text('delivery_profile_page.logout'.tr()),

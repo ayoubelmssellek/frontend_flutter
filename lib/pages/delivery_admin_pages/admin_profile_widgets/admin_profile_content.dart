@@ -83,7 +83,6 @@ class AdminProfileContent extends StatelessWidget {
                             );
                           }
                           
-                          print('🎯 Admin logout process completed');
                         } on DioException catch (e) {
                           // ✅ Handle network errors
                           if (context.mounted) {
@@ -91,21 +90,18 @@ class AdminProfileContent extends StatelessWidget {
                             final errorKey = ErrorMapper.handleDioError(e);
                             MessageHandler.showMessage(context, errorKey);
                           }
-                          print('❌ DioException during admin logout: $e');
                         } on SocketException {
                           // ✅ Handle network connection errors
                           if (context.mounted) {
                             Navigator.pop(context);
                             MessageHandler.showMessage(context, 'error.no_internet');
                           }
-                          print('❌ Network error during admin logout');
                         } catch (e) {
                           // ✅ Handle any other errors
                           if (context.mounted) {
                             Navigator.pop(context);
                             MessageHandler.showMessage(context, 'error.unknown');
                           }
-                          print('❌ General error during admin logout: $e');
                         }
                       },
                       child: Text('admin_profile_page.logout'.tr()),

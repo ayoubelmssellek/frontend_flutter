@@ -1,5 +1,6 @@
 // widgets/checkout/order_loading_widget.dart
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class OrderLoadingWidget extends StatefulWidget {
   final Duration duration;
@@ -16,6 +17,15 @@ class OrderLoadingWidget extends StatefulWidget {
 class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _progressAnimation;
+
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
 
   @override
   void initState() {
@@ -125,7 +135,7 @@ class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTick
         ),
         const SizedBox(height: 8),
         Text(
-          'Creating your order...',
+          _tr('order_loading.creating_order', 'Creating your order...'),
           style: TextStyle(
             fontSize: 16,
             color: const Color(0xFF666666), // greyText
@@ -154,13 +164,13 @@ class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTick
 
   String _getLoadingText(double progress) {
     if (progress < 0.3) {
-      return 'Preparing your items...';
+      return _tr('order_loading.preparing_items', 'Preparing your items...');
     } else if (progress < 0.6) {
-      return 'Processing driver...';
+      return _tr('order_loading.processing_driver', 'Processing driver...');
     } else if (progress < 0.9) {
-      return 'Confirming with stores...';
+      return _tr('order_loading.confirming_stores', 'Confirming with stores...');
     } else {
-      return 'Almost done...';
+      return _tr('order_loading.almost_done', 'Almost done...');
     }
   }
 }

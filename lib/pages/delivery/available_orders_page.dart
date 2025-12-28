@@ -1,8 +1,9 @@
 // pages/delivery/available_orders_page.dart (Fixed)
+// ignore_for_file: empty_catches
+
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -67,21 +68,16 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       }
     }
 
-    print('👤 Current user ID: $_currentUserId');
   }
 
   void _setupFirebaseMessaging() {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      if (kDebugMode) {
-        print('📱 Received FCM message: ${message.data}');
-      }
+     
       _handleFcmOrderMessage(message);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      if (kDebugMode) {
-        print('📱 App opened from FCM notification: ${message.data}');
-      }
+      
       _handleFcmOrderMessage(message);
     });
 
@@ -89,7 +85,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       RemoteMessage? message,
     ) {
       if (message != null) {
-        print('📱 App opened from terminated state: ${message.data}');
         _handleFcmOrderMessage(message);
       }
     });
@@ -102,12 +97,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       final type = data['type'];
       final action = data['action'];
 
-      if (kDebugMode) {
-        print('🔄 Processing FCM: type=$type, action=$action, orderId=$orderId');
-      }
-
       if (orderId == null) {
-        print('❌ Invalid order_id in FCM message');
         return;
       }
 
@@ -117,12 +107,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
         _handleNewOrderNotification(message, orderId);
       }
     } catch (e) {
-      print('❌ Error handling FCM order message: $e');
     }
   }
 
   void _handleOrderAcceptedByOtherDriver(int orderId) {
-    print('🚨 Removing order #$orderId from available orders');
 
     if (mounted) {
       setState(() {
@@ -144,7 +132,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
                        int.tryParse(data['order_id']?.toString() ?? '') ?? 
                        orderId;
 
-    print('🔍 FCM orderNumber: $orderNumber (from ${data['order_number'] ?? data['order_id'] ?? 'orderId'})');
 
     // ✅ Parse createdAt from FCM if available, otherwise use current time
     DateTime? createdAt;
@@ -155,7 +142,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
           createdAt = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
         }
       } catch (e) {
-        print('❌ Error parsing createdAt: $e');
       }
     }
     
@@ -177,15 +163,13 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
       ref.read(availableOrdersProvider.notifier).update((state) {
         final exists = state.any((o) => o.id == order.id);
         if (!exists) {
-          print('✅ Adding NEW order from FCM: #${order.displayId} with createdAt: ${order.createdAt}');
           return [order, ...state];
         }
         return state;
       });
     }
-  } catch (e, stack) {
-    print('❌ Error handling new order notification: $e');
-    print('📚 Stack trace: $stack');
+  } catch (e) {
+
   }
 }
  
@@ -250,7 +234,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
       return items;
     } catch (e) {
-      print('❌ Error parsing items from FCM: $e');
 
       return {'0': OrderItem.empty()};
     }
@@ -288,7 +271,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
       return extras.isEmpty ? null : extras;
     } catch (e) {
-      print('❌ Error parsing extras from FCM: $e');
       return null;
     }
   }
@@ -314,7 +296,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
   void _handleTokenError(dynamic error) {
     if (ErrorHandlerService.isTokenError(error)) {
-      print('🔐 Token error detected in AvailableOrdersPage');
       _navigateToTokenExpiredPage(
         'Your session has expired while loading orders.',
       );
@@ -375,7 +356,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         }
       }
     } on DioException catch (e) {
-      print('❌ Dio error loading orders: $e');
 
       // ✅ Handle Dio errors
       if (mounted) {
@@ -383,14 +363,12 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         MessageHandler.showMessage(context, errorKey);
       }
     } on SocketException {
-      print('❌ Network error loading orders');
 
       // ✅ Handle network errors
       if (mounted) {
         MessageHandler.showMessage(context, 'error.no_internet');
       }
     } catch (e) {
-      print('❌ Error loading orders: $e');
 
       _handleTokenError(e);
 
@@ -412,9 +390,7 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
   }
 
   Future<void> _handleRefresh() async {
-    print('🔄 [AvailableOrdersPage] Pull-to-refresh triggered');
     await _loadAvailableOrders();
-    print('✅ Pull-to-refresh completed');
   }
 
   // ✅ FIXED: Get unique businesses from order items
@@ -464,7 +440,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
       
       return true;
     } catch (e) {
-      print('Error checking order status: $e');
       return true;
     }
   }
@@ -512,7 +487,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
       } else {
         // ✅ Show error message from backend if available
         final errorKey = ErrorMapper.extractMessageKey(result);
-        print('❌ API returned error: $errorKey, full result: $result');
 
         // Check if it's an "already accepted" error
         final lowerError = errorKey?.toLowerCase() ?? '';
@@ -537,7 +511,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         }
       }
     } catch (e) {
-      print('❌ Error accepting order: $e');
 
       if (ErrorHandlerService.isTokenError(e)) {
         _navigateToTokenExpiredPage(
@@ -557,7 +530,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
   }
 
   void _handleSuccessfulOrderAcceptance(Order order, int deliveryManId) {
-    print('✅ Order #${order.displayId} accepted successfully');
 
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
@@ -588,12 +560,10 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
   }
 
   Future<void> _handleAcceptOrderError(dynamic e, Order order) async {
-    print('❌ Order acceptance error: $e');
 
     // Check if it's a DioException (API error)
     if (e is DioException) {
       final responseData = e.response?.data;
-      print('🔍 API Error response: $responseData');
 
       // Check error message from API response
       String? errorMessage;
@@ -605,7 +575,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
       }
 
       if (errorMessage != null) {
-        print('🔍 Error message: $errorMessage');
 
         final lowerError = errorMessage.toLowerCase();
         if (lowerError.contains('already') ||
@@ -629,7 +598,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
     // Check if it's a string error
     final errorString = e.toString();
-    print('🔍 Error as string: $errorString');
 
     if (errorString.contains('already') ||
         errorString.contains('taken') ||
@@ -674,14 +642,12 @@ Future<void> _showOrderTakenDialog() async {
 }
 
   void _removeOrderImmediately(int orderId) {
-    print('🗑️ Removing order #$orderId from UI');
 
     final currentState = ref.read(availableOrdersProvider);
     final newState = currentState.where((o) => o.id != orderId).toList();
 
     ref.read(availableOrdersProvider.notifier).state = newState;
 
-    print('✅ Removed order #$orderId. Remaining: ${newState.length}');
 
     if (mounted) {
       setState(() {});
@@ -1250,9 +1216,7 @@ Future<void> _showOrderTakenDialog() async {
   Widget build(BuildContext context) {
     final availableOrders = ref.watch(availableOrdersProvider);
 
-    print(
-      '📊 Building with ${availableOrders.length} orders, ${_acceptedOrderIds.length} accepted',
-    );
+
 
     if (_isLoading && availableOrders.isEmpty) return _buildLoadingState();
     if (availableOrders.isEmpty) return _buildEmptyState();

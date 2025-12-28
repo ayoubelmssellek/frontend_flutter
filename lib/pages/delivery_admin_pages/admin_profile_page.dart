@@ -20,14 +20,12 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
   @override
   void initState() {
     super.initState();
-    print('🔄 AdminProfilePage initState');
   }
 
   Future<void> _onRefresh() async {
     if (_isRefreshing) return;
     
     setState(() => _isRefreshing = true);
-    print('🔄 Manual refresh of admin profile data...');
     
     try {
       await ref.read(adminProfileStateProvider.notifier).refreshProfile();
@@ -259,7 +257,6 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
   Widget build(BuildContext context) {
     final profileState = ref.watch(adminProfileStateProvider);
 
-    print('👤 AdminProfilePage building - isLoading: ${profileState.isLoading}, isLoggedIn: ${profileState.isLoggedIn}, hasData: ${profileState.userData != null}');
 
     _handleTokenErrors(profileState, context);
 
@@ -282,7 +279,6 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
 
   @override
   void dispose() {
-    print('🗑️ AdminProfilePage disposed');
     _hasHandledTokenNavigation = false;
     super.dispose();
   }

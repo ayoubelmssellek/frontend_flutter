@@ -157,7 +157,6 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
         }
       }
     } catch (e) {
-      print('❌ Error loading delivery user data: $e');
 
       if (ErrorHandlerService.isTokenError(e)) {
         state = state.copyWith(
@@ -229,9 +228,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialTab;
-    print(
-      '🏠 DeliveryHomePage initialized - fromNotApproved: ${widget.fromNotApproved}',
-    );
+  
 
     _initConnectivity();
 
@@ -242,7 +239,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
   @override
   void dispose() {
-    print('🏠 DeliveryHomePage disposed');
     _hasHandledTokenNavigation = false;
     _hasProcessedFromNotApproved = false;
 
@@ -321,24 +317,20 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     setState(() => _isCheckingStatus = true);
 
     try {
-      print('🔄 Checking status after verification...');
 
       // Force refresh and wait for completion
       ref.invalidate(currentUserProvider);
       final result = await ref.read(currentUserProvider.future);
 
       if (!mounted) {
-        print('❌ Widget not mounted after refresh - cancelling check');
         return;
       }
 
-      print('🔄 Latest status after verification: ${result['success']}');
 
       if (result['success'] == true && result['data'] != null) {
         final userData = result['data'];
         final newStatus = userData['status']?.toString().toLowerCase();
 
-        print('🔄 Latest user status: $newStatus');
 
         // Only redirect if status is definitely NOT approved
         final unapprovedStatuses = [
@@ -348,9 +340,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           'banned',
         ];
         if (unapprovedStatuses.contains(newStatus)) {
-          print(
-            '❌ Status is $newStatus after verification - redirecting to NotApprovedPage',
-          );
+        
           if (mounted) {
             Navigator.of(context).pushReplacement(
               MaterialPageRoute(
@@ -363,15 +353,12 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
             return;
           }
         } else {
-          print(
-            '🎉 Status check passed: $newStatus - staying in DeliveryHomePage',
-          );
+        
         }
       } else {
-        print('⚠️ Could not verify status, but staying in DeliveryHomePage');
+        // Handle error case if needed
       }
     } catch (e) {
-      print('❌ Error checking status after verification: $e');
       // Don't redirect on error - stay in DeliveryHomePage
     } finally {
       if (mounted) {
@@ -394,7 +381,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
           final isActive = deliveryDriver['is_active'] == 1;
 
-          print('🎯 Setting initial status - is_active: $isActive');
 
           ref.read(deliveryManStatusProvider.notifier).state = isActive
               ? DeliveryManStatus.online
@@ -404,10 +390,8 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               .read(deliveryHomeStateProvider.notifier)
               .setInitialStatusCompleted();
 
-          print('🎯 Initial status set to: ${isActive ? 'Online' : 'Offline'}');
         } catch (e) {
-          print('❌ Error setting initial status: $e');
-        }
+          }
       }
     });
   }
@@ -431,7 +415,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 Future<void> _toggleStatus() async {
   if (_isTogglingStatus) return;
   
-  print('🔄 ========== TOGGLE STATUS STARTED ==========');
   
   if (!_hasInternet) {
     if (mounted) {
@@ -443,22 +426,18 @@ Future<void> _toggleStatus() async {
   int? userId;
   final userData = ref.read(currentUserProvider);
   
-  print('🔍 currentUserProvider hasValue: ${userData.hasValue}');
   
   if (userData.hasValue && userData.value != null) {
     final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
     userId = userDataMap?['id'] as int?;
-    print('🔍 User ID from currentUserProvider: $userId');
   }
 
   if (userId == null) {
     final deliveryState = ref.read(deliveryHomeStateProvider);
-    print('🔍 deliveryHomeStateProvider userData: ${deliveryState.userData != null}');
     
     if (deliveryState.userData != null) {
       final userDataMap = deliveryState.userData!['data'] as Map<String, dynamic>?;
       userId = userDataMap?['id'] as int?;
-      print('🔍 User ID from deliveryHomeStateProvider: $userId');
     }
   }
 
@@ -469,30 +448,23 @@ Future<void> _toggleStatus() async {
     return;
   }
 
-  print('🎯 Toggling status for user ID: $userId');
   
   if (!mounted) return;
   setState(() => _isTogglingStatus = true);
 
   try {
     final repo = ref.read(deliveryRepositoryProvider);
-    print('📡 Calling toggleDeliveryManStatus API...');
     final result = await repo.toggleDeliveryManStatus(userId);
 
-    print('📥 API Response: ${result.toString()}');
     
     if (result['success'] == true) {
       final isActive = result['data'] as bool? ?? false;
-      
-      print('✅ API Success! New isActive: $isActive');
-      print('🎯 Old status: ${ref.read(deliveryManStatusProvider)}');
-      
+  
       // Update provider state
       ref.read(deliveryManStatusProvider.notifier).state = isActive
           ? DeliveryManStatus.online
           : DeliveryManStatus.offline;
       
-      print('🎯 New status: ${ref.read(deliveryManStatusProvider)}');
       
       // Force UI update
       if (mounted) {
@@ -505,19 +477,15 @@ Future<void> _toggleStatus() async {
         isActive ? 'delivery.success.now_online' : 'delivery.now_offline',
       );
 
-      print('✅ Status toggled successfully!');
     } else {
       final errorKey = ErrorMapper.extractMessageKey(result);
-      print('❌ API Error: $errorKey');
       MessageHandler.showMessage(
         context,
         errorKey ?? 'delivery.status_toggle_failed',
       );
     }
   } catch (e) {
-    print('❌ Error in _toggleStatus: $e');
-    print('📚 Stack trace: ${e.toString()}');
-    
+
     if (ErrorHandlerService.isTokenError(e)) {
       _navigateToTokenExpiredPage('delivery.session_expired_toggle_status');
       return;
@@ -537,7 +505,6 @@ Future<void> _toggleStatus() async {
     if (mounted) {
       setState(() => _isTogglingStatus = false);
     }
-    print('🔄 ========== TOGGLE STATUS COMPLETED ==========');
   }
 }
   void _navigateToTokenExpiredPage([String? customMessage]) {
@@ -571,7 +538,6 @@ Future<void> _toggleStatus() async {
 
   @override
   Widget build(BuildContext context) {
-    print('🏠 DeliveryHomePage building...');
 
     final userAsync = ref.watch(currentUserProvider);
     final homeState = ref.watch(deliveryHomeStateProvider);
@@ -606,7 +572,6 @@ Future<void> _toggleStatus() async {
         userAsync.value != null &&
         userAsync.value!['success'] == true) {
       final userData = userAsync.value!;
-      print('🎯 Using fresh verified user data');
       return _buildMainContent(userData, homeState);
     }
 
@@ -637,11 +602,9 @@ Future<void> _toggleStatus() async {
     final userDataMap = userData['data'] as Map<String, dynamic>?;
     status = userDataMap?['status']?.toString().toLowerCase();
 
-    print('🔍 DeliveryHomePage - Final status: $status');
 
     // If we came from verification, trust the status we have
     if (widget.fromNotApproved) {
-      print('🔍 From verification - trusting current status: $status');
       if (status == 'approved') {
         // Continue to build the home page
       } else {
@@ -652,7 +615,6 @@ Future<void> _toggleStatus() async {
           'banned',
         ];
         if (unapprovedStatuses.contains(status)) {
-          print('❌ Unapproved status from verified flow: $status');
           return NotApprovedPage(
             status: status ?? 'unknown',
             user: userDataMap ?? {},
@@ -668,9 +630,7 @@ Future<void> _toggleStatus() async {
         'banned',
       ];
       if (unapprovedStatuses.contains(status)) {
-        print(
-          '🔍 User status is unapproved: $status - Redirecting to NotApprovedPage',
-        );
+      
         return NotApprovedPage(
           status: status ?? 'unknown',
           user: userDataMap ?? {},
@@ -705,9 +665,7 @@ Future<void> _toggleStatus() async {
     DeliveryManStatus deliveryStatus,
     int deliveryManId,
   ) {
-    print(
-      '🎯 Building online state - Status: $deliveryStatus, DeliveryManId: $deliveryManId',
-    );
+   
 
     return Scaffold(
       appBar: AppBar(
@@ -829,7 +787,6 @@ Future<void> _toggleStatus() async {
   }
 
   Widget _buildGlobalOfflineState() {
-    print('🎯 Building global offline state');
 
     return Scaffold(
       appBar: AppBar(

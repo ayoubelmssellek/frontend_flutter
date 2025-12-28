@@ -68,11 +68,9 @@ class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriv
       } else {
         // Keep current data on refresh error
         // Don't change state if refresh fails
-        print('Refresh failed: ${result['error_key']}');
-      }
+     }
     } catch (e) {
       // Keep current data on refresh error
-      print('Refresh error: $e');
       // Don't update state on refresh error
     }
   }

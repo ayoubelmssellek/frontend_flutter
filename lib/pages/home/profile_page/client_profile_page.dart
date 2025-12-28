@@ -797,14 +797,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     children: [
                       ElevatedButton(
                         onPressed: () async {
-                          print("🔄 Retry button pressed");
                           try {
                             await ref
                                 .read(profileStateProvider.notifier)
                                 .refreshProfile();
-                            print("✅ refreshProfile() called successfully");
                           } catch (e) {
-                            print("❌ Error calling refreshProfile(): $e");
                           }
                         },
                         style: ElevatedButton.styleFrom(
@@ -819,12 +816,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       const SizedBox(width: 12),
                       OutlinedButton(
                         onPressed: () async {
-                          print("👤 Guest mode button pressed");
                           try {
                             ref
                                 .read(profileStateProvider.notifier)
                                 .setGuestMode();
-                            print("✅ setGuestMode() called successfully");
 
                             // ✅ Use MessageHandler for success message
                             MessageHandler.showMessage(
@@ -832,7 +827,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                               'profile_page.guest_mode_activated',
                             );
                           } catch (e) {
-                            print("❌ Error calling setGuestMode(): $e");
 
                             // ✅ Use ErrorMapper for error handling
                             if (e is DioException) {

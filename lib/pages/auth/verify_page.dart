@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -58,7 +60,6 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
     _startCountdown();
     _otpFocusNode.requestFocus();
     
-    print('🔑 VerifyPage - Flow: ${widget.flowType}, Phone: ${widget.phoneNumber}');
     
     // Check verification state first
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -78,18 +79,15 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
             // We need to send OTP for these flows
             await _sendInitialOTP();
           } else {
-            print('✅ Verification already in progress, continuing...');
           }
         }
       } catch (e) {
-        print('❌ Error in initState: $e');
       }
     });
   }
 
   Future<void> _sendInitialOTP() async {
     try {
-      print('📱 Sending initial OTP for ${widget.flowType} flow');
       
       // Format phone for Firebase
       String formattedPhone;
@@ -106,9 +104,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
       }
       
       await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
-      print('✅ Initial OTP sent successfully');
     } catch (e) {
-      print('❌ Failed to send initial OTP: $e');
       
       // 🔥 UPDATED: استخدام النظام الجديد
       if (mounted) {
@@ -225,13 +221,10 @@ Future<void> _verifyCode() async {
   });
 
   try {
-    print('🔐 Verifying OTP: $code for phone: ${widget.phoneNumber}');
-    print('📱 Flow type: ${widget.flowType}');
-    
+
     // Step 1: Verify OTP with Firebase
     final userCredential = await FirebaseAuthService.verifyOTP(code);
-    print('✅ Firebase OTP verified successfully');
-    print('✅ User ID: ${userCredential.user?.uid}');
+
     
     // Step 2: Get Firebase UID
     final firebaseUid = FirebaseAuthService.getFirebaseUid();
@@ -239,7 +232,6 @@ Future<void> _verifyCode() async {
     if (firebaseUid == null) {
       throw Exception('فشل الحصول على معرف فايربيز');
     }
-    print('✅ Firebase UID obtained: $firebaseUid');
     
     // Step 3: Verify the user is actually authenticated
     final currentUser = FirebaseAuthService.getCurrentUser();
@@ -247,7 +239,6 @@ Future<void> _verifyCode() async {
       throw Exception('لم يتم تسجيل الدخول في فايربيز');
     }
     
-    print('✅ Firebase user authenticated: ${currentUser.phoneNumber}');
     
     // Step 4: Handle different flows
     switch (widget.flowType) {
@@ -274,7 +265,6 @@ Future<void> _verifyCode() async {
         }
     }
   } on FirebaseAuthException catch (e) {
-    print('❌ FirebaseAuthException in verify: ${e.code} - ${e.message}');
     
     // 🔥 UPDATED: استخدام FirebaseAuthService.getFirebaseErrorKey مباشرة
     if (mounted) {
@@ -282,7 +272,6 @@ Future<void> _verifyCode() async {
     }
     
   } catch (e) {
-    print('❌ Verification failed: $e');
     
     // 🔥 UPDATED: استخدام النظام الجديد
     if (mounted) {
@@ -311,12 +300,10 @@ Future<void> _verifyCode() async {
         'firebase_uid': firebaseUid,
       };
       
-      print('📤 Sending registration data: $requestData');
       
       try {
         final result = await ref.read(registerClientProvider(requestData).future);
         
-        print('📥 Received result from provider: $result');
         
         // 🔥 UPDATED: استخدام النظام الجديد
         if (result['success'] != true) {
@@ -351,7 +338,6 @@ Future<void> _verifyCode() async {
         
         _navigateToHome(userData ?? {});
       } catch (providerError) {
-        print('❌❌❌ PROVIDER ERROR DETAILS: $providerError');
         
         // 🔥 UPDATED: استخدام النظام الجديد
         if (mounted) {
@@ -359,7 +345,6 @@ Future<void> _verifyCode() async {
         }
       }
     } catch (e) {
-      print('❌❌❌ CLIENT REGISTRATION COMPLETE ERROR: $e');
       
       // 🔥 UPDATED: استخدام النظام الجديد
       if (mounted) {
@@ -385,11 +370,9 @@ Future<void> _verifyCode() async {
       'avatar': registrationData['avatar'] ?? '',
     };
     
-    print('📤 Sending driver registration data: $requestData');
     
     final result = await ref.read(deliveryDriverRegisterProvider(requestData).future);
 
-    print('📥 Received driver registration result: $result');
 
     // 🔥 UPDATED: استخدام النظام الجديد
     if (result['success'] != true) {
@@ -401,7 +384,6 @@ Future<void> _verifyCode() async {
       return;
     }
 
-    print('✅ Driver registration successful');
     
     await _clearOldUserData();
     
@@ -423,7 +405,6 @@ Future<void> _verifyCode() async {
     
     if (result.containsKey('user')) {
       userData = result['user'] as Map<String, dynamic>?;
-      print('👤 User data extracted: $userData');
     } else {
       // Try to extract user data from response
       userData = {};
@@ -440,14 +421,11 @@ Future<void> _verifyCode() async {
     
     // Check status and navigate
     final status = userData?['status']?.toString().toLowerCase() ?? 'pending';
-    print('🎯 Driver status after registration: $status');
     
     if (status == 'approved') {
-      print('🎉 Driver approved, navigating to DeliveryHomePage');
       await _sendFcmTokenForUser(userData);
       _navigateToDeliveryHome();
     } else {
-      print('🚀 Driver not approved ($status), navigating to NotApprovedPage');
       final userForNotApproved = userData ?? {
         'id': result['id'] ?? 0,
         'name': registrationData['name'],
@@ -458,7 +436,6 @@ Future<void> _verifyCode() async {
       _navigateToNotApprovedPage(userForNotApproved);
     }
   } catch (e) {
-    print('❌ Driver registration error: $e');
     
     // 🔥 UPDATED: استخدام النظام الجديد
     if (mounted) {
@@ -474,21 +451,13 @@ Future<void> _verifyCode() async {
         'phone': widget.phoneNumber,
       };
       
-      print('📤 Sending forgot password data: $requestData');
       
       final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
       
-      if (result == null) {
-        throw Exception('لم يتم استلام استجابة من الخادم');
-      }
       
-      print('📥 Received result: $result');
       
-      // Debug: Print the exact structure
-      print('🔍 Result keys: ${result.keys.toList()}');
       if (result['data'] != null) {
-        print('🔍 Data type: ${result['data'].runtimeType}');
-        print('🔍 Data value: ${result['data']}');
+        // Handle the data if needed
       }
       
       // 🔥 UPDATED: استخدام النظام الجديد
@@ -523,13 +492,11 @@ Future<void> _verifyCode() async {
         }
       }
       
-      print('👤 Extracted user data: $userData');
       
-      if (userData != null && userData is Map<String, dynamic>) {
+      if (userData != null) {
         final userId = userData['id']?.toString();
         
         if (userId != null && userId.isNotEmpty) {
-          print('✅ User ID found: $userId');
           if (mounted) {
             Navigator.pushReplacement(
               context,
@@ -539,15 +506,12 @@ Future<void> _verifyCode() async {
             );
           }
         } else {
-          print('❌ User ID not found in userData: $userData');
           throw Exception('لم يتم العثور على معرف المستخدم في البيانات');
         }
       } else {
-        print('❌ Could not extract user data from: $data');
         throw Exception('بيانات المستخدم غير موجودة في الاستجابة');
       }
     } catch (e) {
-      print('❌ Forgot password error: $e');
       
       // 🔥 UPDATED: استخدام النظام الجديد
       if (mounted) {
@@ -566,10 +530,8 @@ Future<void> _verifyCode() async {
         if (userResult['success'] == true && userResult['data'] != null) {
           final userData = userResult['data'];
           actualCurrentPhone = userData['number_phone']?.toString();
-          print('📱 Actual current phone from API: $actualCurrentPhone');
         }
       } catch (e) {
-        print('⚠️ Could not fetch user data: $e');
       }
       
       if (actualCurrentPhone == null || actualCurrentPhone.isEmpty) {
@@ -588,7 +550,6 @@ Future<void> _verifyCode() async {
         'user_id': widget.userId,
       };
       
-      print('📤 Sending phone change data: $requestData');
       
       final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
       
@@ -625,7 +586,6 @@ Future<void> _verifyCode() async {
         }
       }
     } catch (e) {
-      print('❌ Phone change error: $e');
       
       // 🔥 UPDATED: استخدام النظام الجديد
       if (mounted) {
@@ -655,9 +615,7 @@ Future<void> _verifyCode() async {
         await ApiClient.setAuthHeader();
       }
       
-      print('✅ Local user data updated');
     } catch (e) {
-      print('❌ Error updating local user data: $e');
     }
   }
 
@@ -672,9 +630,7 @@ Future<void> _verifyCode() async {
       ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.offline;
       ref.read(currentDeliveryManIdProvider.notifier).state = 0;
       
-      print('🗑️ Old user data cleared');
     } catch (e) {
-      print('❌ Error clearing old user data: $e');
     }
   }
 
@@ -690,13 +646,10 @@ Future<void> _verifyCode() async {
         
         if (result['success'] == true) {
           final role = userData['role_name']?.toString().toLowerCase();
-          print("✅ FCM token sent successfully for $role");
         } else {
-          print("❌ FCM token update failed");
         }
       }
     } catch (e) {
-      print("❌ Error sending FCM token: $e");
     }
   }
 
@@ -766,18 +719,14 @@ Future<void> _verifyCode() async {
 
  void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
   if (!mounted) {
-    print('❌ Cannot navigate - widget not mounted');
     return;
   }
   
   final status = userData['status']?.toString().toLowerCase() ?? 'pending';
-  print('🎯 Navigating to NotApprogedPage with status: $status');
-  print('🎯 User data for navigation: $userData');
-  
+
   // Delay navigation slightly to ensure UI is ready
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) {
-      print('❌ Widget no longer mounted after delay');
       return;
     }
     
@@ -791,7 +740,6 @@ Future<void> _verifyCode() async {
       ),
       (route) => false,
     );
-    print('✅ Navigation to NotApprovedPage initiated');
   });
 }
 
@@ -822,7 +770,6 @@ Future<void> _verifyCode() async {
     });
 
     try {
-      print('🔄 Resending OTP to: ${widget.phoneNumber}');
       
       // Format phone for Firebase
       String formattedPhone;
@@ -850,16 +797,13 @@ Future<void> _verifyCode() async {
       _clearOtpField();
       _otpFocusNode.requestFocus();
       
-      print('✅ OTP resent successfully');
     } on FirebaseAuthException catch (e) {
-      print('❌ FirebaseAuthException in resend: ${e.code} - ${e.message}');
       
       // 🔥 UPDATED: استخدام FirebaseAuthService.getFirebaseErrorKey مباشرة
       if (mounted) {
         MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
       }
     } catch (e) {
-      print('❌ General error in resend: $e');
       
       // 🔥 UPDATED: استخدام النظام الجديد
       if (mounted) {

@@ -79,7 +79,6 @@ class LocationService {
       
       return LocationResult.success(locationData);
     } catch (e) {
-      print('📍 Location error: $e');
       return LocationResult.error(LocationError.unknown);
     }
   }

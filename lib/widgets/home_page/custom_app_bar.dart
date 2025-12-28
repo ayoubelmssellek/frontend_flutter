@@ -1,4 +1,6 @@
 // widgets/home_app_bar.dart
+// ignore_for_file: empty_catches
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -73,7 +75,6 @@ Future<void> _loadSavedLocation() async {
           _currentError = null;
           
           if (location.isStale) {
-            print('⚠️ Location is stale: ${location.timeAgo}');
           }
         } else {
           _city = 'home_app_bar.getting_location'.tr();
@@ -356,7 +357,6 @@ Future<void> _loadSavedLocation() async {
         await _refreshLocation();
       }
     } catch (e) {
-      print('Error opening location settings: $e');
     }
   }
 

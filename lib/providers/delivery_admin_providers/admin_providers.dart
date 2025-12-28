@@ -77,7 +77,6 @@ final deliveryDriverStatsByIdProvider = FutureProvider.family<DeliveryDriverStat
   if (result['success'] == true) {
     return result['data'] as DeliveryDriverStats;
   } else {
-    print('Error fetching stats for driver $driverId: ${result['error_key']}');
     return null;
   }
 });

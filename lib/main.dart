@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:io' show Platform;
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -10,7 +12,6 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/location_service_widget.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
-import 'package:food_app/widgets/main_file_widgets/loading_widget.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
@@ -98,7 +99,6 @@ class _MyAppState extends ConsumerState<MyApp> {
         _isInitializing = false;
       });
 
-      print("✅ App initialization complete!");
 
       // Send FCM token to server if user is logged in
       if (result.userData != null) {
@@ -109,7 +109,6 @@ class _MyAppState extends ConsumerState<MyApp> {
       }
 
     } catch (e) {
-      print("❌ App initialization error: $e");
       setState(() {
         _isInitializing = false;
         _appInitResult = AppInitializationResult(
@@ -124,7 +123,6 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   Future<void> _checkNotificationPermissionStatus(FCMManager fcmManager) async {
     try {
-      print("🔔 Checking notification permission status...");
       
       _notificationsEnabled = await fcmManager.areNotificationsEnabled();
       
@@ -136,12 +134,8 @@ class _MyAppState extends ConsumerState<MyApp> {
         _permissionStatus = _getAndroidPermissionStatus(status);
       }
       
-      print('📱 Platform: ${Platform.operatingSystem}');
-      print('🔔 Notification Status: $_permissionStatus');
-      print('🔔 Enabled: $_notificationsEnabled');
-      
+   
     } catch (e) {
-      print('❌ Error checking notification permission status: $e');
       _permissionStatus = 'Error: $e';
     }
   }
@@ -180,24 +174,19 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   Future<void> _sendFcmTokenToServer(String fcmToken, Map<String, dynamic> userData) async {
     try {
-      print('🚀 Sending FCM token for user: ${userData['id']}');
       
       final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
       
       if (result['success'] == true) {
         final role = userData['role_name']?.toString().toLowerCase();
-        print("✅ FCM token sent to server successfully for $role!");
-      } else {
-        print("❌ FCM token update failed: ${result['message']}");
+     } else {
       }
     } catch (e) {
-      print("❌ Error sending FCM token: $e");
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    print("🏗️ Building MyApp widget, isInitializing: $_isInitializing");
 
     if (_isInitializing) {
       return MaterialApp(

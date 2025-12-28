@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -84,13 +86,9 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
       // Invalidate providers to refresh data
       ref.invalidate(currentUserProvider);
       
-      if (kDebugMode) {
-        print('🗑️ Old user data cleared before delivery driver register');
-      }
+     
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error clearing old user data: $e');
-      }
+     
     }
   }
 
@@ -173,10 +171,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     // ✅ STEP 1: Clear old user data before register
     await _clearOldUserData();
 
-    if (kDebugMode) {
-      print("📸 Avatar file path: ${avatar?.path}");
-      print("📸 Avatar file exists: ${avatar?.existsSync()}");
-    }
+
     
     // **Check if phone number already exists before sending OTP**
     try {
@@ -190,7 +185,6 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
         return;
       }
     } catch (e) {
-      print('⚠️ Phone check failed, continuing with registration: $e');
       // Continue with registration even if check fails
     }
 
@@ -231,7 +225,6 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
       );
     }
   } on FirebaseAuthException catch (e) {
-    print('❌ FirebaseAuthException in driver register: ${e.code} - ${e.message}');
     
     if (mounted) {
       // 🔥 استخدام النظام الجديد لأخطاء Firebase
@@ -239,7 +232,6 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     }
     
   } catch (e) {
-    print('❌ General error in driver register: $e');
     
     if (mounted) {
       // 🔥 استخدام النظام الجديد للأخطاء العامة

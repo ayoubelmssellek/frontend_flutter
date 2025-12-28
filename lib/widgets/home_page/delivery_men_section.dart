@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/delivery_driver_model.dart';
@@ -240,9 +241,9 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                         fontWeight: FontWeight.w500,
                         fontSize: 14,
                       ),
-                      tabs: const [
-                        Tab(text: 'Ratings & Reviews'),
-                        Tab(text: 'Delivery Stats'),
+                      tabs: [
+                        Tab(text: 'delivery_men_section.Ratings&Reviews'.tr()),
+                        Tab(text: 'delivery_men_section.Delivery_Stats'.tr()),
                       ],
                     ),
                   ),
@@ -282,7 +283,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             ),
             const SizedBox(height: 16),
             Text(
-              'No reviews yet',
+              'delivery_men_section.No_reviews_yet'.tr(),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -291,7 +292,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Be the first to review this driver!',
+              'delivery_men_section.Be_the_first_to_review'.tr(),
               style: TextStyle(
                 fontSize: 14,
                 color: greyText.withOpacity(0.7),
@@ -390,9 +391,9 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStatItem('Total Deliveries', '${driver.totalDeliveries ?? 0}', Icons.local_shipping),
-          _buildStatItem('Customer Reviews', '${driver.reviewsCount ?? 0}', Icons.reviews),
-          _buildStatItem('Average Rating', (driver.rating ?? 0.0).toStringAsFixed(1), Icons.star),
+          _buildStatItem('delivery_men_section.Total_Deliveries'.tr(), '${driver.totalDeliveries ?? 0}', Icons.local_shipping),
+          _buildStatItem('delivery_men_section.Customer_Reviews'.tr(), '${driver.reviewsCount ?? 0}', Icons.reviews),
+          _buildStatItem('delivery_men_section.Average_Rating'.tr(), (driver.rating ?? 0.0).toStringAsFixed(1), Icons.star),
           const SizedBox(height: 20),
           Container(
             decoration: BoxDecoration(
@@ -410,7 +411,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Delivery Time Estimate',
+                    'delivery_men_section.Delivery_Time_Estimate'.tr(),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -428,7 +429,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Based on ${driver.totalDeliveries ?? 0} deliveries and customer ratings',
+                    'delivery_men_section.Delivery_Time_Estimate_Description'.tr(),
                     style: TextStyle(
                       fontSize: 12,
                       color: greyText.withOpacity(0.6),
@@ -550,7 +551,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Our Delivery Team',
+                    'delivery_men_section.Our_Delivery_Team'.tr(),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -711,10 +712,10 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Text(
-            'Our Delivery Team',
+            'delivery_men_section.Our_Delivery_Team'.tr(),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -755,7 +756,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Failed to load delivery team',
+                    'delivery_men_section.Failed_to_load_delivery_team'.tr(),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -764,7 +765,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Please check your connection and try again',
+                    'delivery_men_section.Please_check_your_connection_and_try_again'.tr(),
                     style: TextStyle(
                       fontSize: 13,
                       color: greyText.withOpacity(0.7),
@@ -775,9 +776,9 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ElevatedButton.icon(
                     onPressed: refresh,
                     icon: Icon(Icons.refresh, size: 18, color: white),
-                    label: const Text(
-                      'Retry',
-                      style: TextStyle(color: white),
+                    label: Text(
+                      'delivery_men_section.Retry'.tr(),
+                      style: const TextStyle(color: white),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: secondaryRed,

@@ -44,7 +44,6 @@ class OrderRepository {
       // ✅ ADD: Check token first
       final token = await SecureStorage.getToken();
       if (token == null || token.isEmpty) {
-        print('🚫 No token available, skipping order fetch (guest mode)');
         return []; // Return empty, don't throw error
       }
 
@@ -92,7 +91,6 @@ class OrderRepository {
             e.response?.data?['message']?.toString().toLowerCase() ?? '';
         if (message.contains('token not provided') ||
             message.contains('token absent')) {
-          print('🚫 Guest mode: Token not provided for orders');
           return []; // Return empty instead of throwing
         }
       }

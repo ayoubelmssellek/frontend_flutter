@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/pages/cart/checkout_page.dart';
@@ -411,7 +412,6 @@ Future<void> _initializeStoreSuggestion() async {
 
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
-      print('🚫 User is not logged in, skipping order loading');
       return;
     }
 
@@ -427,7 +427,6 @@ Future<void> _initializeStoreSuggestion() async {
 
         final isStillLoggedIn = ref.read(authStateProvider);
         if (!isStillLoggedIn) {
-          print('🚫 User logged out during delay, skipping order loading');
           return;
         }
 
@@ -606,7 +605,10 @@ Future<void> _initializeStoreSuggestion() async {
         await ref
             .read(deliveryDriversProvider.notifier)
             .refreshDeliveryDrivers();
+              ref.invalidate(businessTypesProvider);
+       await ref.read(businessTypesProvider.future);
       }
+      
 
       if (_mounted) {
         refreshRatingSection(ref);
@@ -985,8 +987,10 @@ Future<void> _initializeStoreSuggestion() async {
                                 onViewAllOrders: _navigateToAllOrders,
                               ),
 
+                              const SizedBox(height: 10),         
+                               const PromotionalBannersSection(),
 
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 10),
 
                               // Delivery Men Section
                               const DeliveryMenSection(),

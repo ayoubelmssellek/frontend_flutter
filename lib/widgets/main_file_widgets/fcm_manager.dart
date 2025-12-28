@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -20,7 +22,6 @@ class FCMManager {
 
   Future<void> initialize() async {
     try {
-      print("🔧 Initializing FCM Manager...");
 
       // Disable auto notifications - we'll handle them manually
       await _messaging.setForegroundNotificationPresentationOptions(
@@ -29,41 +30,29 @@ class FCMManager {
         sound: false,
       );
 
-      print("✅ FCM auto-notifications disabled");
 
-      // Get FCM token
-      final token = await getToken();
-      if (token != null) {
-        print("🔑 FCM Token: $token");
-      }
+        
 
       // Setup message listeners
       _setupMessageListeners();
 
-      print("✅ FCM Manager initialized");
 
       // Request permissions
       await Future.delayed(const Duration(seconds: 1));
       await requestPermissions();
 
     } catch (e) {
-      print("❌ Error initializing FCM Manager: $e");
     }
   }
 
   void _setupMessageListeners() {
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-      if (kDebugMode) {
-        print('📱 Received FCM message: ${message.messageId}');
-      }
+ 
       
       final notification = message.notification;
       final data = message.data;
 
-      if (kDebugMode) {
-        print('📄 Message data: $data');
-      }
       
       if (notification != null) {
         final bool isSilent = data['silent'] == 'true';
@@ -92,14 +81,12 @@ class FCMManager {
 
     // Handle when app is opened from background via notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('🖱️ App opened from background via notification');
       _handleNotificationOpen(message);
     });
 
     // Handle when app is opened from terminated state via notification
     FirebaseMessaging.instance.getInitialMessage().then((RemoteMessage? message) {
       if (message != null) {
-        print('🚀 App opened from terminated state via notification');
         _handleNotificationOpen(message);
       }
     });
@@ -107,7 +94,6 @@ class FCMManager {
 
   void _handleNotificationOpen(RemoteMessage message) {
     final data = message.data;
-    print('📦 Handling notification click with data: $data');
   }
 
   // Get FCM token
@@ -115,7 +101,6 @@ class FCMManager {
     try {
       return await _messaging.getToken();
     } catch (e) {
-      print('❌ Error getting FCM token: $e');
       return null;
     }
   }
@@ -124,7 +109,6 @@ class FCMManager {
   Future<void> requestPermissions() async {
     try {
       if (Platform.isIOS) {
-        print('📱 iOS: Requesting notification permission...');
         
         final settings = await _messaging.requestPermission(
           alert: true,
@@ -136,17 +120,13 @@ class FCMManager {
           sound: true,
         );
         
-        print('🔔 iOS permission: ${settings.authorizationStatus}');
             
       } else if (Platform.isAndroid) {
-        print('📱 Android: Requesting notification permission...');
         
         // Simple permission request - permission_handler handles Android versions internally
         final status = await Permission.notification.request();
-        print('🔔 Android permission: $status');
       }
     } catch (e) {
-      print('❌ Error requesting permissions: $e');
     }
   }
 
@@ -163,7 +143,6 @@ class FCMManager {
       }
       return false;
     } catch (e) {
-      print('❌ Error checking notifications: $e');
       return false;
     }
   }
@@ -175,9 +154,7 @@ class FCMManager {
       await _messaging.subscribeToTopic('role_${userRole.toLowerCase()}');
       await _messaging.subscribeToTopic('user_$userId');
       
-      print('✅ Subscribed to topics for user: $userId, role: $userRole');
     } catch (e) {
-      print('❌ Error subscribing to topics: $e');
     }
   }
 }
@@ -186,5 +163,4 @@ class FCMManager {
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  print("📩 Background message received: ${message.notification?.title}");
 }

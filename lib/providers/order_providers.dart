@@ -84,7 +84,6 @@ class ClientOrdersNotifier extends StateNotifier<AsyncValue<List<ClientOrder>>> 
     // ADDED: Check if user is logged in before loading
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
-      print('🚫 User is not logged in, skipping order loading in provider');
       state = const AsyncValue.data([]);
       return;
     }
@@ -103,7 +102,6 @@ class ClientOrdersNotifier extends StateNotifier<AsyncValue<List<ClientOrder>>> 
     // ADDED: Check if user is logged in before refreshing
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
-      print('🚫 User is not logged in, skipping order refresh');
       return;
     }
     

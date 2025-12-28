@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide MessageHandler;
@@ -48,10 +50,7 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
     super.initState();
     _phoneController.text = widget.currentPhone;
     
-    print('🔍 ChangePhonePage Debug:');
-    print('🔍 User ID: ${widget.userId}');
-    print('🔍 Widget currentPhone: ${widget.currentPhone}');
-    print('🔍 User Role: ${widget.userRole}');
+ 
     
     // Get actual current phone from API
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -60,10 +59,8 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
         if (userResult['success'] == true && userResult['data'] != null) {
           final userData = userResult['data'];
           final apiPhone = userData['number_phone']?.toString();
-          print('🔍 API currentPhone: $apiPhone');
           
           if (apiPhone != null && apiPhone != widget.currentPhone) {
-            print('⚠️ WARNING: Widget phone (${widget.currentPhone}) != API phone ($apiPhone)');
             // Update the controller with the correct phone
             if (mounted) {
               setState(() {
@@ -73,7 +70,6 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
           }
         }
       } catch (e) {
-        print('❌ Error fetching user data: $e');
       }
       
       FirebaseAuthService.clearData();
@@ -104,7 +100,6 @@ Future<bool> _checkTokenBeforeAction() async {
     }
     return true;
   } catch (e) {
-    print('❌ Token check error: $e');
     if (mounted) {
       // ✅ استخدام ErrorHandlerService بدلاً من MessageHandler
       ErrorHandlerService.handleApiError(
@@ -135,10 +130,8 @@ Future<void> _sendVerificationCode() async {
     if (userResult['success'] == true && userResult['data'] != null) {
       final userData = userResult['data'];
       actualCurrentPhone = userData['number_phone']?.toString() ?? widget.currentPhone;
-      print('📱 Actual current phone from API: $actualCurrentPhone');
     }
   } catch (e) {
-    print('❌ Error fetching user data: $e');
   }
   
   // Clean the actual current phone
@@ -165,7 +158,6 @@ Future<void> _sendVerificationCode() async {
   // Try to check if phone exists (optional step)
   bool phoneExists = false;
   try {
-    print('🔍 Checking if phone exists: $cleanPhone');
     final checkResult = await ref.read(checkPhoneProvider(cleanPhone).future);
     
     phoneExists = checkResult['exists'] == true;
@@ -176,7 +168,6 @@ Future<void> _sendVerificationCode() async {
       }
     }
   } catch (e) {
-    print('⚠️ Phone check failed, continuing with verification: $e');
     // Continue with verification even if check fails
   }
 
@@ -200,9 +191,7 @@ Future<void> _sendVerificationCode() async {
       formattedPhoneForFirebase = '+212$cleanPhone';
     }
 
-    print('📱 Sending OTP to new phone: $formattedPhoneForFirebase');
-    print('📱 Current phone (clean): $cleanCurrentPhone');
-    print('📱 New phone (clean): $cleanPhone');
+   
     
     FirebaseAuthService.clearData();
     await FirebaseAuthService.sendOTP(phoneNumber: formattedPhoneForFirebase);
@@ -231,14 +220,12 @@ Future<void> _sendVerificationCode() async {
     }
     
   } on FirebaseAuthException catch (e) {
-    print('❌ FirebaseAuthException: ${e.code}');
     
     if (mounted) {
       MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
     }
     
   } catch (e) {
-    print('❌ General error: $e');
     
     // ✅ تحديث: استخدام ErrorHandlerService للتحقق من أخطاء التوكن
     if (mounted) {

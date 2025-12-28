@@ -259,13 +259,11 @@ class _LocationServiceWidgetState extends State<LocationServiceWidget> {
         }
       }
     } catch (e) {
-      print('Error opening location settings: $e');
       
       // Fallback: Try to open app settings
       try {
         await Geolocator.openAppSettings();
       } catch (e2) {
-        print('Fallback also failed: $e2');
         _showCannotOpenSettingsDialog();
       }
     } finally {
@@ -498,7 +496,6 @@ class _LocationServiceWidgetState extends State<LocationServiceWidget> {
         await _requestInitialLocation();
       }
     } catch (e) {
-      print('Error opening app settings: $e');
       _showCannotOpenSettingsDialog();
     } finally {
       _isCheckingAfterSettings = false;

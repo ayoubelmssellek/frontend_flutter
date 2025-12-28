@@ -1,4 +1,6 @@
 // repositories/delivery_repository.dart
+// ignore_for_file: empty_catches
+
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -28,7 +30,6 @@ class DeliveryRepository {
               try {
                 drivers.add(DeliveryDriver.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing delivery driver: $e');
               }
             }
           }
@@ -53,7 +54,6 @@ class DeliveryRepository {
               try {
                 drivers.add(DeliveryDriver.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing delivery driver: $e');
               }
             }
           }
@@ -118,7 +118,6 @@ class DeliveryRepository {
               try {
                 orders.add(Order.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing order: $e');
               }
             }
           }
@@ -145,7 +144,6 @@ class DeliveryRepository {
               try {
                 orders.add(Order.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing order: $e');
               }
             }
           }
@@ -274,7 +272,6 @@ class DeliveryRepository {
               try {
                 orders.add(Order.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing order: $e');
               }
             }
           }
@@ -301,7 +298,6 @@ class DeliveryRepository {
               try {
                 orders.add(Order.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing order: $e');
               }
             }
           }
@@ -416,15 +412,12 @@ class DeliveryRepository {
 
 Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
   try {
-    print('🔄 toggleDeliveryManStatus called with userId: $userId');
     
     final response = await ApiClient.dio.put(
       '/delivery-driver/$userId/toggle-status',
     );
     
-    print('📥 toggleDeliveryManStatus response status: ${response.statusCode}');
-    print('📥 toggleDeliveryManStatus response data: ${response.data}');
-    
+  
     if (response.statusCode == 200) {
       final data = response.data;
 
@@ -446,7 +439,6 @@ Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
           isActive = data['is_active'] == true || data['is_active'] == 1;
         }
         
-        print('✅ Parsed isActive: $isActive');
         
         return {
           'success': true,
@@ -455,14 +447,12 @@ Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
         };
       }
 
-      print('❌ Response format not as expected');
       return {
         'success': false,
         'error_key': 'delivery.status_toggle_failed',
         'data': false,
       };
     } else {
-      print('❌ toggleDeliveryManStatus failed with status: ${response.statusCode}');
       
       // Handle specific status codes
       if (response.statusCode == 404) {
@@ -492,9 +482,7 @@ Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
       }
     }
   } on DioException catch (dioError) {
-    print('❌ toggleDeliveryManStatus DioException: $dioError');
-    print('📥 Dio response: ${dioError.response?.data}');
-    
+   
     // Handle Dio-specific errors
     if (dioError.response?.statusCode == 404) {
       return {
@@ -510,7 +498,6 @@ Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
       'data': false,
     };
   } catch (e) {
-    print('❌ toggleDeliveryManStatus generic error: $e');
     return {
       'success': false,
       'error_key': ErrorMapper.handleGenericError(e),

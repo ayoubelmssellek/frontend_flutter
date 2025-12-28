@@ -161,7 +161,6 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
         }
       }
     } catch (e) {
-      print('❌ Error loading admin user data: $e');
       
       if (ErrorHandlerService.isTokenError(e)) {
         state = state.copyWith(
@@ -310,9 +309,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   @override
   void initState() {
     super.initState();
-    if (kDebugMode) {
-      print('🎯 AdminHomePage initState called');
-    }
+
     
     // ADD: Initialize connectivity
     _initConnectivity();
@@ -320,9 +317,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
 
   @override
   void dispose() {
-    if (kDebugMode) {
-      print('🗑️ AdminHomePage dispose called');
-    }
+
     _hasHandledTokenNavigation = false;
     
     // ADD: Cancel connectivity subscription
@@ -416,17 +411,14 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
           final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
           final isActive = deliveryDriver['is_active'] == 1;
 
-          print('🎯 Setting initial status - is_active: $isActive');
           
           ref.read(deliveryManStatusProvider.notifier).state =
               isActive ? DeliveryManStatus.online : DeliveryManStatus.offline;
 
           ref.read(adminHomeStateProvider.notifier).setInitialStatusCompleted();
           
-          print('🎯 Initial status set to: ${isActive ? 'Online' : 'Offline'}');
           
         } catch (e) {
-          print('❌ Error setting initial status: $e');
           // Set default status
           ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.online;
         }
@@ -550,7 +542,6 @@ Future<void> _toggleStatus() async {
 
   @override
   Widget build(BuildContext context) {
-    print('🏗️ AdminHomePage building...');
     
     final adminState = ref.watch(adminHomeStateProvider);
     final deliveryStatus = ref.watch(deliveryManStatusProvider);
@@ -616,12 +607,7 @@ Future<void> _toggleStatus() async {
     final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
     final isActiveFromData = deliveryDriver['is_active'] == 1;
 
-    if (kDebugMode) {
-      print('👤 Admin user data loaded');
-      print('📊 Current delivery status: $deliveryStatus');
-      print('📊 is_active from user data: $isActiveFromData');
-      print('📊 Switch should be: ${isActiveFromData ? 'Online' : 'Offline'}');
-    }
+   
 
     // Check if admin is offline and show offline page
     if (deliveryStatus == DeliveryManStatus.offline) {
@@ -764,7 +750,6 @@ Future<void> _toggleStatus() async {
 
   // ✅ ADDED: Build Global Offline State - Similar to DeliveryHomePage
   Widget _buildGlobalOfflineState() {
-    print('🎯 Building admin global offline state');
 
     return Scaffold(
       appBar: AppBar(

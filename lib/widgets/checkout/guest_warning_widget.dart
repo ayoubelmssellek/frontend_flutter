@@ -1,8 +1,18 @@
 // widgets/checkout/guest_warning_widget.dart
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class GuestWarningWidget extends StatelessWidget {
   const GuestWarningWidget({super.key});
+
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,9 +32,9 @@ class GuestWarningWidget extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Login Required to Order',
-                  style: TextStyle(
+                Text(
+                  _tr("checkout_page.login_required", "Login Required to Order"),
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Color(0xFFC63232), // secondaryRed
                     fontSize: 14,
@@ -32,7 +42,7 @@ class GuestWarningWidget extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'You need to login to place orders. Guest users can only view cart items.',
+                  _tr("checkout_page.login_required_message", "You need to login to place orders. Guest users can only view cart items."),
                   style: TextStyle(
                     color: const Color(0xFFC63232).withOpacity(0.9), // secondaryRed with slight opacity
                     fontSize: 12,

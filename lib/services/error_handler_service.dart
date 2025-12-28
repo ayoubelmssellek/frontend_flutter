@@ -20,7 +20,6 @@ class ErrorHandlerService {
               message.contains('token absent') ||
               errorMsg.contains('token not provided') ||
               errorMsg.contains('token absent')) {
-            print('⚠️ Token not provided - user might be in guest mode');
             return false; // Not a real token error, just guest mode
           }
           
@@ -80,7 +79,6 @@ class ErrorHandlerService {
         final errorStr = error.toString().toLowerCase();
         if (errorStr.contains('token not provided') || 
             errorStr.contains('token absent')) {
-          print('🚫 Skipping token error in guest mode: $errorMessage');
           return false; // Don't handle it, just return false
         }
       }

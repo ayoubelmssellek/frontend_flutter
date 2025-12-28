@@ -1,11 +1,10 @@
 // lib/pages/restaurant_profile/widgets/product_modal.dart
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/core/cart_storage.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
@@ -20,6 +19,15 @@ class ProductModal extends ConsumerStatefulWidget {
   @override
   ConsumerState<ProductModal> createState() => _ProductModalState();
 }
+
+String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
 
 class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerProviderStateMixin {
   int _quantity = 1;
@@ -255,12 +263,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
         'business_owner_id': businessOwnerId,
         'selected_extras': selectedExtrasList,
       };
-      if (kDebugMode) {
-        if (kDebugMode) {
-          print('🛒 Updating cart with item: $itemData');
-          print('🛒 Product details: ${widget.product}');
-        }
-      }
+  
       if (cartService.cartItems.containsKey(uniqueKey)) {
         await cartService.updateItemWithData(uniqueKey, itemData);
       } else {
@@ -508,8 +511,8 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Would you like some extras?',
+          Text(
+            _tr("Questions.extraQuestion", "Would you like some extras ?"),
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -518,8 +521,12 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
           ),
           const SizedBox(height: 4),
           Text(
-            'Choose a maximum of 5 extras total ($currentTotalExtras/5 selected)',
-            style: TextStyle(
+              'Questions.extraAnswer'.tr(
+                  namedArgs: {
+                    'currentTotalExtras': currentTotalExtras.toString()
+                  }
+                ),           
+               style: TextStyle(
               fontSize: 13,
               color: Colors.grey.shade600,
             ),
@@ -799,9 +806,9 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
                         color: Colors.grey.shade300,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
-                          'Currently Unavailable',
+                          _tr("Questions.currently_closed", "Currently Closed"),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: Colors.grey,

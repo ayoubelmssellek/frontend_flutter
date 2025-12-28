@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart'; // ADDED
@@ -45,9 +47,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       await FirebaseAuthService.signOut();
       ref.read(authStateProvider.notifier).state = false;
       ref.invalidate(currentUserProvider);
-      print('🗑️ Old user data cleared');
     } catch (e) {
-      print('❌ Error clearing old user data: $e');
     }
   }
 // Main registration function - UPDATED
@@ -75,7 +75,6 @@ Future<void> _register() async {
         return;
       }
     } catch (e) {
-      print('⚠️ Phone check failed: $e');
     }
 
     // Format phone
@@ -115,7 +114,6 @@ Future<void> _register() async {
     }
     
   } on FirebaseAuthException catch (e) {
-    print('❌ FirebaseAuthException: ${e.code}');
     
     if (mounted) {
       // 🔥 UPDATED: Use MessageHandler with error key
@@ -123,7 +121,6 @@ Future<void> _register() async {
     }
     
   } catch (e) {
-    print('❌ General error: $e');
     
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');

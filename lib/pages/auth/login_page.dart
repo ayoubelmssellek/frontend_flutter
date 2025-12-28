@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -67,12 +69,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
     try {
       _fcmToken = await FirebaseMessaging.instance.getToken();
       if (_fcmToken != null && kDebugMode) {
-        print("🔑 LoginPage FCM Token: $_fcmToken");
       }
     } catch (e) {
-      if (kDebugMode) {
-        print("❌ Error getting FCM token in LoginPage: $e");
-      }
+    
     }
   }
 
@@ -95,13 +94,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
       ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.offline;
       ref.read(currentDeliveryManIdProvider.notifier).state = 0;
       
-      if (kDebugMode) {
-        print('🗑️ Old user data cleared before login');
-      }
+     
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error clearing old user data: $e');
-      }
+     
     }
   }
 
@@ -115,14 +110,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
       if (userId != null) {
         await SecureStorage.setUserId(userId.toString());
       }
-      
-      if (kDebugMode) {
-        print('💾 User data saved to local storage');
-      }
+   
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error saving user data: $e');
-      }
+    
     }
   }
   Future<void> _login() async {
@@ -136,16 +126,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
       'password': _passwordController.text.trim(),
     };
 
-    print('🟢 Starting login process...');
 
     // Clear old data
     await _clearOldUserData();
 
     // Login
-    print('📤 Sending login request for ${creds['number_phone']}');
     final result = await ref.read(loginProvider(creds).future);
-
-    print('📥 Login result: $result');
 
     // 🔥 الخطوة 1: إذا فشل login
     if (result['success'] != true) {
@@ -154,14 +140,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
       // 🔥 استثناء: إذا كان token error أثناء Login (Server Bug)
       if (errorKey != null && 
           ErrorMapper.getMessageType(errorKey) == 'token_error') {
-        print('⚠️ Server bug: token error during login!');
         if (mounted) {
           MessageHandler.showMessage(context, 'error.server');
         }
       } 
       // 🔥 عرض الخطأ العادي
       else if (errorKey != null && mounted) {
-        print('❌ Login failed with error key: $errorKey');
         MessageHandler.showMessage(context, errorKey);
       } 
       // 🔧 للتوافق المؤقت فقط (النظام القديم)
@@ -178,28 +162,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
     // 🔥 الخطوة 2: إذا نجح login - عرض رسالة النجاح
     final messageKey = ErrorMapper.extractMessageKey(result);
     if (messageKey != null && mounted) {
-      print('✅ Login successful with message key: $messageKey');
       MessageHandler.showMessage(context, messageKey);
     }
 
-    // ✅ Token is already stored and headers updated in the login method
-    if (kDebugMode) {
-      print('✅ Token stored and headers updated in login method');
-    }
+
 
     // Set auth state
     ref.read(authStateProvider.notifier).state = true;
 
     // ✅ CRITICAL: Invalidate providers to force refresh BEFORE getting user data
-    print('🔄 Invalidating providers before fetching user data...');
     ref.invalidate(currentUserProvider);
 
     // ✅ CRITICAL: Add small delay to ensure auth state is fully set
-    print('⏳ Waiting for auth state to stabilize...');
     await Future.delayed(const Duration(milliseconds: 500));
 
     // ✅ Get user data via separate API call
-    print('📤 Fetching current user data...');
     final userResponse = await ref.read(authRepositoryProvider).getCurrentUser();
     
     // 🔥 الخطوة 3: معالجة response المستخدم
@@ -220,7 +197,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
     final userData = userResponse['data'];
     if (userData == null) {
-      print('⚠️ User data is null');
       if (mounted) {
         MessageHandler.showMessage(context, 'error.unknown');
       }
@@ -228,13 +204,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
 
     final role = userData['role_name'] ?? 'unknown';
-    print('👤 User role: $role, id: ${userData['id']}');
 
     // Save user data
     await _saveUserToLocalStorage(userData);
 
     // ✅ CRITICAL: Invalidate role-specific providers
-    print('🔄 Invalidating role-specific providers...');
     if (role == 'delivery_driver' || role == 'delivery_admin') {
       ref.invalidate(deliveryHomeStateProvider);
       ref.invalidate(adminHomeStateProvider);
@@ -244,28 +218,23 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
 
     // ✅ FCM token: Force refresh after login
-    print('📌 Refreshing FCM token with force refresh...');
     await _sendFcmTokenForUser(userData);
 
     // ✅ CRITICAL: Force refresh providers again after user data is loaded
-    print('🔄 Force refreshing providers after user data load...');
     ref.invalidate(currentUserProvider);
     
     // Wait for providers to refresh with new user data
     await Future.delayed(const Duration(milliseconds: 200));
 
     if (!mounted) {
-      print('⚠️ Widget not mounted, cannot navigate');
       return;
     }
 
     // Navigate
-    print('➡ Navigating to role: $role');
     _navigateBasedOnRole(role);
 
   } on DioException catch (e) {
     // 🔥 معالجة أخطاء الشبكة
-    print('❌ DioException during login: $e');
     if (mounted) {
       final errorKey = ErrorMapper.handleDioError(e);
       MessageHandler.showMessage(context, errorKey);
@@ -274,7 +243,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
     
   } catch (e) {
     // 🔥 معالجة أي خطأ آخر
-    print('❌ Exception during login: $e');
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
@@ -338,22 +306,17 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
 
     if (fcmToken != null) {
       if (kDebugMode) {
-        print('🚀 Sending FCM token for user: ${userData['id']}');
       }
 
       final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
 
       if (result['success'] == true) {
         final role = userData['role_name']?.toString().toLowerCase();
-        print("✅ FCM token sent successfully for $role");
       } else {
-        print("❌ FCM token update failed: ${result['message']}");
       }
     } else {
-      print("⚠️ FCM token is null after deleteToken");
     }
   } catch (e) {
-    print("❌ Error sending FCM token: $e");
   }
 }
 

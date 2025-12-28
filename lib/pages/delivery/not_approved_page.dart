@@ -5,7 +5,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
-import 'package:food_app/pages/auth/verify_page.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import '../../providers/auth_providers.dart';
 import 'delivery_home_page.dart';
@@ -41,21 +40,16 @@ class _NotApprovedPageState extends ConsumerState<NotApprovedPage> {
     if (widget.fromVerifyPage) {
       _currentStatus = widget.status.toLowerCase();
       _shouldUseVerifyPageStatus = true;
-      print(
-        '🎯 NotApprovedPage from VerifyPage with status: $_currentStatus - Provider updates will be ignored',
-      );
+     
     } else {
       _currentStatus = 'loading';
       _shouldUseVerifyPageStatus = false;
-      print('🎯 NotApprovedPage entered directly, loading status from API...');
     }
 
-    print('🎯 Initial user data: ${widget.user}');
   }
 
   @override
   void dispose() {
-    print('🎯 NotApprovedPage disposed');
     super.dispose();
   }
 
@@ -71,7 +65,6 @@ class _NotApprovedPageState extends ConsumerState<NotApprovedPage> {
         final apiStatus = currentUser['status']?.toString().toLowerCase();
 
         if (apiStatus != null) {
-          print('🎯 Initializing from API with status: $apiStatus');
           setState(() {
             _currentStatus = apiStatus;
             _hasInitializedFromApi = true;
@@ -79,7 +72,6 @@ class _NotApprovedPageState extends ConsumerState<NotApprovedPage> {
         }
       }
     } else if (userAsync.hasError) {
-      print('❌ Error initializing from API: ${userAsync.error}');
       setState(() {
         _currentStatus = 'error';
         _hasInitializedFromApi = true;
@@ -88,39 +80,30 @@ class _NotApprovedPageState extends ConsumerState<NotApprovedPage> {
   }
 
 Future<void> _navigateToDeliveryHome() async {
-  print('🚀 Navigate to DeliveryHomePage called');
 
   if (!mounted) {
-    print('❌ Widget not mounted - cancelling navigation');
     return;
   }
 
   setState(() => _isRefreshing = true);
 
   try {
-    print('🔄 Refreshing user data...');
     ref.invalidate(currentUserProvider);
     final result = await ref.read(currentUserProvider.future);
 
     if (!mounted) {
-      print('❌ Widget not mounted after refresh - cancelling navigation');
       return;
     }
 
-    print('🔄 User data refresh completed: ${result['success']}');
 
     if (result['success'] == true && result['data'] != null) {
       final userData = result['data'];
       final newStatus = userData['status']?.toString().toLowerCase();
 
-      print('🔄 Latest status after refresh: $newStatus');
 
       if (newStatus == 'approved') {
-        print(
-          '🎉 Status confirmed as approved - navigating to DeliveryHomePage',
-        );
+       
 
-        print('🔄 Syncing delivery home state...');
         await ref.read(deliveryHomeStateProvider.notifier).refreshProfile();
 
         if (mounted) {
@@ -130,10 +113,8 @@ Future<void> _navigateToDeliveryHome() async {
             ),
             (route) => false,
           );
-          print('🚀 Navigation completed successfully');
         }
       } else {
-        print('❌ Status is still $newStatus - showing message');
         if (mounted) {
           MessageHandler.showMessage(
             context,
@@ -143,13 +124,11 @@ Future<void> _navigateToDeliveryHome() async {
         }
       }
     } else {
-      print('❌ Failed to refresh user data: ${result['message']}');
       if (mounted) {
         MessageHandler.showMessageFromResponse(context, result);
       }
     }
   } catch (e) {
-    print('❌ Error refreshing user data: $e');
     if (mounted) {
       if (e is DioException) {
         final errorKey = ErrorMapper.handleDioError(e);
@@ -188,7 +167,6 @@ Future<void> _navigateToDeliveryHome() async {
 
   void _handleTokenError(dynamic error) {
     if (ErrorHandlerService.isTokenError(error)) {
-      print('🔐 Token error detected in NotApprovedPage');
       _navigateToTokenExpiredPage(
         'Your session has expired while checking account status.',
       );
@@ -216,10 +194,8 @@ Future<void> _refreshStatus() async {
         _shouldUseVerifyPageStatus = false;
       });
 
-      print('🔄 Status refreshed: $_currentStatus');
 
       if (_currentStatus == 'approved') {
-        print('🎉 Account approved!');
         if (mounted) {
           MessageHandler.showMessage(
             context,
@@ -251,7 +227,6 @@ Future<void> _refreshStatus() async {
       }
     }
   } catch (e) {
-    print('❌ Error refreshing status: $e');
 
     _handleTokenError(e);
 
@@ -500,9 +475,7 @@ Future<void> _refreshStatus() async {
 
   @override
   Widget build(BuildContext context) {
-    print(
-      '🎯 NotApprovedPage building with current status: $_currentStatus, fromVerifyPage: ${widget.fromVerifyPage}, shouldUseVerifyPageStatus: $_shouldUseVerifyPageStatus',
-    );
+  
 
     final userAsync = ref.watch(currentUserProvider);
 
@@ -518,7 +491,6 @@ Future<void> _refreshStatus() async {
         final currentUser = userData['data'];
         final newStatus = currentUser['status']?.toString().toLowerCase();
         if (newStatus != null && newStatus != _currentStatus) {
-          print('🔄 Updating status from provider: $newStatus');
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
               setState(() {
@@ -529,9 +501,7 @@ Future<void> _refreshStatus() async {
         }
       }
     } else if (_shouldUseVerifyPageStatus && userAsync.hasValue) {
-      print(
-        '🔒 Ignoring provider update - using VerifyPage status: $_currentStatus',
-      );
+   
     }
 
     if (!widget.fromVerifyPage &&
@@ -562,7 +532,6 @@ Future<void> _refreshStatus() async {
     final currentUserData = userAsync.value ?? {'data': widget.user};
     final currentUser = currentUserData['data'] ?? widget.user;
 
-    print('🎯 Building UI with status: $_currentStatus');
 
     if (_currentStatus == 'unverified') {
       return _buildUnverifiedContent(currentUser);
@@ -717,7 +686,6 @@ Future<void> _refreshStatus() async {
                     width: double.infinity,
                     child: OutlinedButton(
                       onPressed: () {
-                        print('🔄 Refresh Status button clicked');
                         _refreshStatus();
                       },
                       child: const Text('Refresh Status'),

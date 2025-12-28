@@ -117,7 +117,6 @@ class AdminProfileStateNotifier extends StateNotifier<AdminProfileState> {
         }
       }
     } catch (e) {
-      print('❌ Error loading admin user data: $e');
       
       // ✅ استخدام ErrorHandlerService بنفس الطريقة
       if (ErrorHandlerService.isTokenError(e)) {
@@ -157,7 +156,6 @@ class AdminProfileStateNotifier extends StateNotifier<AdminProfileState> {
   }
 
   void updateUserData(Map<String, dynamic> newUserData) {
-    print('🔄 [AdminProfileStateNotifier] Updating user data');
     
     if (state.userData != null) {
       final updatedUserData = Map<String, dynamic>.from(state.userData!);

@@ -1,5 +1,6 @@
 // widgets/checkout/order_processing_widget.dart
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class OrderProcessingWidget extends StatelessWidget {
   final bool isSubmitting;
@@ -12,6 +13,15 @@ class OrderProcessingWidget extends StatelessWidget {
     required this.total,
     required this.onProcessOrder,
   });
+
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,10 +36,10 @@ class OrderProcessingWidget extends StatelessWidget {
         elevation: 2,
       ),
       child: isSubmitting
-          ? const Row(
+          ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
@@ -37,10 +47,10 @@ class OrderProcessingWidget extends StatelessWidget {
                     color: Color(0xFF666666), // greyText
                   ),
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Text(
-                  'Processing Order...',
-                  style: TextStyle(
+                  _tr('order_processing.processing_order', 'Processing Order...'),
+                  style: const TextStyle(
                     fontSize: 14, 
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF666666), // greyText
@@ -54,7 +64,7 @@ class OrderProcessingWidget extends StatelessWidget {
                 const Icon(Icons.shopping_bag_outlined, size: 18, color: Color(0xFFFFFFFF)), // white
                 const SizedBox(width: 6),
                 Text(
-                  'Place Order - ${total.toStringAsFixed(2)} MAD',
+                  '${_tr('order_processing.place_order', 'Place Order')} - ${total.toStringAsFixed(2)} MAD',
                   style: const TextStyle(
                     fontSize: 14, 
                     fontWeight: FontWeight.w700,
@@ -77,6 +87,15 @@ class LoginToOrderWidget extends StatelessWidget {
     required this.onLogin,
   });
 
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -89,11 +108,11 @@ class LoginToOrderWidget extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              side: BorderSide(color: const Color(0xFFF0F0F0)), // lightGrey
+              side: const BorderSide(color: Color(0xFFF0F0F0)), // lightGrey
             ),
-            child: const Text(
-              'Continue Browsing',
-              style: TextStyle(color: Color(0xFF666666)), // greyText
+            child: Text(
+              _tr('order_processing.continue_browsing', 'Continue Browsing'),
+              style: const TextStyle(color: Color(0xFF666666)), // greyText
             ),
           ),
         ),
@@ -108,9 +127,9 @@ class LoginToOrderWidget extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
-              'Login to Order',
-              style: TextStyle(
+            child: Text(
+              _tr('order_processing.login_to_order', 'Login to Order'),
+              style: const TextStyle(
                 color: Color(0xFFFFFFFF), // white
                 fontSize: 14,
               ),

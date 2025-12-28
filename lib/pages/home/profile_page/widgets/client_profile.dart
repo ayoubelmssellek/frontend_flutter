@@ -59,7 +59,6 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
 
     final userData = profileState.userData!;
 
-    print('🔄 [ClientProfile] Rebuilding with name: ${userData['name']}');
 
     return SingleChildScrollView(
       child: Column(

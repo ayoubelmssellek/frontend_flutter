@@ -29,7 +29,6 @@ class _DeliveryProfilePageState extends ConsumerState<DeliveryProfilePage> {
     if (_isRefreshing) return;
     
     setState(() => _isRefreshing = true);
-    print('🔄 Refreshing delivery profile data...');
     
     try {
       await ref.read(deliveryProfileStateProvider.notifier).refreshProfile();

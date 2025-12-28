@@ -1,5 +1,4 @@
 // lib/widgets/bussness_profile/product_card.dart
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -25,9 +24,7 @@ class ProductCard extends ConsumerWidget {
   }
 
   void _showProductModal(BuildContext context) {
-    if (kDebugMode) {
-      print('📦 Showing product modal for product data : ${product}');
-    }
+   
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

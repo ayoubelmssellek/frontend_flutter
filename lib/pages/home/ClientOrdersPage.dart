@@ -42,7 +42,6 @@ Future<void> _loadOrders() async {
     // ADDED: Check if user is logged in before loading orders
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
-      print('🚫 User is not logged in, skipping order loading');
       return;
     }
     

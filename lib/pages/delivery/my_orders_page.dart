@@ -49,7 +49,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
   void _handleTokenError(dynamic error) {
     if (ErrorHandlerService.isTokenError(error)) {
-      print('🔐 Token error detected in MyOrdersPage');
       _navigateToTokenExpiredPage(
         'Your session has expired while loading orders.',
       );
@@ -66,9 +65,7 @@ Future<void> _loadMyOrders() async {
     // ✅ FIX: Now returns Map, need to extract data
     final result = await deliveryRepo.getMyOrders();
     
-    print('📊 [MyOrdersPage] API Result: success=${result['success']}');
-    print('📊 [MyOrdersPage] Data type: ${result['data']?.runtimeType}');
-    
+
     // ✅ Check if successful
     if (result['success'] == true) {
       // Extract the orders list from data field
@@ -77,7 +74,6 @@ Future<void> _loadMyOrders() async {
       if (data is List<Order>) {
         // Data is already List<Order> - use it directly
         final List<Order> orders = data;
-        print('✅ [MyOrdersPage] Got ${orders.length} orders directly as List<Order>');
         
         ref.read(myOrdersProvider.notifier).state = orders;
         
@@ -87,15 +83,12 @@ Future<void> _loadMyOrders() async {
       } 
       else if (data is List) {
         // Data is List<dynamic> - check what's inside
-        print('📊 [MyOrdersPage] Data is List with ${data.length} items');
         
         if (data.isNotEmpty) {
-          print('📊 [MyOrdersPage] First item type: ${data.first.runtimeType}');
           
           // Check if items are already Order objects
           if (data.first is Order) {
             final orders = data.cast<Order>().toList();
-            print('✅ [MyOrdersPage] Already Order objects, using directly');
             ref.read(myOrdersProvider.notifier).state = orders;
           } 
           else if (data.first is Map<String, dynamic>) {
@@ -105,30 +98,24 @@ Future<void> _loadMyOrders() async {
                 .map((json) => Order.fromJson(json))
                 .toList();
             
-            print('✅ [MyOrdersPage] Converted ${orders.length} orders from Map');
             
             ref.read(myOrdersProvider.notifier).state = orders;
           } else {
-            print('❌ [MyOrdersPage] Unknown item type in list: ${data.first.runtimeType}');
             ref.read(myOrdersProvider.notifier).state = [];
             MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
           }
         } else {
-          print('⚠️ [MyOrdersPage] Empty list received');
           ref.read(myOrdersProvider.notifier).state = [];
           MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
         }
       } else {
-        // Handle case where data is not a list
-        print('⚠️ [MyOrdersPage] Data is not a List, it\'s: ${data.runtimeType}');
-        print('📊 [MyOrdersPage] Data value: $data');
+       
         ref.read(myOrdersProvider.notifier).state = [];
         MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
       }
     } else {
       // ✅ Show error from backend
       final errorKey = ErrorMapper.extractMessageKey(result);
-      print('❌ [MyOrdersPage] API returned success: false, error: $errorKey');
       MessageHandler.showMessage(
         context, 
         errorKey ?? 'my_orders_page.failed_load_orders'
@@ -136,10 +123,8 @@ Future<void> _loadMyOrders() async {
       
       ref.read(myOrdersProvider.notifier).state = [];
     }
-  } catch (e, stack) {
-    print('❌ [MyOrdersPage] Error loading my orders: $e');
-    print('📋 [MyOrdersPage] Stack trace: $stack');
-
+  } catch (e) {
+   
     _handleTokenError(e);
 
     if (mounted && !ErrorHandlerService.isTokenError(e)) {
@@ -273,7 +258,6 @@ Future<void> _updateOrderStatus(Order order, OrderStatus newStatus) async {
       );
     }
   } catch (e) {
-    print('❌ Error updating order status: $e');
 
     if (ErrorHandlerService.isTokenError(e)) {
       _navigateToTokenExpiredPage(

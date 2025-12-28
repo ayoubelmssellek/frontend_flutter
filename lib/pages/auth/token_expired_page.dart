@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'package:flutter/material.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -238,9 +240,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
   Future<void> _clearAuthData() async {
     try {
       await SecureStorage.deleteToken();
-      print('✅ Auth data cleared from secure storage');
     } catch (e) {
-      print('❌ Error clearing auth data: $e');
       // Continue with navigation even if clearing fails
     }
   }
@@ -248,7 +248,6 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
   void _navigateToLogin(BuildContext context) async {
     // Prevent multiple navigations
     if (_isNavigating) {
-      print('🚫 Navigation already in progress, skipping login');
       return;
     }
     
@@ -256,12 +255,9 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
     setState(() {}); // Update UI to show loading
     
     try {
-      print('🔄 Starting login navigation...');
       
       await _clearAuthData();
-      print('✅ SecureStorage cleared');
-      
-      print('🔄 Navigating to login page...');
+   
       
       // Navigate to login
       Navigator.of(context).pushAndRemoveUntil(
@@ -269,11 +265,9 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
         (route) => false,
       );
       
-      print('✅ Login navigation completed');
       
     } catch (e, stackTrace) {
-      print('❌ Error during login navigation: $e');
-      print('Stack trace: $stackTrace');
+    
       _isNavigating = false;
       setState(() {});
     }
@@ -282,7 +276,6 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
   void _continueAsGuest(BuildContext context) async {
     // Prevent multiple navigations
     if (_isNavigating) {
-      print('🚫 Navigation already in progress, skipping guest mode');
       return;
     }
     
@@ -290,26 +283,20 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
     setState(() {}); // Update UI to show loading
     
     try {
-      print('🔄 Starting guest mode transition...');
       
       await _clearAuthData();
-      print('✅ SecureStorage cleared');
 
       await ApiClient.clearAuthHeader();
-      print('✅ Dio headers cleared');
       
-      print('🔄 Navigating to home page...');
       
       // Navigate to home page
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const ClientHomePage()),
       );
       
-      print('✅ Guest mode navigation completed');
       
     } catch (e, stackTrace) {
-      print('❌ Error during guest mode transition: $e');
-      print('Stack trace: $stackTrace');
+      
       
       // Try fallback navigation
       try {
@@ -318,7 +305,6 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
           MaterialPageRoute(builder: (_) => const ClientHomePage()),
         );
       } catch (e2) {
-        print('❌ Fallback navigation also failed: $e2');
       }
       
       _isNavigating = false;

@@ -57,7 +57,7 @@ class RatingRepository {
       await ApiClient.setAuthHeader();
       
       final res = await ApiClient.dio.get('/client/last-order');
-      
+ 
       return {
         'success': true,
         'data': res.data,

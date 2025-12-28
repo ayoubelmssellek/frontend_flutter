@@ -1,4 +1,6 @@
 // services/location_manager.dart
+// ignore_for_file: empty_catches
+
 import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -107,9 +109,7 @@ class LocationManager {
       ]);
       
       _locationController.add(locationWithTimestamp);
-      print('📍 Location updated: ${location.city}, ${location.street}');
     } catch (e) {
-      print('❌ Error updating location: $e');
       rethrow;
     }
   }
@@ -136,7 +136,6 @@ class LocationManager {
         try {
           timestamp = DateTime.parse(timestampString);
         } catch (e) {
-          print('⚠️ Failed to parse timestamp, using current time');
           timestamp = DateTime.now();
         }
       }
@@ -149,7 +148,6 @@ class LocationManager {
         timestamp: timestamp,
       );
     } catch (e) {
-      print('❌ Error getting stored location: $e');
       return null;
     }
   }
@@ -164,7 +162,6 @@ class LocationManager {
   Future<LocationData?> getValidLocation() async {
     final location = await getStoredLocation();
     if (location == null || !location.isValid || location.isExpired) {
-      print('⚠️ Location is expired or invalid');
       return null;
     }
     return location;
@@ -189,9 +186,7 @@ class LocationManager {
         _storage.delete(key: _longitudeKey),
         _storage.delete(key: _timestampKey),
       ]);
-      print('🧹 Location cleared from storage');
     } catch (e) {
-      print('❌ Error clearing location: $e');
     }
   }
 

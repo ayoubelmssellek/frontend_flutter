@@ -59,7 +59,6 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
       }
       return true;
     } catch (e) {
-      print('❌ Token check error: $e');
       if (mounted) {
         ErrorHandlerService.handleApiError(
           error: e,
@@ -116,7 +115,6 @@ Future<void> _changePassword() async {
         MessageHandler.showMessage(context, 'error.unknown');
       }
     }
-    print('❌ Change password error: $e');
   } finally {
     if (mounted) setState(() => _isLoading = false);
   }

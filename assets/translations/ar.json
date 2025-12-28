@@ -9,7 +9,6 @@
     "error_changing_language": "خطأ في تغيير اللغة",
     "delivery_app": "تطبيق التوصيل",
     "refresh": "تحديث",
-    "refresh_success": "تم تحديث البيانات بنجاح",
     "refresh_failed": "فشل تحديث البيانات",
     "cancel": "إلغاء",
     "ok": "حسناً",
@@ -31,25 +30,170 @@
 
 
   },
-    "api": {
-    "phone_required": "رقم الهاتف مطلوب",
-    "phone_not_found": "رقم الهاتف غير موجود",
-    "password_required": "كلمة المرور مطلوبة",
-    "error": "خطأ في التحقق من البيانات",
-
-    "invalid_credentials": "بيانات الدخول غير صحيحة",
-    "success_login": "تم تسجيل الدخول ",
-
-    "verify_phone_before_order": "يرجى تأكيد رقم الهاتف قبل إنشاء الطلب",
-
-    "owner_not_linked_to_product": "المالك غير مرتبط بالمنتج",
-    "owner_not_linked_to_extra": "المالك غير مرتبط بالإضافة",
-
-    "store_closed": "المتجر مغلق ولا يمكن تنفيذ الطلب حالياً",
-
-    "order.order_creation_failed": "حدث خطأ أثناء إنشاء الطلب",
-    "order.order_created_successfully": "تم إنشاء الطلب بنجاح"
+  
+  "delivery_men_section": {
+    "Ratings&Reviews": "التقييمات والمراجعات",
+    "Delivery_Stats": "إحصائيات التوصيل",
+    "No_reviews_yet": "لا توجد مراجعات بعد",
+    "Be_the_first_to_review": "كن أول من يقيم هذا السائق!",
+    "Total_Deliveries": "إجمالي التوصيلات",
+    "Customer_Reviews": "مراجعات العملاء",
+    "Average_Rating": "متوسط التقييم",
+    "Delivery_Time_Estimate": "تقدير وقت التوصيل",
+    "Delivery_Time_Estimate_Description": "بناءً على التوصيلات وتقييمات العملاء",
+    "Our_Delivery_Team": "فريق التوصيل لدينا",
+    "Failed_to_load_delivery_team": "فشل في تحميل فريق التوصيل",
+    "Please_check_your_connection_and_try_again": "يرجى التحقق من اتصالك والمحاولة مرة أخرى",
+    "Retry": "إعادة المحاولة"
   },
+
+   "delivery_selection": {
+    "title": "اختر شريك التوصيل",
+    "driver": "سائق",
+    "no_picture": "لا توجد صورة شخصية متاحة لـ {name}",
+    "this_driver": "هذا السائق",
+    "unknown_driver": "سائق غير معروف",
+    "select": "اختيار",
+    "reviews": "({count} تقييم)",
+    "deliveries": "{count} عملية توصيل",
+    "error_title": "فشل تحميل شركاء التوصيل",
+    "error_message": "يرجى المحاولة مرة أخرى لاحقاً",
+    "empty_title": "لا يوجد شركاء توصيل متاحين",
+    "empty_message": "يرجى التحقق لاحقاً"
+  },
+   "order_processing": {
+    "processing_order": "جاري معالجة الطلب...",
+    "place_order": "تأكيد الطلب",
+    "continue_browsing": "متابعة التصفح",
+    "login_to_order": "تسجيل الدخول للطلب"
+  },
+   "order_loading": {
+    "creating_order": "جاري إنشاء طلبك...",
+    "preparing_items": "جاري تحضير عناصرك...",
+    "processing_driver": "جاري معالجة السائق...",
+    "confirming_stores": "جاري التأكيد مع المتاجر...",
+    "almost_done": "على وشك الانتهاء..."
+  },
+  "Questions":{
+    "extraQuestion": "هل ترغب ببعض الإضافات ؟",
+  "extraAnswer": "يمكنك اختيار ما يصل إلى 5 إضافات. تم اختيار: {currentTotalExtras}/5",
+    "currently_closed": " مغلق حالياً"
+  },
+    
+  "api": {
+    "error.phone_required": "رقم الهاتف مطلوب",
+    "error.new_phone_required": "رقم الهاتف الجديد مطلوب",
+    "error.fcm_required": "رمز FCM مطلوب",
+    "error.password_required": "كلمة المرور مطلوبة",
+    "error.current_password_required": "كلمة المرور الحالية مطلوبة",
+    "error.new_password_required": "كلمة المرور الجديدة مطلوبة",
+    "error.name_required": "الاسم مطلوب",
+    "error.firebase_uid_required": "معرف Firebase مطلوب",
+    "error.avatar_required": "الصورة الشخصية مطلوبة",
+    "error.phone_already_taken": "رقم الهاتف مستخدم بالفعل",
+    "error.phone_not_found": "رقم الهاتف غير موجود",
+    "error.user_not_found": "المستخدم غير موجود",
+    "error.password_min": "كلمة المرور قصيرة جداً",
+    "error.name_max": "الاسم طويل جداً",
+    "error.avatar_max": "حجم الصورة كبير جداً",
+    "error.password_confirmation": "تأكيد كلمة المرور غير متطابق",
+    "error.avatar_invalid": "الصورة الشخصية غير صالحة",
+    "error.invalid_credentials": "بيانات الدخول غير صحيحة",
+    "error.current_password_invalid": "كلمة المرور الحالية غير صحيحة",
+    "error.unauthenticated": "غير مصرح لك بالدخول",
+    "error.logout_failed": "فشل تسجيل الخروج",
+    "warning.same_number_phone": "نفس رقم الهاتف الحالي",
+    "error.phone_verification_failed": "فشل التحقق من رقم الهاتف",
+
+    "warning.phone_verified_directly": "تم التحقق من الهاتف مباشرة",
+    "success.phone_verification_sent": "تم إرسال رمز التحقق",
+
+    "error.profile_update_failed": "فشل تحديث الملف الشخصي",
+    "success.profile_successfully_updated": "تم تحديث الملف الشخصي بنجاح",
+
+    "error.password_update_failed": "فشل تحديث كلمة المرور",
+    "success.password_updated": "تم تحديث كلمة المرور بنجاح",
+
+    "error.password_reset_failed": "فشل إعادة تعيين كلمة المرور",
+    "success.password_reset": "تم إعادة تعيين كلمة المرور بنجاح",
+
+    "error.avatar_upload_failed": "فشل رفع الصورة الشخصية",
+    "error.account_already_registered": "الحساب مسجل بالفعل",
+
+    "success.driver_registered_successfully": "تم تسجيل السائق بنجاح",
+    "success.client_registered_successfully": "تم تسجيل العميل بنجاح",
+
+    "error.firebase_uid_exists": "معرف Firebase موجود بالفعل",
+
+    "error.forgot_password_failed": "فشل إرسال رابط استعادة كلمة المرور",
+    "success.forgot_password_sent": "تم إرسال رابط استعادة كلمة المرور",
+    "error.forgot_password_whatsapp_failed": "فشل إرسال رابط الاستعادة عبر واتساب",
+
+    "error.fcm_update_failed": "فشل تحديث رمز FCM",
+    "success.fcm_updated": "تم تحديث رمز FCM بنجاح",
+
+    "error.unknown_role": "دور المستخدم غير معروف",
+    "error.general": "حدث خطأ ما",
+
+    "warning.phone_required": "رقم الهاتف مطلوب",
+    "warning.new_number_phone_required": "رقم الهاتف الجديد مطلوب",
+    "warning.fcm_token_required": "رمز FCM مطلوب",
+    "warning.password_required": "كلمة المرور مطلوبة",
+    "warning.current_password_required": "كلمة المرور الحالية مطلوبة",
+    "warning.new_password_required": "كلمة المرور الجديدة مطلوبة",
+    "warning.name_required": "الاسم مطلوب",
+    "warning.firebase_uid_required": "Firebase UID مطلوب",
+    "warning.avatar_required": "الصورة مطلوبة",
+    "warning.rating_required": "التقييم مطلوب",
+
+    "error.driver_not_found": "السائق غير موجود",
+    "error.order_not_found": "الطلب غير موجود",
+    "error.owner_not_found": "صاحب العمل غير موجود",
+
+    "error.comment_max": "التعليق طويل جداً",
+    "error.rating_between": "التقييم يجب أن يكون بين 1 و 5",
+
+    "success.status_toggled": "تم تبديل حالة السائق بنجاح",
+    "error.not_found": "العنصر غير موجود",
+    "error.status_toggle_failed": "فشل تبديل حالة السائق",
+
+    "success.pending_orders_fetched": "تم جلب الطلبات المعلقة بنجاح",
+    "error.pending_orders_failed": "فشل جلب الطلبات المعلقة",
+
+    "warning.not_delivery_driver": "المستخدم ليس سائقاً",
+    "warning.already_accepted": "تم قبول الطلب بالفعل بواسطة سائق آخر",
+
+    "error.accept_failed": "فشل قبول الطلب",
+    "success.order_accepted": "تم قبول الطلب بنجاح",
+    "success.order_accepted_title": "تم قبول الطلب",
+    "success.order_accepted_body": "تم قبول طلب جديد من قبل السائق",
+
+    "warning.cannot_deliver_before_accept": "لا يمكن تسليم الطلب قبل قبوله",
+    "success.order_delivered": "تم تسليم الطلب بنجاح",
+    "error.deliver_failed": "فشل تسليم الطلب",
+
+    "warning.not_driver": "المستخدم ليس سائقاً",
+    "error.fetch_orders_failed": "فشل جلب طلبات السائق",
+    "error.update_status_failed": "فشل تحديث حالة السائق",
+
+    "success.driver_active": "السائق نشط الآن",
+    "success.driver_inactive": "السائق غير نشط الآن",
+    "success.driver_status_fetched": "تم جلب حالة السائق بنجاح",
+    "error.fetch_status_failed": "فشل جلب حالة السائق",
+
+    "error.invalid_input": "تم تقديم إدخال غير صالح",
+    "error.invalid_format": "تنسيق غير صالح",
+    "error.invalid_type": "نوع بيانات غير صالح",
+    "error.validation_error": "حدث خطأ في التحقق",
+
+    "error.order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
+    "success.order_created_successfully": "تم إنشاء الطلب بنجاح",
+
+    "warning.not_a_client": "المستخدم ليس عميلاً",
+    "success.orders_fetched": "تم جلب الطلبات بنجاح",
+    "error.orders_fetch_failed": "فشل جلب الطلبات"
+  },
+
     "privacy": {
     "app_bar": "سياسة الخصوصية",
     "main_title": "سياسة الخصوصية",
@@ -308,6 +452,32 @@
     "logout": "تسجيل الخروج",
     "find_answers_faqs": "ابحث عن إجابات للأسئلة الشائعة واحصل على المساعدة في المشكلات الشائعة.",
     "support_team_available": "فريق الدعم لدينا متاح على مدار 24/7 لمساعدتك في أي مشكلات أو استفسارات."
+  },
+  "order_summary": {
+    "title": "ملخص الطلب",
+    "subtotal": "المبلغ الفرعي",
+    "delivery_fee": "رسوم التوصيل",
+    "service_fee": "رسوم الخدمة",
+    "total": "المجموع",
+    "currency": "درهم",
+    "delivery_preference": "تفضيلات التوصيل",
+    "all_partners": "جميع الشركاء",
+    "fastest_delivery": "أسرع توصيل",
+    "choose_partner": "اختيار شريك",
+    "select_preferred": "اختيار مفضل",
+    "selected": "محدد",
+    "change": "تغيير",
+    "select_delivery_partner": "الرجاء تحديد شريك توصيل",
+    "select": "تحديد",
+    "service_fee_info_title": "رسوم الخدمة",
+    "service_fee_covers": "تغطي رسوم الخدمة هذه:",
+    "fee_item1": "• صيانة وتحديث المنصة",
+    "fee_item2": "• خدمات دعم العملاء",
+    "fee_item3": "• رسوم معالجة الدفع",
+    "fee_item4": "• تطوير وتحسين التطبيق",
+    "fee_item5": "• نظام إدارة الطلبات",
+    "fee_description": "هذه الرسوم تساعدنا على توفير تجربة طلب موثوقة وآمنة لك.",
+    "got_it": "فهمت"
   },
   "home_app_bar": {
     "getting_location": "جاري الحصول على الموقع...",

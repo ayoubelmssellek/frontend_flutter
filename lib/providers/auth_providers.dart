@@ -116,7 +116,6 @@ final deliveryDriverRegisterProvider =
         return {'success': false, 'error_key': 'validation.firebase_uid_required'};
       }
 
-      print('🚚 Registering delivery driver...');
       
       final result = await repo.registerDeliveryDriverWithFirebase(
         name: name,
@@ -137,7 +136,6 @@ final deliveryDriverRegisterProvider =
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      print('❌ Error in deliveryDriverRegisterProvider: $e');
       return {
         'success': false,
         'error_key': 'error.unknown'

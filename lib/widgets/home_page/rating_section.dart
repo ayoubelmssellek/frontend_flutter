@@ -43,15 +43,20 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         if (lastOrderData == null) {
           return const SizedBox.shrink();
         }
+  
         
-        final orderId = lastOrderData['order_id'];
-        final driverId = lastOrderData['driver_id'];
-        final driverName = lastOrderData['name'];
-        final avatar = lastOrderData['avatar'];
+        final orderId = lastOrderData['order_id'] as int? ?? 0;
+        final displayId = lastOrderData['display_id']?.toString() ?? ''; // Convert to String
+        final driverId = lastOrderData['driver_id'] as int? ?? 0;
+        final driverName = lastOrderData['name'] as String? ?? '';
+        final avatar = lastOrderData['avatar'] as String?;
+        
+  
         
         return _buildModernRatingSection(
           orderId: orderId,
           driverId: driverId,
+          displayId: displayId,
           driverName: driverName,
           avatar: avatar,
         );
@@ -62,13 +67,15 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         
         if (cachedData != null) {
           // Show cached data with skeleton loading overlay
-          final orderId = cachedData['order_id'];
-          final driverId = cachedData['driver_id'];
-          final driverName = cachedData['name'];
-          final avatar = cachedData['avatar'];
+          final orderId = cachedData['order_id'] as int? ?? 0;
+          final displayId = cachedData['display_id']?.toString() ?? ''; // Convert to String
+          final driverId = cachedData['driver_id'] as int? ?? 0;
+          final driverName = cachedData['name'] as String? ?? '';
+          final avatar = cachedData['avatar'] as String?;
           
           return _buildModernRatingSection(
             orderId: orderId,
+            displayId: displayId,
             driverId: driverId,
             driverName: driverName,
             avatar: avatar,
@@ -82,16 +89,19 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
       error: (error, stack) {
         // On error, check if we have cached data to show
         final cachedData = ref.read(lastOrderDataProvider).value;
+      
         
         if (cachedData != null) {
           // Show cached data even if refresh failed
-          final orderId = cachedData['order_id'];
-          final driverId = cachedData['driver_id'];
-          final driverName = cachedData['name'];
-          final avatar = cachedData['avatar'];
+          final orderId = cachedData['order_id'] as int? ?? 0;
+          final displayId = cachedData['display_id']?.toString() ?? ''; // Convert to String
+          final driverId = cachedData['driver_id'] as int? ?? 0;
+          final driverName = cachedData['name'] as String? ?? '';
+          final avatar = cachedData['avatar'] as String?;
           
           return _buildModernRatingSection(
             orderId: orderId,
+            displayId: displayId,
             driverId: driverId,
             driverName: driverName,
             avatar: avatar,
@@ -107,6 +117,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
   Widget _buildModernRatingSection({
     required int orderId,
     required int driverId,
+    required String displayId,
     required String driverName,
     required String? avatar,
     bool isLoading = false,
@@ -221,7 +232,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                       ),
                                     )
                                   : Text(
-                                      tr('rating.rate_your_experience'),
+                                      'rating.rate_your_experience'.tr(),
                                       style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w800,
@@ -261,7 +272,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                           height: 1.4,
                                         ),
                                         children: [
-                                          TextSpan(text: tr('rating.rate_driver_message_prefix')),
+                                          TextSpan(text: 'rating.rate_driver_message_prefix'.tr()),
                                           TextSpan(
                                             text: driverName,
                                             style: TextStyle(
@@ -269,7 +280,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                               color: secondaryRed,
                                             ),
                                           ),
-                                          TextSpan(text: tr('rating.rate_driver_message_suffix')),
+                                          TextSpan(text: 'rating.rate_driver_message_suffix'.tr()),
                                         ],
                                       ),
                                     ),
@@ -319,7 +330,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                       ),
                                     )
                                   : Text(
-                                      tr('rating.last_delivery'),
+                                      'rating.last_delivery'.tr(),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: black,
@@ -339,7 +350,8 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                   ),
                                 )
                               : Text(
-                                  '${tr('order.order')} #$orderId',
+                                  // Using displayId which is now a String
+                                  '${'order.order'.tr()} #$displayId',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: greyText,
@@ -372,7 +384,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                           borderRadius: BorderRadius.circular(25),
                                         ),
                                       )
-                                    : _buildRateButton(orderId, driverId, driverName, avatar),
+                                    : _buildRateButton(orderId, driverId, driverName, avatar, displayId),
                               ),
                             ],
                           ),
@@ -421,7 +433,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         ),
       ),
       child: Text(
-        tr('rating.skip'),
+        'rating.skip'.tr(),
         style: TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 14,
@@ -431,7 +443,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     );
   }
 
-  Widget _buildRateButton(int orderId, int driverId, String driverName, String? avatar) {
+  Widget _buildRateButton(int orderId, int driverId, String driverName, String? avatar, String displayId) {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -457,6 +469,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
             driverId: driverId,
             driverName: driverName,
             avatar: avatar,
+            displayId: displayId,
           ),
           borderRadius: BorderRadius.circular(25),
           child: Container(
@@ -472,7 +485,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    tr('rating.rate_now'),
+                    'rating.rate_now'.tr(),
                     style: const TextStyle(
                       color: white,
                       fontWeight: FontWeight.w700,
@@ -493,6 +506,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     required int driverId,
     required String driverName,
     required String? avatar,
+    required String displayId,
   }) {
     int rating = 5;
     final commentController = TextEditingController();
@@ -544,7 +558,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                         ),
                         const SizedBox(height: 16),
                         
-                        // Header
+                        // Header with order display ID
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -558,72 +572,94 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                             ),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 50,
-                                height: 50,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: white,
-                                    width: 2,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: black.withOpacity(0.1),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: CustomNetworkImage(
-                                    imageUrl: avatar,
+                              Row(
+                                children: [
+                                  Container(
                                     width: 50,
                                     height: 50,
-                                    fit: BoxFit.cover,
-                                    placeholder: 'avatar',
-                                    borderRadius: BorderRadius.circular(25),
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return Container(
-                                        decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: white,
-                                        ),
-                                        child: Icon(
-                                          Icons.delivery_dining,
-                                          size: 24,
-                                          color: primaryYellow,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tr('rating.rate_driver'),
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
                                         color: white,
+                                        width: 2,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: black.withOpacity(0.1),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ClipOval(
+                                      child: CustomNetworkImage(
+                                        imageUrl: avatar,
+                                        width: 50,
+                                        height: 50,
+                                        fit: BoxFit.cover,
+                                        placeholder: 'avatar',
+                                        borderRadius: BorderRadius.circular(25),
+                                        errorBuilder: (context, error, stackTrace) {
+                                          return Container(
+                                            decoration: const BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: white,
+                                            ),
+                                            child: Icon(
+                                              Icons.delivery_dining,
+                                              size: 24,
+                                              color: primaryYellow,
+                                            ),
+                                          );
+                                        },
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      driverName,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: white.withOpacity(0.9),
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'rating.rate_driver'.tr(),
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                            color: white,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          driverName,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: white.withOpacity(0.9),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              // Show display ID
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${'order.order'.tr()} #$displayId',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
@@ -633,7 +669,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                         const SizedBox(height: 20),
                         
                         Text(
-                          tr('rating.how_was_delivery'),
+                          'rating.how_was_delivery'.tr(),
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -662,7 +698,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  '$rating ${tr('rating.stars')}',
+                                  '${rating} ${'rating.stars'.tr()}',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
@@ -701,7 +737,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      tr('rating.poor'),
+                                      'rating.poor'.tr(),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: greyText,
@@ -709,7 +745,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                       ),
                                     ),
                                     Text(
-                                      tr('rating.excellent'),
+                                      'rating.excellent'.tr(),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: greyText,
@@ -729,7 +765,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              tr('rating.comment_optional'),
+                              'rating.comment_optional'.tr(),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -748,7 +784,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                               child: TextField(
                                 controller: commentController,
                                 decoration: InputDecoration(
-                                  hintText: tr('rating.comment_hint'),
+                                  hintText: 'rating.comment_hint'.tr(),
                                   hintStyle: TextStyle(
                                     color: greyText,
                                   ),
@@ -811,7 +847,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         ),
       ),
       child: Text(
-        tr('common.cancel'),
+        'common.cancel'.tr(),
         style: const TextStyle(
           fontWeight: FontWeight.w600,
         ),
@@ -856,7 +892,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Center(
               child: Text(
-                tr('rating.submit_rating'),
+                'rating.submit_rating'.tr(),
                 style: const TextStyle(
                   color: white,
                   fontWeight: FontWeight.w700,
@@ -869,93 +905,96 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
       ),
     );
   }
-Future<void> _submitRating({
-  required int orderId,
-  required int driverId,
-  required int rating,
-  required String comment,
-}) async {
-  try {
-    final trimmedComment = comment.trim();
-    final finalComment = trimmedComment.isNotEmpty ? trimmedComment : null;
-    
-    final result = await ref.read(rateDriverOrOwnerProvider(
-      RateParams(
-        driverId: driverId,
-        orderId: orderId,
-        rating: rating,
-        comment: finalComment,
-      ),
-    ).future);
 
-    if (result['success'] == true) {
-      // Mark order as rated and refresh section immediately
-      markOrderAsRated(ref, orderId);
+  Future<void> _submitRating({
+    required int orderId,
+    required int driverId,
+    required int rating,
+    required String comment,
+  }) async {
+    try {
+      final trimmedComment = comment.trim();
+      final finalComment = trimmedComment.isNotEmpty ? trimmedComment : null;
+ 
       
-      if (mounted) {
-        Navigator.pop(context); // Close bottom sheet
-        // ✅ Use MessageHandler for success message
-        MessageHandler.showMessage(
-          context,
-          'rating.success.rating_submitted'
-        );
+      final result = await ref.read(rateDriverOrOwnerProvider(
+        RateParams(
+          driverId: driverId,
+          orderId: orderId,
+          rating: rating,
+          comment: finalComment,
+        ),
+      ).future);
+
+      
+      if (result['success'] == true) {
+        // Mark order as rated and refresh section immediately
+        markOrderAsRated(ref, orderId);
+        
+        if (mounted) {
+          Navigator.pop(context); // Close bottom sheet
+          // ✅ Use MessageHandler for success message
+          MessageHandler.showMessage(
+            context,
+            'rating.success.rating_submitted'
+          );
+        }
+      } else {
+        if (mounted) {
+          Navigator.pop(context);
+          // ✅ Use MessageHandler for error message
+          MessageHandler.showMessageFromResponse(context, result);
+        }
       }
-    } else {
+    } catch (e) {
       if (mounted) {
         Navigator.pop(context);
-        // ✅ Use MessageHandler for error message
-        MessageHandler.showMessageFromResponse(context, result);
-      }
-    }
-  } catch (e) {
-    if (mounted) {
-      Navigator.pop(context);
-      // ✅ Handle exceptions with ErrorMapper
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
-        MessageHandler.showMessage(context, errorKey);
+        // ✅ Handle exceptions with ErrorMapper
+        if (e is DioException) {
+          final errorKey = ErrorMapper.handleDioError(e);
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          final errorKey = ErrorMapper.handleGenericError(e);
+          MessageHandler.showMessage(context, errorKey);
+        }
       }
     }
   }
-}
 
-Future<void> _skipRating(int orderId) async {
-  try {
-    final result = await ref.read(markOrderAsSkippedProvider(orderId).future);
-
-    if (result['success'] == true) {
-      // Mark order as skipped and refresh section immediately
-      markOrderAsSkipped(ref, orderId);
+  Future<void> _skipRating(int orderId) async {
+    try {
       
-      if (mounted) {
-        // ✅ Use MessageHandler for success message
-        MessageHandler.showMessage(
-          context,
-          'rating.success.rating_skipped'
-        );
-      }
-    } else {
-      if (mounted) {
-        // ✅ Use MessageHandler for error message
-        MessageHandler.showMessageFromResponse(context, result);
-      }
-    }
-  } catch (e) {
-    if (mounted) {
-      // ✅ Handle exceptions with ErrorMapper
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
+      final result = await ref.read(markOrderAsSkippedProvider(orderId).future);
+
+      
+      if (result['success'] == true) {
+        // Mark order as skipped and refresh section immediately
+        markOrderAsSkipped(ref, orderId);
+        
+        if (mounted) {
+          // ✅ Use MessageHandler for success message
+          MessageHandler.showMessage(
+            context,
+            'rating.success.rating_skipped'
+          );
+        }
       } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
-        MessageHandler.showMessage(context, errorKey);
+        if (mounted) {
+          // ✅ Use MessageHandler for error message
+          MessageHandler.showMessageFromResponse(context, result);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        // ✅ Handle exceptions with ErrorMapper
+        if (e is DioException) {
+          final errorKey = ErrorMapper.handleDioError(e);
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          final errorKey = ErrorMapper.handleGenericError(e);
+          MessageHandler.showMessage(context, errorKey);
+        }
       }
     }
   }
-}
-
-
 }

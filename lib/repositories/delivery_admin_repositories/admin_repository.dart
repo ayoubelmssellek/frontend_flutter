@@ -1,8 +1,8 @@
 // repositories/admin_repository.dart
+// ignore_for_file: empty_catches
+
 import 'dart:io';
-import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/models/delivery_driver_stats_model.dart';
@@ -26,7 +26,6 @@ class AdminRepository {
               try {
                 deliveryMen.add(DeliveryMan.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing delivery man: $e');
               }
             }
           }
@@ -51,7 +50,6 @@ class AdminRepository {
               try {
                 deliveryMen.add(DeliveryMan.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing delivery man: $e');
               }
             }
           }

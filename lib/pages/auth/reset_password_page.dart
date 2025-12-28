@@ -45,7 +45,6 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
 
     _animationController.forward();
     
-    print('🔑 ResetPasswordPage received userId: ${widget.userId}');
   }
 
   @override
@@ -61,7 +60,6 @@ Future<void> _resetPassword() async {
   setState(() => _isLoading = true);
 
   try {
-    print('📤 Sending reset password for userId: ${widget.userId}');
     
     final result = await ref.read(resetPasswordProvider({
       'user_id': widget.userId.toString(),
@@ -96,7 +94,6 @@ Future<void> _resetPassword() async {
       }
     }
   } catch (e) {
-    print('❌ Reset password error: $e');
     
     // 🔥 استخدام النظام الجديد للأخطاء العامة
     if (mounted) {

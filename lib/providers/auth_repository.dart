@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -67,7 +69,6 @@ Future<Map<String, dynamic>> registerClient({
   required String firebaseUid,
 }) async {
   try {
-    print('📡 Registering client with Firebase UID: $firebaseUid');
     
     final res = await ApiClient.dio.post(
       '/client-register',
@@ -81,7 +82,6 @@ Future<Map<String, dynamic>> registerClient({
     );
 
     final data = res.data;
-    print('📥 Registration response: $data');
     
     if (data == null) {
       return {
@@ -110,7 +110,6 @@ Future<Map<String, dynamic>> registerClient({
     };
     
   } on DioException catch (e) {
-    print('❌ Dio error during registration: ${e.message}');
     
     return {
       'success': false,
@@ -124,7 +123,6 @@ Future<Map<String, dynamic>> registerClient({
     };
     
   } catch (e) {
-    print('❌ General error during registration: $e');
     
     return {
       'success': false, 
@@ -142,7 +140,6 @@ Future<Map<String, dynamic>> registerDeliveryDriverWithFirebase({
   File? avatar,
 }) async {
   try {
-    print('🚚 Starting delivery driver registration with Firebase UID: $firebaseUid');
     
     final formData = FormData.fromMap({
       'name': name,
@@ -162,12 +159,9 @@ Future<Map<String, dynamic>> registerDeliveryDriverWithFirebase({
               filename: 'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
             ),
           ));
-          print('📸 Avatar file added: ${avatar.path}');
         } else {
-          print('⚠️ Avatar file does not exist at path: ${avatar.path}');
         }
       } catch (e) {
-        print('⚠️ Could not add avatar: $e');
       }
     }
 
@@ -177,7 +171,6 @@ Future<Map<String, dynamic>> registerDeliveryDriverWithFirebase({
     );
     
     final data = res.data;
-    print('📥 API Response: $data');
     
     if (data['success'] == true) {
       final token = data['token']?.toString();
@@ -205,7 +198,6 @@ Future<Map<String, dynamic>> registerDeliveryDriverWithFirebase({
       };
     }
   } on DioException catch (e) {
-    print('❌ DioException in registerDeliveryDriverWithFirebase: $e');
     
     return {
       'success': false,
@@ -217,7 +209,6 @@ Future<Map<String, dynamic>> registerDeliveryDriverWithFirebase({
       'error_key': 'error.no_internet',
     };
   } catch (e) {
-    print('❌ General error in registerDeliveryDriverWithFirebase: $e');
     
     return {
       'success': false, 
@@ -718,7 +709,6 @@ Future<Map<String, dynamic>> verifyFirebaseToken({
       if (oldPhone != null) 'old_phone': oldPhone,
     };
 
-    print('📤 Sending to API: $data');
 
     final res = await ApiClient.dio.post(
       '/verify-firebase-token',

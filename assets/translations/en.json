@@ -29,6 +29,197 @@
     "invalid_rating": "Please enter a valid rating between 0 and 5"
 
   },
+ "order_loading": {
+    "creating_order": "Creating your order...",
+    "preparing_items": "Preparing your items...",
+    "processing_driver": "Processing driver...",
+    "confirming_stores": "Confirming with stores...",
+    "almost_done": "Almost done..."
+  },
+  "Questions": {
+    "extraQuestion": "Would you like some extras?",
+    "extraAnswer": "You can choose up to 5 extras. Currently selected: $currentTotalExtras/5",
+    "currently_closed": "Currently Closed"
+  
+},
+
+  "api": {
+    "error.phone_required": "Phone number is required",
+    "error.new_phone_required": "New phone number is required",
+    "error.fcm_required": "FCM token is required",
+    "error.password_required": "Password is required",
+    "error.current_password_required": "Current password is required",
+    "error.new_password_required": "New password is required",
+    "error.name_required": "Name is required",
+    "error.firebase_uid_required": "Firebase UID is required",
+    "error.avatar_required": "Profile image is required",
+    "error.phone_already_taken": "Phone number already taken",
+    "error.phone_not_found": "Phone number not found",
+    "error.user_not_found": "User not found",
+    "error.password_min": "Password is too short",
+    "error.name_max": "Name is too long",
+    "error.avatar_max": "Image size is too large",
+    "error.password_confirmation": "Password confirmation does not match",
+    "error.avatar_invalid": "Invalid image",
+    "error.invalid_credentials": "Invalid credentials",
+    "error.current_password_invalid": "Invalid current password",
+    "error.unauthenticated": "Unauthenticated",
+    "error.logout_failed": "Logout failed",
+    "warning.same_number_phone": "New phone number is the same as the old one",
+    "error.phone_verification_failed": "Phone verification failed",
+
+    "warning.phone_verified_directly": "Phone verified directly",
+    "success.phone_verification_sent": "Verification code sent",
+
+    "error.profile_update_failed": "Profile update failed",
+    "success.profile_successfully_updated": "Profile updated successfully",
+
+    "error.password_update_failed": "Password update failed",
+    "success.password_updated": "Password updated successfully",
+
+    "error.password_reset_failed": "Password reset failed",
+    "success.password_reset": "Password reset successfully",
+
+    "error.avatar_upload_failed": "Avatar upload failed",
+    "error.account_already_registered": "Account already registered",
+
+    "success.driver_registered_successfully": "Driver registered successfully",
+    "success.client_registered_successfully": "Client registered successfully",
+
+    "error.firebase_uid_exists": "Firebase UID already exists",
+
+    "error.forgot_password_failed": "Failed to send reset link",
+    "success.forgot_password_sent": "Reset link sent",
+    "error.forgot_password_whatsapp_failed": "Failed to send via WhatsApp",
+
+    "error.fcm_update_failed": "FCM update failed",
+    "success.fcm_updated": "FCM updated successfully",
+
+    "error.unknown_role": "Unknown user role",
+    "error.general": "Something went wrong",
+
+    "warning.phone_required": "Phone number is required",
+    "warning.new_number_phone_required": "New phone number is required",
+    "warning.fcm_token_required": "FCM token is required",
+    "warning.password_required": "Password is required",
+    "warning.current_password_required": "Current password is required",
+    "warning.new_password_required": "New password is required",
+    "warning.name_required": "Name is required",
+    "warning.firebase_uid_required": "Firebase UID is required",
+    "warning.avatar_required": "Image is required",
+    "warning.rating_required": "Rating is required",
+
+    "error.driver_not_found": "Driver not found",
+    "error.order_not_found": "Order not found",
+    "error.owner_not_found": "Owner not found",
+
+    "error.comment_max": "Comment is too long",
+    "error.rating_between": "Rating must be between 1 and 5",
+
+    "success.status_toggled": "Driver status updated successfully",
+    "error.not_found": "Item not found",
+    "error.status_toggle_failed": "Status toggle failed",
+
+    "success.pending_orders_fetched": "Pending orders fetched successfully",
+    "error.pending_orders_failed": "Failed to fetch pending orders",
+
+    "warning.not_delivery_driver": "User is not a delivery driver",
+    "warning.already_accepted": "Order already accepted",
+
+    "error.accept_failed": "Order acceptance failed",
+    "success.order_accepted": "Order accepted",
+    "success.order_accepted_title": "Order accepted",
+    "success.order_accepted_body": "A new order has been accepted",
+
+    "warning.cannot_deliver_before_accept": "Cannot deliver before acceptance",
+    "success.order_delivered": "Order delivered",
+    "error.deliver_failed": "Delivery failed",
+
+    "warning.not_driver": "User is not a driver",
+    "error.fetch_orders_failed": "Failed to fetch orders",
+    "error.update_status_failed": "Failed to update status",
+
+    "success.driver_active": "Driver is now active",
+    "success.driver_inactive": "Driver is now inactive",
+    "success.driver_status_fetched": "Driver status fetched",
+    "error.fetch_status_failed": "Failed to fetch status",
+
+    "error.invalid_input": "Invalid input",
+    "error.invalid_format": "Invalid format",
+    "error.invalid_type": "Invalid type",
+    "error.validation_error": "Validation error",
+
+    "error.order_creation_failed": "Order creation failed",
+    "success.order_created_successfully": "Order created successfully",
+
+    "warning.not_a_client": "User is not a client",
+    "success.orders_fetched": "Orders fetched successfully",
+    "error.orders_fetch_failed": "Failed to fetch orders"
+  },
+
+
+  "delivery_men_section": {
+    "Ratings&Reviews": "Ratings & Reviews",
+    "Delivery_Stats": "Delivery Stats",
+    "No_reviews_yet": "No reviews yet",
+    "Be_the_first_to_review": "Be the first to review this driver!",
+    "Total_Deliveries": "Total Deliveries",
+    "Customer_Reviews": "Customer Reviews",
+    "Average_Rating": "Average Rating",
+    "Delivery_Time_Estimate": "Delivery Time Estimate",
+    "Delivery_Time_Estimate_Description": "Based on deliveries and customer ratings",
+    "Our_Delivery_Team": "Our Delivery Team",
+    "Failed_to_load_delivery_team": "Failed to load delivery team",
+    "Please_check_your_connection_and_try_again": "Please check your connection and try again",
+    "Retry": "Retry"
+  },
+
+ "delivery_selection": {
+    "title": "Choose Delivery Partner",
+    "driver": "Driver",
+    "no_picture": "No profile picture available for {name}",
+    "this_driver": "this driver",
+    "unknown_driver": "Unknown Driver",
+    "select": "Select",
+    "reviews": "({count} reviews)",
+    "deliveries": "{count} deliveries",
+    "error_title": "Failed to load delivery partners",
+    "error_message": "Please try again later",
+    "empty_title": "No delivery partners available",
+    "empty_message": "Please check back later"
+  },
+"order_processing": {
+    "processing_order": "Processing Order...",
+    "place_order": "Place Order",
+    "continue_browsing": "Continue Browsing",
+    "login_to_order": "Login to Order"
+  },
+"order_summary": {
+    "title": "Order Summary",
+    "subtotal": "Subtotal",
+    "delivery_fee": "Delivery Fee",
+    "service_fee": "Service Fee",
+    "total": "Total",
+    "currency": "MAD",
+    "delivery_preference": "Delivery Preference",
+    "all_partners": "All Partners",
+    "fastest_delivery": "Fastest delivery",
+    "choose_partner": "Choose Partner",
+    "select_preferred": "Select preferred",
+    "selected": "Selected",
+    "change": "Change",
+    "select_delivery_partner": "Please select a delivery partner",
+    "select": "Select",
+    "service_fee_info_title": "Service Fee",
+    "service_fee_covers": "This service fee covers:",
+    "fee_item1": "• Platform maintenance and updates",
+    "fee_item2": "• Customer support services",
+    "fee_item3": "• Payment processing fees",
+    "fee_item4": "• App development and improvements",
+    "fee_item5": "• Order management system",
+    "fee_description": "This fee helps us provide you with a reliable and secure ordering experience.",
+    "got_it": "Got it"
+  },
   "privacy": {
     "app_bar": "Privacy Policy",
     "main_title": "PRIVACY POLICY",

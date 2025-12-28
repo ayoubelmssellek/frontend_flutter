@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/delivery_driver_model.dart';
 import 'package:food_app/providers/delivery_providers.dart';
@@ -28,6 +29,15 @@ class DeliveryManSelectionWidget extends ConsumerStatefulWidget {
 }
 
 class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectionWidget> {
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final deliveryDriversAsync = ref.watch(deliveryDriversProvider);
@@ -76,7 +86,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Choose Delivery Partner',
+                    _tr('delivery_selection.title', 'Choose Delivery Partner'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -149,13 +159,17 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
                     context: context,
                     builder: (context) => ImageViewerDialog(
                       imageUrl: driver.avatar!,
-                      title: driver.name ?? 'Driver',
+                      title: driver.name ?? _tr('delivery_selection.driver', 'Driver'),
                     ),
                   );
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('No profile picture available for ${driver.name ?? 'this driver'}'),
+                      content: Text(
+                        _tr('delivery_selection.no_picture', 'No profile picture available for {name}').tr(
+                          namedArgs: {'name': driver.name ?? _tr('delivery_selection.this_driver', 'this driver')}
+                        )
+                      ),
                       duration: const Duration(seconds: 2),
                     ),
                   );
@@ -223,7 +237,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    driver.name ?? 'Unknown Driver',
+                    driver.name ?? _tr('delivery_selection.unknown_driver', 'Unknown Driver'),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
@@ -255,9 +269,9 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
                   ),
                 ],
               ),
-              child: const Text(
-                'Select',
-                style: TextStyle(
+              child: Text(
+                _tr('delivery_selection.select', 'Select'),
+                style: const TextStyle(
                   color: white,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -296,7 +310,9 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            '($reviewsCount reviews)',
+            _tr('delivery_selection.reviews', '({count} reviews)').tr(
+              namedArgs: {'count': reviewsCount.toString()}
+            ),
             style: const TextStyle(
               fontSize: 12,
               color: greyText,
@@ -317,7 +333,9 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            '$deliveries deliveries',
+            _tr('delivery_selection.deliveries', '{count} deliveries').tr(
+              namedArgs: {'count': deliveries.toString()}
+            ),
             style: const TextStyle(
               fontSize: 12,
               color: greyText,
@@ -410,7 +428,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
             ),
             const SizedBox(height: 20),
             Text(
-              'Failed to load delivery partners',
+              _tr('delivery_selection.error_title', 'Failed to load delivery partners'),
               style: TextStyle(
                 color: black,
                 fontWeight: FontWeight.w700,
@@ -420,7 +438,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
             ),
             const SizedBox(height: 8),
             Text(
-              'Please try again later',
+              _tr('delivery_selection.error_message', 'Please try again later'),
               style: TextStyle(
                 color: greyText,
                 fontSize: 14,
@@ -451,7 +469,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
             ),
             const SizedBox(height: 20),
             Text(
-              'No delivery partners available',
+              _tr('delivery_selection.empty_title', 'No delivery partners available'),
               style: TextStyle(
                 color: black,
                 fontWeight: FontWeight.w700,
@@ -461,7 +479,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
             ),
             const SizedBox(height: 8),
             Text(
-              'Please check back later',
+              _tr('delivery_selection.empty_message', 'Please check back later'),
               style: TextStyle(
                 color: greyText,
                 fontSize: 14,

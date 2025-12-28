@@ -72,7 +72,6 @@ Future<void> _sendResetCode() async {
   final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
 
   try {
-    print('🔍 Checking if phone exists in system: $cleanPhone');
     final checkResult = await ref.refresh(checkPhoneProvider(cleanPhone).future);
     final phoneExists = checkResult['exists'] == true;
 
@@ -86,7 +85,6 @@ Future<void> _sendResetCode() async {
       return;
     }
 
-    print('✅ Phone exists in system, proceeding with OTP...');
 
     // Format phone for Firebase
     String formattedPhone;
@@ -100,7 +98,6 @@ Future<void> _sendResetCode() async {
       formattedPhone = '+212$cleanPhone';
     }
 
-    print('📱 Sending OTP for forgot password to: $formattedPhone');
 
     // Send OTP via Firebase
     await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
@@ -130,7 +127,6 @@ Future<void> _sendResetCode() async {
       );
     }
   } on FirebaseAuthException catch (e) {
-    print('❌ FirebaseAuthException: ${e.code} - ${e.message}');
 
     if (mounted) {
       setState(() => _isLoading = false);
@@ -138,7 +134,6 @@ Future<void> _sendResetCode() async {
       MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
     }
   } catch (e) {
-    print('❌ General error in sendResetCode: $e');
 
     if (mounted) {
       setState(() => _isLoading = false);

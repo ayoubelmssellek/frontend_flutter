@@ -1,3 +1,5 @@
+// ignore_for_file: empty_catches
+
 import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -22,7 +24,6 @@ class NotificationService {
     if (_isInitialized) return;
     
     try {
-      print("🔧 Initializing Notification Service...");
 
       // Store the callback if provided
       if (onNotificationTapped != null) {
@@ -60,16 +61,13 @@ class NotificationService {
       await _createNotificationChannel();
 
       _isInitialized = true;
-      print("✅ Notification Service initialized with SYSTEM sounds");
 
     } catch (e) {
-      print("❌ Error initializing Notification Service: $e");
     }
   }
 
   // Notification response handler
   static void _onDidReceiveNotificationResponse(NotificationResponse response) {
-    print('🖱️ Notification tapped: ${response.payload}');
     
     // Handle notification tap here
     _handleNotificationTap(response);
@@ -85,10 +83,8 @@ class NotificationService {
     if (payload != null) {
       try {
         final data = json.decode(payload);
-        print('📦 Notification payload: $data');
         // You can navigate to specific page based on payload here
       } catch (e) {
-        print('❌ Error parsing notification payload: $e');
       }
     }
   }
@@ -111,10 +107,8 @@ class NotificationService {
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(channel);
       
-      print("✅ Notification channel created with SYSTEM DEFAULT sound");
 
     } catch (e) {
-      print("❌ Error creating notification channel: $e");
     }
   }
 
@@ -127,13 +121,11 @@ class NotificationService {
     bool playSound = true,
   }) async {
     try {
-      print("🔔 Showing notification: $title");
 
       // Check permission before showing notification (especially for Android 13+)
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
       
       if (!canShowNotification) {
-        print("⚠️ Cannot show notification - permission not granted");
         return;
       }
 
@@ -188,10 +180,8 @@ class NotificationService {
         }),
       );
 
-      print("✅ Notification shown: $title - Using SYSTEM sound");
 
     } catch (e) {
-      print("❌ Error showing notification: $e");
     }
   }
 
@@ -203,13 +193,11 @@ class NotificationService {
     Map<String, dynamic>? data,
   }) async {
     try {
-      print("🔔 Showing silent notification: $title");
 
       // Check permission before showing notification
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
       
       if (!canShowNotification) {
-        print("⚠️ Cannot show notification - permission not granted");
         return;
       }
 
@@ -251,10 +239,8 @@ class NotificationService {
         }),
       );
 
-      print("🔇 Silent notification shown: $title");
 
     } catch (e) {
-      print("❌ Error showing silent notification: $e");
     }
   }
 
@@ -265,17 +251,13 @@ class NotificationService {
         // For Android, check notification permission
         final status = await Permission.notification.status;
         
-        print('🔔 Current Android notification permission status: $status');
         
         if (status.isDenied) {
           // Request permission
-          print('📱 Requesting Android notification permission...');
           final newStatus = await Permission.notification.request();
-          print('🔔 After request - Android notification permission status: $newStatus');
           
           return newStatus.isGranted;
         } else if (status.isPermanentlyDenied) {
-          print('❌ Android notification permission permanently denied');
           return false;
         } else if (status.isGranted) {
           return true;
@@ -288,7 +270,6 @@ class NotificationService {
       
       return false;
     } catch (e) {
-      print('❌ Error checking/requesting notification permission: $e');
       return false;
     }
   }
@@ -297,30 +278,22 @@ class NotificationService {
   Future<void> requestAndroidNotificationPermission() async {
     try {
       if (Platform.isAndroid) {
-        print('📱 Requesting Android notification permission...');
         
         final status = await Permission.notification.status;
-        print('🔔 Current Android notification permission status: $status');
         
         if (status.isDenied) {
           final newStatus = await Permission.notification.request();
-          print('🔔 After request - Android notification permission status: $newStatus');
           
           if (newStatus.isGranted) {
-            print('✅ Android notification permission granted');
           } else if (newStatus.isPermanentlyDenied) {
-            print('❌ Android notification permission permanently denied');
-            print('ℹ️ User needs to enable notifications in app settings');
+          
           }
         } else if (status.isGranted) {
-          print('✅ Android notification permission already granted');
         } else if (status.isPermanentlyDenied) {
-          print('❌ Android notification permission permanently denied');
-          print('ℹ️ User needs to enable notifications in app settings');
+        
         }
       }
     } catch (e) {
-      print('❌ Error requesting Android notification permission: $e');
     }
   }
 
@@ -340,7 +313,6 @@ class NotificationService {
             final granted = await androidPlugin.areNotificationsEnabled();
             return granted ?? true; // Default to true if null
           } catch (e) {
-            print('⚠️ Could not check Android notification status, assuming granted: $e');
             return true;
           }
         }
@@ -348,7 +320,6 @@ class NotificationService {
       }
       return false;
     } catch (e) {
-      print('❌ Error checking if notifications are enabled: $e');
       return false;
     }
   }
@@ -357,9 +328,7 @@ class NotificationService {
   Future<void> clearAllNotifications() async {
     try {
       await _notificationsPlugin.cancelAll();
-      print("✅ All notifications cleared");
     } catch (e) {
-      print("❌ Error clearing notifications: $e");
     }
   }
 
@@ -377,10 +346,8 @@ class NotificationService {
           sound: true,
         );
         
-        print('📱 iOS Permission request result: $result');
       }
     } catch (e) {
-      print('❌ Error requesting iOS notification permissions: $e');
     }
   }
 
@@ -399,7 +366,6 @@ class NotificationService {
       }
       return null;
     } catch (e) {
-      print('❌ Error checking Android notification permission: $e');
       return null;
     }
   }
@@ -407,13 +373,10 @@ class NotificationService {
   // Get notification permission status for iOS
   Future<void> checkIOSNotificationSettings() async {
     try {
-      print('📱 Checking iOS notification settings...');
-      
       // In version 19.5.0, we need to use requestPermissions to check status
       await requestIOSPermissions();
       
     } catch (e) {
-      print('❌ Error checking iOS notification settings: $e');
     }
   }
 

@@ -29,6 +29,198 @@
     "invalid_rating": "Veuillez entrer une note valide entre 0 et 5"
 
   },
+  
+  "delivery_men_section": {
+    "Ratings&Reviews": "Évaluations & Avis",
+    "Delivery_Stats": "Statistiques de Livraison",
+    "No_reviews_yet": "Pas encore d'avis",
+    "Be_the_first_to_review": "Soyez le premier à évaluer ce chauffeur !",
+    "Total_Deliveries": "Livraisons Total",
+    "Customer_Reviews": "Avis des Clients",
+    "Average_Rating": "Note Moyenne",
+    "Delivery_Time_Estimate": "Estimation du Temps de Livraison",
+    "Delivery_Time_Estimate_Description": "Basé sur les livraisons et les avis des clients",
+    "Our_Delivery_Team": "Notre Équipe de Livraison",
+    "Failed_to_load_delivery_team": "Échec du chargement de l'équipe de livraison",
+    "Please_check_your_connection_and_try_again": "Veuillez vérifier votre connexion et réessayer",
+    "Retry": "Réessayer"
+  },
+
+   "delivery_selection": {
+    "title": "Choisir un partenaire de livraison",
+    "driver": "Livreur",
+    "no_picture": "Aucune photo de profil disponible pour {name}",
+    "this_driver": "ce livreur",
+    "unknown_driver": "Livreur inconnu",
+    "select": "Sélectionner",
+    "reviews": "({count} avis)",
+    "deliveries": "{count} livraisons",
+    "error_title": "Échec du chargement des partenaires de livraison",
+    "error_message": "Veuillez réessayer plus tard",
+    "empty_title": "Aucun partenaire de livraison disponible",
+    "empty_message": "Veuillez revenir plus tard"
+  },
+  "order_loading": {
+    "creating_order": "Création de votre commande...",
+    "preparing_items": "Préparation de vos articles...",
+    "processing_driver": "Traitement du livreur...",
+    "confirming_stores": "Confirmation avec les magasins...",
+    "almost_done": "Presque terminé..."
+  },
+  "order_processing": {
+    "processing_order": "Traitement de la commande...",
+    "place_order": "Passer la commande",
+    "continue_browsing": "Continuer la navigation",
+    "login_to_order": "Se connecter pour commander"
+  } ,
+  
+  "Questions": {
+    "extraQuestion": "Souhaitez-vous des extras ?",
+    "extraAnswer": "Vous pouvez choisir jusqu'à 5 extras. Actuellement sélectionnés : $currentTotalExtras/5",
+    "currently_closed": "Actuellement Fermé"
+  },
+  
+  "api": {
+    "error.phone_required": "Le numéro de téléphone est requis",
+    "error.new_phone_required": "Le nouveau numéro de téléphone est requis",
+    "error.fcm_required": "Le jeton FCM est requis",
+    "error.password_required": "Le mot de passe est requis",
+    "error.current_password_required": "Le mot de passe actuel est requis",
+    "error.new_password_required": "Le nouveau mot de passe est requis",
+    "error.name_required": "Le nom est requis",
+    "error.firebase_uid_required": "L’identifiant Firebase est requis",
+    "error.avatar_required": "La photo de profil est requise",
+    "error.phone_already_taken": "Le numéro de téléphone est déjà utilisé",
+    "error.phone_not_found": "Numéro de téléphone introuvable",
+    "error.user_not_found": "Utilisateur introuvable",
+    "error.password_min": "Le mot de passe est trop court",
+    "error.name_max": "Le nom est trop long",
+    "error.avatar_max": "La taille de l’image est trop grande",
+    "error.password_confirmation": "La confirmation du mot de passe ne correspond pas",
+    "error.avatar_invalid": "Image invalide",
+    "error.invalid_credentials": "Identifiants incorrects",
+    "error.current_password_invalid": "Mot de passe actuel incorrect",
+    "error.unauthenticated": "Accès non autorisé",
+    "error.logout_failed": "Échec de la déconnexion",
+    "warning.same_number_phone": "Le nouveau numéro est identique à l’ancien",
+    "error.phone_verification_failed": "Échec de la vérification du numéro",
+
+    "warning.phone_verified_directly": "Le numéro a été vérifié directement",
+    "success.phone_verification_sent": "Code de vérification envoyé",
+
+    "error.profile_update_failed": "Échec de la mise à jour du profil",
+    "success.profile_successfully_updated": "Profil mis à jour avec succès",
+
+    "error.password_update_failed": "Échec de la mise à jour du mot de passe",
+    "success.password_updated": "Mot de passe mis à jour avec succès",
+
+    "error.password_reset_failed": "Échec de la réinitialisation du mot de passe",
+    "success.password_reset": "Mot de passe réinitialisé avec succès",
+
+    "error.avatar_upload_failed": "Échec du téléchargement de l’image",
+    "error.account_already_registered": "Compte déjà enregistré",
+
+    "success.driver_registered_successfully": "Livreur enregistré avec succès",
+    "success.client_registered_successfully": "Client enregistré avec succès",
+
+    "error.firebase_uid_exists": "Firebase UID déjà utilisé",
+
+    "error.forgot_password_failed": "Échec de l’envoi du lien de récupération",
+    "success.forgot_password_sent": "Lien de récupération envoyé",
+    "error.forgot_password_whatsapp_failed": "Échec de l’envoi via WhatsApp",
+
+    "error.fcm_update_failed": "Échec de la mise à jour du FCM",
+    "success.fcm_updated": "FCM mis à jour avec succès",
+
+    "error.unknown_role": "Rôle utilisateur inconnu",
+    "error.general": "Une erreur est survenue",
+
+    "warning.phone_required": "Le numéro de téléphone est requis",
+    "warning.new_number_phone_required": "Le nouveau numéro est requis",
+    "warning.fcm_token_required": "Le jeton FCM est requis",
+    "warning.password_required": "Le mot de passe est requis",
+    "warning.current_password_required": "Le mot de passe actuel est requis",
+    "warning.new_password_required": "Le nouveau mot de passe est requis",
+    "warning.name_required": "Le nom est requis",
+    "warning.firebase_uid_required": "Firebase UID requis",
+    "warning.avatar_required": "L’image est requise",
+    "warning.rating_required": "La note est requise",
+
+    "error.driver_not_found": "Livreur introuvable",
+    "error.order_not_found": "Commande introuvable",
+    "error.owner_not_found": "Propriétaire introuvable",
+
+    "error.comment_max": "Le commentaire est trop long",
+    "error.rating_between": "La note doit être entre 1 et 5",
+
+    "success.status_toggled": "Statut du livreur modifié avec succès",
+    "error.not_found": "Élément introuvable",
+    "error.status_toggle_failed": "Échec du changement de statut",
+
+    "success.pending_orders_fetched": "Commandes en attente récupérées",
+    "error.pending_orders_failed": "Échec de récupération des commandes",
+
+    "warning.not_delivery_driver": "L’utilisateur n’est pas un livreur",
+    "warning.already_accepted": "Commande déjà acceptée",
+
+    "error.accept_failed": "Échec de l’acceptation",
+    "success.order_accepted": "Commande acceptée",
+    "success.order_accepted_title": "Commande acceptée",
+    "success.order_accepted_body": "Une nouvelle commande a été acceptée",
+
+    "warning.cannot_deliver_before_accept": "Impossible de livrer avant acceptation",
+    "success.order_delivered": "Commande livrée",
+    "error.deliver_failed": "Échec de la livraison",
+
+    "warning.not_driver": "L’utilisateur n’est pas un livreur",
+    "error.fetch_orders_failed": "Échec de récupération des commandes",
+    "error.update_status_failed": "Échec de la mise à jour du statut",
+
+    "success.driver_active": "Livreur actif",
+    "success.driver_inactive": "Livreur inactif",
+    "success.driver_status_fetched": "Statut du livreur récupéré",
+    "error.fetch_status_failed": "Échec de récupération du statut",
+
+    "error.invalid_input": "Entrée invalide",
+    "error.invalid_format": "Format invalide",
+    "error.invalid_type": "Type invalide",
+    "error.validation_error": "Erreur de validation",
+
+    "error.order_creation_failed": "Échec de la création de la commande",
+    "success.order_created_successfully": "Commande créée avec succès",
+
+    "warning.not_a_client": "L’utilisateur n’est pas un client",
+    "success.orders_fetched": "Commandes récupérées",
+    "error.orders_fetch_failed": "Échec de récupération des commandes"
+  },
+
+
+  "order_summary": {
+    "title": "Résumé de la commande",
+    "subtotal": "Sous-total",
+    "delivery_fee": "Frais de livraison",
+    "service_fee": "Frais de service",
+    "total": "Total",
+    "currency": "MAD",
+    "delivery_preference": "Préférence de livraison",
+    "all_partners": "Tous les partenaires",
+    "fastest_delivery": "Livraison la plus rapide",
+    "choose_partner": "Choisir un partenaire",
+    "select_preferred": "Sélectionner un préféré",
+    "selected": "Sélectionné",
+    "change": "Changer",
+    "select_delivery_partner": "Veuillez sélectionner un partenaire de livraison",
+    "select": "Sélectionner",
+    "service_fee_info_title": "Frais de service",
+    "service_fee_covers": "Ces frais de service couvrent :",
+    "fee_item1": "• Maintenance et mises à jour de la plateforme",
+    "fee_item2": "• Services d'assistance client",
+    "fee_item3": "• Frais de traitement des paiements",
+    "fee_item4": "• Développement et améliorations de l'application",
+    "fee_item5": "• Système de gestion des commandes",
+    "fee_description": "Ces frais nous aident à vous offrir une expérience de commande fiable et sécurisée.",
+    "got_it": "Compris"
+  },
     
   "privacy": {
     "app_bar": "Politique de Confidentialité",

@@ -123,7 +123,6 @@ class DeliveryProfileStateNotifier extends StateNotifier<DeliveryProfileState> {
         }
       }
     } catch (e) {
-      print('❌ ${'delivery_profile_state.load_user_exception'.tr(args: [e.toString()])}');
       
       if (ErrorHandlerService.isTokenError(e)) {
         state = state.copyWith(
@@ -152,14 +151,12 @@ class DeliveryProfileStateNotifier extends StateNotifier<DeliveryProfileState> {
   }
 
   void updateUserData(Map<String, dynamic> newUserData) {
-    print('🔄 ${'delivery_profile_state.updating_user'.tr(args: [newUserData.toString()])}');
     
     if (state.userData != null) {
       final updatedUserData = Map<String, dynamic>.from(state.userData!);
       updatedUserData.addAll(newUserData);
       
       state = state.copyWith(userData: updatedUserData);
-      print('✅ ${'delivery_profile_state.user_updated'.tr()}');
     } else {
       state = state.copyWith(userData: newUserData);
     }

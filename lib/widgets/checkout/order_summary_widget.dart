@@ -1,4 +1,5 @@
 // widgets/checkout/order_summary_widget.dart
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 class OrderSummaryWidget extends StatelessWidget {
@@ -21,6 +22,15 @@ class OrderSummaryWidget extends StatelessWidget {
     required this.onSelectDeliveryMan,
   });
 
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = subtotal + deliveryFee + serviceFee;
@@ -41,36 +51,36 @@ class OrderSummaryWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.receipt_long, color: Color(0xFFC63232), size: 18), // secondaryRed
-              SizedBox(width: 6),
+              Icon(Icons.receipt_long, color: const Color(0xFFC63232), size: 18), // secondaryRed
+              const SizedBox(width: 6),
               Text(
-                'Order Summary',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                _tr("order_summary.title", "Order Summary"),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          _buildSummaryRow('Subtotal', subtotal),
-          _buildSummaryRow('Delivery Fee', deliveryFee),
+          _buildSummaryRow(_tr("order_summary.subtotal", "Subtotal"), subtotal),
+          _buildSummaryRow(_tr("order_summary.delivery_fee", "Delivery Fee"), deliveryFee),
           _buildServiceFeeRow(serviceFee, context),
           const Divider(height: 20),
-          _buildSummaryRow('Total', total, isTotal: true),
+          _buildSummaryRow(_tr("order_summary.total", "Total"), total, isTotal: true),
           const SizedBox(height: 16),
           
           // Delivery Options
-          const Text(
-            'Delivery Preference',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          Text(
+            _tr("order_summary.delivery_preference", "Delivery Preference"),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: _buildDeliveryOption(
-                  'All Partners',
-                  'Fastest delivery',
+                  _tr("order_summary.all_partners", "All Partners"),
+                  _tr("order_summary.fastest_delivery", "Fastest delivery"),
                   'all',
                   Icons.group,
                 ),
@@ -78,8 +88,8 @@ class OrderSummaryWidget extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _buildDeliveryOption(
-                  'Choose Partner',
-                  'Select preferred',
+                  _tr("order_summary.choose_partner", "Choose Partner"),
+                  _tr("order_summary.select_preferred", "Select preferred"),
                   'choose',
                   Icons.person,
                 ),
@@ -102,16 +112,16 @@ class OrderSummaryWidget extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Selected: $selectedDeliveryMan',
+                        '${_tr("order_summary.selected", "Selected")}: $selectedDeliveryMan',
                         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     TextButton(
                       onPressed: onSelectDeliveryMan,
-                      child: const Text(
-                        'Change',
-                        style: TextStyle(
+                      child: Text(
+                        _tr("order_summary.change", "Change"),
+                        style: const TextStyle(
                           color: Color(0xFFC63232), // secondaryRed
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -133,10 +143,10 @@ class OrderSummaryWidget extends StatelessWidget {
                   children: [
                     const Icon(Icons.info, color: Color(0xFFCFC000), size: 18), // primaryYellow
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Please select a delivery partner',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        _tr("order_summary.select_delivery_partner", "Please select a delivery partner"),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                       ),
                     ),
                     ElevatedButton(
@@ -148,9 +158,9 @@ class OrderSummaryWidget extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text(
-                        'Select',
-                        style: TextStyle(
+                      child: Text(
+                        _tr("order_summary.select", "Select"),
+                        style: const TextStyle(
                           color: Color(0xFFFFFFFF), // white
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -175,7 +185,7 @@ class OrderSummaryWidget extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Service Fee',
+                _tr("order_summary.service_fee", "Service Fee"),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -201,7 +211,7 @@ class OrderSummaryWidget extends StatelessWidget {
             ],
           ),
           Text(
-            '${amount.toStringAsFixed(2)} MAD',
+            '${amount.toStringAsFixed(2)} ${_tr("order_summary.currency", "MAD")}',
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -228,7 +238,7 @@ class OrderSummaryWidget extends StatelessWidget {
             ),
           ),
           Text(
-            '${amount.toStringAsFixed(2)} MAD',
+            '${amount.toStringAsFixed(2)} ${_tr("order_summary.currency", "MAD")}',
             style: TextStyle(
               fontSize: isTotal ? 16 : 12,
               fontWeight: FontWeight.w700,
@@ -304,9 +314,9 @@ class OrderSummaryWidget extends StatelessWidget {
           children: [
             const Icon(Icons.info_outline, color: Color(0xFFC63232)),
             const SizedBox(width: 8),
-            const Text(
-              'Service Fee',
-              style: TextStyle(
+            Text(
+              _tr("order_summary.service_fee_info_title", "Service Fee"),
+              style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
               ),
@@ -318,22 +328,22 @@ class OrderSummaryWidget extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            const Text(
-              'This service fee covers:',
-              style: TextStyle(
+            Text(
+              _tr("order_summary.service_fee_covers", "This service fee covers:"),
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
               ),
             ),
             const SizedBox(height: 12),
-            _buildInfoItem('• Platform maintenance and updates'),
-            _buildInfoItem('• Customer support services'),
-            _buildInfoItem('• App development and improvements'),
-            _buildInfoItem('• Order management system'),
+            _buildInfoItem(_tr("order_summary.fee_item1", "• Platform maintenance and updates")),
+            _buildInfoItem(_tr("order_summary.fee_item2", "• Customer support services")),
+            _buildInfoItem(_tr("order_summary.fee_item4", "• App development and improvements")),
+            _buildInfoItem(_tr("order_summary.fee_item5", "• Order management system")),
             const SizedBox(height: 16),
-            const Text(
-              'This fee helps us provide you with a reliable and secure ordering experience.',
-              style: TextStyle(
+            Text(
+              _tr("order_summary.fee_description", "This fee helps us provide you with a reliable and secure ordering experience."),
+              style: const TextStyle(
                 fontSize: 13,
                 color: Color(0xFF666666),
                 fontStyle: FontStyle.italic,
@@ -344,9 +354,9 @@ class OrderSummaryWidget extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Got it',
-              style: TextStyle(
+            child: Text(
+              _tr("order_summary.got_it", "Got it"),
+              style: const TextStyle(
                 color: Color(0xFFC63232),
                 fontWeight: FontWeight.w600,
               ),
@@ -357,7 +367,7 @@ class OrderSummaryWidget extends StatelessWidget {
     );
   }
 
-  static Widget _buildInfoItem(String text) {
+  Widget _buildInfoItem(String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
