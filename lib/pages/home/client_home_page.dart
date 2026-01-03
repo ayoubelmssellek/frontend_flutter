@@ -616,10 +616,7 @@ Future<void> _initializeStoreSuggestion() async {
 
       await Future.delayed(const Duration(milliseconds: 500));
 
-      if (_mounted) {
-        // ✅ Use MessageHandler for success message
-        MessageHandler.showMessage(context, 'common.success.refresh_success');
-      }
+    
     } catch (e) {
       if (_mounted) {
         // ✅ Use ErrorMapper for error handling

@@ -167,6 +167,9 @@
     "success.order_accepted": "تم قبول الطلب بنجاح",
     "success.order_accepted_title": "تم قبول الطلب",
     "success.order_accepted_body": "تم قبول طلب جديد من قبل السائق",
+    "success.login": "تم تسجيل الدخول بنجاح",  
+    "error.login_failed": "فشل تسجيل الدخول",
+    
 
     "warning.cannot_deliver_before_accept": "لا يمكن تسليم الطلب قبل قبوله",
     "success.order_delivered": "تم تسليم الطلب بنجاح",
@@ -188,6 +191,7 @@
 
     "error.order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
     "success.order_created_successfully": "تم إنشاء الطلب بنجاح",
+
 
     "warning.not_a_client": "المستخدم ليس عميلاً",
     "success.orders_fetched": "تم جلب الطلبات بنجاح",

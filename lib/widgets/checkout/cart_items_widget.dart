@@ -143,6 +143,11 @@ class CartItemsWidget extends ConsumerWidget {
       child: InkWell(
         onTap: () {
           _navigateToRestaurantProfile(context, shop);
+          if (kDebugMode) {
+            if (kDebugMode) {
+              print ('Navigating to restaurant: ${shop}');
+            }
+          }   
         },
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(16),

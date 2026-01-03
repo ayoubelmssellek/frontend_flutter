@@ -679,6 +679,7 @@ Future<Map<String, dynamic>> storeClientSubmission({
     return {
       'success': false,
       'error_key': ErrorMapper.handleDioError(e),
+      
     };
   } on SocketException {
     return {

@@ -33,7 +33,6 @@ import UserNotifications
   
   // الحصول على FCM token كل مرة يتجدد
   func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-    print("🔥 FCM Token: \(fcmToken ?? "")")
   }
   
   // Required for iOS 10+
