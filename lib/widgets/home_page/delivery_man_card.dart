@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/widgets/home_page/image_viewer_dialog.dart';
 
@@ -11,6 +12,15 @@ const Color white = Color(0xFFFFFFFF);
 const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
+
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (e) {
+    return fallback;
+  }
+}
 
 class DeliveryManCard extends StatelessWidget {
   final Map<String, dynamic> deliveryMan;
@@ -58,7 +68,7 @@ class DeliveryManCard extends StatelessWidget {
                 _showFullImage(
                   context,
                   deliveryMan['image'] ?? '',
-                  deliveryMan['name'] ?? 'Driver',
+                  deliveryMan['name'] ?? _tr('delivery_man_card.driver', 'سائق'),
                 );
               },
               child: Container(
@@ -116,7 +126,7 @@ class DeliveryManCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    deliveryMan['name'] ?? 'Unknown Driver',
+                    deliveryMan['name'] ?? _tr('delivery_man_card.unknown_driver', 'سائق غير معروف'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
@@ -164,7 +174,7 @@ class DeliveryManCard extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            '($reviews reviews)',
+            _tr('delivery_man_card.reviews_count', '(${reviews} تقييم)').replaceAll('{count}', reviews.toString()),
             style: const TextStyle(
               fontSize: 12,
               color: greyText,
@@ -185,7 +195,7 @@ class DeliveryManCard extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            '$deliveries deliveries',
+            _tr('delivery_man_card.deliveries_count', '${deliveries} توصيلة').replaceAll('{count}', deliveries.toString()),
             style: const TextStyle(
               fontSize: 12,
               color: greyText,
@@ -199,7 +209,7 @@ class DeliveryManCard extends StatelessWidget {
   }
 
   Widget _buildDeliveryTime() {
-    final deliveryTime = deliveryMan['deliveryTime'] ?? '25-35 min';
+    final deliveryTime = _tr('common.25_35_min', '25-35 دقيقة');
     
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

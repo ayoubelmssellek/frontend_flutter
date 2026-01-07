@@ -1,6 +1,7 @@
 // lib/pages/restaurant_profile/widgets/cart_bottom_bar.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'package:food_app/pages/cart/checkout_page.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 
@@ -48,7 +49,10 @@ class CartBottomBar extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'View Cart ($totalItems items) - ${cartTotal.toStringAsFixed(2)} DH',
+              tr('cart_bottom_bar.view_cart', namedArgs: {
+                'count': totalItems.toString(),
+                'total': cartTotal.toStringAsFixed(2),
+              }),
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,

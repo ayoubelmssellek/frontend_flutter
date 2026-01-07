@@ -311,7 +311,6 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 20),
                       Text(
                         "auth_page.join_as_delivery".tr(),
                         style: const TextStyle(
@@ -458,17 +457,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                           return null;
                         },
                       ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          'يجب أن يكون رقم الهاتف 10 أرقام ويبدأ بـ 05 أو 06 أو 07',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF666666), // greyText
-                          ),
-                        ),
-                      ),
+                   
                       const SizedBox(height: 20),
 
                       // Password - UPDATED: Just 8 characters minimum
@@ -487,17 +476,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                           return null;
                         },
                       ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          'كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF666666), // greyText
-                          ),
-                        ),
-                      ),
+                    
                       const SizedBox(height: 20),
 
                       // Confirm Password
@@ -524,7 +503,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                         height: 56,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFCFC000), // primaryYellow
+                            backgroundColor: const Color(0xFFC63232), // primaryYellow
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -551,6 +530,8 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                                 ),
                         ),
                       ),
+                            const SizedBox(height: 10),
+
                     ],
                   ),
                 ),

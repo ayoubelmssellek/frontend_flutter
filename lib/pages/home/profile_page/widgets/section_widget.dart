@@ -8,7 +8,7 @@ class SectionWidget extends StatelessWidget {
   const SectionWidget({
     super.key,
     required this.title,
-    required this.features,
+    required this.features, 
   });
 
   @override

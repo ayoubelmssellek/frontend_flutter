@@ -22,7 +22,7 @@ class LanguageSelector {
 
     return FeatureItem(
       icon: Icons.language_rounded,
-      title: 'Language',
+      title: 'common.language'.tr(),
       subtitle: _getLanguageName(currentLocale),
       onTap: () => _showLanguageDialog(context),
     );
@@ -85,7 +85,7 @@ class LanguageSelector {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Select Language',
+                      'common.select_language'.tr(),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
@@ -129,18 +129,7 @@ class LanguageSelector {
                       currentLocale,
                       context,
                     ),
-                    const SizedBox(height: 24),
-                    
-                    // Info Text
-                    Text(
-                      'App will restart to apply language changes',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: greyText,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
+                 
                   ],
                 ),
               ),

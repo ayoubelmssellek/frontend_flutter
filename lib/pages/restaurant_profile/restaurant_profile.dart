@@ -278,8 +278,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Categories',
+                Text( 
+                  //full back in arabic
+                  _tr('common.categories', 'الفئات'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -587,7 +588,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Categories',
+            _tr('common.categories', 'الفئات'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -713,7 +714,7 @@ Map<String, List<dynamic>> _groupProductsByCategory(List<dynamic> products) {
               ),
               const Spacer(),
               Text(
-                '${products.length} items',
+                '${products.length} ${_tr('common.items', 'عناصر')}',
                 style: TextStyle(
                   fontSize: 14,
                   color: Colors.grey.shade600,

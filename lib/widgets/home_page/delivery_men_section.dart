@@ -17,6 +17,15 @@ const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
 
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (e) {
+    return fallback;
+  }
+}
+
 class DeliveryMenSection extends ConsumerStatefulWidget {
   const DeliveryMenSection({super.key});
 
@@ -93,7 +102,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                     _showFullImage(
                       context,
                       driver.avatar ?? '',
-                      driver.name ?? 'Driver',
+                      driver.name ?? _tr('delivery_man_card.driver', 'سائق'),
                     );
                   },
                   child: Container(
@@ -157,7 +166,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        driver.name ?? 'Unknown Driver',
+                        driver.name ?? _tr('delivery_man_card.unknown_driver', 'سائق غير معروف'),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -186,7 +195,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '(${driver.reviewsCount ?? 0} reviews)',
+                            _tr('delivery_man_card.reviews_count', '(${driver.reviewsCount ?? 0} تقييم)').replaceAll('{count}', (driver.reviewsCount ?? 0).toString()),
                             style: const TextStyle(
                               fontSize: 14,
                               color: greyText,
@@ -201,7 +210,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                           Icon(Icons.local_shipping, size: 14, color: primaryYellow),
                           const SizedBox(width: 4),
                           Text(
-                            '${driver.totalDeliveries ?? 0} deliveries',
+                            _tr('delivery_man_card.deliveries_count', '${driver.totalDeliveries ?? 0} توصيلة').replaceAll('{count}', (driver.totalDeliveries ?? 0).toString()),
                             style: const TextStyle(
                               fontSize: 14,
                               color: greyText,
@@ -242,8 +251,8 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                         fontSize: 14,
                       ),
                       tabs: [
-                        Tab(text: 'delivery_men_section.Ratings&Reviews'.tr()),
-                        Tab(text: 'delivery_men_section.Delivery_Stats'.tr()),
+                        Tab(text: _tr('delivery_men_section.ratings_reviews', 'التقييمات والمراجعات')),
+                        Tab(text: _tr('delivery_men_section.delivery_stats', 'إحصائيات التوصيل')),
                       ],
                     ),
                   ),
@@ -283,7 +292,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             ),
             const SizedBox(height: 16),
             Text(
-              'delivery_men_section.No_reviews_yet'.tr(),
+              _tr('delivery_men_section.no_reviews_yet', 'لا توجد تقييمات بعد'),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -292,7 +301,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             ),
             const SizedBox(height: 8),
             Text(
-              'delivery_men_section.Be_the_first_to_review'.tr(),
+              _tr('delivery_men_section.be_the_first_to_review', 'كن أول من يقيم'),
               style: TextStyle(
                 fontSize: 14,
                 color: greyText.withOpacity(0.7),
@@ -391,9 +400,9 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStatItem('delivery_men_section.Total_Deliveries'.tr(), '${driver.totalDeliveries ?? 0}', Icons.local_shipping),
-          _buildStatItem('delivery_men_section.Customer_Reviews'.tr(), '${driver.reviewsCount ?? 0}', Icons.reviews),
-          _buildStatItem('delivery_men_section.Average_Rating'.tr(), (driver.rating ?? 0.0).toStringAsFixed(1), Icons.star),
+          _buildStatItem(_tr('delivery_men_section.total_deliveries', 'إجمالي التوصيلات'), '${driver.totalDeliveries ?? 0}', Icons.local_shipping),
+          _buildStatItem(_tr('delivery_men_section.customer_reviews', 'تقييمات العملاء'), '${driver.reviewsCount ?? 0}', Icons.reviews),
+          _buildStatItem(_tr('delivery_men_section.average_rating', 'متوسط التقييم'), (driver.rating ?? 0.0).toStringAsFixed(1), Icons.star),
           const SizedBox(height: 20),
           Container(
             decoration: BoxDecoration(
@@ -411,7 +420,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'delivery_men_section.Delivery_Time_Estimate'.tr(),
+                    _tr('delivery_men_section.delivery_time_estimate', 'الوقت المتوقع للتوصيل'),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -429,7 +438,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'delivery_men_section.Delivery_Time_Estimate_Description'.tr(),
+                    _tr('delivery_men_section.delivery_time_estimate_description', 'بناءً على الأداء السابق'),
                     style: TextStyle(
                       fontSize: 12,
                       color: greyText.withOpacity(0.6),
@@ -499,12 +508,12 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
     return drivers.map((driver) {
       return {
         'id': driver.id?.toString() ?? '0',
-        'name': driver.name ?? 'Unknown Driver',
+        'name': driver.name ?? _tr('delivery_man_card.unknown_driver', 'سائق غير معروف'),
         'image': driver.avatar,
         'rating': driver.rating ?? 0.0,
         'reviews': driver.reviewsCount ?? 0,
         'deliveryTime': _estimateDeliveryTime(driver.totalDeliveries ?? 0, driver.rating ?? 0.0),
-        'category': 'All Categories',
+        'category': _tr('common.all_categories', 'جميع الفئات'),
         'type': 'delivery_man',
         'deliveries': driver.totalDeliveries ?? 0,
         'driver': driver,
@@ -514,11 +523,11 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
 
   String _estimateDeliveryTime(int totalDeliveries, double rating) {
     if (totalDeliveries > 1000 && rating >= 4.5) {
-      return '15-25 min';
+      return _tr('common.15_25_min', '15-25 دقيقة');
     } else if (totalDeliveries > 500 && rating >= 4.0) {
-      return '20-30 min';
+      return _tr('common.20_30_min', '20-30 دقيقة');
     } else {
-      return '25-35 min';
+      return _tr('common.25_35_min', '25-35 دقيقة');
     }
   }
 
@@ -551,7 +560,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'delivery_men_section.Our_Delivery_Team'.tr(),
+                    _tr('delivery_men_section.our_delivery_team', 'فريق التوصيل لدينا'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -565,7 +574,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${drivers.length} drivers',
+                      '${drivers.length} ${_tr('common.drivers', 'سائق')}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -715,7 +724,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Text(
-            'delivery_men_section.Our_Delivery_Team'.tr(),
+            _tr('delivery_men_section.our_delivery_team', 'فريق التوصيل لدينا'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -756,7 +765,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'delivery_men_section.Failed_to_load_delivery_team'.tr(),
+                    _tr('delivery_men_section.failed_to_load_delivery_team', 'فشل في تحميل فريق التوصيل'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -765,7 +774,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'delivery_men_section.Please_check_your_connection_and_try_again'.tr(),
+                    _tr('delivery_men_section.please_check_your_connection_and_try_again', 'يرجى التحقق من الاتصال والمحاولة مرة أخرى'),
                     style: TextStyle(
                       fontSize: 13,
                       color: greyText.withOpacity(0.7),
@@ -777,7 +786,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                     onPressed: refresh,
                     icon: Icon(Icons.refresh, size: 18, color: white),
                     label: Text(
-                      'delivery_men_section.Retry'.tr(),
+                      _tr('delivery_men_section.retry', 'إعادة المحاولة'),
                       style: const TextStyle(color: white),
                     ),
                     style: ElevatedButton.styleFrom(

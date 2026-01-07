@@ -19,7 +19,7 @@ class ContactSupportDialog extends StatelessWidget {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label copied to clipboard'),
+        content: Text('contact_support.copied_to_clipboard'.tr(namedArgs: {'label': label})),
         duration: const Duration(seconds: 2),
         backgroundColor: Colors.green,
       ),
@@ -67,7 +67,7 @@ class ContactSupportDialog extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'profile_page.contact_support'.tr(),
+                    'contact_support.title'.tr(),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -97,7 +97,7 @@ class ContactSupportDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'admin_profile_page.customer_support'.tr(),
+                    'contact_support.customer_support'.tr(),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
@@ -135,7 +135,7 @@ class ContactSupportDialog extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Email',
+                                'contact_support.email'.tr(),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: greyText,
@@ -144,7 +144,7 @@ class ContactSupportDialog extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'admin-support@uniqque.com',
+                                'contact.uniqque@gmail.com',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: black,
@@ -158,10 +158,10 @@ class ContactSupportDialog extends StatelessWidget {
                           icon: Icon(Icons.copy_rounded, color: primaryYellow, size: 20),
                           onPressed: () => _copyToClipboard(
                             context,
-                            'admin-support@uniqque.com',
-                            'Email',
+                            'contact.uniqque@gmail.com',
+                            'contact_support.email'.tr(),
                           ),
-                          tooltip: 'Copy email',
+                          tooltip: 'contact_support.copy_email'.tr(),
                         ),
                       ],
                     ),
@@ -197,7 +197,7 @@ class ContactSupportDialog extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Phone',
+                                'contact_support.phone'.tr(),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: greyText,
@@ -221,9 +221,9 @@ class ContactSupportDialog extends StatelessWidget {
                           onPressed: () => _copyToClipboard(
                             context,
                             '+212 522 123 456',
-                            'Phone',
+                            'contact_support.phone'.tr(),
                           ),
-                          tooltip: 'Copy phone',
+                          tooltip: 'contact_support.copy_phone'.tr(),
                         ),
                       ],
                     ),
@@ -232,7 +232,7 @@ class ContactSupportDialog extends StatelessWidget {
                   const SizedBox(height: 24),
                   
                   Text(
-                    'profile_page.support_team_available'.tr(),
+                    'contact_support.support_available'.tr(),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,

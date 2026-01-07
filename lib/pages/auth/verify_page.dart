@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -19,6 +20,7 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/pages/auth/reset_password_page.dart';
 import 'package:food_app/core/message_handler.dart'; // 🔥 ADDED
 import 'package:food_app/core/error_mapper.dart'; // 🔥 ADDED
+import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 
 class VerifyPage extends ConsumerStatefulWidget {
   final String flowType;
@@ -198,19 +200,19 @@ Future<void> _verifyCode() async {
   final String code = _otpController.text.trim();
   
   if (code.isEmpty) {
-    setState(() => _errorMessage = 'يرجى إدخال رمز التحقق');
+    setState(() => _errorMessage = tr('verify.errors.enter_code'));
     _otpFocusNode.requestFocus();
     return;
   }
   
   if (code.length != 6) {
-    setState(() => _errorMessage = 'رمز التحقق يجب أن يتكون من 6 أرقام');
+    setState(() => _errorMessage = tr('verify.errors.code_length'));
     _otpFocusNode.requestFocus();
     return;
   }
 
   if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
-    setState(() => _errorMessage = 'رمز التحقق يجب أن يحتوي على أرقام فقط');
+    setState(() => _errorMessage = tr('verify.errors.code_numbers_only'));
     _otpFocusNode.requestFocus();
     return;
   }
@@ -230,13 +232,13 @@ Future<void> _verifyCode() async {
     final firebaseUid = FirebaseAuthService.getFirebaseUid();
     
     if (firebaseUid == null) {
-      throw Exception('فشل الحصول على معرف فايربيز');
+      throw Exception(tr('verify.errors.firebase_uid_failed'));
     }
     
     // Step 3: Verify the user is actually authenticated
     final currentUser = FirebaseAuthService.getCurrentUser();
     if (currentUser == null) {
-      throw Exception('لم يتم تسجيل الدخول في فايربيز');
+      throw Exception(tr('verify.errors.firebase_not_logged_in'));
     }
     
     
@@ -284,81 +286,109 @@ Future<void> _verifyCode() async {
   }
 }
 
-  Future<void> _completeClientRegistration(String firebaseUid) async {
-    try {
-      final registrationData = widget.registrationData;
-      
-      if (registrationData == null) {
-        throw Exception('بيانات التسجيل غير موجودة');
-      }
-      
-      final Map<String, dynamic> requestData = {
-        'name': registrationData['name'] ?? '',
-        'phone': registrationData['phone'] ?? '',
-        'password': registrationData['password'] ?? '',
-        'password_confirmation': registrationData['password_confirmation'] ?? '',
-        'firebase_uid': firebaseUid,
-      };
-      
-      
-      try {
-        final result = await ref.read(registerClientProvider(requestData).future);
-        
-        
-        // 🔥 UPDATED: استخدام النظام الجديد
-        if (result['success'] != true) {
-          final errorKey = ErrorMapper.extractMessageKey(result);
-          
-          if (errorKey != null && mounted) {
-            MessageHandler.showMessage(context, errorKey);
-          }
-          return;
-        }
-
-        await _clearOldUserData();
-        
-        final token = result['token'];
-        if (token != null) {
-          await SecureStorage.setToken(token.toString());
-          await ApiClient.setAuthHeader();
-        }
-        
-        ref.read(authStateProvider.notifier).state = true;
-        ref.invalidate(currentUserProvider);
-
-        final userData = result['user'];
-    
-        await _sendFcmTokenForUser(userData);
-        
-        // 🔥 UPDATED: استخدام النظام الجديد
-        final messageKey = ErrorMapper.extractMessageKey(result);
-        if (messageKey != null && mounted) {
-          MessageHandler.showMessage(context, messageKey);
-        }
-        
-        _navigateToHome(userData ?? {});
-      } catch (providerError) {
-        
-        // 🔥 UPDATED: استخدام النظام الجديد
-        if (mounted) {
-          MessageHandler.showMessage(context, 'error.unknown');
-        }
-      }
-    } catch (e) {
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
-    }
-  }
-
- Future<void> _completeDriverRegistration(String firebaseUid) async {
+Future<void> _completeClientRegistration(String firebaseUid) async {
   try {
     final registrationData = widget.registrationData;
     
     if (registrationData == null) {
-      throw Exception('بيانات تسجيل السائق غير موجودة');
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.registration_data_missing');
+      }
+      return;
+    }
+    
+    final Map<String, dynamic> requestData = {
+      'name': registrationData['name'] ?? '',
+      'phone': registrationData['phone'] ?? '',
+      'password': registrationData['password'] ?? '',
+      'password_confirmation': registrationData['password_confirmation'] ?? '',
+      'firebase_uid': firebaseUid,
+    };
+    
+    // 🔥 Step 1: Register client
+    final result = await ref.read(registerClientProvider(requestData).future);
+    
+    // 🔥 Step 2: Handle ERROR response (NO token error check)
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
+      
+      // ✅ Just show the error - NO token error handling needed
+      if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
+      }
+      return;
+    }
+
+    // 🔥 Step 3: Clear old data and set NEW token
+    await _clearOldUserData();
+    
+    final token = result['token'];
+    if (token != null) {
+      await SecureStorage.setToken(token.toString());
+      await ApiClient.setAuthHeader();
+    }
+    
+    // 🔥 Step 4: Set auth state
+    ref.read(authStateProvider.notifier).state = true;
+    ref.invalidate(currentUserProvider);
+
+    // 🔥 Step 5: Get user data
+    final userData = result['user'];
+    
+    if (userData == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_data_missing');
+      }
+      return;
+    }
+    
+    // 🔥 Step 6: Send FCM token
+    await _sendFcmTokenForUser(userData);
+    
+    // 🔥 Step 7: Show success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    }
+    
+    ref.invalidate(currentUserProvider);
+    
+    if (!mounted) return;
+    
+    // 🔥 Step 8: Navigate
+    _navigateToHome(userData);
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    ref.read(authStateProvider.notifier).state = false;
+    
+  } catch (e) {
+    // 🔥 Handle any other error
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+    ref.read(authStateProvider.notifier).state = false;
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+}
+
+Future<void> _completeDriverRegistration(String firebaseUid) async {
+  try {
+    final registrationData = widget.registrationData;
+    
+    if (registrationData == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.registration_data_missing');
+      }
+      return;
     }
     
     final Map<String, dynamic> requestData = {
@@ -370,11 +400,10 @@ Future<void> _verifyCode() async {
       'avatar': registrationData['avatar'] ?? '',
     };
     
-    
+    // 🔥 Step 1: Register driver
     final result = await ref.read(deliveryDriverRegisterProvider(requestData).future);
 
-
-    // 🔥 UPDATED: استخدام النظام الجديد
+    // 🔥 Step 2: Handle ERROR response (NO token error check - this is registration)
     if (result['success'] != true) {
       final errorKey = ErrorMapper.extractMessageKey(result);
       
@@ -384,24 +413,21 @@ Future<void> _verifyCode() async {
       return;
     }
 
-    
+    // 🔥 Step 3: Clear old data and set NEW token
     await _clearOldUserData();
     
-    // Get token and user data
-    String? token;
-    Map<String, dynamic>? userData;
-    
-    if (result.containsKey('token')) {
-      token = result['token'];
-      await SecureStorage.setToken(token!);
+    final token = result['token'];
+    if (token != null) {
+      await SecureStorage.setToken(token.toString());
       await ApiClient.setAuthHeader();
     }
     
-    // 🔥 UPDATED: استخدام النظام الجديد
-    final messageKey = ErrorMapper.extractMessageKey(result);
-    if (messageKey != null && mounted) {
-      MessageHandler.showMessage(context, messageKey);
-    }
+    // 🔥 Step 4: Set auth state
+    ref.read(authStateProvider.notifier).state = true;
+    ref.invalidate(currentUserProvider);
+    
+    // 🔥 Step 5: Extract user data
+    Map<String, dynamic>? userData;
     
     if (result.containsKey('user')) {
       userData = result['user'] as Map<String, dynamic>?;
@@ -416,184 +442,260 @@ Future<void> _verifyCode() async {
       }
     }
     
-    // Set auth state
-    ref.read(authStateProvider.notifier).state = true;
+    if (userData == null || userData.isEmpty) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_data_missing');
+      }
+      return;
+    }
     
-    // Check status and navigate
-    final status = userData?['status']?.toString().toLowerCase() ?? 'pending';
+    // 🔥 Step 6: Show success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    }
+    
+    ref.invalidate(currentUserProvider);
+    
+    if (!mounted) return;
+    
+    // 🔥 Step 7: Check status and navigate
+    final status = userData['status']?.toString().toLowerCase() ?? 'pending';
     
     if (status == 'approved') {
       await _sendFcmTokenForUser(userData);
       _navigateToDeliveryHome();
     } else {
-      final userForNotApproved = userData ?? {
-        'id': result['id'] ?? 0,
-        'name': registrationData['name'],
-        'number_phone': registrationData['phone'],
+      final userForNotApproved = {
+        'id': userData['id'] ?? result['id'] ?? 0,
+        'name': userData['name'] ?? registrationData['name'],
+        'number_phone': userData['number_phone'] ?? registrationData['phone'],
         'status': status,
-        'role_name': 'delivery_driver',
+        'role_name': userData['role_name'] ?? 'delivery_driver',
       };
       _navigateToNotApprovedPage(userForNotApproved);
     }
-  } catch (e) {
     
-    // 🔥 UPDATED: استخدام النظام الجديد
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    ref.read(authStateProvider.notifier).state = false;
+    
+  } catch (e) {
+    // 🔥 Handle any other error
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
+    ref.read(authStateProvider.notifier).state = false;
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 }
-  Future<void> _handleForgotPassword(String firebaseUid) async {
-    try {
-      final Map<String, dynamic> requestData = {
-        'firebase_uid': firebaseUid,
-        'purpose': 'forgot_password',
-        'phone': widget.phoneNumber,
-      };
+ 
+Future<void> _handleForgotPassword(String firebaseUid) async {
+  try {
+    final Map<String, dynamic> requestData = {
+      'firebase_uid': firebaseUid,
+      'purpose': 'forgot_password',
+      'phone': widget.phoneNumber,
+    };
+    
+    // 🔥 Step 1: Verify Firebase token
+    final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
+    
+    // 🔥 Step 2: Handle ERROR response (NO token error check - user resetting password)
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
       
-      
-      final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
-      
-      
-      
-      if (result['data'] != null) {
-        // Handle the data if needed
+      if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
       }
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (result['success'] != true) {
-        final errorKey = ErrorMapper.extractMessageKey(result);
-        
-        if (errorKey != null && mounted) {
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return;
-      }
+      return;
+    }
 
-      dynamic data = result['data'];
-      
-      // Handle different possible response structures
-      Map<String, dynamic>? userData;
-      
-      if (data is Map<String, dynamic>) {
-        // Check if data contains nested structure
-        if (data.containsKey('success') && data['data'] != null) {
-          // Nested structure: data -> data -> user
-          final innerData = data['data'];
-          if (innerData is Map<String, dynamic>) {
-            userData = innerData['user'];
-          }
-        } else if (data.containsKey('user')) {
-          // Direct structure: data -> user
-          userData = data['user'];
-        } else {
-          // Data itself might be the user data
-          userData = data;
+    // 🔥 Step 3: Extract success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    }
+
+    // 🔥 Step 4: Extract user data
+    dynamic data = result['data'];
+    Map<String, dynamic>? userData;
+    
+    if (data is Map<String, dynamic>) {
+      // Check if data contains nested structure
+      if (data.containsKey('success') && data['data'] != null) {
+        // Nested structure: data -> data -> user
+        final innerData = data['data'];
+        if (innerData is Map<String, dynamic>) {
+          userData = innerData['user'];
         }
-      }
-      
-      
-      if (userData != null) {
-        final userId = userData['id']?.toString();
-        
-        if (userId != null && userId.isNotEmpty) {
-          if (mounted) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ResetPasswordPage(userId: int.tryParse(userId) ?? 0),
-              ),
-            );
-          }
-        } else {
-          throw Exception('لم يتم العثور على معرف المستخدم في البيانات');
-        }
+      } else if (data.containsKey('user')) {
+        // Direct structure: data -> user
+        userData = data['user'];
       } else {
-        throw Exception('بيانات المستخدم غير موجودة في الاستجابة');
-      }
-    } catch (e) {
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
+        // Data itself might be the user data
+        userData = data;
       }
     }
+    
+    if (userData == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_data_missing');
+      }
+      return;
+    }
+    
+    final userId = userData['id']?.toString();
+    
+    if (userId == null || userId.isEmpty) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_id_missing');
+      }
+      return;
+    }
+    
+    // 🔥 Step 5: Navigate to reset password
+    if (mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ResetPasswordPage(userId: int.tryParse(userId) ?? 0),
+        ),
+      );
+    }
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    // 🔥 Handle any other error
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
-  
-  Future<void> _handlePhoneChange(String firebaseUid) async {
+}
+Future<void> _handlePhoneChange(String firebaseUid) async {
+  try {
+    // 🔥 Step 1: Get actual current phone from user data
+    String? actualCurrentPhone = widget.oldPhoneNumber;
+    
     try {
-      // First, get the actual current phone from user data
-      String? actualCurrentPhone = widget.oldPhoneNumber;
-      
-      try {
-        final userResult = await ref.read(currentUserProvider.future);
-        if (userResult['success'] == true && userResult['data'] != null) {
-          final userData = userResult['data'];
-          actualCurrentPhone = userData['number_phone']?.toString();
-        }
-      } catch (e) {
-      }
-      
-      if (actualCurrentPhone == null || actualCurrentPhone.isEmpty) {
-        // 🔥 UPDATED: استخدام النظام الجديد
-        if (mounted) {
-          MessageHandler.showMessage(context, 'error.phone_not_found');
-        }
-        return;
-      }
-      
-      final Map<String, dynamic> requestData = {
-        'firebase_uid': firebaseUid,
-        'purpose': 'change_phone',
-        'phone': widget.phoneNumber,
-        'old_phone': actualCurrentPhone,
-        'user_id': widget.userId,
-      };
-      
-      
-      final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (result['success'] != true) {
-        final errorKey = ErrorMapper.extractMessageKey(result);
-        
-        if (errorKey != null && mounted) {
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return;
-      }
-
-      final data = result['data'];
-      if (data != null) {
-        final userData = data['user'];
-        
-        await _updateLocalUserData(userData);
-        
-        // 🔥 UPDATED: استخدام النظام الجديد
-        if (mounted) {
-          MessageHandler.showMessage(context, 'success.phone_changed');
-        }
-        
-        await Future.delayed(const Duration(seconds: 2));
-        
-        if (mounted) {
-          final role = widget.userRole ?? userData?['role_name']?.toString().toLowerCase();
-          if (role != null) {
-            _navigateBasedOnRole(role);
-          } else {
-            Navigator.popUntil(context, (route) => route.isFirst);
-          }
-        }
+      final userResult = await ref.read(currentUserProvider.future);
+      if (userResult['success'] == true && userResult['data'] != null) {
+        final userData = userResult['data'];
+        actualCurrentPhone = userData['number_phone']?.toString();
       }
     } catch (e) {
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
+      // Ignore error, use widget.oldPhoneNumber
+    }
+    
+    if (actualCurrentPhone == null || actualCurrentPhone.isEmpty) {
       if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
+        MessageHandler.showMessage(context, 'error.phone_not_found');
       }
+      return;
+    }
+    
+    final Map<String, dynamic> requestData = {
+      'firebase_uid': firebaseUid,
+      'purpose': 'change_phone',
+      'phone': widget.phoneNumber,
+      'old_phone': actualCurrentPhone,
+      'user_id': widget.userId,
+    };
+    
+    // 🔥 Step 2: Verify Firebase token and change phone
+    final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
+    
+    // 🔥 Step 3: Handle ERROR response (YES token error check - user is authenticated)
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
+      
+      // ✅ Check for token errors (user is authenticated during phone change)
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+        }
+      } else if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
+      }
+      return;
+    }
+
+    // 🔥 Step 4: Extract data
+    final data = result['data'];
+    
+    if (data == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'validation.error_user_data_missing');
+      }
+      return;
+    }
+    
+    final userData = data['user'];
+    
+    // 🔥 Step 5: Update local user data
+    await _updateLocalUserData(userData);
+    
+    // 🔥 Step 6: Show success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    } else if (mounted) {
+      // Fallback success message
+      MessageHandler.showMessage(context, 'validation.success_phone_changed');
+    }
+    
+    await Future.delayed(const Duration(milliseconds: 2));
+    
+    if (!mounted) return;
+    
+    // 🔥 Step 7: Navigate based on role
+    final role = widget.userRole ?? userData?['role_name']?.toString().toLowerCase();
+    if (role != null) {
+      _navigateBasedOnRole(role);
+    } else {
+      Navigator.popUntil(context, (route) => route.isFirst);
+    }
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    // 🔥 Handle any other error
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
     }
   }
-
+}
+  
   Future<void> _updateLocalUserData(Map<String, dynamic>? userData) async {
     if (userData == null) return;
     
@@ -830,7 +932,10 @@ Future<void> _verifyCode() async {
     if (_isFirebaseBlocked) {
       final hours = _blockTimeRemaining ~/ 3600;
       final minutes = (_blockTimeRemaining % 3600) ~/ 60;
-      blockMessage = 'Firebase محظور. يرجى المحاولة بعد $hours ساعة و $minutes دقيقة';
+      blockMessage = tr('verify.firebase_blocked_message', namedArgs: {
+        'hours': hours.toString(),
+        'minutes': minutes.toString(),
+      });
     }
 
     return Scaffold(
@@ -1056,7 +1161,7 @@ Future<void> _verifyCode() async {
                   children: [
                     if (_isFirebaseBlocked)
                       Text(
-                        'تم حظر Firebase مؤقتًا',
+                        tr('verify.firebase_blocked_temporarily'),
                         style: const TextStyle(
                           color: Color(0xFFC63232), // secondaryRed
                           fontWeight: FontWeight.w500,
@@ -1068,7 +1173,7 @@ Future<void> _verifyCode() async {
                         text: TextSpan(
                           children: [
                             TextSpan(
-                              text: "يمكنك إعادة الإرسال خلال ",
+                              text: tr('verify.resend_countdown_prefix'),
                               style: const TextStyle(
                                 color: Color(0xFF666666), // greyText
                                 fontWeight: FontWeight.w500,
@@ -1084,7 +1189,7 @@ Future<void> _verifyCode() async {
                               ),
                             ),
                             TextSpan(
-                              text: "ثانية",
+                              text: tr('verify.resend_countdown_suffix'),
                               style: const TextStyle(
                                 color: Color(0xFF666666), // greyText
                                 fontWeight: FontWeight.w500,
@@ -1108,7 +1213,7 @@ Future<void> _verifyCode() async {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            "لم تستلم الرمز؟ ",
+                            tr('verify.didnt_receive_code'),
                             style: const TextStyle(
                               color: Color(0xFF666666), // greyText
                               fontWeight: FontWeight.w500,
@@ -1118,7 +1223,7 @@ Future<void> _verifyCode() async {
                           GestureDetector(
                             onTap: _isFirebaseBlocked ? null : _resendCode,
                             child: Text(
-                              "إعادة الإرسال",
+                              tr('verify.resend'),
                               style: TextStyle(
                                 color: _isFirebaseBlocked ? 
                                   const Color(0xFFF0F0F0) : // lightGrey when disabled
@@ -1140,7 +1245,7 @@ Future<void> _verifyCode() async {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      '💡 إذا ظهرت نافذة التحقق الأمني، يرجى الموافقة عليها لإكمال العملية',
+                      tr('verify.recaptcha_help'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 11,
@@ -1160,11 +1265,11 @@ Future<void> _verifyCode() async {
   String _getPageTitle() {
     switch (widget.flowType) {
       case 'forgot_password':
-        return 'استعادة كلمة المرور';
+        return tr('verify.page_title.forgot_password');
       case 'change_phone':
-        return 'تغيير رقم الهاتف';
+        return tr('verify.page_title.change_phone');
       default:
-        return 'تحقق من الرقم';
+        return tr('verify.page_title.default');
     }
   }
 
@@ -1182,33 +1287,33 @@ Future<void> _verifyCode() async {
   String _getHeaderText() {
     switch (widget.flowType) {
       case 'forgot_password':
-        return 'تحقق من رقمك';
+        return tr('verify.header.forgot_password');
       case 'change_phone':
-        return 'تحقق من الرقم الجديد';
+        return tr('verify.header.change_phone');
       default:
-        return 'تحقق من رقم هاتفك';
+        return tr('verify.header.default');
     }
   }
 
   String _getDescriptionText() {
     switch (widget.flowType) {
       case 'forgot_password':
-        return 'تم إرسال رمز تحقق مكون من 6 أرقام إلى ${widget.phoneNumber}';
+        return tr('verify.description.forgot_password', namedArgs: {'phone': widget.phoneNumber});
       case 'change_phone':
-        return 'تم إرسال رمز تحقق مكون من 6 أرقام إلى ${widget.phoneNumber}';
+        return tr('verify.description.change_phone', namedArgs: {'phone': widget.phoneNumber});
       default:
-        return 'تم إرسال رمز تحقق مكون من 6 أرقام إلى ${widget.phoneNumber}';
+        return tr('verify.description.default', namedArgs: {'phone': widget.phoneNumber});
     }
   }
 
   String _getButtonText() {
     switch (widget.flowType) {
       case 'forgot_password':
-        return 'تحقق والمتابعة';
+        return tr('verify.button.forgot_password');
       case 'change_phone':
-        return 'تأكيد الرقم الجديد';
+        return tr('verify.button.change_phone');
       default:
-        return 'تحقق والمتابعة';
+        return tr('verify.button.default');
     }
   }
 }

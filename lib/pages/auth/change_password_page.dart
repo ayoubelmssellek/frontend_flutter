@@ -1,5 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/pages/auth/forgot_password_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -85,40 +87,63 @@ Future<void> _changePassword() async {
     };
      
     final result = await ref.read(changePasswordProvider(passwordData).future);
-    final messageKey = MessageHandler.extractMessageKey(result);
     
-    if (mounted) {
-      if (messageKey != null) {
-        MessageHandler.showMessage(context, messageKey);
-      } else {
-        // ✅ مفاتيح افتراضية
-        final defaultKey = result['success'] == true 
-            ? 'profile.success.password_changed'
-            : 'profile.error.password_change_failed';
-        MessageHandler.showMessage(context, defaultKey);
-      }
+    // 🔥 الخطوة 1: إذا فشل تغيير كلمة المرور
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
+   
       
-      if (result['success'] == true) {
-        await Future.delayed(const Duration(milliseconds: 500));
-        Navigator.pop(context);
+      // 🔥 استثناء: إذا كان token error أثناء تغيير كلمة المرور
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+        }
+      } 
+      // 🔥 عرض الخطأ العادي
+      else if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
+      } 
+      // 🔧 للتوافق المؤقت فقط (النظام القديم)
+      else if (mounted) {
+        MessageHandler.showMessage(context, 'profile.error.password_change_failed');
       }
+      return;
     }
-  } catch (e) {
+
+    // 🔥 الخطوة 2: إذا نجح تغيير كلمة المرور - عرض رسالة النجاح
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    } else if (mounted) {
+      // استخدام مفتاح النجاح الافتراضي
+      MessageHandler.showMessage(context, 'profile.success.password_changed');
+    }
+
+    // الانتظار قليلاً ثم إغلاق الصفحة
     if (mounted) {
-      final isTokenErrorHandled = ErrorHandlerService.handleApiError(
-        error: e,
-        context: context,
-        skipGuestModeErrors: false,
-      );
-      
-      if (!isTokenErrorHandled) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
+      await Future.delayed(const Duration(milliseconds: 500));
+      Navigator.pop(context);
+    }
+
+  } on DioException catch (e) {
+    // 🔥 معالجة أخطاء الشبكة
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    // 🔥 معالجة أي خطأ آخر
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
     }
   } finally {
     if (mounted) setState(() => _isLoading = false);
   }
 }
+ 
+ 
   void _navigateToForgotPassword() {
     Navigator.push(
       context,

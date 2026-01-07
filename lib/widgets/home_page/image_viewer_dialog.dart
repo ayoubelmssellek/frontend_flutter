@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/core/image_helper.dart';
 
@@ -43,7 +44,7 @@ class ImageViewerDialog extends StatelessWidget {
           children: [
             // Header
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: primaryYellow,
                 borderRadius: const BorderRadius.only(
@@ -96,30 +97,7 @@ class ImageViewerDialog extends StatelessWidget {
               ),
             ),
             
-            // Footer with controls
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: greyBg,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(20),
-                  bottomRight: Radius.circular(20),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Pinch to zoom • Drag to pan',
-                    style: TextStyle(
-                      color: greyText,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+         
           ],
         ),
       ),

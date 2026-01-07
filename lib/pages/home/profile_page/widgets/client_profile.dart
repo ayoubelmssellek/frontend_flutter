@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
-import 'package:food_app/core/privacy_policy.dart';
+import 'package:food_app/pages/home/profile_page/Advanced_settings_page.dart';
+import 'package:food_app/pages/home/profile_page/profile_page_dialogs/delete_account_page.dart';
+import 'package:food_app/utils/privacy_policy.dart';
 import 'package:food_app/pages/auth/change_password_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart';
 import 'package:food_app/pages/home/ClientOrdersPage.dart';
@@ -15,6 +17,7 @@ import 'package:food_app/providers/auth_providers.dart'
     hide profileStateProvider;
 import 'package:food_app/services/language_selector.dart';
 import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/utils/notification_popup_helper.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -68,12 +71,58 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
           _buildSecuritySection(context, userData),
           _buildSettingsSection(context),
           _buildSupportSection(context),
+          _buildAdvancedSettingsSection(context),
           _buildLogoutButton(context),
           const SizedBox(height: 20),
         ],
       ),
     );
   }
+   
+
+// Update in client_profile.dart
+
+// Replace the _buildDeleteAccountSection with this:
+Widget _buildAdvancedSettingsSection(BuildContext context) {
+  return SectionWidget(
+    title: _tr('profile_page.advanced_settings', 'Advanced Settings'),
+    features: [
+      FeatureItem(
+        icon: Icons.settings_applications_rounded,
+        title: _tr('profile_page.advanced_settings', 'Advanced Settings'),
+        subtitle: _tr(
+          'profile_page.advanced_settings_description',
+          'Data management and account actions',
+        ),
+        onTap: () => _navigateToAdvancedSettings(context),
+      ),
+    ],
+  );
+}
+
+// Add this navigation method:
+void _navigateToAdvancedSettings(BuildContext context) {
+  // ✅ CHECK: Verify we still have valid user data
+  if (!_checkTokenBeforeAction(context)) return;
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => AdvancedSettingsPage(
+        onAccountDeactivated: () {
+          // After account is deactivated, logout
+          widget.onLogout();
+        },
+      ),
+    ),
+  );
+}
+
+// In the build method, replace _buildDeleteAccountSection(context) with:
+// _buildAdvancedSettingsSection(context),
+
+// Add the import at the top:
+// import 'package:food_app/pages/home/profile_page/advanced_settings_page.dart';
 
   // ✅ ADDED: Error state widget for when userData is null
   Widget _buildErrorState(BuildContext context) {
@@ -265,8 +314,8 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
           icon: Icons.edit_rounded,
           title: _tr('profile_page.edit_profile', 'Edit Profile'),
           subtitle: _tr(
-            'profile_page.update_your_information',
-            'Update your personal information',
+            'profile_page.update_your_profile_information',
+            'Update your profile information',
           ),
           onTap: () => _showUpdateProfileDialog(context, userData),
         ),
@@ -309,412 +358,28 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
       features: [
         LanguageSelector.build(context),
         FeatureItem(
-          icon: Icons.notifications_rounded,
-          title: 'Notifications',
-          subtitle: 'Manage your notifications',
-          onTap: () => _showNotificationSettingsPopup(context),
-        ),
+      icon: Icons.notifications_rounded,
+      title: _tr('profile_page.notifications', 'Notifications'),
+      subtitle: _tr(
+        'profile_page.manage_your_notifications',
+        'Manage your notifications',
+      ),
+      onTap: () => NotificationPopupHelper.show(context, ref), // ✅ Use helper
+    ),
         FeatureItem(
           icon: Icons.security_rounded,
-          title: 'Privacy & Security',
-          subtitle: 'Manage your account security',
-       onTap: () => _showPrivacyPolicy(context),       
+          title: _tr('profile_page.privacy_policy', 'Privacy Policy'),
+          subtitle: _tr(
+            'profile_page.manage_your_account_security',
+            'Manage your account security',
+          ),
+          onTap: () => _showPrivacyPolicy(context),
         ),
       ],
     );
   }
 
 
-  void _showNotificationSettingsPopup(BuildContext context) {
-    // Color palette from SearchPage
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color accentYellow = Color(0xFFFFD600);
-    const Color black = Color(0xFF000000);
-    const Color white = Color(0xFFFFFFFF);
-    const Color greyBg = Color(0xFFF8F8F8);
-    const Color greyText = Color(0xFF666666);
-    const Color lightGrey = Color(0xFFF0F0F0);
-
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Container(
-          decoration: BoxDecoration(
-            color: white,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: black.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header with gradient
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [primaryYellow, accentYellow],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(24),
-                    topRight: Radius.circular(24),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Notification Settings',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: black,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded, color: black),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Content
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Consumer(
-                  builder: (context, ref, child) {
-                    final fcmManager = ref.watch(fcmManagerProvider);
-                    return FutureBuilder<bool>(
-                      future: fcmManager.areNotificationsEnabled(),
-                      builder: (context, snapshot) {
-                        final notificationsEnabled = snapshot.data ?? false;
-
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Status Card
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: notificationsEnabled
-                                    ? Color(0xFFE8F5E9) // Light green
-                                    : Color(0xFFFFF3E0), // Light orange
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: notificationsEnabled
-                                      ? Color(0xFF4CAF50).withOpacity(0.2)
-                                      : Color(0xFFFF9800).withOpacity(0.2),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 48,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: notificationsEnabled
-                                          ? Color(0xFF4CAF50)
-                                          : Color(0xFFFF9800),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      notificationsEnabled
-                                          ? Icons.notifications_active
-                                          : Icons.notifications_off,
-                                      color: white,
-                                      size: 24,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          notificationsEnabled
-                                              ? 'Notifications are enabled'
-                                              : 'Notifications are disabled',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 16,
-                                            color: notificationsEnabled
-                                                ? Color(0xFF2E7D32)
-                                                : Color(0xFFEF6C00),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          notificationsEnabled
-                                              ? 'You will receive order updates and alerts'
-                                              : 'You may miss important order updates',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: greyText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-
-                            // Enable/Disable Button
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                onPressed: () async {
-                                  final fcmManager = ref.read(
-                                    fcmManagerProvider,
-                                  );
-
-                                  if (notificationsEnabled) {
-                                    // Show confirmation for disabling
-                                    final confirmed = await showDialog<bool>(
-                                      context: context,
-                                      builder: (context) => AlertDialog(
-                                        title: Text(
-                                          'Disable Notifications?',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: black,
-                                          ),
-                                        ),
-                                        content: Text(
-                                          'You will no longer receive order updates and alerts. Are you sure?',
-                                          style: TextStyle(color: greyText),
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(context, false),
-                                            child: Text(
-                                              'Cancel',
-                                              style: TextStyle(color: greyText),
-                                            ),
-                                          ),
-                                          ElevatedButton(
-                                            onPressed: () =>
-                                                Navigator.pop(context, true),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: secondaryRed,
-                                              foregroundColor: white,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                            ),
-                                            child: Text('common.disable'.tr()),
-                                          ),
-                                        ],
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-
-                                    if (confirmed == true) {
-                                      // Open app settings for user to disable
-                                      await openAppSettings();
-                                      if (context.mounted) {
-                                        Navigator.pop(context);
-                                      }
-                                    }
-                                  } else {
-                                    // Request permission to enable
-                                    await fcmManager.requestPermissions();
-
-                                    // Check if permission was granted
-                                    final newStatus = await fcmManager
-                                        .areNotificationsEnabled();
-
-                                    if (!newStatus) {
-                                      // Show guide to enable in settings
-                                      if (context.mounted) {
-                                        await showDialog(
-                                          context: context,
-                                          builder: (context) => AlertDialog(
-                                            title: Text(
-                                              'Enable Notifications',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                                color: black,
-                                              ),
-                                            ),
-                                            content: Text(
-                                              'To receive notifications, please enable them in your device settings.',
-                                              style: TextStyle(color: greyText),
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(context),
-                                                child: Text(
-                                                  'Cancel',
-                                                  style: TextStyle(
-                                                    color: greyText,
-                                                  ),
-                                                ),
-                                              ),
-                                              ElevatedButton(
-                                                onPressed: () async {
-                                                  await openAppSettings();
-                                                  Navigator.pop(context);
-                                                  if (context.mounted) {
-                                                    Navigator.pop(context);
-                                                  }
-                                                },
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor: secondaryRed,
-                                                  foregroundColor: white,
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          12,
-                                                        ),
-                                                  ),
-                                                ),
-                                                child: Text(
-                                                  'common.open_settings'.tr(),
-                                                ),
-                                              ),
-                                            ],
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(16),
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    } else {
-                                      // Success - refresh UI
-                                      if (context.mounted) {
-                                        Navigator.pop(context);
-
-                                        // ✅ Use MessageHandler for success message
-                                        MessageHandler.showMessage(
-                                          context,
-                                          'common.notifications_enabled',
-                                        );
-                                      }
-                                    }
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: notificationsEnabled
-                                      ? secondaryRed
-                                      : primaryYellow,
-                                  foregroundColor: white,
-                                  minimumSize: Size(double.infinity, 50),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  elevation: 0,
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      notificationsEnabled
-                                          ? Icons.notifications_off
-                                          : Icons.notifications_active,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      notificationsEnabled
-                                          ? 'Turn Off Notifications'
-                                          : 'Turn On Notifications',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Open System Settings Button
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                onPressed: () async {
-                                  await openAppSettings();
-                                  if (context.mounted) {
-                                    Navigator.pop(context);
-                                  }
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: Size(double.infinity, 50),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  side: BorderSide(
-                                    color: secondaryRed,
-                                    width: 2,
-                                  ),
-                                  foregroundColor: secondaryRed,
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.settings_rounded, size: 20),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Open System Settings',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Info text
-                            Text(
-                              'Notifications are controlled by your device settings. '
-                              'You can enable or disable them at any time.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: greyText, fontSize: 13),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildSupportSection(BuildContext context) {
     return SectionWidget(

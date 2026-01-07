@@ -693,7 +693,40 @@ Future<Map<String, dynamic>> storeClientSubmission({
     };
   }
 }
+// Add this to your auth_repository.dart
 
+Future<Map<String, dynamic>> deactivateAccount({required String reason}) async {
+  try {      
+    final res = await ApiClient.dio.post(
+      '/deactivate-account',  // or '/account/deactivate'
+      data: {
+        'reason': reason,
+        // Optional: You can also send a timestamp for when to delete
+        'deactivation_date': DateTime.now().toIso8601String(),
+      },
+    );
+    
+    return {
+      'success': true,
+      'message_key': res.data['message_key'] ?? 'deactivate_account.success_message',
+    };
+  } on DioException catch (e) {
+    return {
+      'success': false,
+      'error_key': ErrorMapper.handleDioError(e),
+    };
+  } on SocketException {
+    return {
+      'success': false, 
+      'error_key': 'error.no_internet',
+    };
+  } catch (e) {
+    return {
+      'success': false, 
+      'error_key': ErrorMapper.handleGenericError(e),
+    };
+  }
+}
 Future<Map<String, dynamic>> verifyFirebaseToken({
   required String firebaseUid,
   required String purpose,

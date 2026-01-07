@@ -20,15 +20,6 @@ class ProductModal extends ConsumerStatefulWidget {
   ConsumerState<ProductModal> createState() => _ProductModalState();
 }
 
-String _tr(String key, String fallback) {
-    try {
-      final translation = key.tr();
-      return translation == key ? fallback : translation;
-    } catch (e) {
-      return fallback;
-    }
-  }
-
 class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerProviderStateMixin {
   int _quantity = 1;
   bool _isBusinessOpen = true;
@@ -217,91 +208,101 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
     }
   }
 
-  Future<void> _updateCart() async {
-    if (!_isBusinessOpen || _isUpdatingCart) return;
-    
-    setState(() {
-      _isUpdatingCart = true;
-    });
-    
-    try {
-      final cartService = ref.read(cartServiceProvider);
-      final productId = widget.product['id'].toString();
-      final businessOwnerId = widget.shop.id.toString();
-      final uniqueKey = '${productId}_$businessOwnerId';
-      
-      if (_quantity == 0) {
-        await cartService.removeItem(uniqueKey);
-        if (mounted) {
-          Navigator.pop(context);
-        }
-        return;
-      }
-      
-      final selectedExtrasList = [];
-      _selectedExtras.forEach((extraId, quantity) {
-        if (quantity > 0) {
-          final extra = _getExtras().firstWhere(
-            (e) => e['id'].toString() == extraId,
-            orElse: () => {},
-          );
-          if (extra.isNotEmpty) {
-            final extraWithQuantity = Map<String, dynamic>.from(extra);
-            extraWithQuantity['quantity'] = quantity;
-            selectedExtrasList.add(extraWithQuantity);
-          }
-        }
-      });
-      
-      final itemData = {
-        'id': productId,
-        'product_name': widget.product['product_name'] ?? widget.product['name'] ?? 'Unknown Product',
-        'price': _getBasePrice(),
-        'quantity': _quantity,
-        'image': widget.product['product_image']?.toString() ?? widget.product['image']?.toString() ?? '',
-        'restaurantName': widget.shop.name,
-        'business_owner_id': businessOwnerId,
-        'selected_extras': selectedExtrasList,
-      };
+Future<void> _updateCart() async {
+  if (!_isBusinessOpen || _isUpdatingCart) return;
   
-      if (cartService.cartItems.containsKey(uniqueKey)) {
-        await cartService.updateItemWithData(uniqueKey, itemData);
-      } else {
-        await cartService.addItem(itemData, quantity: _quantity);
-        setState(() {
-          _isProductInCart = true;
-        });
-      }
-      
+  setState(() {
+    _isUpdatingCart = true;
+  });
+  
+  try {
+    final cartService = ref.read(cartServiceProvider);
+    final productId = widget.product['id'].toString();
+    final businessOwnerId = widget.shop.id.toString();
+    final uniqueKey = '${productId}_$businessOwnerId';
+    
+    if (_quantity == 0) {
+      await cartService.removeItem(uniqueKey);
       if (mounted) {
         Navigator.pop(context);
       }
-    } catch (e) {
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isUpdatingCart = false;
-        });
+      return;
+    }
+    
+    final selectedExtrasList = [];
+    _selectedExtras.forEach((extraId, quantity) {
+      if (quantity > 0) {
+        final extra = _getExtras().firstWhere(
+          (e) => e['id'].toString() == extraId,
+          orElse: () => {},
+        );
+        if (extra.isNotEmpty) {
+          final extraWithQuantity = Map<String, dynamic>.from(extra);
+          extraWithQuantity['quantity'] = quantity;
+          selectedExtrasList.add(extraWithQuantity);
+        }
       }
+    });
+    
+    final itemData = {
+      'id': productId,
+      'product_name': widget.product['product_name'] ?? widget.product['name'] ?? tr('product_modal.unknown_product'),
+      'price': _getBasePrice(),
+      'quantity': _quantity,
+      'image': widget.product['product_image']?.toString() ?? widget.product['image']?.toString() ?? '',
+      'restaurantName': widget.shop.name,
+      'business_owner_id': businessOwnerId,
+      'selected_extras': selectedExtrasList,
+      // ✅ ADD THESE SHOP FIELDS:
+      'shop_avatar': widget.shop.avatarImage,
+      'shop_cover': widget.shop.coverImage,
+      'shop_rating': widget.shop.rating,
+      'shop_description': widget.shop.description,
+      'shop_location': widget.shop.location,
+      'shop_phone': widget.shop.phone,
+      'business_type': widget.shop.businessType,
+      'opening_time': widget.shop.openingTime,
+      'closing_time': widget.shop.closingTime,
+    };
+
+    if (cartService.cartItems.containsKey(uniqueKey)) {
+      await cartService.updateItemWithData(uniqueKey, itemData);
+    } else {
+      await cartService.addItem(itemData, quantity: _quantity);
+      setState(() {
+        _isProductInCart = true;
+      });
+    }
+    
+    if (mounted) {
+      Navigator.pop(context);
+    }
+  } catch (e) {
+  } finally {
+    if (mounted) {
+      setState(() {
+        _isUpdatingCart = false;
+      });
     }
   }
-
+}
+  
   String _getButtonText() {
     if (_quantity == 0) {
-      return 'Remove';
+      return tr('common.remove');
     }
     
     if (_isProductInCart) {
-      return 'Update';
+      return tr('common.update');
     } else {
-      return 'Add';
+      return tr('common.add');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final hasExtras = _hasExtras();
-    final productName = widget.product['product_name'] ?? widget.product['name'] ?? 'Product';
+    final productName = widget.product['product_name'] ?? widget.product['name'] ?? tr('product_modal.product');
     final buttonText = _getButtonText();
 
     return Scaffold(
@@ -452,7 +453,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
   }
 
   Widget _buildTitleSection() {
-    final productName = widget.product['product_name'] ?? widget.product['name'] ?? 'Product';
+    final productName = widget.product['product_name'] ?? widget.product['name'] ?? tr('product_modal.product');
     final description = widget.product['description'] ?? '';
     final basePrice = _getBasePrice();
 
@@ -477,7 +478,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
               ),
               const SizedBox(width: 12),
               Text(
-                '${basePrice.toStringAsFixed(2)} DH',
+                tr('product_modal.price_dh', namedArgs: {'price': basePrice.toStringAsFixed(2)}),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
@@ -512,7 +513,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _tr("Questions.extraQuestion", "Would you like some extras ?"),
+            tr('product_modal.extras_question'),
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -521,12 +522,10 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
           ),
           const SizedBox(height: 4),
           Text(
-              'Questions.extraAnswer'.tr(
-                  namedArgs: {
-                    'currentTotalExtras': currentTotalExtras.toString()
-                  }
-                ),           
-               style: TextStyle(
+            tr('product_modal.extras_answer', namedArgs: {
+              'currentTotalExtras': currentTotalExtras.toString()
+            }),           
+            style: TextStyle(
               fontSize: 13,
               color: Colors.grey.shade600,
             ),
@@ -552,7 +551,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
       itemBuilder: (context, index) {
         final extra = extras[index];
         final extraId = extra['id'].toString();
-        final extraName = extra['variant_name'] ?? extra['product_name'] ?? 'Extra';
+        final extraName = extra['variant_name'] ?? extra['product_name'] ?? tr('product_modal.extra');
         final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
         final extraImage = extra['product_image']?.toString() ?? extra['image']?.toString() ?? '';
         final extraQuantity = _selectedExtras[extraId] ?? 0;
@@ -604,7 +603,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '+${extraPrice.toStringAsFixed(2)} DH',
+                          tr('product_modal.extra_price', namedArgs: {'price': extraPrice.toStringAsFixed(2)}),
                           style: TextStyle(
                             fontSize: 13,
                             color: _isBusinessOpen ? const Color(0xFFC63232) : Colors.grey.shade400,
@@ -710,9 +709,9 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Quantity',
-                  style: TextStyle(
+                Text(
+                  tr('product_modal.quantity'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: Colors.black87,
@@ -794,7 +793,13 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
                               ),
                             )
                           : Text(
-                              '$buttonText ${_quantity == 0 ? '' : '$_quantity for ${_getTotalPrice().toStringAsFixed(2)} DH'}',
+                              _quantity == 0 
+                                ? buttonText
+                                : tr('product_modal.button_with_total', namedArgs: {
+                                    'action': buttonText,
+                                    'quantity': _quantity.toString(),
+                                    'total': _getTotalPrice().toStringAsFixed(2),
+                                  }),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -808,7 +813,7 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
                       ),
                       child: Center(
                         child: Text(
-                          _tr("Questions.currently_closed", "Currently Closed"),
+                          tr('product_modal.currently_closed'),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: Colors.grey,

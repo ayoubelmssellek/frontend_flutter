@@ -1,14 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:food_app/core/privacy_policy.dart';
+import 'package:food_app/pages/home/profile_page/profile_page_dialogs/contact_support_dialog.dart';
+import 'package:food_app/utils/privacy_policy.dart';
 import 'package:food_app/pages/auth/DeliveryDriverRegisterPage.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/auth/client_register_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/feature_item.dart';
 import 'package:food_app/pages/home/profile_page/widgets/section_widget.dart';
 import 'package:food_app/services/language_selector.dart';
+import 'package:food_app/utils/notification_popup_helper.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class GuestProfile extends StatelessWidget {
+
+class GuestProfile extends ConsumerWidget { // ✅ Change to ConsumerWidget
   const GuestProfile({super.key});
   
   String _tr(String key, String fallback) {
@@ -21,12 +25,12 @@ class GuestProfile extends StatelessWidget {
   }
   
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) { // ✅ Add WidgetRef ref
     return SingleChildScrollView(
       child: Column(
         children: [
           _buildGuestHeader(context),
-          _buildSettingsSection(context),
+          _buildSettingsSection(context, ref), // ✅ Pass ref
           _buildEarnMoneySection(context),
           _buildSupportSection(context),
           _buildBenefitsSection(),
@@ -173,7 +177,7 @@ return Container(
  
   }
 
-  Widget _buildSettingsSection(BuildContext context) {
+  Widget _buildSettingsSection(BuildContext context ,WidgetRef ref ) {
     return SectionWidget(
       title: _tr("guest_profile_page.Settings","Settings"),
       features: [
@@ -182,14 +186,14 @@ return Container(
           icon: Icons.notifications_rounded,
           title: _tr("guest_profile_page.Notifications","Notifications"),
           subtitle: _tr("guest_profile_page.Manage_notification_preferences","Manage notification preferences"),
-          onTap: () {},
+          onTap: () => NotificationPopupHelper.show(context, ref), // ✅ Use helper
         ),
-        FeatureItem(
-          icon: Icons.location_on_rounded,
-          title: _tr("guest_profile_page.Location","Location"),
-          subtitle: _tr("guest_profile_page.Set_your_delivery_location","Set your delivery location"),
-          onTap: () {},
-        ),
+        // FeatureItem(
+        //   icon: Icons.location_on_rounded,
+        //   title: _tr("guest_profile_page.Location","Location"),
+        //   subtitle: _tr("guest_profile_page.Set_your_delivery_location","Set your delivery location"),
+        //   onTap: () {},
+        // ),
       ],
     );
   }
@@ -230,15 +234,16 @@ return Container(
           subtitle: _tr("guest_profile_page.Read_our_privacy_policy","Read our privacy policy"),
           onTap: () => _showPrivacyPolicy(context),
         ),
-        FeatureItem(
-          icon: Icons.description_rounded,
-          title: _tr("guest_profile_page.Terms_of_Service","Terms of Service"),
-          subtitle: _tr("guest_profile_page.Read_our_terms_and_conditions","Read our terms and conditions"),
-          onTap: () => _showTermsOfService(context),
-        ),
+        // FeatureItem(
+        //   icon: Icons.description_rounded,
+        //   title: _tr("guest_profile_page.Terms_of_Service","Terms of Service"),
+        //   subtitle: _tr("guest_profile_page.Read_our_terms_and_conditions","Read our terms and conditions"),
+        //   onTap: () => _showTermsOfService(context),
+        // ),
       ],
     );
   }
+  
 
   Widget _buildBenefitsSection() {
     // Color palette from SearchPage
@@ -507,14 +512,7 @@ Widget _buildBenefitItem(String text, {bool isAvailable = true}) {
   //   );
   // }
 
-  void _showContactSupport(BuildContext context) {
-    _showStandardDialog(
-      context,
-      _tr("guest_profile_page.Contact_Support","Contact Support"),
-      _tr("guest_profile_page.Our_support_team_is_available_24_7_to_help_you_with_any_issues_or_questions","Our support team is available 24/7 to help you with any issues or questions."),
-      _tr("guest_profile_page.Close","Close"),
-    );
-  }
+
 void _showPrivacyPolicy(BuildContext context) {
   Navigator.push(
     context,
@@ -530,6 +528,12 @@ void _showPrivacyPolicy(BuildContext context) {
       _tr("guest_profile_page.Terms_of_Service","Terms of Service"),
       _tr("guest_profile_page.Read_our_terms_and_conditions_to_understand_the_rules_and_guidelines_for_using_our_app","Read our terms and conditions to understand the rules and guidelines for using our app."),
       _tr("guest_profile_page.Close","Close"),
+    );
+  }
+    void _showContactSupport(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => const ContactSupportDialog(),
     );
   }
 

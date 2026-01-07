@@ -1,4 +1,5 @@
 // lib/pages/restaurant_profile/widgets/restaurant_info.dart
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/models/shop_model.dart';
 
@@ -58,7 +59,7 @@ class RestaurantInfo extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      isOpen ? 'Open Now' : 'Closed',
+                      isOpen ? "common.open_now".tr() : "common.closed_now".tr(),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,

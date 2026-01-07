@@ -121,7 +121,6 @@ Future<void> _register() async {
     }
     
   } catch (e) {
-    
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
@@ -265,17 +264,7 @@ Future<void> _register() async {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      'كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF666666), // greyText
-                      ),
-                    ),
-                  ),
+             
                   const SizedBox(height: 20),
 
                   // Confirm Password
@@ -302,7 +291,7 @@ Future<void> _register() async {
                     height: 56,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFCFC000), // primaryYellow
+                        backgroundColor: const Color(0xFFC63232), // primaryYellow
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),

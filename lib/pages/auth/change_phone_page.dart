@@ -1,10 +1,12 @@
 // ignore_for_file: empty_catches
 
+import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide MessageHandler;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/pages/auth/verify_page.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -112,19 +114,14 @@ Future<bool> _checkTokenBeforeAction() async {
     return false;
   }
 }
-
 Future<void> _sendVerificationCode() async {
   if (!_formKey.currentState!.validate()) return;
 
   final newPhone = _phoneController.text.trim();
-  
-  // Remove any non-numeric characters
   final cleanPhone = newPhone.replaceAll(RegExp(r'[^0-9]'), '');
   
-  // Get the ACTUAL current phone from user data
+  // Get actual current phone
   String actualCurrentPhone = widget.currentPhone;
-  
-  // Fetch current user data to get the correct phone
   try {
     final userResult = await ref.read(currentUserProvider.future);
     if (userResult['success'] == true && userResult['data'] != null) {
@@ -132,12 +129,12 @@ Future<void> _sendVerificationCode() async {
       actualCurrentPhone = userData['number_phone']?.toString() ?? widget.currentPhone;
     }
   } catch (e) {
+    // Ignore error, use widget.currentPhone
   }
   
-  // Clean the actual current phone
   final cleanCurrentPhone = actualCurrentPhone.replaceAll(RegExp(r'[^0-9]'), '');
   
-  // Check if phone is same as current
+  // Check if same phone
   if (cleanPhone == cleanCurrentPhone) {
     if (mounted) {
       MessageHandler.showMessage(context, 'change_phone_page.phone_same');
@@ -145,41 +142,47 @@ Future<void> _sendVerificationCode() async {
     return;
   }
 
-  // Check token before proceeding
-  if (!await _checkTokenBeforeAction()) {
-    return;
-  }
+  if (!await _checkTokenBeforeAction()) return;
 
-  // Set loading state BEFORE async operations
-  setState(() {
-    _isLoading = true;
-  });
+  setState(() => _isLoading = true);
 
-  // Try to check if phone exists (optional step)
-  bool phoneExists = false;
   try {
+    // 🔥 Step 1: Check phone existence
     final checkResult = await ref.read(checkPhoneProvider(cleanPhone).future);
     
-    phoneExists = checkResult['exists'] == true;
+    // ✅ Handle check phone ERROR response
+    if (checkResult['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(checkResult);
+      
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+        }
+      } else if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
+      }
+      return;
+    }
+
+    // ✅ Extract SUCCESS message from check phone (if backend sends one)
+    final checkMessageKey = ErrorMapper.extractMessageKey(checkResult);
+    if (checkMessageKey != null && mounted) {
+      MessageHandler.showMessage(context, checkMessageKey);
+    }
+
+    // 🔥 Step 2: Check if phone exists
+    final phoneExists = checkResult['exists'] == true || 
+                       checkResult['data']?['exists'] == true;
     
     if (phoneExists) {
       if (mounted) {
-        MessageHandler.showMessage(context, 'validation.phone_exists');
+        MessageHandler.showMessage(context, 'validation.error_phone_exists');
       }
+      return;
     }
-  } catch (e) {
-    // Continue with verification even if check fails
-  }
 
-  // If phone already exists, show error and return
-  if (phoneExists) {
-    setState(() => _isLoading = false);
-    return;
-  }
-
-  // Main OTP sending logic
-  try {
-    // Format phone for Firebase
+    // 🔥 Step 3: Send OTP via Firebase
     String formattedPhoneForFirebase;
     if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
       formattedPhoneForFirebase = '+212${cleanPhone.substring(1)}';
@@ -190,20 +193,17 @@ Future<void> _sendVerificationCode() async {
     } else {
       formattedPhoneForFirebase = '+212$cleanPhone';
     }
-
-   
     
     FirebaseAuthService.clearData();
     await FirebaseAuthService.sendOTP(phoneNumber: formattedPhoneForFirebase);
     
+    // ✅ Show success message (Firebase success - no backend response here)
     if (mounted) {
       MessageHandler.showMessage(context, 'auth.success.otp_sent');
-      
-      // تأخير بسيط لرؤية الرسالة قبل التنقل
       await Future.delayed(const Duration(milliseconds: 500));
     }
     
-    // Navigate to VerifyPage with ACTUAL current phone
+    // Navigate
     if (mounted) {
       Navigator.push(
         context,
@@ -220,27 +220,20 @@ Future<void> _sendVerificationCode() async {
     }
     
   } on FirebaseAuthException catch (e) {
-    
     if (mounted) {
-      MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
+      final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
+      MessageHandler.showMessage(context, firebaseErrorKey);
+    }
+    
+  } on DioException catch (e) {
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
     }
     
   } catch (e) {
-    
-    // ✅ تحديث: استخدام ErrorHandlerService للتحقق من أخطاء التوكن
     if (mounted) {
-      // إذا كان خطأ توكن، ستتعامل معه ErrorHandlerService وتنقل لصفحة token expired
-      final isTokenErrorHandled = ErrorHandlerService.handleApiError(
-        error: e,
-        context: context,
-        customMessage: 'auth.errors.session_expired'.tr(),
-        skipGuestModeErrors: false,
-      );
-      
-      // إذا لم يكن خطأ توكن، نعرض رسالة عامة
-      if (!isTokenErrorHandled) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
+      MessageHandler.showMessage(context, 'error.unknown');
     }
   } finally {
     if (mounted) {
@@ -248,7 +241,6 @@ Future<void> _sendVerificationCode() async {
     }
   }
 }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -312,76 +304,7 @@ Future<void> _sendVerificationCode() async {
                   height: 1.5,
                 ),
               ),
-              
-              const SizedBox(height: 32),
-              
-              // Current Phone Info with role badge
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: primaryYellow.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: primaryYellow.withOpacity(0.3)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: primaryYellow,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            _getRoleDisplayName(),
-                            style: TextStyle(
-                              color: white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        Icon(
-                          Icons.phone,
-                          color: primaryYellow,
-                          size: 20,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'change_phone_page.current_phone'.tr(),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: greyText,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _phoneController.text,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: primaryYellow,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              
+        
               const SizedBox(height: 24),
               
               // Form

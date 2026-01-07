@@ -142,42 +142,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ),
             ],
           ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: secondaryRed.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: secondaryRed.withOpacity(0.2),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.store_rounded,
-                      size: 16,
-                      color: secondaryRed,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${shops.length} ${shops.length == 1 ? _tr("category_details_page.Business", "Business") : _tr("category_details_page.Businesses", "Businesses")}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: secondaryRed,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-           
-            ],
-          ),
+      
         ),
 
         // Businesses list
@@ -185,9 +150,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           child: RefreshIndicator(
             backgroundColor: primaryYellow,
             color: white,
-            onRefresh: () async {
-              ref.refresh(businessOwnersProvider);
-            },
+         onRefresh: () async {
+            ref.invalidate(businessOwnersProvider);
+            await ref.read(businessOwnersProvider.future);
+          },
             child: ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: shops.length,
@@ -439,8 +405,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
-              _tr("category_details_page.No ${widget.categoryName} found", "No ${widget.categoryName} found"),
+          Text(
+              _tr("category_details_page.no_category_found", "لم يتم العثور على {category}")
+                .replaceAll('{category}', widget.categoryName),
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,

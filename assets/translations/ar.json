@@ -4,9 +4,11 @@
     "welcome": "أهلا وسهلا",
     "loading": "جاري التحميل...",
     "close": "إغلاق",
+    "save": "حفظ",
     "select_language": "اختر اللغة",
     "language_changed_to": "تم تغيير اللغة إلى {language}",
     "error_changing_language": "خطأ في تغيير اللغة",
+    "language": "اللغة",
     "delivery_app": "تطبيق التوصيل",
     "refresh": "تحديث",
     "refresh_failed": "فشل تحديث البيانات",
@@ -16,8 +18,10 @@
     "retry": "إعادة المحاولة",
     "yes": "نعم",
     "no": "لا",
+    "items": "عنصر",
+    "categories": "الفئات",
     "token_expired": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
-      "suggest": "اقترح",
+    "suggest": "اقترح",
     "no_internet_connection": "لا توجد اتصالات إنترنت",
     "try_again": "حاول مرة أخرى",
     "disable": "تعطيل",
@@ -26,11 +30,121 @@
     "new_rating": "تقييم جديد (0-5)",
     "enter_rating": "أدخل تقييماً بين 0 و 5",
     "success.refresh_success": "تم تحديث البيانات بنجاح",
-    "invalid_rating": "يرجى إدخال تقييم صحيح بين 0 و 5"
+    "invalid_rating": "يرجى إدخال تقييم صحيح بين 0 و 5",
+    "25_35_min": "25-35 دقيقة",
+    "drivers": "السائقون",
+    "20_30_min": "20-30 دقيقة",
+    "15_25_min": "15-25 دقيقة",
+    "open_now": "مفتوح الآن",
+    "closed_now": "مغلق الآن",
+    "members": "أعضاء",
+    "reset_password": "إعادة تعيين كلمة المرور",
+    "otp_required": "يرجى إدخال رمز التحقق",
+    "new_password_description": "اختر كلمة مرور جديدة لحسابك",
+    "password_too_short": "يجب أن تكون كلمة المرور 8 أحرف على الأقل",
+    "otp_must_be_8_digits": "رمز التحقق يجب أن يتكون من 8 أرقام",
+    "no_internet": "لا يوجد اتصال بالإنترنت",
+    "language_changed": "سيتم إعادة تشغيل التطبيق لتطبيق تغييرات اللغة",
+    "login_for_full_acces.": "تصفح التطبيق بميزات محدودة. قم بتسجيل الدخول للوصول الكامل إلى جميع الوظائف.",
+    "couninue_as_guest": "متابعة كضيف",
+    "password_confirmation_not_match": "تأكيد كلمة المرور غير متطابق",
+    "session_expired_message": "انتهت صلاحية الجلسة الخاصة بك. يرجى تسجيل الدخول مرة أخرى.",
+    "add": "أضف",
+    "update": "تحديث",
+    "remove": "إزالة",
+  "tap_to_add_more": "اضغط لإضافة المزيد"
+  },
+ "user_info_widget": {
+    "user_information": "معلومات المستخدم",
+    "delivery_address": "عنوان التوصيل",
+    "user": "مستخدم",
+    "phone_not_available": "الهاتف غير متوفر",
+    "not_available": "غير متوفر",
+    "verified": "موثق",
+    "pending": "قيد المراجعة",
+    "unverified": "غير موثق",
+    "getting_location": "جاري الحصول على الموقع..."
+  }
+,
 
-
+  "cart_bottom_bar": {
+    "view_cart": "عرض السلة ( عناصر {count}) - {total} د.م"
   },
   
+  "deactivate_account": {
+    "title": "تعطيل الحساب",
+    "info_title": "فترة السماح 15 يوماً",
+    "info_text": "سيتم تعطيل حسابك لمدة 15 يوماً. يمكنك استعادته في أي وقت خلال هذه الفترة بمجرد تسجيل الدخول. بعد 15 يوماً، سيتم حذف حسابك نهائياً.",
+    
+    "what_happens_title": "ماذا سيحدث عند التعطيل؟",
+    "profile_hidden": "سيتم إخفاء ملفك الشخصي",
+    "no_notifications": "لن تتلقى أي إشعارات",
+    "can_restore": "يمكنك استعادة حسابك خلال 15 يوماً",
+    "permanent_after_15": "بعد 15 يوماً، سيُحذف الحساب نهائياً",
+    
+    "reason_title": "لماذا تريد تعطيل حسابك؟",
+    "reason_subtitle": "يرجى اختيار سبب واحد لمساعدتنا في التحسين",
+    
+    "reason_not_using": "لا أستخدم التطبيق بعد الآن",
+    "reason_privacy_concerns": "مخاوف تتعلق بالخصوصية",
+    "reason_found_alternative": "وجدت بديلاً أفضل",
+    "reason_too_expensive": "الأسعار مرتفعة جداً",
+    "reason_bad_experience": "تجربة سيئة مع الخدمة",
+    "reason_technical_issues": "مشاكل تقنية متكررة",
+    "reason_taking_break": "أريد أخذ استراحة مؤقتة",
+    "reason_other": "سبب آخر (حدد أدناه)",
+    
+    "custom_reason_hint": "يرجى إخبارنا بالسبب...",
+    "please_select_reason": "يرجى اختيار سبب التعطيل",
+    "please_enter_custom_reason": "يرجى إدخال سبب التعطيل",
+    
+    "deactivate_button": "تعطيل حسابي مؤقتاً",
+    
+    "confirm_title": "تأكيد التعطيل",
+    "confirm_message": "سيتم تعطيل حسابك لمدة 15 يوماً. يمكنك استعادته خلال هذه الفترة بتسجيل الدخول.",
+    
+    "grace_period_title": "فترة سماح 15 يوماً",
+    "grace_period_message": "يمكنك العودة في أي وقت خلال 15 يوماً وسيتم استعادة حسابك تلقائياً. بعد 15 يوماً، سيُحذف الحساب نهائياً.",
+    
+    "yes_deactivate": "نعم، عطّل حسابي",
+    "success_message": "تم تعطيل حسابك بنجاح. لديك 15 يوماً لاستعادته بتسجيل الدخول."
+  },
+
+    "product_modal": {
+    "unknown_product": "منتج غير معروف",
+    "product": "منتج",
+    "price_dh": "{price} د.م",
+    "extras_question": "هل تريد إضافات؟",
+    "extras_answer": "اختر حتى 5 إضافات ({currentTotalExtras}/5 مختار)",
+    "extra": "إضافة",
+    "extra_price": "+{price} د.م",
+    "quantity": "الكمية",
+    "button_with_total": "{action} {quantity} بـ {total} د.م",
+    "currently_closed": "مغلق حالياً"
+  },
+  "delivery_man_card": {
+    "driver": "سائق",
+    "unknown_driver": "سائق غير معروف",
+    "reviews_count": "(تقييمات {count} )",
+    "deliveries_count": "توصيلة {count}"
+  },
+  "location": {
+    "unknown_city": "مدينة غير معروفة",
+    "unknown_street": "شارع غير معروف",
+    "errors": {
+      "service_disabled": "خدمات الموقع معطلة",
+      "permission_denied": "تم رفض أذونات الموقع",
+      "permission_permanently_denied": "تم رفض أذونات الموقع بشكل دائم",
+      "unknown": "خطأ غير معروف في الموقع"
+    }
+  },
+   "advanced_settings": {
+    "title": "الإعدادات المتقدمة",
+    "warning_text": "هذا القسم يحتوي على إعدادات حساسة. يرجى التعامل بحذر.",
+    "account_actions": "إجراءات الحساب",
+    "deactivate_account": "تعطيل الحساب",
+    "deactivate_account_description": "تعطيل مؤقت لحسابك مع فترة سماح 15 يوماً"
+  },
   "delivery_men_section": {
     "Ratings&Reviews": "التقييمات والمراجعات",
     "Delivery_Stats": "إحصائيات التوصيل",
@@ -41,13 +155,12 @@
     "Average_Rating": "متوسط التقييم",
     "Delivery_Time_Estimate": "تقدير وقت التوصيل",
     "Delivery_Time_Estimate_Description": "بناءً على التوصيلات وتقييمات العملاء",
-    "Our_Delivery_Team": "فريق التوصيل لدينا",
+    "our_delivery_team": "فريق التوصيل لدينا",
     "Failed_to_load_delivery_team": "فشل في تحميل فريق التوصيل",
     "Please_check_your_connection_and_try_again": "يرجى التحقق من اتصالك والمحاولة مرة أخرى",
     "Retry": "إعادة المحاولة"
   },
-
-   "delivery_selection": {
+  "delivery_selection": {
     "title": "اختر شريك التوصيل",
     "driver": "سائق",
     "no_picture": "لا توجد صورة شخصية متاحة لـ {name}",
@@ -61,144 +174,117 @@
     "empty_title": "لا يوجد شركاء توصيل متاحين",
     "empty_message": "يرجى التحقق لاحقاً"
   },
-   "order_processing": {
+  "order_processing": {
     "processing_order": "جاري معالجة الطلب...",
     "place_order": "تأكيد الطلب",
     "continue_browsing": "متابعة التصفح",
     "login_to_order": "تسجيل الدخول للطلب"
   },
-   "order_loading": {
+  "order_loading": {
     "creating_order": "جاري إنشاء طلبك...",
     "preparing_items": "جاري تحضير عناصرك...",
     "processing_driver": "جاري معالجة السائق...",
     "confirming_stores": "جاري التأكيد مع المتاجر...",
     "almost_done": "على وشك الانتهاء..."
   },
-  "Questions":{
+  "Questions": {
     "extraQuestion": "هل ترغب ببعض الإضافات ؟",
-  "extraAnswer": "يمكنك اختيار ما يصل إلى 5 إضافات. تم اختيار: {currentTotalExtras}/5",
+    "extraAnswer": "يمكنك اختيار ما يصل إلى 5 إضافات. تم اختيار: {currentTotalExtras}/5",
     "currently_closed": " مغلق حالياً"
   },
-    
   "api": {
-    "error.phone_required": "رقم الهاتف مطلوب",
-    "error.new_phone_required": "رقم الهاتف الجديد مطلوب",
-    "error.fcm_required": "رمز FCM مطلوب",
-    "error.password_required": "كلمة المرور مطلوبة",
-    "error.current_password_required": "كلمة المرور الحالية مطلوبة",
-    "error.new_password_required": "كلمة المرور الجديدة مطلوبة",
-    "error.name_required": "الاسم مطلوب",
-    "error.firebase_uid_required": "معرف Firebase مطلوب",
-    "error.avatar_required": "الصورة الشخصية مطلوبة",
-    "error.phone_already_taken": "رقم الهاتف مستخدم بالفعل",
-    "error.phone_not_found": "رقم الهاتف غير موجود",
-    "error.user_not_found": "المستخدم غير موجود",
-    "error.password_min": "كلمة المرور قصيرة جداً",
-    "error.name_max": "الاسم طويل جداً",
-    "error.avatar_max": "حجم الصورة كبير جداً",
-    "error.password_confirmation": "تأكيد كلمة المرور غير متطابق",
-    "error.avatar_invalid": "الصورة الشخصية غير صالحة",
-    "error.invalid_credentials": "بيانات الدخول غير صحيحة",
-    "error.current_password_invalid": "كلمة المرور الحالية غير صحيحة",
-    "error.unauthenticated": "غير مصرح لك بالدخول",
-    "error.logout_failed": "فشل تسجيل الخروج",
-    "warning.same_number_phone": "نفس رقم الهاتف الحالي",
-    "error.phone_verification_failed": "فشل التحقق من رقم الهاتف",
-
-    "warning.phone_verified_directly": "تم التحقق من الهاتف مباشرة",
-    "success.phone_verification_sent": "تم إرسال رمز التحقق",
-
-    "error.profile_update_failed": "فشل تحديث الملف الشخصي",
-    "success.profile_successfully_updated": "تم تحديث الملف الشخصي بنجاح",
-
-    "error.password_update_failed": "فشل تحديث كلمة المرور",
-    "success.password_updated": "تم تحديث كلمة المرور بنجاح",
-
-    "error.password_reset_failed": "فشل إعادة تعيين كلمة المرور",
-    "success.password_reset": "تم إعادة تعيين كلمة المرور بنجاح",
-
-    "error.avatar_upload_failed": "فشل رفع الصورة الشخصية",
-    "error.account_already_registered": "الحساب مسجل بالفعل",
-
-    "success.driver_registered_successfully": "تم تسجيل السائق بنجاح",
-    "success.client_registered_successfully": "تم تسجيل العميل بنجاح",
-
-    "error.firebase_uid_exists": "معرف Firebase موجود بالفعل",
-
-    "error.forgot_password_failed": "فشل إرسال رابط استعادة كلمة المرور",
-    "success.forgot_password_sent": "تم إرسال رابط استعادة كلمة المرور",
-    "error.forgot_password_whatsapp_failed": "فشل إرسال رابط الاستعادة عبر واتساب",
-
-    "error.fcm_update_failed": "فشل تحديث رمز FCM",
-    "success.fcm_updated": "تم تحديث رمز FCM بنجاح",
-
-    "error.unknown_role": "دور المستخدم غير معروف",
-    "error.general": "حدث خطأ ما",
-
-    "warning.phone_required": "رقم الهاتف مطلوب",
-    "warning.new_number_phone_required": "رقم الهاتف الجديد مطلوب",
-    "warning.fcm_token_required": "رمز FCM مطلوب",
-    "warning.password_required": "كلمة المرور مطلوبة",
-    "warning.current_password_required": "كلمة المرور الحالية مطلوبة",
-    "warning.new_password_required": "كلمة المرور الجديدة مطلوبة",
-    "warning.name_required": "الاسم مطلوب",
-    "warning.firebase_uid_required": "Firebase UID مطلوب",
-    "warning.avatar_required": "الصورة مطلوبة",
-    "warning.rating_required": "التقييم مطلوب",
-
-    "error.driver_not_found": "السائق غير موجود",
-    "error.order_not_found": "الطلب غير موجود",
-    "error.owner_not_found": "صاحب العمل غير موجود",
-
-    "error.comment_max": "التعليق طويل جداً",
-    "error.rating_between": "التقييم يجب أن يكون بين 1 و 5",
-
-    "success.status_toggled": "تم تبديل حالة السائق بنجاح",
-    "error.not_found": "العنصر غير موجود",
-    "error.status_toggle_failed": "فشل تبديل حالة السائق",
-
-    "success.pending_orders_fetched": "تم جلب الطلبات المعلقة بنجاح",
-    "error.pending_orders_failed": "فشل جلب الطلبات المعلقة",
-
-    "warning.not_delivery_driver": "المستخدم ليس سائقاً",
-    "warning.already_accepted": "تم قبول الطلب بالفعل بواسطة سائق آخر",
-
-    "error.accept_failed": "فشل قبول الطلب",
-    "success.order_accepted": "تم قبول الطلب بنجاح",
-    "success.order_accepted_title": "تم قبول الطلب",
-    "success.order_accepted_body": "تم قبول طلب جديد من قبل السائق",
-    "success.login": "تم تسجيل الدخول بنجاح",  
-    "error.login_failed": "فشل تسجيل الدخول",
-    
-
-    "warning.cannot_deliver_before_accept": "لا يمكن تسليم الطلب قبل قبوله",
-    "success.order_delivered": "تم تسليم الطلب بنجاح",
-    "error.deliver_failed": "فشل تسليم الطلب",
-
-    "warning.not_driver": "المستخدم ليس سائقاً",
-    "error.fetch_orders_failed": "فشل جلب طلبات السائق",
-    "error.update_status_failed": "فشل تحديث حالة السائق",
-
-    "success.driver_active": "السائق نشط الآن",
-    "success.driver_inactive": "السائق غير نشط الآن",
-    "success.driver_status_fetched": "تم جلب حالة السائق بنجاح",
-    "error.fetch_status_failed": "فشل جلب حالة السائق",
-
-    "error.invalid_input": "تم تقديم إدخال غير صالح",
-    "error.invalid_format": "تنسيق غير صالح",
-    "error.invalid_type": "نوع بيانات غير صالح",
-    "error.validation_error": "حدث خطأ في التحقق",
-
-    "error.order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
-    "success.order_created_successfully": "تم إنشاء الطلب بنجاح",
-
-
-    "warning.not_a_client": "المستخدم ليس عميلاً",
-    "success.orders_fetched": "تم جلب الطلبات بنجاح",
-    "error.orders_fetch_failed": "فشل جلب الطلبات"
+    "error_phone_required": "رقم الهاتف مطلوب",
+    "error_new_phone_required": "رقم الهاتف الجديد مطلوب",
+    "error_fcm_required": "رمز FCM مطلوب",
+    "error_password_required": "كلمة المرور مطلوبة",
+    "error_current_password_required": "كلمة المرور الحالية مطلوبة",
+    "error_new_password_required": "كلمة المرور الجديدة مطلوبة",
+    "error_name_required": "الاسم مطلوب",
+    "error_firebase_uid_required": "معرف Firebase مطلوب",
+    "error_avatar_required": "الصورة الشخصية مطلوبة",
+    "error_phone_already_taken": "رقم الهاتف مستخدم بالفعل",
+    "error_phone_not_found": "رقم الهاتف غير موجود",
+    "error_user_not_found": "المستخدم غير موجود",
+    "error_password_min": "كلمة المرور قصيرة جداً",
+    "error_name_max": "الاسم طويل جداً",
+    "error_avatar_max": "حجم الصورة كبير جداً",
+    "error_password_confirmation": "تأكيد كلمة المرور غير متطابق",
+    "error_avatar_invalid": "الصورة الشخصية غير صالحة",
+    "error_invalid_credentials": "بيانات الدخول غير صحيحة",
+    "error_current_password_invalid": "كلمة المرور الحالية غير صحيحة",
+    "error_unauthenticated": "غير مصرح لك بالدخول",
+    "error_logout_failed": "فشل تسجيل الخروج",
+    "warning_same_number_phone": "نفس رقم الهاتف الحالي",
+    "error_phone_verification_failed": "فشل التحقق من رقم الهاتف",
+    "warning_phone_verified_directly": "تم التحقق من الهاتف مباشرة",
+    "success_phone_verification_sent": "تم إرسال رمز التحقق",
+    "error_profile_update_failed": "فشل تحديث الملف الشخصي",
+    "success_profile_successfully_updated": "تم تحديث الملف الشخصي بنجاح",
+    "error_password_update_failed": "فشل تحديث كلمة المرور",
+    "success_password_updated": "تم تحديث كلمة المرور بنجاح",
+    "error_password_reset_failed": "فشل إعادة تعيين كلمة المرور",
+    "success_password_reset": "تم إعادة تعيين كلمة المرور بنجاح",
+    "error_avatar_upload_failed": "فشل رفع الصورة الشخصية",
+    "error_account_already_registered": "الحساب مسجل بالفعل",
+    "success_driver_registered_successfully": "تم تسجيل السائق بنجاح",
+    "success_client_registered_successfully": "تم تسجيل العميل بنجاح",
+    "error_firebase_uid_exists": "معرف Firebase موجود بالفعل",
+    "error_forgot_password_failed": "فشل إرسال رابط استعادة كلمة المرور",
+    "success_forgot_password_sent": "تم إرسال رابط استعادة كلمة المرور",
+    "error_forgot_password_whatsapp_failed": "فشل إرسال رابط الاستعادة عبر واتساب",
+    "error_fcm_update_failed": "فشل تحديث رمز FCM",
+    "success_fcm_updated": "تم تحديث رمز FCM بنجاح",
+    "error_unknown_role": "دور المستخدم غير معروف",
+    "error_general": "حدث خطأ ما",
+    "warning_phone_required": "رقم الهاتف مطلوب",
+    "warning_new_number_phone_required": "رقم الهاتف الجديد مطلوب",
+    "warning_fcm_token_required": "رمز FCM مطلوب",
+    "warning_password_required": "كلمة المرور مطلوبة",
+    "warning_current_password_required": "كلمة المرور الحالية مطلوبة",
+    "warning_new_password_required": "كلمة المرور الجديدة مطلوبة",
+    "warning_name_required": "الاسم مطلوب",
+    "warning_firebase_uid_required": "Firebase UID مطلوب",
+    "warning_avatar_required": "الصورة مطلوبة",
+    "warning_rating_required": "التقييم مطلوب",
+    "error_driver_not_found": "السائق غير موجود",
+    "error_order_not_found": "الطلب غير موجود",
+    "error_owner_not_found": "صاحب العمل غير موجود",
+    "error_comment_max": "التعليق طويل جداً",
+    "error_rating_between": "التقييم يجب أن يكون بين 1 و 5",
+    "success_status_toggled": "تم تبديل حالة السائق بنجاح",
+    "error_not_found": "العنصر غير موجود",
+    "error_status_toggle_failed": "فشل تبديل حالة السائق",
+    "success_pending_orders_fetched": "تم جلب الطلبات المعلقة بنجاح",
+    "error_pending_orders_failed": "فشل جلب الطلبات المعلقة",
+    "warning_not_delivery_driver": "المستخدم ليس سائقاً",
+    "warning_already_accepted": "تم قبول الطلب بالفعل بواسطة سائق آخر",
+    "error_accept_failed": "فشل قبول الطلب",
+    "success_order_accepted": "تم قبول الطلب بنجاح",
+    "success_order_accepted_title": "تم قبول الطلب",
+    "success_order_accepted_body": "تم قبول طلب جديد من قبل السائق",
+    "success_login": "تم تسجيل الدخول بنجاح",
+    "error_login_failed": "فشل تسجيل الدخول",
+    "warning_cannot_deliver_before_accept": "لا يمكن تسليم الطلب قبل قبوله",
+    "success_order_delivered": "تم تسليم الطلب بنجاح",
+    "error_deliver_failed": "فشل تسليم الطلب",
+    "warning_not_driver": "المستخدم ليس سائقاً",
+    "error_fetch_orders_failed": "فشل جلب طلبات السائق",
+    "error_update_status_failed": "فشل تحديث حالة السائق",
+    "success_driver_active": "السائق نشط الآن",
+    "success_driver_inactive": "السائق غير نشط الآن",
+    "success_driver_status_fetched": "تم جلب حالة السائق بنجاح",
+    "error_fetch_status_failed": "فشل جلب حالة السائق",
+    "error_invalid_input": "تم تقديم إدخال غير صالح",
+    "error_invalid_format": "تنسيق غير صالح",
+    "error_invalid_type": "نوع بيانات غير صالح",
+    "error_validation_error": "حدث خطأ في التحقق",
+    "error_order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
+    "success_order_created_successfully": "تم إنشاء الطلب بنجاح",
+    "warning_not_a_client": "المستخدم ليس عميلاً",
+    "success_orders_fetched": "تم جلب الطلبات بنجاح",
+    "error_orders_fetch_failed": "فشل جلب الطلبات"
   },
-
-    "privacy": {
+  "privacy": {
     "app_bar": "سياسة الخصوصية",
     "main_title": "سياسة الخصوصية",
     "last_updated": "آخر تحديث ١٧ ديسمبر ٢٠٢٥",
@@ -208,7 +294,6 @@
     "intro_bullet3": "التفاعل معنا بطرق أخرى ذات صلة، بما في ذلك أي أنشطة تسويقية أو أحداث",
     "qs_title": "هل لديك أسئلة أو استفسارات؟",
     "qs_body": "قراءة هذه سياسة الخصوصية ستساعدك على فهم حقوقك المتعلقة بالخصوصية وخياراتك. نحن مسؤولون عن اتخاذ القرارات المتعلقة بكيفية معالجة معلوماتك الشخصية. إذا كنت لا توافق على سياساتنا وممارساتنا، يرجى عدم استخدام خدماتنا. إذا كان لا يزال لديك أي أسئلة أو استفسارات، يرجى الاتصال بنا على oramadev.agency@gmail.com.",
-  
     "summary_title": "ملخص النقاط الرئيسية",
     "summary_intro": "يقدم هذا الملخص النقاط الرئيسية من سياسة الخصوصية الخاصة بنا، ولكن يمكنك معرفة المزيد من التفاصيل حول أي من هذه المواضيع من خلال النقر على الرابط التالي لكل نقطة رئيسية أو باستخدام جدول المحتويات أدناه للعثور على القسم الذي تبحث عنه.",
     "sum_q1": "ما المعلومات الشخصية التي نتعامل معها؟",
@@ -229,7 +314,6 @@
     "sum_a8": "أسهل طريقة لممارسة حقوقك هي من خلال زيارة القسم المتاح عبر قسم الملف الشخصي في التطبيق، أو عن طريق الاتصال بنا. سننظر في أي طلب ونتصرف وفقًا لقوانين حماية البيانات المعمول بها.",
     "sum_q9": "هل تريد معرفة المزيد حول ما نفعله بأي معلومات نجمعها؟",
     "sum_a9": "راجع سياسة الخصوصية بالكامل.",
-    
     "toc_title": "جدول المحتويات",
     "toc_1": "ما المعلومات التي نجمعها؟",
     "toc_2": "كيف نتعامل مع معلوماتك؟",
@@ -241,7 +325,6 @@
     "toc_8": "هل نجري تحديثات على هذه الإشعار؟",
     "toc_9": "كيف يمكنك الاتصال بنا بشأن هذه الإشعار؟",
     "toc_10": "كيف يمكنك مراجعة، تحديث، أو حذف البيانات التي نجمعها منك؟",
-    
     "s1_title": "١. ما المعلومات التي نجمعها؟",
     "s1_sub1": "المعلومات الشخصية التي تقدمها لنا",
     "s1_short1": "نجمع المعلومات الشخصية التي تقدمها لنا.",
@@ -265,7 +348,6 @@
     "s1_body7": "نجمع تلقائيًا معلومات معينة عند زيارتك أو استخدامك أو تصفحك للخدمات. لا تكشف هذه المعلومات عن هويتك المحددة (مثل اسمك أو معلومات الاتصال الخاصة بك) ولكنها قد تتضمن معلومات الجهاز والاستخدام، مثل عنوان IP الخاص بك، وخصائص المتصفح والجهاز، ونظام التشغيل، وتفضيلات اللغة، وعناوين URL المرجعية، واسم الجهاز، والبلد، والموقع، ومعلومات حول كيفية وموعد استخدامك لخدماتنا، ومعلومات فنية أخرى. هذه المعلومات مطلوبة في المقام الأول للحفاظ على أمان وتشغيل خدماتنا، ولأغراض التحليل الداخلي وإعداد التقارير.",
     "s1_body8": "تشمل المعلومات التي نجمعها:",
     "s1_item7": "بيانات الجهاز: نجمع بيانات الجهاز مثل المعلومات عن جهاز الكمبيوتر أو الهاتف أو الجهاز اللوحي أو أي جهاز آخر تستخدمه للوصول إلى الخدمات. اعتمادًا على الجهاز المستخدم، قد تتضمن بيانات الجهاز هذه معلومات مثل عنوان IP الخاص بك (أو خادم الوكيل)، وأرقام تعريف الجهاز والتطبيق، والموقع، ونوع المتصفح، ونموذج الجهاز، ومزود خدمة الإنترنت و/أو مشغل الهاتف المحمول، ونظام التشغيل، ومعلومات تكوين النظام.",
-    
     "s2_title": "٢. كيف نتعامل مع معلوماتك؟",
     "s2_short": "نتعامل مع معلوماتك لتقديم، وتحسين، وإدارة خدماتنا، والتواصل معك، لأغراض الأمن والوقاية من الاحتيال، والامتثال للقانون. قد نتعامل أيضًا مع معلوماتك لأغراض أخرى بموافقتك.",
     "s2_body1": "نتعامل مع معلوماتك الشخصية لأسباب متنوعة، اعتمادًا على كيفية تفاعلك مع خدماتنا، بما في ذلك:",
@@ -274,9 +356,8 @@
     "s2_item3": "للرد على استفسارات المستخدمين/تقديم الدعم للمستخدمين. قد نتعامل مع معلوماتك للرد على استفساراتك وحل أي مشكلات محتملة قد تواجهها مع الخدمة المطلوبة.",
     "s2_item4": "لإرسال معلومات إدارية لك. قد نتعامل مع معلوماتك لإرسال تفاصيل حول منتجاتنا وخدماتنا، والتغييرات على شروطنا وسياساتنا، ومعلومات مماثلة أخرى.",
     "s2_item5": "لحماية خدماتنا. قد نتعامل مع معلوماتك كجزء من جهودنا للحفاظ على أمان خدماتنا، بما في ذلك مراقبة الاحتيال والوقاية منه.",
-    "s2_item6": "لتقييم وتحسين خدماتنا ومنتجاتنا وتسويقنا وتجربتك. قد نتعامل مع معلوماتك عندما نعتقد أنه من الضروري تحديد اتجاهات الاستخدام، وتحديد فعالية حملاتنا الترويجية، وتقييم وتحسين خدماتنا ومنتجاتنا وتسويقنا وتجربتك.",
+    "s2_item6": "لتقييم وتحليل خدماتنا ومنتجاتنا وتسويقنا وتجربتك. قد نتعامل مع معلوماتك عندما نعتقد أنه من الضروري تحديد اتجاهات الاستخدام، وتحديد فعالية حملاتنا الترويجية، وتقييم وتحسين خدماتنا ومنتجاتنا وتسويقنا وتجربتك.",
     "s2_item7": "لتحديد اتجاهات الاستخدام. قد نتعامل مع معلومات حول كيفية استخدامك لخدماتنا لفهم كيفية استخدامها بشكل أفضل حتى نتمكن من تحسينها.",
-    
     "s3_title": "٣. متى ومع من نشارك معلوماتك الشخصية؟",
     "s3_short": "قد نشارك المعلومات في مواقف محددة موضحة في هذا القسم و/أو مع الأطراف الثالثة التالية.",
     "s3_sub1": "البائعون، المستشارون، ومقدمو الخدمات من الأطراف الثالثة الأخرى",
@@ -290,16 +371,13 @@
     "s3_item6": "اختبار الموقع\nTestFlight",
     "s3_body3": "قد نحتاج أيضًا إلى مشاركة معلوماتك الشخصية في المواقف التالية:",
     "s3_item7": "عمليات النقل التجارية. قد نشارك أو ننقل معلوماتك فيما يتعلق بأي اندماج، أو بيع لأصول الشركة، أو تمويل، أو استحواذ على كل أو جزء من أعمالنا لشركة أخرى، أو خلال مفاوضاتها.",
-    
     "s4_title": "٤. إلى متى نحتفظ بمعلوماتك؟",
     "s4_short": "نحتفظ بمعلوماتك طالما كان ذلك ضروريًا لتحقيق الأغراض الموضحة في سياسة الخصوصية هذه ما لم يتطلب القانون غير ذلك.",
     "s4_body1": "سنحتفظ بمعلوماتك الشخصية فقط طالما كان ذلك ضروريًا للأغراض الموضحة في سياسة الخصوصية هذه، ما لم تكن هناك فترة احتفاظ أطول مطلوبة أو مسموحًا بها بموجب القانون (مثل المتطلبات الضريبية أو المحاسبية أو القانونية الأخرى). لا يوجد غرض في هذه الإشعار يتطلب منا الاحتفاظ بمعلوماتك الشخصية لفترة أطول من الفترة الزمنية التي يكون فيها لدى المستخدمين حساب معنا.",
     "s4_body2": "عندما لا يكون لدينا حاجة تجارية مشروعة مستمرة لمعالجة معلوماتك الشخصية، فسنقوم إما بحذفها أو إخفاء هويتها، أو، إذا لم يكن ذلك ممكنًا (على سبيل المثال، لأن معلوماتك الشخصية قد تم تخزينها في أرشيفات النسخ الاحتياطي)، فسنقوم بتخزين معلوماتك الشخصية بأمان وعزلها عن أي معالجة أخرى حتى يصبح الحذف ممكنًا.",
-    
     "s5_title": "٥. كيف نحافظ على أمان معلوماتك؟",
     "s5_short": "نهدف إلى حماية معلوماتك الشخصية من خلال نظام من التدابير الأمنية التنظيمية والفنية.",
     "s5_body1": "لقد قمنا بتنفيذ تدابير أمنية فنية وتنظيمية معقولة ومناسبة مصممة لحماية أمان أي معلومات شخصية نتعامل معها. ومع ذلك، على الرغم من ضماناتنا وجهودنا لتأمين معلوماتك، لا يمكن ضمان أن يكون أي نقل إلكتروني عبر الإنترنت أو تقنية تخزين المعلومات آمنًا بنسبة ١٠٠٪، لذلك لا يمكننا أن نعد أو نضمن أن المتسللين أو المجرمين الإلكترونيين أو الأطراف الثالثة غير المصرح لهم الأخرى لن يتمكنوا من التغلب على أمننا وجمع أو الوصول أو سرقة أو تعديل معلوماتك بشكل غير صحيح. على الرغم من أننا سنبذل قصارى جهدنا لحماية معلوماتك الشخصية، فإن نقل المعلومات الشخصية من وإلى خدماتنا يكون على مسؤوليتك الخاصة. يجب عليك الوصول إلى الخدمات فقط داخل بيئة آمنة.",
-    
     "s6_title": "٦. ما هي حقوق الخصوصية الخاصة بك؟",
     "s6_short": "يمكنك مراجعة، تغيير، أو إنهاء حسابك في أي وقت، اعتمادًا على بلدك، أو مقاطعتك، أو ولايتك الإقامة.",
     "s6_sub1": "سحب موافقتك",
@@ -311,14 +389,11 @@
     "s6_item2": "لحذف حسابه يجب الاتصال بنا باستخدام معلومات الاتصال المقدمة.",
     "s6_body4": "بناءً على طلبك لإنهاء حسابك، سنقوم بإلغاء تنشيط أو حذف حسابك ومعلوماتك من قواعد البيانات النشطة لدينا. ومع ذلك، قد نحتفظ ببعض المعلومات في ملفاتنا لمنع الاحتيال، واستكشاف المشكلات وإصلاحها، والمساعدة في أي تحقيقات، وإنفاح شروطنا القانونية و/أو الامتثال للقوانين المعمول بها.",
     "s6_body5": "إذا كانت لديك أسئلة أو تعليقات حول حقوق الخصوصية الخاصة بك، يمكنك مراسلتنا عبر البريد الإلكتروني على oramadev.agency@gmail.com.",
-    
     "s7_title": "٧. ضوابط ميزات عدم التتبع",
     "s7_body1": "تتضمن معظم متصفحات الويب وبعض أنظمة تشغيل الهواتف المحمولة وتطبيقات الهواتف المحمولة ميزة أو إعداد \"عدم التتبع\" (DNT) يمكنك تنشيطه للإشارة إلى تفضيلك لخصوصية عدم مراقبة وجمع بيانات حول أنشطة التصفح عبر الإنترنت الخاصة بك. في هذه المرحلة، لم يتم الانتهاء من معيار تكنولوجي موحد للتعرف على وتنفيذ إشارات DNT. على هذا النحو، لا نستجيب حاليًا لإشارات متصفح DNT أو أي آلية أخرى تتواصل تلقائيًا بخيارك بعدم تتبعك عبر الإنترنت. إذا تم اعتماد معيار للتتبع عبر الإنترنت يتعين علينا اتباعه في المستقبل، فسنخطرك بهذه الممارسة في نسخة معدلة من سياسة الخصوصية هذه.",
-    
     "s8_title": "٨. هل نجري تحديثات على هذه الإشعار؟",
     "s8_short": "نعم، سنقوم بتحديث هذا الإشعار حسب الضرورة للبقاء متوافقين مع القوانين ذات الصلة.",
     "s8_body1": "قد نقوم بتحديث سياسة الخصوصية هذه من وقت لآخر. سيتم الإشارة إلى الإصدار المحدث بتاريخ \"مراجعة\" محدث في أعلى سياسة الخصوصية هذه. إذا أجرينا تغييرات جوهرية على سياسة الخصوصية هذه، فقد نخطرك إما بنشر إشعار بهذه التغييرات بشكل بارز أو عن طريق إرسال إشعار لك مباشرة. نشجعك على مراجعة سياسة الخصوصية هذه بشكل متكرر للإطلاع على كيفية حماية معلوماتك.",
-    
     "s9_title": "٩. كيف يمكنك الاتصال بنا بشأن هذه الإشعار؟",
     "s9_body1": "إذا كانت لديك أسئلة أو تعليقات حول هذا الإشعار، يمكنك مراسلتنا عبر البريد الإلكتروني على oramadev.agency@gmail.com أو الاتصال بنا عن طريق البريد على العنوان التالي:",
     "s9_address1": "OramaDev",
@@ -326,15 +401,14 @@
     "s9_address3": "الداخلة",
     "s9_address4": "الداخلة، الصحراء الغربية ٧٣٠٠٠",
     "s9_address5": "المغرب",
-    
     "s10_title": "١٠. كيف يمكنك مراجعة، تحديث، أو حذف البيانات التي نجمعها منك؟",
     "s10_body1": "بناءً على القوانين المعمول بها في بلدك، قد يكون لديك الحق في طلب الوصول إلى المعلومات الشخصية التي نجمعها منك، وتفاصيل حول كيفية تعاملنا معها، وتصحيح الأخطاء، أو حذف معلوماتك الشخصية. قد يكون لديك أيضًا الحق في سحب موافقتك على تعاملنا مع معلوماتك الشخصية. قد تكون هذه الحقوق محدودة في بعض الظروف بموجب القانون المعمول به. لطلب مراجعة أو تحديث أو حذف معلوماتك الشخصية، يرجى زيارة: متاح من خلال قسم الملف الشخصي في التطبيق."
-},
+  },
   "auth_page": {
     "welcome_back": "أهلا بعودتك",
     "sign_in_to_account": "سجل دخولك إلى حسابك للمتابعة",
-    "whatsapp_number": "رقم واتساب",
-    "whatsapp_required": "رقم واتساب مطلوب",
+    "whatsapp_number": "رقم الهاتف",
+    "whatsapp_required": "رقم الهاتف مطلوب",
     "password": "كلمة المرور",
     "password_required": "كلمة المرور مطلوبة",
     "password_min_length": "يجب أن تكون كلمة المرور 6 أحرف على الأقل",
@@ -386,7 +460,48 @@
     "upload_profile_photo": "انقر لرفع صورة الملف الشخصي",
     "photo_hint": "يمكنك التقاط صورة أو اختيارها من المعرض"
   },
-  
+  "error_handler": {
+    "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",
+    "network_error": "خطأ في الشبكة: {{message}}",
+    "unexpected_error": "حدث خطأ غير متوقع",
+    "unknown": "غير معروف"
+  },
+  "verify": {
+    "errors": {
+      "enter_code": "يرجى إدخال رمز التحقق",
+      "code_length": "رمز التحقق يجب أن يتكون من 6 أرقام",
+      "code_numbers_only": "رمز التحقق يجب أن يحتوي على أرقام فقط",
+      "firebase_uid_failed": "فشل الحصول على معرف فايربيز",
+      "firebase_not_logged_in": "لم يتم تسجيل الدخول في فايربيز"
+    },
+    "firebase_blocked_message": "Firebase محظور. يرجى المحاولة بعد {{hours}} ساعة و {{minutes}} دقيقة",
+    "firebase_blocked_temporarily": "تم حظر Firebase مؤقتًا",
+    "resend_countdown_prefix": "يمكنك إعادة الإرسال خلال ",
+    "resend_countdown_suffix": "ثانية",
+    "didnt_receive_code": "لم تستلم الرمز؟ ",
+    "resend": "إعادة الإرسال",
+    "recaptcha_help": "💡 إذا ظهرت نافذة التحقق الأمني، يرجى الموافقة عليها لإكمال العملية",
+    "page_title": {
+      "forgot_password": "استعادة كلمة المرور",
+      "change_phone": "تغيير رقم الهاتف",
+      "default": "تحقق من الرقم"
+    },
+    "header": {
+      "forgot_password": "تحقق من رقمك",
+      "change_phone": "تحقق من الرقم الجديد",
+      "default": "تحقق من رقم هاتفك"
+    },
+    "description": {
+      "forgot_password": "تم إرسال رمز تحقق مكون من 6 أرقام إلى {{phone}}",
+      "change_phone": "تم إرسال رمز تحقق مكون من 6 أرقام إلى {{phone}}",
+      "default": "تم إرسال رمز تحقق مكون من 6 أرقام إلى {{phone}}"
+    },
+    "button": {
+      "forgot_password": "تحقق والمتابعة",
+      "change_phone": "تأكيد الرقم الجديد",
+      "default": "تحقق والمتابعة"
+    }
+  },
   "store_suggestion": {
     "title": "هل تفتقد متجرًا معينًا؟",
     "subtitle": "اقترح المتاجر التي تود رؤيتها في تطبيقنا",
@@ -405,7 +520,6 @@
     "success_message": "شكرًا! تم تقديم اقتراحك بنجاح.",
     "error_message": "فشل في تقديم الاقتراح. الرجاء المحاولة مرة أخرى."
   },
-
   "home_page": {
     "home": "الرئيسية",
     "search": "بحث",
@@ -433,9 +547,7 @@
       "error": "فشل في تحميل المنتجات.",
       "something_wrong": "عذرًا! حدث خطأ ما",
       "try_again": "أعد المحاولة"
-
     }
-
   },
   "client_profile_page": {
     "my_account": "حسابي",
@@ -500,27 +612,51 @@
     "location_info": "يتم تحديث موقعك تلقائياً عند فتح التطبيق",
     "delivery_to": "توصيل إلى",
     "getting_your_location": "جاري الحصول على موقعك...",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "cannot_open_settings": "لا يمكن فتح الإعدادات",
+    "ios_manual_settings_instructions": "يرجى فتح الإعدادات يدوياً: الإعدادات > [Uniqque] > الموقع",
+    "manual_settings_instructions": "يرجى فتح الإعدادات يدوياً: الإعدادات > التطبيقات > [Uniqque] > الأذونات > الموقع",
+    "location_error": "خطأ في الموقع",
+    "tap_to_retry": "انقر لإعادة المحاولة",
+    "location_settings": "إعدادات الموقع",
+    "ios_location_settings_description": "يرجى فتح إعدادات التطبيق والسماح بالوصول إلى الموقع",
+    "location_settings_description": "يرجى فتح إعدادات التطبيق والسماح بالوصول إلى الموقع",
+    "ios_location_settings_hint": "الإعدادات > [Uniqque] > الموقع",
+    "location_settings_hint": "الإعدادات > التطبيقات > [Uniqque] > الأذونات > الموقع",
+    "open_settings": "فتح الإعدادات",
+    "permission_permanently_denied": "تم رفض إذن الموقع بشكل دائم",
+    "enable_location_title": "تمكين خدمات الموقع"
+  
   },
   "location_service": {
-    "unknown_city": "مدينة غير معروفة",
-    "unknown_street": "شارع غير معروف",
-    "enable_location_title": "تمكين خدمات الموقع",
-    "enable_location_description": "نحتاج إلى موقعك لتقديم خدمات توصيل الطعام المخصصة والعثور على المطاعم القريبة.",
+    "enable_location_title": "تفعيل خدمة الموقع",
+    "ios_enable_location_description": "يرجى تفعيل خدمة الموقع من إعدادات الجهاز للمتابعة",
+    "enable_location_description": "يرجى تفعيل خدمة الموقع من إعدادات الجهاز للمتابعة",
     "not_now": "ليس الآن",
-    "enable_location": "تمكين الموقع",
-    "location_access_title": "الوصول إلى الموقع",
-    "location_access_description": "هذا التطبيق يحتاج إلى الوصول إلى الموقع لعرض المطاعم القريبة، وتتبع عمليات التسليم، وتقديم أوقات تسليم دقيقة.",
+    "enable_location": "تفعيل الموقع",
+    "location_instructions_title": "تعليمات تفعيل الموقع",
+    "ios_location_instructions_content": "يرجى فتح الإعدادات وتفعيل خدمة الموقع من الخصوصية والأمان",
+    "location_instructions_content": "يرجى فتح الإعدادات وتفعيل خدمة الموقع",
+    "ios_location_instructions_hint": "الإعدادات > الخصوصية والأمان > خدمات الموقع",
+    "location_instructions_hint": "الإعدادات > [Uniqque] > الموقع",
+    "open_settings_again": "فتح الإعدادات مرة أخرى",
+    "location_access_title": "السماح بالوصول إلى الموقع",
+    "ios_location_access_description": "نحتاج إلى موقعك لتوصيل الطلبات إليك بدقة",
+    "location_access_description": "نحتاج إلى موقعك لتوصيل الطلبات إليك بدقة",
     "deny": "رفض",
-    "allow": "السماح",
+    "allow": "سماح",
+    "ios_manual_permission_title": "الإذن مطلوب من الإعدادات",
+    "manual_permission_title": "الإذن مطلوب من الإعدادات",
+    "ios_manual_permission_description": "يرجى فتح الإعدادات والسماح بالوصول إلى الموقع لهذا التطبيق",
+    "manual_permission_description": "يرجى فتح الإعدادات والسماح بالوصول إلى الموقع لهذا التطبيق",
+    "open_settings": "فتح الإعدادات",
     "location_required": "الوصول إلى الموقع مطلوب للوظائف الكاملة للتطبيق"
   },
   "businesses_section": {
     "Top_Rated_Businesses": "أفضل المتاجر تقييمًا",
     "Highest_rated_businesses_near_you": "أفضل المتاجر تقييمًا بالقرب منك"
-
   },
-"delivery_profile_page": {
+  "delivery_profile_page": {
     "my_account": "حسابي",
     "my_orders": "طلباتي",
     "view_your_order_history": "عرض سجل طلباتك",
@@ -599,9 +735,21 @@
     "current": "الحالي",
     "new_phone": "رقم الهاتف الجديد",
     "phone_valid": "يرجى إدخال رقم هاتف صحيح (10 أرقام على الأقل)",
-    "send_code": "إرسال رمز التحقق"
+    "send_code": "إرسال رمز التحقق",
+    "delivery_driver": "سائق التوصيل",
+    "confirm_password_required": "تأكيد كلمة المرور مطلوب",
+    "change_password_description": "قم بتغيير كلمة المرور الخاصة بك بانتظام للحفاظ على أمان حسابك.",
+    "password_hint": "يجب أن تكون كلمة المرور 8 أحرف على الأقل",
+    "change_password_button": "تغيير كلمة المرور"
   },
-    "delivery_profile_header": {
+  "token_expired_page": {
+    "session_expired": "انتهت صلاحية الجلسة",
+    "go_to_login": "الذهاب إلى تسجيل الدخول",
+    "continue_as_guest": "المتابعة كضيف",
+    "guest_mode_title": "وضع الضيف",
+    "guest_mode_description": "قم بتسجيل الدخول للوصول الكامل إلى جميع الميزات والخدمات"
+  },
+  "delivery_profile_header": {
     "driver": "سائق",
     "status_approved": "مقبول",
     "status_pending": "في الانتظار",
@@ -609,31 +757,29 @@
     "role_delivery_driver": "سائق التوصيل"
   },
   "delivery_profile_sections": {
-  "profile_management": "إدارة الملف الشخصي",
-  "update_profile_info": "تحديث معلومات الملف الشخصي",
-  "full_name": "الاسم الكامل",
-  "phone": "رقم الهاتف",
-  "not_provided": "غير متوفر",
-  "vehicle_type": "نوع السيارة",
-  "vehicle_number": "رقم السيارة",
-  "security": "الأمان",
-  "change_password": "تغيير كلمة المرور",
-  "change_phone": "تغيير رقم الهاتف",
-  "settings": "الإعدادات",
-  "language": "اللغة",
-  "contact_support": "اتصل بالدعم",
-  "send_feedback": "إرسال الملاحظات",
-  "privacy_policy": "سياسة الخصوصية"
-}
-,
-"delivery_profile_state": {
-  "failed_check_auth": "فشل التحقق من حالة تسجيل الدخول",
-  "failed_load_user_data": "فشل تحميل بيانات المستخدم",
-  "token_error": "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى",
-  "user_data_updated": "تم تحديث بيانات المستخدم بنجاح",
-  "refreshing_profile": "جاري تحديث بيانات الملف الشخصي..."
-}
-,
+    "profile_management": "إدارة الملف الشخصي",
+    "update_profile_info": "تحديث معلومات الملف الشخصي",
+    "full_name": "الاسم الكامل",
+    "phone": "رقم الهاتف",
+    "not_provided": "غير متوفر",
+    "vehicle_type": "نوع السيارة",
+    "vehicle_number": "رقم السيارة",
+    "security": "الأمان",
+    "change_password": "تغيير كلمة المرور",
+    "change_phone": "تغيير رقم الهاتف",
+    "settings": "الإعدادات",
+    "language": "اللغة",
+    "contact_support": "اتصل بالدعم",
+    "send_feedback": "إرسال الملاحظات",
+    "privacy_policy": "سياسة الخصوصية"
+  },
+  "delivery_profile_state": {
+    "failed_check_auth": "فشل التحقق من حالة تسجيل الدخول",
+    "failed_load_user_data": "فشل تحميل بيانات المستخدم",
+    "token_error": "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى",
+    "user_data_updated": "تم تحديث بيانات المستخدم بنجاح",
+    "refreshing_profile": "جاري تحديث بيانات الملف الشخصي..."
+  },
   "orders_page": {
     "title": "طلباتي",
     "total_orders": "إجمالي الطلبات",
@@ -659,12 +805,11 @@
     "restaurant": "المطعم",
     "no_items": "لا توجد منتجات",
     "more_items": "منتجات أخرى",
-     "more_stores": "متاجر أخرى",
-     "stores": "متاجر",
-     "not_available": "غير متوفر",
-     "estimated": "مقدر",
-     "order_summary": "ملخص الطلب",
-     
+    "more_stores": "متاجر أخرى",
+    "stores": "متاجر",
+    "not_available": "غير متوفر",
+    "estimated": "مقدر",
+    "order_summary": "ملخص الطلب",
     "estimates": {
       "preparing": "قيد التحضير",
       "on_the_way": "في الطريق"
@@ -677,7 +822,6 @@
     "delivery_driver": "سائق التوصيل",
     "extras": "إضافات",
     "more": "المزيد"
-
   },
   "currency": {
     "mad": "درهم"
@@ -709,12 +853,21 @@
     "session_expired": "انتهت الجلسة",
     "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",
     "go_to_login": "الذهاب لتسجيل الدخول",
-    "success": { "login": "تم تسجيل الدخول بنجاح" },
-    "errors": { 
+    "success": {
+      "login": "تم تسجيل الدخول بنجاح"
+    },
+    "errors": {
       "invalid_credentials": "رقم الهاتف أو كلمة المرور غير صحيحة",
       "unauthenticated": "انتهت الجلسة"
     }
-
+  },
+  "forgot_password_page": {
+    "title": "نسيت كلمة المرور",
+    "header": "إعادة تعيين كلمة المرور",
+    "subtitle": "أدخل رقم هاتفك لتلقي رمز التحقق",
+    "phone_label": "رقم الهاتف",
+    "phone_hint": "مثال: 0612345678",
+    "send_button": "إرسال رمز التحقق"
   },
   "validation": {
     "email_required": "البريد الإلكتروني مطلوب",
@@ -725,7 +878,10 @@
     "name_required": "الاسم مطلوب",
     "phone_required": "رقم الهاتف مطلوب",
     "phone_invalid": "رقم الهاتف غير صالح",
-    "phone_not_found": "رقم الهاتف غير موجود"
+    "phone_not_found": "رقم الهاتف غير موجود",
+    "error_phone_exists": "رقم الهاتف مستخدم بالفعل",
+    "success_phone_changed": "تم تغيير رقم الهاتف بنجاح",
+    "error_user_data_missing": ""
   },
   "errors": {
     "network_error": "خطأ في الشبكة",
@@ -801,6 +957,19 @@
     "search_businesses": "بحث في المتاجر"
   },
   "notifications": {
+    "settings_title": "إعدادات الإشعارات",
+    "enabled": "الإشعارات مفعلة",
+    "disabled": "الإشعارات معطلة",
+    "enabled_description": "سوف تتلقى تحديثات الطلبات والتنبيهات",
+    "disabled_description": "قد تفوتك تحديثات الطلبات المهمة",
+    "disable_title": "تعطيل الإشعارات؟",
+    "disable_message": "لن تتلقى بعد الآن تحديثات الطلبات والتنبيهات. هل أنت متأكد؟",
+    "enable_title": "تفعيل الإشعارات",
+    "enable_message": "لتلقي الإشعارات، يرجى تفعيلها في إعدادات جهازك.",
+    "turn_off": "إيقاف الإشعارات",
+    "turn_on": "تشغيل الإشعارات",
+    "open_system_settings": "فتح إعدادات النظام",
+    "settings_info": "يتم التحكم في الإشعارات من خلال إعدادات جهازك. يمكنك تفعيلها أو تعطيلها في أي وقت.",
     "notifications": "الإشعارات",
     "no_notifications": "لا توجد إشعارات",
     "no_notifications_description": "سيظهر هنا أي إشعارات جديدة تتلقاها",
@@ -906,7 +1075,7 @@
     "response_time": "وقت الاستجابة",
     "hours": "24/7 ساعات"
   },
-    "rating": {
+  "rating": {
     "rate_your_experience": "قيم تجربتك",
     "rate_driver_message_prefix": "كيف كانت تجربة التوصيل مع ",
     "rate_driver_message_suffix": "؟",
@@ -923,7 +1092,7 @@
     "rating_error": "فشل في إرسال التقييم",
     "poor": "ضعيف",
     "excellent": "ممتاز",
-    "skip":"تخطي"
+    "skip": "تخطي"
   },
   "admin_profile_page": {
     "profile_management": "إدارة الملف الشخصي",
@@ -966,8 +1135,8 @@
     "current": "الحالي",
     "new_phone": "رقم الهاتف الجديد",
     "send_code": "إرسال الرمز",
-     "role_admin_delivery_driver": "مسؤول / سائق توصيل"
-
+    "role_admin_delivery_driver": "مسؤول / سائق توصيل",
+    "avatar_required": "الصورة الشخصية (ضرورية)"
   },
   "delivery_home_page": {
     "failed_to_check_auth": "فشل التحقق من حالة المصادقة",
@@ -998,11 +1167,10 @@
     "online_delivering": "متصل - قيد التسليم"
   },
   "available_orders_page": {
- "assigned_to_you": "مُخصّص لك",
-"accept_assigned_order": "قبول الطلب المُخصّص لك",
-"confirm_assigned_acceptance": "تأكيد قبول الطلب المُخصّص لك",
-"confirm_assigned_acceptance_msg": "هل أنت متأكد أنك تريد قبول هذا الطلب المُخصّص لك؟",
-
+    "assigned_to_you": "مُخصّص لك",
+    "accept_assigned_order": "قبول الطلب المُخصّص لك",
+    "confirm_assigned_acceptance": "تأكيد قبول الطلب المُخصّص لك",
+    "confirm_assigned_acceptance_msg": "هل أنت متأكد أنك تريد قبول هذا الطلب المُخصّص لك؟",
     "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",
     "multiple_stores": "متاجر متعددة",
     "stores": "المتاجر",
@@ -1017,9 +1185,6 @@
     "success": {
       "order_accepted": "تم قبول الطلب بنجاح",
       "new_order_available": "طلب جديد متاح: #{id}"
-
-
-
     },
     "extras_count": "{count} إضافات",
     "stores_label": "المتاجر",
@@ -1045,9 +1210,29 @@
     "plus_extras": "+ {count} إضافات",
     "new_badge": "طلب جديد"
   },
-  
   "profile_page": {
+    "contact_support": "اتصل بالدعم",
+    "customer_support": "دعم العملاء على مدار 24/7",
     "security": "الأمان",
+     "advanced_settings": "الإعدادات المتقدمة",
+    "advanced_settings_description": "إجراءات حساسة للحساب",
+    "my_orders": "طلباتي",
+    "name": "الاسم",
+    "settings": "الإعدادات",
+    "support": "الدعم",
+    "privacy_policy": "سياسة الخصوصية",
+    "notifications": "الإشعارات",
+    "manage_your_notifications": "إدارة الإشعارات",
+    "manage_your_account_security": "إدارة أمان حسابك",
+    "my_account": "حسابي",
+    "save": "حفظ",
+    "logout": "تسجيل الخروج",
+    "logging_out":"جاري تسجيل الخروج",
+    "logout_confirmation": "هل أنت متأكد أنك تريد تسجيل الخروج؟",
+    "view_your_order_history": "عرض سجل طلباتك",
+    "edit_profile": "تعديل الملف الشخصي",
+    "update_your_profile_information": "تحديث معلومات ملفك الشخصي",
+    "profile": "الملف الشخصي",
     "change_password": "تغيير كلمة المرور",
     "update_your_password": "تحديث كلمة مرور حسابك",
     "change_phone": "تغيير رقم الهاتف",
@@ -1073,7 +1258,8 @@
     "current": "الحالي",
     "phone_change_failed": "فشل تغيير رقم الهاتف",
     "phone_change_error": "فشل تغيير رقم الهاتف",
-    "send_code": "إرسال الرمز"
+    "send_code": "إرسال الرمز",
+    "update_your_information": "تحديث معلومات حسابك"
   },
   "my_orders_page": {
     "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",
@@ -1085,7 +1271,7 @@
     "multiple_stores": "متاجر متعددة",
     "stores": "المتاجر",
     "success": {
-    "order_marked": "تم تحديث الطلب {id} إلى {status}"
+      "order_marked": "تم تحديث الطلب {id} إلى {status}"
     },
     "failed_update_status": "فشل تحديث حالة الطلب: {error}",
     "delivery": "التوصيل",
@@ -1102,7 +1288,9 @@
     "no_active_orders_desc1": "لا توجد طلبات نشطة حالياً",
     "no_active_orders_desc2": "انتقل إلى علامة الطلبات المتاحة للبحث عن طلبات توصيل جديدة",
     "loading_dot": "جاري التحميل...",
-    "refresh_orders": "تحديث الطلبات"
+    "refresh_orders": "تحديث الطلبات",
+    "no_active_orders": "لا توجد طلبات نشطة",
+    "no_orders_found": "لم يتم العثور على طلبات"
   },
   "order_details_page": {
     "could_not_open_phone": "لم يتمكن من فتح تطبيق الهاتف",
@@ -1263,91 +1451,94 @@
     "view_profile": "عرض الملف الشخصي",
     "status": "الحالة",
     "active": "نشط",
-    "inactive": "غير نشط"
+    "inactive": "غير نشط",
+    "approved": " تم قبوله"
   },
   "checkout_page": {
-  "checkout": "السلة",
-  "home": "الرئيسية",
-  "cart": "السلة",
-  "browse_restaurants": "تصفح المطاعم",
-  "search": "بحث",
-  "profile": "الملف الشخصي",
-  "your_cart": "سلتك",
-  "cart_empty": "سلتك فارغة",
-  "add_items_message": "أضف بعض المنتجات من المطاعم للمتابعة",
-  "login_to_place_order": "سجّل الدخول لإتمام الطلب",
-  "continue_browsing": "متابعة التصفح",
-  "login_now": "تسجيل الدخول الآن",
-  "invalid_user_account_message": "حسابك غير صالح لإجراء الطلبات. يرجى تسجيل الدخول بحساب زبون.",
-  "please_select_a_delivery_driver": "يرجى اختيار سائق التوصيل",
-  "error_processing_order": "حدث خطأ أثناء معالجة الطلب: {}",
-  "unknown_city": "مدينة غير معروفة",
-  "unknown_street": "شارع غير معروف",
-  "login_required": "تسجيل الدخول مطلوب",
-  "login_required_message": "يجب عليك تسجيل الدخول لإتمام الطلب.",
-  "cancel": "إلغاء",
-  "pending": "قيد الانتظار",
-  "not_assigned": "غير معيّن"
+    "checkout": "السلة",
+    "home": "الرئيسية",
+    "cart": "السلة",
+    "browse_stores": "تصفح المتاجر",
+    "search": "بحث",
+    "profile": "الملف الشخصي",
+    "your_cart": "سلتك",
+    "cart_empty": "سلتك فارغة",
+    "add_items_message": "أضف بعض المنتجات للمتابعة",
+    "login_to_place_order": "سجّل الدخول لإتمام الطلب",
+    "continue_browsing": "متابعة التصفح",
+    "login_now": "تسجيل الدخول الآن",
+    "invalid_user_account_message": "حسابك غير صالح لإجراء الطلبات. يرجى تسجيل الدخول بحساب زبون.",
+    "please_select_a_delivery_driver": "يرجى اختيار سائق التوصيل",
+    "error_processing_order": "حدث خطأ أثناء معالجة الطلب: {}",
+    "unknown_city": "مدينة غير معروفة",
+    "unknown_street": "شارع غير معروف",
+    "login_required": "تسجيل الدخول مطلوب",
+    "login_required_message": "يجب عليك تسجيل الدخول لإتمام الطلب.",
+    "cancel": "إلغاء",
+    "pending": "قيد الانتظار",
+    "not_assigned": "غير معيّن",
+    "total":"المجموع"
   },
   "guest_profile_page": {
-  "You_are_Guest": "أنت ضيف",
-  "please_login_or_register": "يرجى تسجيل الدخول أو إنشاء حساب للوصول إلى المزيد من الميزات.",
-  "Login": "تسجيل الدخول",
-  "Register": "إنشاء حساب",
-  "Settings": "الإعدادات",
-  "Notifications": "الإشعارات",
-  "Manage_notification_preferences": "إدارة تفضيلات الإشعارات",
-  "Location": "الموقع",
-  "Set_your_delivery_location": "حدد موقع التوصيل الخاص بك",
-  "Earn_Money": "اكسب المال",
-  "Become_Delivery_Man": "كن سائق توصيل",
-  "Deliver_food_and_earn_money": "قم بتوصيل الطعام واربح المال",
-  "Open_Your_Shop": "افتح متجرك",
-  "Sell_your_food_to_customers": "بع طعامك للعملاء",
-  "Support": "الدعم",
-  "Help_Center": "مركز المساعدة",
-  "Get_help_and_FAQs": "احصل على المساعدة واطّلع على الأسئلة الشائعة",
-  "Contact_Support": "تواصل مع الدعم",
-  "Customer_Support": "دعم العملاء على مدار الساعة",
-  "Privacy_Policy": "سياسة الخصوصية",
-  "Read_our_privacy_policy": "اقرأ سياسة الخصوصية الخاصة بنا",
-  "Terms_of_Service": "شروط الاستخدام",
-  "Read_our_terms_and_conditions": "اقرأ الشروط والأحكام الخاصة بنا",
-  "Benefits_of_registering": "فوائد التسجيل",
-  "Save_favorite_restaurants": "✓ حفظ المطاعم المفضلة",
-  "Fast_checkout_with_saved_addresses": "✓ دفع أسرع باستخدام العناوين المحفوظة",
-  "Track_order_history": "✓ تتبع سجل الطلبات",
-  "Exclusive_offers_and_discounts": "✓ عروض وخصومات حصرية",
-  "Earn_loyalty_points": "✓ اربح نقاط الولاء",
-  "Become_a_Delivery_Driver": "كن سائق توصيل",
-  "Register_as_a_delivery_driver": "سجل كسائق توصيل لبدء كسب المال من توصيل الطعام للعملاء.",
-  "Cancel": "إلغاء",
-  "coming_soon": "قريباً",
-  "Register_Now": "سجّل الآن",
-  "Find_answers_to_frequently_asked_questions_and_get_help_with_common_issues": "اعثر على إجابات للأسئلة الشائعة واحصل على مساعدة للمشاكل المتكررة.",
-  "Close": "إغلاق",
-  "Our_support_team_is_available_24_7_to_help_you_with_any_issues_or_questions": "فريق الدعم لدينا متاح 24/7 لمساعدتك في أي مشاكل أو استفسارات.",
-  "Read_our_privacy_policy_to_understand_how_we_protect_and_use_your_data": "اقرأ سياسة الخصوصية الخاصة بنا لفهم كيفية حماية بياناتك واستخدامها.",
-  "Read_our_terms_and_conditions_to_understand_the_rules_and_guidelines_for_using_our_app": "اقرأ الشروط والأحكام الخاصة بنا لفهم القواعد والإرشادات الخاصة باستخدام تطبيقنا."
+    "You_are_Guest": "أنت ضيف",
+    "please_login_or_register": "يرجى تسجيل الدخول أو إنشاء حساب للوصول إلى المزيد من الميزات.",
+    "Login": "تسجيل الدخول",
+    "Please_login_or_register": "يرجى تسجيل الدخول أو إنشاء حساب للوصول إلى المزيد من الميزات.",
+    "Register": "إنشاء حساب",
+    "Settings": "الإعدادات",
+    "Notifications": "الإشعارات",
+    "Manage_notification_preferences": "إدارة تفضيلات الإشعارات",
+    "Location": "الموقع",
+    "Set_your_delivery_location": "حدد موقع التوصيل الخاص بك",
+    "Earn_Money": "اكسب المال",
+    "Become_Delivery_Man": "كن سائق توصيل",
+    "Open_Your_Shop": "افتح متجرك",
+    "Sell_your_food_to_customers": "بع طعامك للعملاء",
+    "Support": "الدعم",
+    "Deliver_food_and_earn_money": "قم بتوصيل الطلبات واربح المال",
+  "Register_as_a_delivery_driver": "سجل كسائق توصيل لبدء كسب المال من توصيل الطلبات للعملاء.",
+    "Help_Center": "مركز المساعدة",
+    "Get_help_and_FAQs": "احصل على المساعدة واطّلع على الأسئلة الشائعة",
+    "Contact_Support": "تواصل مع الدعم",
+    "Customer_Support": "دعم العملاء على مدار الساعة",
+    "Privacy_Policy": "سياسة الخصوصية",
+    "Read_our_privacy_policy": "اقرأ سياسة الخصوصية الخاصة بنا",
+    "Terms_of_Service": "شروط الاستخدام",
+    "Read_our_terms_and_conditions": "اقرأ الشروط والأحكام الخاصة بنا",
+    "Benefits_of_registering": "فوائد التسجيل",
+    "Save_favorite_restaurants": "✓ حفظ المطاعم المفضلة",
+    "Fast_checkout_with_saved_addresses": "✓ دفع أسرع باستخدام العناوين المحفوظة",
+    "Track_order_history": "✓ تتبع سجل الطلبات",
+    "Exclusive_offers_and_discounts": "✓ عروض وخصومات حصرية",
+    "Earn_loyalty_points": "✓ اربح نقاط الولاء",
+    "Become_a_Delivery_Driver": "كن سائق توصيل",
+    "Cancel": "إلغاء",
+    "coming_soon": "قريباً",
+    "Register_Now": "سجّل الآن",
+    "Find_answers_to_frequently_asked_questions_and_get_help_with_common_issues": "اعثر على إجابات للأسئلة الشائعة واحصل على مساعدة للمشاكل المتكررة.",
+    "Close": "إغلاق",
+    "Our_support_team_is_available_24_7_to_help_you_with_any_issues_or_questions": "فريق الدعم لدينا متاح 24/7 لمساعدتك في أي مشاكل أو استفسارات.",
+    "Read_our_privacy_policy_to_understand_how_we_protect_and_use_your_data": "اقرأ سياسة الخصوصية الخاصة بنا لفهم كيفية حماية بياناتك واستخدامها.",
+    "Read_our_terms_and_conditions_to_understand_the_rules_and_guidelines_for_using_our_app": "اقرأ الشروط والأحكام الخاصة بنا لفهم القواعد والإرشادات الخاصة باستخدام تطبيقنا."
   },
-  
-    "change_phone_page":{
-  "title": "تغيير رقم الهاتف",
-  "description": "سيتم إرسال رمز تحقق إلى الرقم الجديد لتأكيد الملكية",
-  "current_phone": "رقم الهاتف الحالي",
-  "new_phone": "رقم الهاتف الجديد",
-  "new_phone_hint": "أدخل رقم الهاتف الجديد",
-  "send_code": "إرسال رمز التحقق",
-  "cancel": "إلغاء",
-  "phone_required": "رقم الهاتف مطلوب",
-  "phone_invalid": "رقم الهاتف يجب أن يبدأ بـ 06 ويتكون من 10 أرقام",
-  "phone_exists": "رقم الهاتف مستخدم بالفعل",
-  "phone_same": "هذا هو رقم الهاتف الحالي بالفعل",
-  "quota_exceeded": "تم تجاوز الحد الأقصى للمحاولات",
-  "network_error": "خطأ في الاتصال بالشبكة",
-  "send_error": "فشل إرسال رمز التحقق"
+  "change_phone_page": {
+    "title": "تغيير رقم الهاتف",
+    "description": "سيتم إرسال رمز تحقق إلى الرقم الجديد لتأكيد الملكية",
+    "current_phone": "رقم الهاتف الحالي",
+    "new_phone": "رقم الهاتف الجديد",
+    "new_phone_hint": "أدخل رقم الهاتف الجديد",
+    "send_code": "إرسال رمز التحقق",
+    "cancel": "إلغاء",
+    "phone_required": "رقم الهاتف مطلوب",
+    "phone_invalid": "رقم الهاتف يجب أن يبدأ بـ 06 ويتكون من 10 أرقام",
+    "phone_exists": "رقم الهاتف مستخدم بالفعل",
+    "phone_same": "هذا هو رقم الهاتف الحالي بالفعل",
+    "quota_exceeded": "تم تجاوز الحد الأقصى للمحاولات",
+    "network_error": "خطأ في الاتصال بالشبكة",
+    "send_error": "فشل إرسال رمز التحقق"
   },
   "category_details_page": {
+
     "businesses_found": "تم العثور على {} نشاطًا",
     "no_businesses_found": "لم يتم العثور على أي أنشطة في هذه الفئة.",
     "try_different_category": "جرّب استكشاف فئة أخرى أو عد لاحقًا.",
@@ -1357,39 +1548,49 @@
     "Business": "النشاط",
     "Something_went_wrong": "حدث خطأ ما",
     "Try_Again": "إعادة المحاولة",
-    "No ${widget.categoryName} found": "لم يتم العثور على ${widget.categoryName}",
+    "no_category_found": "لم يتم العثور على {category}",
+    "Go_Back": "العودة",
     "We_couldn't_find_any_businesses_in_this_category": "لم نتمكن من العثور على أي نشاط في هذه الفئة.",
     "Please_check_back_later": "يرجى العودة لاحقًا."
   },
   "search_page": {
-      "title": "ابحث عن المتاجر",
-      "search":"بحث",
-      "hint": "ابحث عن متاجر، فئات...",
-      "all_categories": "الكل",
-      "businesses_found": " تم العثور على متاجر",
-      "no_businesses_found": "لم يتم العثور على أي متاجر",
-      "try_different_keywords": "جرّب كلمات مفتاحية أو فئات مختلفة",
-      "of_total": " من الإجمالي ",
-      "loading_businesses": "جاري تحميل المتاجر..." 
+    "title": "ابحث عن المتاجر",
+    "search": "بحث",
+    "hint": "ابحث عن متاجر، فئات...",
+    "all_categories": "الكل",
+    "businesses_found": " تم العثور على متاجر",
+    "no_businesses_found": "لم يتم العثور على أي متاجر",
+    "try_different_keywords": "جرّب كلمات مفتاحية أو فئات مختلفة",
+    "of_total": " من الإجمالي ",
+    "loading_businesses": "جاري تحميل المتاجر..."
   },
   "language": {
-      "error_changing_language": "خطأ في تغيير اللغة",
-      "skip": "تخطي"
+    "error_changing_language": "خطأ في تغيير اللغة",
+    "skip": "تخطي"
   },
   "not_supported_page": {
-      "not_available": "الخدمة غير متوفرة هنا",
-      "description": "نأسف، خدمات التوصيل لدينا غير متاحة في موقعك الحالي.",
-      "detect_location": "موقعك",
-      "contact_support": "اتصل بالدعم",
-      "were_expansig_soon": "سنوسع خدماتنا قريبًا! ترقب التحديثات."
+    "not_available": "الخدمة غير متوفرة هنا",
+    "description": "نأسف، خدمات التوصيل لدينا غير متاحة في موقعك الحالي.",
+    "detect_location": "موقعك",
+    "contact_support": "اتصل بالدعم",
+    "were_expansig_soon": "سنوسع خدماتنا قريبًا! ترقب التحديثات."
   },
   "welcome_page": {
-      "tagline": "طعام لذيذ يتم توصيله\nبسرعة إلى باب منزلك",
-      "login_button": "تسجيل الدخول",
-      "register_button": "تسجيل",
-      "footer_text": "سريع • موثوق • لذيذ"
+    "tagline": "طعام لذيذ يتم توصيله\nبسرعة إلى باب منزلك",
+    "login_button": "تسجيل الدخول",
+    "register_button": "تسجيل",
+    "footer_text": "سريع • موثوق • لذيذ"
   },
-  
+  "contact_support": {
+    "title": "اتصل بالدعم",
+    "customer_support": "دعم العملاء على مدار الساعة",
+    "email": "البريد الإلكتروني",
+    "phone": "الهاتف",
+    "copy_email": "نسخ البريد الإلكتروني",
+    "copy_phone": "نسخ رقم الهاتف",
+    "copied_to_clipboard": "تم نسخ {label} إلى الحافظة",
+    "support_available": "فريق الدعم لدينا متاح على مدار الساعة طوال أيام الأسبوع لمساعدتك في أي مشكلات أو أسئلة قد تكون لديك."
+  },
   "firebase": {
     "rate_limit": {
       "too_many_requests": "تم حظر جميع الطلبات من هذا الجهاز بسبب نشاط غير معتاد. يرجى المحاولة مرة أخرى لاحقاً.",
@@ -1427,10 +1628,3 @@
     "verification_failed": "فشل التحقق من الرمز. يرجى المحاولة مرة أخرى."
   }
 }
-
-
-
-
-
-
-

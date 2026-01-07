@@ -987,7 +987,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                     foregroundColor: greyText,
                                   ),
                                   child: Text(
-                                    _tr("profile_page.cancel", "Cancel"),
+                                    _tr("common.cancel", "Cancel"),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 16,
@@ -1089,7 +1089,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                     _tr("profile_page.logout", "Logout"),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 16,
+                                      fontSize: 15,
                                     ),
                                   ),
                                 ),

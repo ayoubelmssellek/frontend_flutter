@@ -106,25 +106,25 @@ class Shop {
     }
   }
 
-  // Create from cart item data
-  factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
-    return Shop(
-      id: int.tryParse(cartItem['business_owner_id']?.toString() ?? '0') ?? 0,
-      name: cartItem['restaurantName']?.toString() ?? 'Restaurant',
-      avatarImage: null,
-      coverImage: null,
-      rating: 0.0,
-      businessType: 'Restaurant',
-      isOpen: true,
-      description: null,
-      location: null,
-      categories: [],
-      openingTime: cartItem['opening_time']?.toString() ?? '08:00',
-      closingTime: cartItem['closing_time']?.toString() ?? '22:00',
-      phone: null,
-      isActive: 1,
-    );
-  }
+// Create from cart item data
+factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
+  return Shop(
+    id: int.tryParse(cartItem['business_owner_id']?.toString() ?? '0') ?? 0,
+    name: cartItem['restaurantName']?.toString() ?? 'Restaurant',
+    avatarImage: cartItem['shop_avatar']?.toString(),      // ✅ Get from cart
+    coverImage: cartItem['shop_cover']?.toString(),        // ✅ Get from cart
+    rating: double.tryParse(cartItem['shop_rating']?.toString() ?? '0.0') ?? 0.0,
+    businessType: cartItem['business_type']?.toString() ?? 'store',
+    isOpen: true,
+    description: cartItem['shop_description']?.toString(),
+    location: cartItem['shop_location']?.toString(),
+    categories: [],
+    openingTime: cartItem['opening_time']?.toString() ?? 'unknown',
+    closingTime: cartItem['closing_time']?.toString() ?? 'unknown',
+    phone: cartItem['shop_phone']?.toString(),
+    isActive: 1,
+  );
+}
 
   // Copy with method for updates
   Shop copyWith({

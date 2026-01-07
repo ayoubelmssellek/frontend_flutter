@@ -143,6 +143,8 @@ final deliveryDriverRegisterProvider =
     }
   },
 );
+ // deleteAccountProvider
+
 
 /// ✅ Business Types Provider
 final businessTypesProvider = FutureProvider<Map<String, dynamic>>((ref) async {

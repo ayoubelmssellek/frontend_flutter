@@ -1,5 +1,7 @@
 // widgets/checkout/cart_items_widget.dart
 import 'dart:math' as math;
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -24,8 +26,7 @@ class CartItemsWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cartService = ref.watch(cartServiceProvider);
-    
- 
+
     if (cartService.isEmpty) {
       return _buildEmptyCart();
     }
@@ -39,7 +40,10 @@ class CartItemsWidget extends ConsumerWidget {
     return Column(
       children: [
         ...groupedCartItems.entries
-            .map((entry) => _buildRestaurantSection(context, entry.key, entry.value, ref))
+            .map(
+              (entry) =>
+                  _buildRestaurantSection(context, entry.key, entry.value, ref),
+            )
             .toList(),
       ],
     );
@@ -82,10 +86,7 @@ class CartItemsWidget extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(
             'Add some items from restaurants to continue',
-            style: TextStyle(
-              color: greyText,
-              fontSize: 14,
-            ),
+            style: TextStyle(color: greyText, fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ],
@@ -95,19 +96,19 @@ class CartItemsWidget extends ConsumerWidget {
 
   Widget _buildRestaurantSection(
     BuildContext context,
-    String businessOwnerId, 
-    List<Map<String, dynamic>> items, 
-    WidgetRef ref
+    String businessOwnerId,
+    List<Map<String, dynamic>> items,
+    WidgetRef ref,
   ) {
     if (items.isEmpty) return const SizedBox.shrink();
-    
+
     // Create Shop model from cart item data
     final shop = Shop.fromCartItem(items.first);
-    
+
     // Calculate restaurant total including extras
     final restaurantTotal = items.fold(
-      0.0, 
-      (sum, item) => sum + ((item['totalPrice'] as num?)?.toDouble() ?? 0.0)
+      0.0,
+      (sum, item) => sum + ((item['totalPrice'] as num?)?.toDouble() ?? 0.0),
     );
 
     return Container(
@@ -133,21 +134,12 @@ class CartItemsWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildRestaurantHeader(
-    BuildContext context,
-    Shop shop, 
-    double total,
-  ) {
+  Widget _buildRestaurantHeader(BuildContext context, Shop shop, double total) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
           _navigateToRestaurantProfile(context, shop);
-          if (kDebugMode) {
-            if (kDebugMode) {
-              print ('Navigating to restaurant: ${shop}');
-            }
-          }   
         },
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(16),
@@ -157,7 +149,10 @@ class CartItemsWidget extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [primaryYellow.withOpacity(0.1), accentYellow.withOpacity(0.05)],
+              colors: [
+                primaryYellow.withOpacity(0.1),
+                accentYellow.withOpacity(0.05),
+              ],
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
             ),
@@ -175,14 +170,10 @@ class CartItemsWidget extends ConsumerWidget {
                   color: primaryYellow.withOpacity(0.2),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  Icons.restaurant,
-                  color: primaryYellow,
-                  size: 20,
-                ),
+                child: Icon(Icons.storefront, color: primaryYellow, size: 20),
               ),
               const SizedBox(width: 12),
-              
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,18 +189,18 @@ class CartItemsWidget extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      'Tap to view restaurant',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: greyText,
+                   Text(
+                        tr('common.tap_to_add_more'),
+                        style: TextStyle(fontSize: 11, color: greyText),
                       ),
-                    ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [secondaryRed, Color(0xFFE04B4B)],
@@ -241,27 +232,30 @@ class CartItemsWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildCartItem(BuildContext context, Map<String, dynamic> item, WidgetRef ref) {
+  Widget _buildCartItem(
+    BuildContext context,
+    Map<String, dynamic> item,
+    WidgetRef ref,
+  ) {
     final cartService = ref.read(cartServiceProvider);
-    final String itemKey = item['unique_key']?.toString() ?? item['id']?.toString() ?? '';
+    final String itemKey =
+        item['unique_key']?.toString() ?? item['id']?.toString() ?? '';
     final int quantity = (item['quantity'] as int?) ?? 0;
-    final double basePrice = double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
-    
-   
-    
+    final double basePrice =
+        double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
+
     // Try all possible image keys - look for 'image' first since that's what CartService stores
-    final String productImage = item['image']?.toString() ?? 
-                               item['product_image']?.toString() ?? 
-                               item['product_image_url']?.toString() ?? 
-                               '';
-    
+    final String productImage =
+        item['image']?.toString() ??
+        item['product_image']?.toString() ??
+        item['product_image_url']?.toString() ??
+        '';
+
     final String productName = item['product_name']?.toString() ?? 'Product';
     final double totalPrice = (item['totalPrice'] as num?)?.toDouble() ?? 0.0;
     final String businessOwnerId = item['business_owner_id']?.toString() ?? '';
     final String productId = item['id']?.toString() ?? '';
-    
- 
-    
+
     final selectedExtras = item['selected_extras'] as List<dynamic>? ?? [];
     final hasExtras = selectedExtras.isNotEmpty;
 
@@ -298,14 +292,18 @@ class CartItemsWidget extends ConsumerWidget {
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
-                        _navigateToRestaurantProfileWithProduct(context, shop, productId);
+                        _navigateToRestaurantProfileWithProduct(
+                          context,
+                          shop,
+                          productId,
+                        );
                       },
                       borderRadius: BorderRadius.circular(10),
                       child: _buildProductImage(productImage, productName),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  
+
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,7 +312,11 @@ class CartItemsWidget extends ConsumerWidget {
                           color: Colors.transparent,
                           child: InkWell(
                             onTap: () {
-                              _navigateToRestaurantProfileWithProduct(context, shop, productId);
+                              _navigateToRestaurantProfileWithProduct(
+                                context,
+                                shop,
+                                productId,
+                              );
                             },
                             borderRadius: BorderRadius.circular(4),
                             child: Padding(
@@ -333,7 +335,7 @@ class CartItemsWidget extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        
+
                         Text(
                           '${basePrice.toStringAsFixed(2)} MAD',
                           style: const TextStyle(
@@ -343,18 +345,18 @@ class CartItemsWidget extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        
+
                         _buildQuantityControls(cartService, itemKey, quantity),
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(width: 12),
-                  
+
                   _buildTotalPrice(totalPrice),
                 ],
               ),
-              
+
               if (hasExtras) ...[
                 const SizedBox(height: 8),
                 _buildExtrasSection(selectedExtras),
@@ -378,20 +380,17 @@ class CartItemsWidget extends ConsumerWidget {
         borderRadius: BorderRadius.circular(10),
         child: Builder(
           builder: (context) {
-           
-         
-              return CustomNetworkImage(
-                imageUrl: productImage,
-                width: 60,
-                height: 60,
-                fit: BoxFit.cover,
-                placeholder: 'food',
-                errorBuilder: (context, error, stackTrace) {
-                  return _buildFallbackImage(productName);
-                },
-              );
-            } 
-          
+            return CustomNetworkImage(
+              imageUrl: productImage,
+              width: 60,
+              height: 60,
+              fit: BoxFit.cover,
+              placeholder: 'food',
+              errorBuilder: (context, error, stackTrace) {
+                return _buildFallbackImage(productName);
+              },
+            );
+          },
         ),
       ),
     );
@@ -415,7 +414,11 @@ class CartItemsWidget extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            productName.isNotEmpty ? productName.substring(0, math.min(1, productName.length)).toUpperCase() : '?',
+            productName.isNotEmpty
+                ? productName
+                      .substring(0, math.min(1, productName.length))
+                      .toUpperCase()
+                : '?',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -427,7 +430,11 @@ class CartItemsWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildQuantityControls(CartService cartService, String itemKey, int quantity) {
+  Widget _buildQuantityControls(
+    CartService cartService,
+    String itemKey,
+    int quantity,
+  ) {
     return Container(
       decoration: BoxDecoration(
         color: white,
@@ -523,7 +530,8 @@ class CartItemsWidget extends ConsumerWidget {
     // Calculate total extras cost
     double extrasTotal = 0.0;
     for (final extra in selectedExtras) {
-      final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+      final extraPrice =
+          double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
       final extraQuantity = extra['quantity'] ?? 1;
       extrasTotal += extraPrice * extraQuantity;
     }
@@ -562,11 +570,13 @@ class CartItemsWidget extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         ...selectedExtras.map((extra) {
-          final extraName = extra['variant_name'] ?? extra['product_name'] ?? 'Extra';
-          final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+          final extraName =
+              extra['variant_name'] ?? extra['product_name'] ?? 'Extra';
+          final extraPrice =
+              double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
           final extraQuantity = extra['quantity'] ?? 1;
           final extraTotal = extraPrice * extraQuantity;
-          
+
           return Padding(
             padding: const EdgeInsets.only(left: 8, bottom: 2),
             child: Row(
@@ -583,10 +593,7 @@ class CartItemsWidget extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     '$extraQuantity x $extraName',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: greyText,
-                    ),
+                    style: TextStyle(fontSize: 11, color: greyText),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -620,21 +627,22 @@ class CartItemsWidget extends ConsumerWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => RestaurantProfile(
-          shop: shop,
-          business: null,
-        ),
+        builder: (context) => RestaurantProfile(shop: shop, business: null),
       ),
     );
   }
 
-  void _navigateToRestaurantProfileWithProduct(BuildContext context, Shop shop, String productId) {
+  void _navigateToRestaurantProfileWithProduct(
+    BuildContext context,
+    Shop shop,
+    String productId,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => RestaurantProfile(
           shop: shop,
-          initialProductId: productId, // Pass the product ID to open modal
+          initialProductId: productId,
           business: null,
         ),
       ),

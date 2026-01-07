@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/pages/home/category_details_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -13,6 +14,15 @@ const Color white = Color(0xFFFFFFFF);
 const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
+
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (e) {
+    return fallback;
+  }
+}
 
 class BusinessTypesSection extends ConsumerWidget {
   final String selectedBusinessType;
@@ -31,55 +41,15 @@ class BusinessTypesSection extends ConsumerWidget {
 
     return businessTypesAsync.when(
       loading: () => _buildBusinessTypesSkeleton(),
-      error: (error, stack) {
-        return SizedBox(
-          height: 120,
-          child: Center(
-            child: Text(
-              'Error loading categories',
-              style: TextStyle(
-                color: secondaryRed,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        );
-      },
+      error: (error, stack) => const SizedBox.shrink(),
       data: (businessTypesResult) {
         return businessOwnersAsync.when(
           loading: () => _buildBusinessTypesSkeleton(),
-          error: (error, stack) {
-            return SizedBox(
-              height: 120,
-              child: Center(
-                child: Text(
-                  'Error loading businesses',
-                  style: TextStyle(
-                    color: secondaryRed,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            );
-          },
+          error: (error, stack) => const SizedBox.shrink(),
           data: (businessOwnersResult) {
             // Check if both requests were successful
             if (businessTypesResult['success'] != true || businessOwnersResult['success'] != true) {
-              return SizedBox(
-                height: 120,
-                child: Center(
-                  child: Text(
-                    'Failed to load data',
-                    style: TextStyle(
-                      color: secondaryRed,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              );
+              return const SizedBox.shrink();
             }
 
             // Safely extract data
@@ -87,35 +57,11 @@ class BusinessTypesSection extends ConsumerWidget {
             final backendBusinessOwners = businessOwnersResult['data'] as List<dynamic>?;
 
             if (backendBusinessTypes == null || backendBusinessOwners == null) {
-              return SizedBox(
-                height: 120,
-                child: Center(
-                  child: Text(
-                    'No data available',
-                    style: TextStyle(
-                      color: greyText,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              );
+              return const SizedBox.shrink();
             }
 
             if (backendBusinessTypes.isEmpty) {
-              return SizedBox(
-                height: 120,
-                child: Center(
-                  child: Text(
-                    'No categories available',
-                    style: TextStyle(
-                      color: greyText,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              );
+              return const SizedBox.shrink();
             }
 
             return Padding(
@@ -272,7 +218,7 @@ class BusinessTypesSection extends ConsumerWidget {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: lightGrey,
+                      color: lightGrey.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
@@ -281,7 +227,7 @@ class BusinessTypesSection extends ConsumerWidget {
                     width: 60,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: lightGrey,
+                      color: lightGrey.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -302,7 +248,7 @@ class BusinessTypesSection extends ConsumerWidget {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: lightGrey,
+                      color: lightGrey.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
@@ -311,7 +257,7 @@ class BusinessTypesSection extends ConsumerWidget {
                     width: 60,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: lightGrey,
+                      color: lightGrey.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

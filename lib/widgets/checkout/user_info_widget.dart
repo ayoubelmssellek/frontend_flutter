@@ -22,6 +22,15 @@ const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
 
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (e) {
+    return fallback;
+  }
+}
+
 class UserInfoWidget extends ConsumerStatefulWidget {
   final Map<String, dynamic> userData;
 
@@ -35,7 +44,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   final core_service.LocationService _locationService = core_service.LocationService();
   final LocationManager _locationManager = LocationManager();
 
-  String _city = 'common.loading'.tr();
+  String _city = _tr('common.loading', 'جاري التحميل...');
   String _street = '';
   bool _isLoadingLocation = false;
   StreamSubscription? _locationSub;
@@ -149,8 +158,8 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
     if (mounted) {
       setState(() {
-        _city = 'home_app_bar.location_error'.tr();
-        _street = 'home_app_bar.tap_to_retry'.tr();
+        _city = _tr('home_app_bar.location_error', 'خطأ في الموقع');
+        _street = _tr('home_app_bar.tap_to_retry', 'انقر لإعادة المحاولة');
       });
     }
 
@@ -173,8 +182,8 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   void _handleLocationError() {
     if (mounted) {
       setState(() {
-        _city = 'home_app_bar.location_error'.tr();
-        _street = 'home_app_bar.tap_to_retry'.tr();
+        _city = _tr('home_app_bar.location_error', 'خطأ في الموقع');
+        _street = _tr('home_app_bar.tap_to_retry', 'انقر لإعادة المحاولة');
       });
     }
   }
@@ -263,7 +272,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
             ),
             const SizedBox(height: 16),
             Text(
-              'location_service.enable_location_title'.tr(),
+              _tr('location_service.enable_location_title', 'تمكين خدمات الموقع'),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -294,7 +303,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       ),
                     ),
                     child: Text(
-                      'location_service.not_now'.tr(),
+                      _tr('location_service.not_now', 'ليس الآن'),
                       style: const TextStyle(
                         color: black,
                         fontWeight: FontWeight.w600,
@@ -319,7 +328,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       elevation: 0,
                     ),
                     child: Text(
-                      'location_service.enable_location'.tr(),
+                      _tr('location_service.enable_location', 'تمكين الموقع'),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                       ),
@@ -336,22 +345,19 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   String _getEnableLocationDescription() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_enable_location_description'.tr();
+      return _tr('location_service.ios_enable_location_description', 'نحتاج إلى الوصول إلى موقعك لتقديم خدمة توصيل دقيقة');
     }
-    return 'location_service.enable_location_description'.tr();
+    return _tr('location_service.enable_location_description', 'نحتاج إلى الوصول إلى موقعك لتقديم خدمة توصيل دقيقة');
   }
 
   Future<void> _openLocationSettings() async {
     try {
       if (defaultTargetPlatform == TargetPlatform.iOS) {
-        // iOS: Open app settings (location settings are within app settings)
         await Geolocator.openAppSettings();
       } else {
-        // Android: Open location settings directly for GPS enablement
         await Geolocator.openLocationSettings();
       }
       
-      // Wait and check if service is enabled
       await Future.delayed(const Duration(seconds: 2));
       
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -389,7 +395,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
             ),
             const SizedBox(height: 16),
             Text(
-              'location_service.location_access_title'.tr(),
+              _tr('location_service.location_access_title', 'الوصول إلى الموقع'),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -420,7 +426,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       ),
                     ),
                     child: Text(
-                      'location_service.deny'.tr(),
+                      _tr('location_service.deny', 'رفض'),
                       style: const TextStyle(
                         color: black,
                         fontWeight: FontWeight.w600,
@@ -445,7 +451,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       elevation: 0,
                     ),
                     child: Text(
-                      'location_service.allow'.tr(),
+                      _tr('location_service.allow', 'السماح'),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                       ),
@@ -462,9 +468,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   String _getLocationAccessDescription() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_location_access_description'.tr();
+      return _tr('location_service.ios_location_access_description', 'نحتاج إلى إذن الوصول إلى موقعك لتوصيل طلباتك');
     }
-    return 'location_service.location_access_description'.tr();
+    return _tr('location_service.location_access_description', 'نحتاج إلى إذن الوصول إلى موقعك لتوصيل طلباتك');
   }
 
   Widget _buildManualPermissionDialog() {
@@ -521,7 +527,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       ),
                     ),
                     child: Text(
-                      'common.cancel'.tr(),
+                      _tr('common.cancel', 'إلغاء'),
                       style: const TextStyle(
                         color: black,
                         fontWeight: FontWeight.w600,
@@ -546,7 +552,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       elevation: 0,
                     ),
                     child: Text(
-                      'location_service.open_settings'.tr(),
+                      _tr('location_service.open_settings', 'فتح الإعدادات'),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                       ),
@@ -563,16 +569,16 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   String _getManualPermissionTitle() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_manual_permission_title'.tr();
+      return _tr('location_service.ios_manual_permission_title', 'تم رفض إذن الموقع');
     }
-    return 'location_service.manual_permission_title'.tr();
+    return _tr('location_service.manual_permission_title', 'تم رفض إذن الموقع');
   }
 
   String _getManualPermissionDescription() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_manual_permission_description'.tr();
+      return _tr('location_service.ios_manual_permission_description', 'يرجى فتح الإعدادات وتمكين الوصول إلى الموقع يدوياً');
     }
-    return 'location_service.manual_permission_description'.tr();
+    return _tr('location_service.manual_permission_description', 'يرجى فتح الإعدادات وتمكين الوصول إلى الموقع يدوياً');
   }
 
   @override
@@ -584,9 +590,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final userName = _currentUserData?['name']?.toString() ?? 'User';
-    final userPhone = _currentUserData?['number_phone']?.toString() ?? 'Phone not available';
-    final status = _currentUserData?['status']?.toString() ?? 'not available';
+    final userName = _currentUserData?['name']?.toString() ?? _tr('user_info_widget.user', 'مستخدم');
+    final userPhone = _currentUserData?['number_phone']?.toString() ?? _tr('user_info_widget.phone_not_available', 'الهاتف غير متوفر');
+    final status = _currentUserData?['status']?.toString() ?? _tr('user_info_widget.not_available', 'غير متوفر');
 
     return Container(
       margin: const EdgeInsets.all(16),
@@ -605,7 +611,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section Header (smaller)
+          // Section Header
           Row(
             children: [
               Container(
@@ -618,7 +624,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
               ),
               const SizedBox(width: 6),
               Text(
-                'Delivery Info',
+                _tr('user_info_widget.user_information', 'معلومات المستخدم'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -629,7 +635,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
           ),
           const SizedBox(height: 8),
 
-          // User Name and Phone (compact)
+          // User Name and Phone
           Row(
             children: [
               Expanded(
@@ -681,7 +687,11 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     ),
                   ),
                   child: Text(
-                    status == 'approved' ? 'verified' : status,
+                    status == 'approved' 
+                        ? _tr('user_info_widget.verified', 'موثق') 
+                        : (status == 'pending' 
+                            ? _tr('user_info_widget.pending', 'قيد المراجعة')
+                            : _tr('user_info_widget.unverified', 'غير موثق')),
                     style: TextStyle(
                       color: status == 'approved' ? Color(0xFF008000) : secondaryRed,
                       fontSize: 9,
@@ -697,7 +707,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
           ),
           const SizedBox(height: 8),
 
-          // Delivery Address (compact)
+          // Delivery Address
           GestureDetector(
             onTap: _showLocationDialog,
             child: Container(
@@ -719,7 +729,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Delivery Address',
+                          _tr('user_info_widget.delivery_address', 'عنوان التوصيل'),
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 11,
@@ -775,8 +785,8 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
     if (_currentError == core_service.LocationError.permissionPermanentlyDenied) {
       return secondaryRed;
     }
-    if (_city == 'home_app_bar.location_error'.tr() ||
-        _city == 'common.loading'.tr() ||
+    if (_city == _tr('home_app_bar.location_error', 'خطأ في الموقع') ||
+        _city == _tr('common.loading', 'جاري التحميل...') ||
         _city.contains('Getting your location') ||
         _city.contains('Failed') ||
         _city.contains('disabled') ||
@@ -787,12 +797,12 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   }
 
   String _getLocationDisplayText() {
-    if (_city == 'home_app_bar.getting_location'.tr() ||
-        _city == 'common.loading'.tr() ||
+    if (_city == _tr('home_app_bar.getting_location', 'جاري الحصول على الموقع...') ||
+        _city == _tr('common.loading', 'جاري التحميل...') ||
         _city.contains('Getting your location')) {
-      return 'Getting location...';
+      return _tr('user_info_widget.getting_location', 'جاري الحصول على الموقع...');
     }
-    if (_city == 'home_app_bar.location_error'.tr()) {
+    if (_city == _tr('home_app_bar.location_error', 'خطأ في الموقع')) {
       return _city;
     }
     if (_street.isNotEmpty) {
@@ -845,7 +855,7 @@ class LocationDialog extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              tr('home_app_bar.current_location'),
+              _tr('home_app_bar.current_location', 'الموقع الحالي'),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -883,10 +893,10 @@ class LocationDialog extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           isLoading
-                              ? tr('home_app_bar.updating_location') 
+                              ? _tr('home_app_bar.updating_location', 'جاري تحديث الموقع...')
                               : (hasPermanentError
-                                    ? tr('home_app_bar.location_permission_denied') 
-                                    : tr('home_app_bar.automatically_updated')),
+                                    ? _tr('home_app_bar.permission_permanently_denied', 'تم رفض إذن الموقع بشكل دائم')
+                                    : _tr('home_app_bar.automatically_updated', 'تم التحديث تلقائياً')),
                           style: const TextStyle(
                             fontSize: 11,
                             color: greyText,
@@ -900,7 +910,6 @@ class LocationDialog extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             
-            // ALWAYS show refresh button (like appbar)
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -915,7 +924,11 @@ class LocationDialog extends StatelessWidget {
                         ),
                       )
                     : Icon(Icons.refresh, size: 16),
-                label: Text(isLoading ? tr('home_app_bar.updating_location') : tr('home_app_bar.refresh_location')),
+                label: Text(
+                  isLoading 
+                      ? _tr('home_app_bar.updating_location', 'جاري تحديث الموقع...')
+                      : _tr('home_app_bar.refresh_location', 'تحديث الموقع')
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: secondaryRed,
                   foregroundColor: white,
@@ -932,7 +945,7 @@ class LocationDialog extends StatelessWidget {
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: Text(
-                tr('home_app_bar.close'),
+                _tr('home_app_bar.close', 'إغلاق'),
                 style: const TextStyle(
                   color: black,
                   fontWeight: FontWeight.w600,

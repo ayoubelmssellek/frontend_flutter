@@ -19,6 +19,15 @@ const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
 
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (e) {
+    return fallback;
+  }
+}
+
 class HomeAppBar extends StatefulWidget {
   final VoidCallback? onLocationError;
 
@@ -32,7 +41,7 @@ class _HomeAppBarState extends State<HomeAppBar> {
   final LocationService _locationService = LocationService();
   final LocationManager _locationManager = LocationManager();
 
-  String _city = 'common.loading'.tr();
+  String _city = _tr('common.loading', 'جاري التحميل...');
   String _street = '';
   bool _isLoadingLocation = false;
   StreamSubscription? _locationSub;
@@ -77,7 +86,7 @@ Future<void> _loadSavedLocation() async {
           if (location.isStale) {
           }
         } else {
-          _city = 'home_app_bar.getting_location'.tr();
+          _city = _tr('home_app_bar.getting_location', 'جاري الحصول على الموقع...');
           _street = '';
           _refreshLocation();
         }
@@ -87,6 +96,7 @@ Future<void> _loadSavedLocation() async {
     _handleLocationError();
   }
 }
+  
   Future<void> _refreshLocation() async {
     if (_isLoadingLocation) return;
 
@@ -111,8 +121,8 @@ Future<void> _loadSavedLocation() async {
 
     if (mounted) {
       setState(() {
-        _city = 'home_app_bar.location_error'.tr();
-        _street = 'home_app_bar.tap_to_retry'.tr();
+        _city = _tr('home_app_bar.location_error', 'خطأ في الموقع');
+        _street = _tr('home_app_bar.tap_to_retry', 'انقر لإعادة المحاولة');
       });
     }
 
@@ -138,8 +148,8 @@ Future<void> _loadSavedLocation() async {
   void _handleLocationError() {
     if (mounted) {
       setState(() {
-        _city = 'home_app_bar.location_error'.tr();
-        _street = 'home_app_bar.tap_to_retry'.tr();
+        _city = _tr('home_app_bar.location_error', 'خطأ في الموقع');
+        _street = _tr('home_app_bar.tap_to_retry', 'انقر لإعادة المحاولة');
       });
     }
     widget.onLocationError?.call();
@@ -196,7 +206,7 @@ Future<void> _loadSavedLocation() async {
           children: [
             Icon(Icons.settings, color: secondaryRed),
             const SizedBox(width: 8),
-            Text('home_app_bar.location_settings'.tr()),
+            Text(_tr('home_app_bar.location_settings', 'إعدادات الموقع')),
           ],
         ),
         content: Column(
@@ -231,7 +241,7 @@ Future<void> _loadSavedLocation() async {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('common.cancel'.tr()),
+            child: Text(_tr('common.cancel', 'إلغاء')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -242,7 +252,7 @@ Future<void> _loadSavedLocation() async {
               backgroundColor: secondaryRed,
               foregroundColor: white,
             ),
-            child: Text('home_app_bar.open_settings'.tr()),
+            child: Text(_tr('home_app_bar.open_settings', 'فتح الإعدادات')),
           ),
         ],
       ),
@@ -251,16 +261,16 @@ Future<void> _loadSavedLocation() async {
 
   String _getSettingsDialogMessage() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'home_app_bar.ios_location_settings_description'.tr();
+      return _tr('home_app_bar.ios_location_settings_description', 'يرجى فتح إعدادات التطبيق والسماح بالوصول إلى الموقع');
     }
-    return 'home_app_bar.location_settings_description'.tr();
+    return _tr('home_app_bar.location_settings_description', 'يرجى فتح إعدادات التطبيق والسماح بالوصول إلى الموقع');
   }
 
   String _getSettingsDialogHint() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'home_app_bar.ios_location_settings_hint'.tr();
+      return _tr('home_app_bar.ios_location_settings_hint', 'الإعدادات > [اسم التطبيق] > الموقع');
     }
-    return 'home_app_bar.location_settings_hint'.tr();
+    return _tr('home_app_bar.location_settings_hint', 'الإعدادات > التطبيقات > [اسم التطبيق] > الأذونات > الموقع');
   }
 
   Widget _buildEnableLocationDialog() {
@@ -290,7 +300,7 @@ Future<void> _loadSavedLocation() async {
             ),
             const SizedBox(height: 20),
             Text(
-              'location_service.enable_location_title'.tr(),
+              _tr('location_service.enable_location_title', 'تمكين خدمات الموقع'),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
@@ -309,7 +319,7 @@ Future<void> _loadSavedLocation() async {
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: lightGrey),
                     ),
-                    child: Text('location_service.not_now'.tr()),
+                    child: Text(_tr('location_service.not_now', 'ليس الآن')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -323,7 +333,7 @@ Future<void> _loadSavedLocation() async {
                       backgroundColor: secondaryRed,
                       foregroundColor: white,
                     ),
-                    child: Text('location_service.enable_location'.tr()),
+                    child: Text(_tr('location_service.enable_location', 'تمكين الموقع')),
                   ),
                 ),
               ],
@@ -336,9 +346,9 @@ Future<void> _loadSavedLocation() async {
 
   String _getEnableLocationDescription() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_enable_location_description'.tr();
+      return _tr('location_service.ios_enable_location_description', 'نحتاج إلى الوصول إلى موقعك لتقديم خدمة توصيل دقيقة');
     }
-    return 'location_service.enable_location_description'.tr();
+    return _tr('location_service.enable_location_description', 'نحتاج إلى الوصول إلى موقعك لتقديم خدمة توصيل دقيقة');
   }
 
   Future<void> _openLocationSettings() async {
@@ -387,7 +397,7 @@ Future<void> _loadSavedLocation() async {
             ),
             const SizedBox(height: 20),
             Text(
-              'location_service.location_access_title'.tr(),
+              _tr('location_service.location_access_title', 'الوصول إلى الموقع'),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
@@ -406,7 +416,7 @@ Future<void> _loadSavedLocation() async {
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: lightGrey),
                     ),
-                    child: Text('location_service.deny'.tr()),
+                    child: Text(_tr('location_service.deny', 'رفض')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -420,7 +430,7 @@ Future<void> _loadSavedLocation() async {
                       backgroundColor: secondaryRed,
                       foregroundColor: white,
                     ),
-                    child: Text('location_service.allow'.tr()),
+                    child: Text(_tr('location_service.allow', 'السماح')),
                   ),
                 ),
               ],
@@ -433,9 +443,9 @@ Future<void> _loadSavedLocation() async {
 
   String _getLocationAccessDescription() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_location_access_description'.tr();
+      return _tr('location_service.ios_location_access_description', 'نحتاج إلى إذن الوصول إلى موقعك لتوصيل طلباتك');
     }
-    return 'location_service.location_access_description'.tr();
+    return _tr('location_service.location_access_description', 'نحتاج إلى إذن الوصول إلى موقعك لتوصيل طلباتك');
   }
 
   Widget _buildManualPermissionDialog() {
@@ -480,7 +490,7 @@ Future<void> _loadSavedLocation() async {
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: lightGrey),
                     ),
-                    child: Text('common.cancel'.tr()),
+                    child: Text(_tr('common.cancel', 'إلغاء')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -494,7 +504,7 @@ Future<void> _loadSavedLocation() async {
                       backgroundColor: secondaryRed,
                       foregroundColor: white,
                     ),
-                    child: Text('location_service.open_settings'.tr()),
+                    child: Text(_tr('location_service.open_settings', 'فتح الإعدادات')),
                   ),
                 ),
               ],
@@ -507,16 +517,16 @@ Future<void> _loadSavedLocation() async {
 
   String _getManualPermissionTitle() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_manual_permission_title'.tr();
+      return _tr('location_service.ios_manual_permission_title', 'تم رفض إذن الموقع');
     }
-    return 'location_service.manual_permission_title'.tr();
+    return _tr('location_service.manual_permission_title', 'تم رفض إذن الموقع');
   }
 
   String _getManualPermissionDescription() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'location_service.ios_manual_permission_description'.tr();
+      return _tr('location_service.ios_manual_permission_description', 'يرجى فتح الإعدادات وتمكين الوصول إلى الموقع يدوياً');
     }
-    return 'location_service.manual_permission_description'.tr();
+    return _tr('location_service.manual_permission_description', 'يرجى فتح الإعدادات وتمكين الوصول إلى الموقع يدوياً');
   }
 
   @override
@@ -576,7 +586,7 @@ Future<void> _loadSavedLocation() async {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'home_app_bar.delivery_to'.tr(),
+                              _tr('home_app_bar.delivery_to', 'توصيل إلى'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -620,11 +630,11 @@ Future<void> _loadSavedLocation() async {
   }
 
   String _getLocationDisplayText() {
-    if (_city == 'home_app_bar.getting_location'.tr() ||
-        _city == 'common.loading'.tr()) {
-      return 'home_app_bar.getting_your_location'.tr();
+    if (_city == _tr('home_app_bar.getting_location', 'جاري الحصول على الموقع...') ||
+        _city == _tr('common.loading', 'جاري التحميل...')) {
+      return _tr('home_app_bar.getting_your_location', 'جاري الحصول على موقعك...');
     }
-    if (_city == 'home_app_bar.location_error'.tr()) {
+    if (_city == _tr('home_app_bar.location_error', 'خطأ في الموقع')) {
       return _city;
     }
     return '$_city, $_street';
@@ -671,7 +681,7 @@ class LocationDialog extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'home_app_bar.current_location'.tr(),
+              _tr('home_app_bar.current_location', 'الموقع الحالي'),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -716,10 +726,10 @@ class LocationDialog extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         isLoading
-                            ? 'home_app_bar.updating_location'.tr()
+                            ? _tr('home_app_bar.updating_location', 'جاري تحديث الموقع...')
                             : (hasPermanentError
-                                ? 'home_app_bar.permission_permanently_denied'.tr()
-                                : 'home_app_bar.automatically_updated'.tr()),
+                                ? _tr('home_app_bar.permission_permanently_denied', 'تم رفض إذن الموقع بشكل دائم')
+                                : _tr('home_app_bar.automatically_updated', 'تم التحديث تلقائياً')),
                         style: const TextStyle(
                           fontSize: 12,
                           color: greyText,
@@ -757,8 +767,8 @@ class LocationDialog extends StatelessWidget {
                     : const Icon(Icons.refresh_rounded, size: 20),
                 label: Text(
                   isLoading
-                      ? 'home_app_bar.updating'.tr()
-                      : 'home_app_bar.refresh_location'.tr(),
+                      ? _tr('home_app_bar.updating', 'جاري التحديث...')
+                      : _tr('home_app_bar.refresh_location', 'تحديث الموقع'),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -783,7 +793,7 @@ class LocationDialog extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.settings_rounded, size: 20),
                 label: Text(
-                  'home_app_bar.open_settings'.tr(),
+                  _tr('home_app_bar.open_settings', 'فتح الإعدادات'),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -797,7 +807,7 @@ class LocationDialog extends StatelessWidget {
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.close_rounded, size: 20),
             label: Text(
-              'common.close'.tr(),
+              _tr('common.close', 'إغلاق'),
               style: const TextStyle(color: greyText),
             ),
           ),

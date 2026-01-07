@@ -34,25 +34,19 @@
 					<string>com.googleusercontent.apps.1083482588570-t1n8t7ou73rjfige1v96utfr56q7vjrh</string>
 				</array>
 			</dict>
-			<dict/>
 		</array>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
-		<key>MKDirectionsApplicationSupportedModes</key>
-		<array/>
-		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-		<string>This app needs continuous access to your location.</string>
-		<key>NSLocationAlwaysUsageDescription</key>
-		<string>نحتاج تحديد موقعك في الخلفية لتتبع الطلبات</string>
+		<!-- LOCATION (WHEN APP IS IN USE ONLY) -->
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>This app requires location access to function properly.</string>
+		<string>Uniqque uses your location while the app is open to attach your delivery address to your order. The location is stored temporarily and removed after a short period.</string>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		<!-- BACKGROUND MODES -->
 		<key>UIBackgroundModes</key>
 		<array>
-			<string>location</string>
 			<string>remote-notification</string>
 		</array>
 		<key>UILaunchStoryboardName</key>

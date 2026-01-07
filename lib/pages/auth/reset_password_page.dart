@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/error_mapper.dart';
@@ -60,42 +62,54 @@ Future<void> _resetPassword() async {
   setState(() => _isLoading = true);
 
   try {
-    
     final result = await ref.read(resetPasswordProvider({
       'user_id': widget.userId.toString(),
       'new_password': _passwordController.text.trim(),
       'new_password_confirmation': _confirmPasswordController.text.trim(),
     }).future);
 
-    // 🔥 UPDATED: استخدام النظام الجديد
-    if (result['success'] == true) {
-      // 🔥 عرض رسالة النجاح
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null && mounted) {
-        MessageHandler.showMessage(context, messageKey);
-      }
-      
-      // 🔥 تأخير قليل قبل التنقل للسماح للرسالة بالظهور
-      await Future.delayed(const Duration(milliseconds: 1500));
-      
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-          (route) => false,
-        );
-      }
-    } else {
-      // 🔥 استخدام النظام الجديد للخطأ
+    // 🔥 Step 1: Handle ERROR response
+    if (result['success'] != true) {
       final errorKey = ErrorMapper.extractMessageKey(result);
       
-      if (errorKey != null && mounted) {
+      // ✅ Check for token errors (like login does)
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+        }
+      } else if (errorKey != null && mounted) {
         MessageHandler.showMessage(context, errorKey);
       }
+      return;
     }
-  } catch (e) {
+
+    // 🔥 Step 2: Handle SUCCESS response
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    }
     
-    // 🔥 استخدام النظام الجديد للأخطاء العامة
+    // Small delay to show message
+    await Future.delayed(const Duration(milliseconds: 500));
+    
+    if (mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+        (route) => false,
+      );
+    }
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    // 🔥 Handle any other error
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
@@ -105,6 +119,8 @@ Future<void> _resetPassword() async {
     }
   }
 }
+  
+ 
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
@@ -131,7 +147,7 @@ Future<void> _resetPassword() async {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "إعادة تعيين كلمة المرور",
+          "common.reset_password".tr(),
           style: TextStyle(
             color: Colors.grey.shade800,
             fontWeight: FontWeight.w700,
@@ -168,12 +184,12 @@ Future<void> _resetPassword() async {
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        "كلمة مرور جديدة",
+                        "common.new_password".tr(),
                         style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.grey.shade900),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        "اختر كلمة مرور جديدة لحسابك",
+                        "common.new_password_description".tr(),
                         style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
                       ),
                       const SizedBox(height: 32),
@@ -182,7 +198,7 @@ Future<void> _resetPassword() async {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
-                        decoration: _inputDecoration('كلمة المرور الجديدة', Icons.lock).copyWith(
+                        decoration: _inputDecoration("common.new_password".tr(), Icons.lock).copyWith(
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword ? Icons.visibility : Icons.visibility_off,
@@ -191,7 +207,7 @@ Future<void> _resetPassword() async {
                             onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                           ),
                         ),
-                        validator: (val) => val!.length < 6 ? 'يجب أن تكون كلمة المرور 6 أحرف على الأقل' : null,
+                        validator: (val) => val!.length < 6 ? "common.password_too_short".tr() : null,
                       ),
                       const SizedBox(height: 20),
 
@@ -199,7 +215,7 @@ Future<void> _resetPassword() async {
                       TextFormField(
                         controller: _confirmPasswordController,
                         obscureText: _obscureConfirmPassword,
-                        decoration: _inputDecoration('تأكيد كلمة المرور', Icons.lock_outline).copyWith(
+                        decoration: _inputDecoration("common.confirm_password".tr(), Icons.lock_outline).copyWith(
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscureConfirmPassword ? Icons.visibility : Icons.visibility_off,
@@ -208,7 +224,7 @@ Future<void> _resetPassword() async {
                             onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                           ),
                         ),
-                        validator: (val) => val != _passwordController.text ? 'كلمات المرور غير متطابقة' : null,
+                        validator: (val) => val != _passwordController.text ? "common.password_confirmation_not_match".tr() : null,
                       ),
                       const SizedBox(height: 40),
 
@@ -224,7 +240,7 @@ Future<void> _resetPassword() async {
                           onPressed: _isLoading ? null : _resetPassword,
                           child: _isLoading
                               ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text("تعيين كلمة المرور", style: TextStyle(fontSize: 18)),
+                              : const Text("common.save", style: TextStyle(fontSize: 18)).tr(),
                         ),
                       ),
                       const SizedBox(height: 24),

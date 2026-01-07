@@ -387,7 +387,7 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'admin_profile_page.avatar_optional'.tr(),
+                      'admin_profile_page.avatar_required'.tr(),
                       style: TextStyle(
                         color: Colors.grey.shade600,
                         fontSize: 12,

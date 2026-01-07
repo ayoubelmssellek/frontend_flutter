@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
@@ -102,7 +103,7 @@ class ShopCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            isOpen ? 'OPEN' : 'CLOSED',
+            isOpen ? 'common.open_now'.tr() : 'common.closed_now'.tr(),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 12,

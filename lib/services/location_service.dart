@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'location_manager.dart';
 
 enum LocationError {
@@ -61,8 +62,8 @@ class LocationService {
         // Return location data with coordinates even if address lookup fails
         return LocationResult.success(
           LocationData(
-            city: 'Unknown City',
-            street: 'Unknown Street',
+            city: tr('location.unknown_city'),
+            street: tr('location.unknown_street'),
             latitude: position.latitude,
             longitude: position.longitude,
           ),
@@ -71,8 +72,8 @@ class LocationService {
       
       final place = places.first;
       final locationData = LocationData(
-        city: place.locality ?? place.subAdministrativeArea ?? place.administrativeArea ?? 'Unknown City',
-        street: place.street ?? place.thoroughfare ?? place.subLocality ?? 'Unknown Street',
+        city: place.locality ?? place.subAdministrativeArea ?? place.administrativeArea ?? tr('location.unknown_city'),
+        street: place.street ?? place.thoroughfare ?? place.subLocality ?? tr('location.unknown_street'),
         latitude: position.latitude,
         longitude: position.longitude,
       );
@@ -138,13 +139,13 @@ class LocationException implements Exception {
   String toString() {
     switch (error) {
       case LocationError.serviceDisabled:
-        return 'Location services are disabled';
+        return tr('location.errors.service_disabled');
       case LocationError.permissionDenied:
-        return 'Location permissions are denied';
+        return tr('location.errors.permission_denied');
       case LocationError.permissionPermanentlyDenied:
-        return 'Location permissions are permanently denied';
+        return tr('location.errors.permission_permanently_denied');
       case LocationError.unknown:
-        return 'Unknown location error';
+        return tr('location.errors.unknown');
     }
   }
 }

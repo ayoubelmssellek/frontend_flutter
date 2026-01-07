@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -287,8 +288,8 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               const SizedBox(height: 24),
 
               // Simple Title
-              const Text(
-                'No Internet Connection',
+              Text(
+                ('common.no_internet').tr(),
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -299,8 +300,8 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               const SizedBox(height: 12),
 
               // Simple Message
-              const Text(
-                'Please check your internet connection and try again.',
+              Text(
+                ('common.no_internet_connection').tr(),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16, color: Colors.grey, height: 1.5),
               ),
@@ -656,7 +657,7 @@ Future<void> _toggleStatus() async {
 
   Widget _buildTokenExpiredState() {
     return TokenExpiredPage(
-      message: 'Your session has expired. Please login again to continue.',
+      message: ('common.session_expired_message').tr(),
       allowGuestMode: false,
     );
   }

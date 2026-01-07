@@ -9,9 +9,9 @@ class ErrorMapper {
   }
   
   static String getMessageType(String messageKey) {
-    if (messageKey.contains('.success.')) return 'success';
-    if (messageKey.contains('.warning.')) return 'warning';
-    if (messageKey.contains('.error.')) return 'error';
+    if (messageKey.contains('success')) return 'success';
+    if (messageKey.contains('warning')) return 'warning';
+    if (messageKey.contains('error')) return 'error';
     if (messageKey.contains('unauthenticated')) return 'token_error';
     return 'info';
   }

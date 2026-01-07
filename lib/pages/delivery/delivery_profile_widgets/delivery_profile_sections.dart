@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/core/privacy_policy.dart';
+import 'package:food_app/utils/privacy_policy.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/profile_dialogs.dart';
 import 'package:easy_localization/easy_localization.dart';
 

@@ -1,6 +1,7 @@
 // services/error_handler_service.dart
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 
@@ -66,7 +67,7 @@ class ErrorHandlerService {
   }) {
     if (isTokenError(error)) {      
       // Extract error message
-      String errorMessage = customMessage ?? 'Your session has expired. Please login again to continue.';
+      String errorMessage = customMessage ?? tr('error_handler.session_expired_message');
       if (error is DioException && error.response?.data is Map) {
         final message = error.response?.data['message']?.toString();
         if (message != null && message.isNotEmpty) {
@@ -112,13 +113,13 @@ class ErrorHandlerService {
           return errorData['message'].toString();
         }
       }
-      return 'Network error: ${error.message}';
+      return tr('error_handler.network_error', namedArgs: {'message': error.message ?? tr('error_handler.unknown')});
     }
     
     if (error is String) {
       return error;
     }
     
-    return 'An unexpected error occurred';
+    return tr('error_handler.unexpected_error');
   }
 }

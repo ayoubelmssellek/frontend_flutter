@@ -109,38 +109,57 @@ class CartService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
-    final String productId = product['id'].toString();
-    final String businessOwnerId = product['business_owner_id']?.toString() ?? '1';
-    final String uniqueKey = '${productId}_$businessOwnerId';
-    
-    final double price = double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0;
-    final String productName = product['product_name'] ?? product['name'] ?? 'Unknown Product';
-    final String imageUrl = product['product_image']?.toString() ?? product['image']?.toString() ?? '';
-    final String restaurantName = product['restaurantName'] ?? '';
-    
-    if (_cartItems.containsKey(uniqueKey)) {
-      // Update existing item
-      final currentQuantity = _cartItems[uniqueKey]!['quantity'] ?? 0;
-      _cartItems[uniqueKey]!['quantity'] = currentQuantity + quantity;
-    } else {
-      // Add new item
-      _cartItems[uniqueKey] = {
-        'id': productId,
-        'product_name': productName,
-        'price': price,
-        'quantity': quantity,
-        'image': imageUrl,
-        'restaurantName': restaurantName,
-        'business_owner_id': businessOwnerId,
-        'selected_extras': product['selected_extras'] ?? [],
-      };
-    }
-    
-    await saveCart(_cartItems);
-    notifyListeners();
+Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
+  final String productId = product['id'].toString();
+  final String businessOwnerId = product['business_owner_id']?.toString() ?? '1';
+  final String uniqueKey = '${productId}_$businessOwnerId';
+  
+  final double price = double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0;
+  final String productName = product['product_name'] ?? product['name'] ?? 'Unknown Product';
+  final String imageUrl = product['product_image']?.toString() ?? product['image']?.toString() ?? '';
+  final String restaurantName = product['restaurantName'] ?? '';
+  
+  // ✅ NEW: Extract restaurant images and data
+  final String? shopAvatar = product['shop_avatar']?.toString();
+  final String? shopCover = product['shop_cover']?.toString();
+  final double shopRating = double.tryParse(product['shop_rating']?.toString() ?? '0.0') ?? 0.0;
+  final String? shopDescription = product['shop_description']?.toString();
+  final String? shopLocation = product['shop_location']?.toString();
+  final String? shopPhone = product['shop_phone']?.toString();
+  final String businessType = product['business_type']?.toString() ?? 'store';
+  
+  
+  if (_cartItems.containsKey(uniqueKey)) {
+    // Update existing item
+    final currentQuantity = _cartItems[uniqueKey]!['quantity'] ?? 0;
+    _cartItems[uniqueKey]!['quantity'] = currentQuantity + quantity;
+  } else {
+    // Add new item
+    _cartItems[uniqueKey] = {
+      'id': productId,
+      'product_name': productName,
+      'price': price,
+      'quantity': quantity,
+      'image': imageUrl,
+      'restaurantName': restaurantName,
+      'business_owner_id': businessOwnerId,
+      'selected_extras': product['selected_extras'] ?? [],
+      // ✅ NEW: Store restaurant data
+      'shop_avatar': shopAvatar,
+      'shop_cover': shopCover,
+      'shop_rating': shopRating,
+      'shop_description': shopDescription,
+      'shop_location': shopLocation,
+      'shop_phone': shopPhone,
+      'business_type': businessType,
+      'opening_time': product['opening_time']?.toString(),
+     'closing_time': product['closing_time']?.toString(),
+    };
   }
-
+  
+  await saveCart(_cartItems);
+  notifyListeners();
+}
   // ✅ NEW: Update item with complete data (for modal updates)
   Future<void> updateItemWithData(String uniqueKey, Map<String, dynamic> itemData) async {
     _cartItems[uniqueKey] = Map<String, dynamic>.from(itemData);

@@ -1,5 +1,6 @@
 // ignore_for_file: empty_catches
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -41,7 +42,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                     child: IconButton(
                       icon: const Icon(Icons.close, size: 24),
                       onPressed: _isNavigating ? null : () => _continueAsGuest(context),
-                      tooltip: 'Continue as Guest',
+                      tooltip: "token_expired_page.continue_as_guest".tr(),
                     ),
                   ),
                 
@@ -68,7 +69,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                       
                       // Title
                       Text(
-                        'Session Expired',
+                        "token_expired_page.session_expired".tr(),
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
@@ -115,14 +116,14 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                                     valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                                   ),
                                 )
-                              : const Row(
+                              : Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.login, size: 20),
-                                    SizedBox(width: 12),
+                                    const Icon(Icons.login, size: 20),
+                                    const SizedBox(width: 12),
                                     Text(
-                                      'Go to Login',
-                                      style: TextStyle(
+                                      "token_expired_page.go_to_login".tr(),
+                                      style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -158,14 +159,14 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                                       valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.person_outline, size: 20),
-                                      SizedBox(width: 12),
+                                      const Icon(Icons.person_outline, size: 20),
+                                      const SizedBox(width: 12),
                                       Text(
-                                        'Continue as Guest',
-                                        style: TextStyle(
+                                        "token_expired_page.continue_as_guest".tr(),
+                                        style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                         ),
@@ -203,7 +204,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Guest Mode',
+                                      "token_expired_page.guest_mode_title".tr(),
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
@@ -212,7 +213,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Browse the app with limited features. Login for full access to all functionality.',
+                                      "token_expired_page.guest_mode_description".tr(),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: Colors.blue.shade700,
@@ -255,9 +256,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
     setState(() {}); // Update UI to show loading
     
     try {
-      
       await _clearAuthData();
-   
       
       // Navigate to login
       Navigator.of(context).pushAndRemoveUntil(
@@ -265,9 +264,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
         (route) => false,
       );
       
-      
     } catch (e, stackTrace) {
-    
       _isNavigating = false;
       setState(() {});
     }
@@ -283,21 +280,15 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
     setState(() {}); // Update UI to show loading
     
     try {
-      
       await _clearAuthData();
-
       await ApiClient.clearAuthHeader();
-      
       
       // Navigate to home page
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const ClientHomePage()),
       );
       
-      
     } catch (e, stackTrace) {
-      
-      
       // Try fallback navigation
       try {
         Navigator.of(context).pop();
