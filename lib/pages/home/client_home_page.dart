@@ -686,7 +686,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Please check your internet connection and try again.',
+                'common.connect_to_internet_message'.tr(),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16, color: greyText, height: 1.5),
               ),

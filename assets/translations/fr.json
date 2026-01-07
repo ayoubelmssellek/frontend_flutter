@@ -52,7 +52,8 @@
     "add": "Ajouter",
     "update": "Mettre à jour",
     "remove": "Supprimer",
-    "tap_to_add_more": "Appuyez pour ajouter plus"
+    "tap_to_add_more": "Appuyez pour ajouter plus",
+    "connect_to_internet_message": "Veuillez vous connecter à Internet pour effectuer cette action."
   },
   "user_info_widget": {
     "user_information": "Informations utilisateur",
@@ -507,6 +508,13 @@
     "dismiss_permanently": "Ne plus afficher",
     "success_message": "Merci ! Votre suggestion a été soumise avec succès.",
     "error_message": "Échec de la soumission de la suggestion. Veuillez réessayer."
+  },
+    "error": {
+    "no_internet": "Pas de connexion internet",
+    "timeout": "Connexion lente, vérifiez votre connexion et réessayez",
+    "unknown": "Une erreur inconnue s'est produite, veuillez réessayer plus tard",
+    "validation": "Erreur de validation des données, veuillez vérifier les entrées et réessayer",
+    "server": "Erreur du serveur, veuillez réessayer plus tard"
   },
   "home_page": {
     "home": "Accueil",

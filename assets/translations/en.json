@@ -52,7 +52,15 @@
     "add": "Add",
     "update": "Update",
     "remove": "Remove",
-    "tap_to_add_more": "Tap to add more"
+    "tap_to_add_more": "Tap to add more",
+    "connect_to_internet_message": "Please connect to the internet to perform this action."
+  },
+    "error": {
+    "no_internet": "No internet connection",
+    "timeout": "Connection is slow, check internet and try again",
+    "unknown": "An unknown error occurred, please try again later",
+    "validation": "Data validation error, please check inputs and try again",
+    "server": "Server error, please try again later"
   },
   "user_info_widget": {
     "user_information": "User Information",
