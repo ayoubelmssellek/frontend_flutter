@@ -1,3 +1,4 @@
+
 // ignore_for_file: empty_catches
 
 import 'dart:io' show Platform;
@@ -9,9 +10,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/update_providers.dart';
 import 'package:food_app/services/location_service_widget.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/widgets/update_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
@@ -26,7 +29,6 @@ void main() async {
   final String? savedLangCode = prefs.getString('locale');
   final Locale startLocale = savedLangCode != null ? Locale(savedLangCode) : const Locale('ar');
 
-
   try {
     await Firebase.initializeApp();
   } catch (e) {
@@ -35,12 +37,10 @@ void main() async {
   ApiClient.init();
 
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    // Use debug provider for development/simulator
   await FirebaseAppCheck.instance.activate(
     appleProvider: AppleProvider.debug,
     androidProvider: AndroidProvider.debug,
   );
-  
 
   runApp(
     EasyLocalization(
@@ -76,21 +76,23 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   Future<void> _initializeApp() async {
     try {
-      
       await Future.delayed(const Duration(milliseconds: 500));
 
-      // 1. Initialize Notification Service
+      // 1. Check for updates FIRST
+      await _checkForUpdates();
+
+      // 2. Initialize Notification Service
       final notificationService = ref.read(notificationServiceProvider);
       await notificationService.initialize();
 
-      // 2. Initialize FCM Manager
+      // 3. Initialize FCM Manager
       final fcmManager = ref.read(fcmManagerProvider);
       await fcmManager.initialize();
 
-      // 3. Check notification permission status
+      // 4. Check notification permission status
       await _checkNotificationPermissionStatus(fcmManager);
 
-      // 4. Initialize App Service
+      // 5. Initialize App Service
       final appInitService = AppInitializationService(ref);
       final result = await appInitService.initializeApp(navKey: _navigatorKey);
       
@@ -98,7 +100,6 @@ class _MyAppState extends ConsumerState<MyApp> {
         _appInitResult = result;
         _isInitializing = false;
       });
-
 
       // Send FCM token to server if user is logged in
       if (result.userData != null) {
@@ -121,9 +122,37 @@ class _MyAppState extends ConsumerState<MyApp> {
     }
   }
 
+  Future<void> _checkForUpdates() async {
+    try {
+      // Use the provider to check for updates
+      final updateResult = await ref.read(updateCheckProvider.future);
+      
+      if (updateResult['success'] == true && 
+          updateResult['update_available'] == true) {
+        
+        final isForceUpdate = updateResult['force_update'] ?? false;
+        
+        // Wait for widget to be mounted
+        await Future.delayed(const Duration(milliseconds: 500));
+        
+        if (mounted && _navigatorKey.currentContext != null) {
+          UpdateDialog.show(
+            _navigatorKey.currentContext!,
+            latestVersion: updateResult['latest_version'] ?? '1.0.0',
+            updateUrl: updateResult['update_url'] ?? '',
+            isForceUpdate: isForceUpdate,
+            releaseNotes: updateResult['release_notes'] ?? '',
+          );
+        }
+      }
+    } catch (e) {
+      // Silent fail - don't block app initialization
+      print('Update check failed: $e');
+    }
+  }
+
   Future<void> _checkNotificationPermissionStatus(FCMManager fcmManager) async {
     try {
-      
       _notificationsEnabled = await fcmManager.areNotificationsEnabled();
       
       if (Platform.isIOS) {
@@ -133,8 +162,6 @@ class _MyAppState extends ConsumerState<MyApp> {
         final status = await Permission.notification.status;
         _permissionStatus = _getAndroidPermissionStatus(status);
       }
-      
-   
     } catch (e) {
       _permissionStatus = 'Error: $e';
     }
@@ -174,12 +201,10 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   Future<void> _sendFcmTokenToServer(String fcmToken, Map<String, dynamic> userData) async {
     try {
-      
       final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
       
       if (result['success'] == true) {
         final role = userData['role_name']?.toString().toLowerCase();
-     } else {
       }
     } catch (e) {
     }
@@ -187,7 +212,6 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-
     if (_isInitializing) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
