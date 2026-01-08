@@ -685,10 +685,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'common.connect_to_internet_message'.tr(),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: greyText, height: 1.5),
+                style: const TextStyle(fontSize: 16, color: greyText, height: 1.5),
               ),
             ],
           ),
