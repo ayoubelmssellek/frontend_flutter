@@ -516,6 +516,16 @@
     "validation": "Erreur de validation des données, veuillez vérifier les entrées et réessayer",
     "server": "Erreur du serveur, veuillez réessayer plus tard"
   },
+    "update_dialog": {
+    "update_required": "Mise à jour requise",
+    "update_available": "Mise à jour disponible",
+    "version": "Version",
+    "force_update_message": "Vous devez mettre à jour l'application pour continuer. Cette mise à jour contient des améliorations importantes et des correctifs de sécurité.",
+    "optional_update_message": "Une nouvelle version de l'application est disponible avec de nouvelles fonctionnalités et améliorations.",
+    "whats_new": "Nouveautés",
+    "update_now": "Mettre à jour maintenant",
+    "maybe_later": "Peut-être plus tard"
+  },
   "home_page": {
     "home": "Accueil",
     "search": "Recherche",

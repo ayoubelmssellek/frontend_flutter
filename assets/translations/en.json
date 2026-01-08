@@ -55,6 +55,16 @@
     "tap_to_add_more": "Tap to add more",
     "connect_to_internet_message": "Please connect to the internet to perform this action."
   },
+   "update_dialog": {
+    "update_required": "Update Required",
+    "update_available": "Update Available",
+    "version": "Version",
+    "force_update_message": "You must update the app to continue. This update contains important improvements and security fixes.",
+    "optional_update_message": "A new version of the app is available with new features and improvements.",
+    "whats_new": "What's New",
+    "update_now": "Update Now",
+    "maybe_later": "Maybe Later"
+  },
     "error": {
     "no_internet": "No internet connection",
     "timeout": "Connection is slow, check internet and try again",
