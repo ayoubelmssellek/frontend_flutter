@@ -124,7 +124,7 @@ showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('admin_profile_page.contact_support'.tr()),
-        content: Text('${'admin_profile_page.customer_support'.tr()}\nEmail: admin-support@uniqque.com\nPhone: +212 522 123 456'),
+        content: Text('${'admin_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

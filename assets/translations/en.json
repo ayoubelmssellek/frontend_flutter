@@ -12,6 +12,7 @@
     "delivery_app": "Delivery App",
     "refresh": "Refresh",
     "refresh_failed": "Failed to refresh data",
+        "all_categories": "All Categories",
     "cancel": "Cancel",
     "ok": "OK",
     "not_available": "Not available",
@@ -144,6 +145,24 @@
       "unknown": "Unknown location error"
     }
   },
+    "register_page": {
+    "title": "Create New Account",
+    "welcome_title": "Join Us Today",
+    "welcome_subtitle": "Create your account to start ordering",
+    "full_name_label": "Full Name",
+    "full_name_required": "Name is required",
+    "phone_label": "Phone Number",
+    "phone_required": "Phone number is required",
+    "phone_length_error": "Phone number must be 10 digits",
+    "phone_format_error": "Phone number must start with 06 or 07",
+    "password_label": "Password",
+    "password_required": "Password is required",
+    "password_min_length": "Password must be at least 8 characters",
+    "confirm_password_label": "Confirm Password",
+    "confirm_password_required": "Confirm password is required",
+    "passwords_not_match": "Passwords do not match",
+    "create_account_button": "Create Account"
+  },
   "advanced_settings": {
     "title": "Advanced Settings",
     "warning_text": "This section contains sensitive settings. Please handle with caution.",
@@ -152,19 +171,16 @@
     "deactivate_account_description": "Temporarily deactivate your account with 15-day grace period"
   },
   "delivery_men_section": {
-    "Ratings&Reviews": "Ratings & Reviews",
-    "Delivery_Stats": "Delivery Statistics",
-    "No_reviews_yet": "No reviews yet",
-    "Be_the_first_to_review": "Be the first to review this driver!",
-    "Total_Deliveries": "Total Deliveries",
-    "Customer_Reviews": "Customer Reviews",
-    "Average_Rating": "Average Rating",
-    "Delivery_Time_Estimate": "Delivery Time Estimate",
-    "Delivery_Time_Estimate_Description": "Based on deliveries and customer ratings",
-    "our_delivery_team": "Our Delivery Team",
-    "Failed_to_load_delivery_team": "Failed to load delivery team",
-    "Please_check_your_connection_and_try_again": "Please check your connection and try again",
-    "Retry": "Retry"
+    "ratings_reviews": "Ratings & Reviews",
+    "delivery_stats": "Delivery Statistics",
+    "no_reviews_yet": "No reviews yet",
+    "be_the_first_to_review": "Be the first to review this driver!",
+    "total_deliveries": "Total Deliveries",
+    "customer_reviews": "Customer Reviews",
+    "average_rating": "Average Rating",
+    "delivery_time_estimate": "Delivery Time Estimate",
+    "delivery_time_estimate_description": "Based on deliveries and customer ratings",
+    "our_delivery_team": "Our Delivery Team"
   },
   "delivery_selection": {
     "title": "Choose Delivery Partner",
@@ -405,10 +421,42 @@
     "s9_address1": "OramaDev",
     "s9_address2": "Dakhla",
     "s9_address3": "Dakhla",
-    "s9_address4": "Dakhla, Western Sahara 73000",
+    "s9_address4": "Dakhla, morrocan Sahara 73000",
     "s9_address5": "Morocco",
     "s10_title": "10. How can you review, update, or delete the data we collect from you?",
-    "s10_body1": "Based on the applicable laws of your country, you may have the right to request access to the personal information we collect from you, details about how we process it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. These rights may be limited in some circumstances by applicable law. To request to review, update, or delete your personal information, please visit: Available through the profile section in the app."
+    "s10_body1": "Based on the applicable laws of your country, you may have the right to request access to the personal information we collect from you, details about how we process it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. These rights may be limited in some circumstances by applicable law. To request to review, update, or delete your personal information, please visit: Available through the profile section in the app.",
+    "toc_11": "HOW TO DELETE YOUR ACCOUNT?",
+    "s11_title": "11. HOW TO DELETE YOUR ACCOUNT?",
+    "s11_short": "You can delete your account through the app settings with a 15-day grace period for recovery.",
+    "s11_sub1": "Account Deletion Process",
+    "s11_body1": "To delete your account from uniqque, follow these steps:",
+    "s11_item1": "Open the uniqque app and log in to your account",
+    "s11_item2": "Go to your profile or account settings",
+    "s11_item3": "Tap on 'Account Settings' or 'Security'",
+    "s11_item4": "Select 'Deactivate Account' option",
+    "s11_item5": "Choose a reason for deactivation from the provided options",
+    "s11_item6": "If you select 'Other', you can provide a custom reason",
+    "s11_item7": "Confirm the deactivation when prompted",
+    "s11_sub2": "15-Day Grace Period",
+    "s11_body2": "When you deactivate your account, we implement a 15-day grace period before permanent deletion. During this time:",
+    "s11_item8": "Your profile will be hidden from other users",
+    "s11_item9": "You will not receive any notifications or emails from us",
+    "s11_item10": "You can still restore your account by logging in within 15 days",
+    "s11_item11": "After 15 days, your account and all associated data will be permanently deleted",
+    "s11_sub3": "What Happens When You Delete Your Account",
+    "s11_body3": "When you delete your account:",
+    "s11_item12": "All your personal information will be removed from our active databases",
+    "s11_item13": "Your order history and transaction data will be anonymized",
+    "s11_item14": "Any saved addresses or payment methods will be deleted",
+    "s11_item15": "You will no longer be able to access your account or any previous data",
+    "s11_sub4": "Data Retention After Deletion",
+    "s11_body4": "We may retain some information for a limited time after account deletion for legal and operational reasons:",
+    "s11_item16": "Transaction records may be kept for legal and tax compliance (typically 7 years)",
+    "s11_item17": "Fraud prevention data may be retained to protect our services",
+    "s11_item18": "Backup copies may exist temporarily until the next backup cycle",
+    "s11_body5": "This retained information will be used only for legal compliance, fraud prevention, and security purposes, not for any other commercial or marketing purposes.",
+    "s11_sub5": "Need Help?",
+    "s11_body6": "If you encounter any issues while trying to delete your account or have questions about the process, please contact our support team at oramadev.agency@gmail.com. We're here to help and ensure your privacy rights are respected."
   },
   "auth_page": {
     "welcome_back": "Welcome Back",
@@ -468,7 +516,7 @@
   },
   "error_handler": {
     "session_expired_message": "Your session has expired. Please log in again to continue.",
-    "network_error": "Network error: {{message}}",
+    "network_error": "Network error: {message}",
     "unexpected_error": "An unexpected error occurred",
     "unknown": "Unknown"
   },
@@ -480,7 +528,7 @@
       "firebase_uid_failed": "Failed to get Firebase UID",
       "firebase_not_logged_in": "Not logged in to Firebase"
     },
-    "firebase_blocked_message": "Firebase blocked. Please try again in {{hours}} hours and {{minutes}} minutes",
+    "firebase_blocked_message": "Firebase blocked. Please try again in {hours} hours and {minutes} minutes",
     "firebase_blocked_temporarily": "Firebase temporarily blocked",
     "resend_countdown_prefix": "You can resend in ",
     "resend_countdown_suffix": " seconds",
@@ -498,9 +546,9 @@
       "default": "Verify Your Phone Number"
     },
     "description": {
-      "forgot_password": "A 6-digit verification code has been sent to {{phone}}",
-      "change_phone": "A 6-digit verification code has been sent to {{phone}}",
-      "default": "A 6-digit verification code has been sent to {{phone}}"
+      "forgot_password": "A 6-digit verification code has been sent to {phone}",
+      "change_phone": "A 6-digit verification code has been sent to {phone}",
+      "default": "A 6-digit verification code has been sent to {phone}"
     },
     "button": {
       "forgot_password": "Verify & Continue",
@@ -884,7 +932,7 @@
     "phone_required": "Phone number required",
     "phone_invalid": "Invalid phone number",
     "phone_not_found": "Phone number not found",
-    "error_phone_exists": "Phone number already exists",
+    "phone_exists": "Phone number already exists",
     "success_phone_changed": "Phone number changed successfully",
     "error_user_data_missing": ""
   },
@@ -905,7 +953,9 @@
     "registration_success": "Registration successful",
     "profile_updated": "Profile updated successfully",
     "order_created": "Order created successfully",
-    "order_cancelled": "Order cancelled successfully"
+    "order_cancelled": "Order cancelled successfully",
+    "otp_sent": "Verification code sent successfully",
+    "otp_resent": "Verification code resent successfully"
   },
   "cart": {
     "cart": "Shopping Cart",
@@ -1464,6 +1514,7 @@
     "home": "Home",
     "cart": "Cart",
     "browse_stores": "Browse Stores",
+     "add_items": "add items",
     "search": "Search",
     "profile": "Profile",
     "your_cart": "Your Cart",

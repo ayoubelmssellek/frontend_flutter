@@ -132,6 +132,7 @@ class PrivacyPolicyPage extends StatelessWidget {
             _buildTOCItem(_tr("privacy.toc_8", "DO WE MAKE UPDATES TO THIS NOTICE?")),
             _buildTOCItem(_tr("privacy.toc_9", "HOW CAN YOU CONTACT US ABOUT THIS NOTICE?")),
             _buildTOCItem(_tr("privacy.toc_10", "HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?")),
+            _buildTOCItem(_tr("privacy.toc_11", "HOW TO DELETE YOUR ACCOUNT?")),
 
             // --- SECTION 1: WHAT INFORMATION DO WE COLLECT? ---
             const SizedBox(height: 30),
@@ -355,6 +356,69 @@ class PrivacyPolicyPage extends StatelessWidget {
             
             Text(
               _tr("privacy.s10_body1", "Based on the applicable laws of your country, you may have the right to request access to the personal information we collect from you, details about how we have processed it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. These rights may be limited in some circumstances by applicable law. To request to review, update, or delete your personal information, please visit: Accessible through the user profile section in the app."),
+              style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
+            ),
+
+            // --- NEW SECTION 11: HOW TO DELETE YOUR ACCOUNT? ---
+            const SizedBox(height: 30),
+            _buildSectionHeader(_tr("privacy.s11_title", "11. HOW TO DELETE YOUR ACCOUNT?")),
+            
+            _buildInShort(_tr("privacy.s11_short", "You can delete your account through the app settings with a 15-day grace period for recovery.")),
+            
+            _buildBoldText(_tr("privacy.s11_sub1", "Account Deletion Process")),
+            Text(
+              _tr("privacy.s11_body1", "To delete your account from uniqque, follow these steps:"),
+              style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
+            ),
+            _buildBulletPoint(_tr("privacy.s11_item1", "Open the uniqque app and log in to your account")),
+            _buildBulletPoint(_tr("privacy.s11_item2", "Go to your profile or account settings")),
+            _buildBulletPoint(_tr("privacy.s11_item3", "Tap on 'Account Settings' or 'Security'")),
+            _buildBulletPoint(_tr("privacy.s11_item4", "Select 'Deactivate Account' option")),
+            _buildBulletPoint(_tr("privacy.s11_item5", "Choose a reason for deactivation from the provided options")),
+            _buildBulletPoint(_tr("privacy.s11_item6", "If you select 'Other', you can provide a custom reason")),
+            _buildBulletPoint(_tr("privacy.s11_item7", "Confirm the deactivation when prompted")),
+            
+            const SizedBox(height: 15),
+            _buildBoldText(_tr("privacy.s11_sub2", "15-Day Grace Period")),
+            Text(
+              _tr("privacy.s11_body2", "When you deactivate your account, we implement a 15-day grace period before permanent deletion. During this time:"),
+              style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
+            ),
+            _buildBulletPoint(_tr("privacy.s11_item8", "Your profile will be hidden from other users")),
+            _buildBulletPoint(_tr("privacy.s11_item9", "You will not receive any notifications or emails from us")),
+            _buildBulletPoint(_tr("privacy.s11_item10", "You can still restore your account by logging in within 15 days")),
+            _buildBulletPoint(_tr("privacy.s11_item11", "After 15 days, your account and all associated data will be permanently deleted")),
+            
+            const SizedBox(height: 15),
+            _buildBoldText(_tr("privacy.s11_sub3", "What Happens When You Delete Your Account")),
+            Text(
+              _tr("privacy.s11_body3", "When you delete your account:"),
+              style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
+            ),
+            _buildBulletPoint(_tr("privacy.s11_item12", "All your personal information will be removed from our active databases")),
+            _buildBulletPoint(_tr("privacy.s11_item13", "Your order history and transaction data will be anonymized")),
+            _buildBulletPoint(_tr("privacy.s11_item14", "Any saved addresses or payment methods will be deleted")),
+            _buildBulletPoint(_tr("privacy.s11_item15", "You will no longer be able to access your account or any previous data")),
+            
+            const SizedBox(height: 15),
+            _buildBoldText(_tr("privacy.s11_sub4", "Data Retention After Deletion")),
+            Text(
+              _tr("privacy.s11_body4", "We may retain some information for a limited time after account deletion for legal and operational reasons:"),
+              style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
+            ),
+            _buildBulletPoint(_tr("privacy.s11_item16", "Transaction records may be kept for legal and tax compliance (typically 7 years)")),
+            _buildBulletPoint(_tr("privacy.s11_item17", "Fraud prevention data may be retained to protect our services")),
+            _buildBulletPoint(_tr("privacy.s11_item18", "Backup copies may exist temporarily until the next backup cycle")),
+            
+            Text(
+              _tr("privacy.s11_body5", "This retained information will be used only for legal compliance, fraud prevention, and security purposes, not for any other commercial or marketing purposes."),
+              style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
+            ),
+            
+            const SizedBox(height: 15),
+            _buildBoldText(_tr("privacy.s11_sub5", "Need Help?")),
+            Text(
+              _tr("privacy.s11_body6", "If you encounter any issues while trying to delete your account or have questions about the process, please contact our support team at oramadev.agency@gmail.com. We're here to help and ensure your privacy rights are respected."),
               style: const TextStyle(fontSize: 15, color: bodyTextColor, height: 1.5),
             ),
             

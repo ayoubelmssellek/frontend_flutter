@@ -536,72 +536,76 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
     deliveryMen.sort((a, b) => (b['rating'] as double).compareTo(a['rating'] as double));
     return deliveryMen;
   }
+// Replace the build method and _buildErrorState in DeliveryMenSection:
 
-  @override
-  Widget build(BuildContext context) {
-    final deliveryDriversAsync = ref.watch(deliveryDriversProvider);
-    
-    return deliveryDriversAsync.when(
-      loading: () => _buildLoadingState(),
-      error: (error, stack) => _buildErrorState(error, stack),
-      data: (drivers) {
-        final allDeliveryMen = _getSortedDeliveryMen(drivers);
-        
-        if (allDeliveryMen.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    _tr('delivery_men_section.our_delivery_team', 'فريق التوصيل لدينا'),
+@override
+Widget build(BuildContext context) {
+  final deliveryDriversAsync = ref.watch(deliveryDriversProvider);
+  
+  return deliveryDriversAsync.when(
+    loading: () => _buildLoadingState(),
+    // ✅ Show skeleton on error instead of error message
+    error: (error, stack) => _buildLoadingState(), // Changed from _buildErrorState
+    data: (drivers) {
+      final allDeliveryMen = _getSortedDeliveryMen(drivers);
+      
+      if (allDeliveryMen.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _tr('delivery_men_section.our_delivery_team', 'فريق التوصيل لدينا'),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: black,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: secondaryRed.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${drivers.length} ${_tr('common.drivers', 'سائق')}',
                     style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: black,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: secondaryRed,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: secondaryRed.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${drivers.length} ${_tr('common.drivers', 'سائق')}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: secondaryRed,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: allDeliveryMen.map((deliveryMan) => DeliveryManCard(
-                  deliveryMan: deliveryMan,
-                  onTap: () => _onDriverTap(deliveryMan['driver'] as DeliveryDriver, context),
-                )).toList(),
-              ),
+          ),
+          
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: allDeliveryMen.map((deliveryMan) => DeliveryManCard(
+                deliveryMan: deliveryMan,
+                onTap: () => _onDriverTap(deliveryMan['driver'] as DeliveryDriver, context),
+              )).toList(),
             ),
-            const SizedBox(height: 20),
-          ],
-        );
-      },
-    );
-  }
+          ),
+          const SizedBox(height: 20),
+        ],
+      );
+    },
+  );
+}
 
+// ✅ You can now remove _buildErrorState method completely
+// It's no longer needed since we show skeleton on error
   Widget _buildLoadingState() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

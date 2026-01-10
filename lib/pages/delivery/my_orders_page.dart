@@ -895,9 +895,9 @@ Future<void> _updateOrderStatus(Order order, OrderStatus newStatus) async {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
-              'No Active Orders',
-              style: TextStyle(
+            Text(
+              'my_orders_page.no_active_orders'.tr(),
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,

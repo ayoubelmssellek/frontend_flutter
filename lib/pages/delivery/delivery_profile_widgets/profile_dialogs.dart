@@ -143,7 +143,7 @@ static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> use
       context: context,
       builder: (context) => AlertDialog(
         title: Text('delivery_profile_page.contact_support'.tr()),
-        content: Text('${'delivery_profile_page.customer_support'.tr()}\nEmail: support@uniqque.com\nPhone: +212 673 897 450'),
+        content: Text('${'delivery_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

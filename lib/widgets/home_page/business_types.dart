@@ -41,15 +41,18 @@ class BusinessTypesSection extends ConsumerWidget {
 
     return businessTypesAsync.when(
       loading: () => _buildBusinessTypesSkeleton(),
-      error: (error, stack) => const SizedBox.shrink(),
+      // ✅ Show skeleton on error (network/timeout)
+      error: (error, stack) => _buildBusinessTypesSkeleton(),
       data: (businessTypesResult) {
         return businessOwnersAsync.when(
           loading: () => _buildBusinessTypesSkeleton(),
-          error: (error, stack) => const SizedBox.shrink(),
+          // ✅ Show skeleton on error (network/timeout)
+          error: (error, stack) => _buildBusinessTypesSkeleton(),
           data: (businessOwnersResult) {
             // Check if both requests were successful
             if (businessTypesResult['success'] != true || businessOwnersResult['success'] != true) {
-              return const SizedBox.shrink();
+              // ✅ Show skeleton instead of hiding section
+              return _buildBusinessTypesSkeleton();
             }
 
             // Safely extract data
@@ -57,7 +60,8 @@ class BusinessTypesSection extends ConsumerWidget {
             final backendBusinessOwners = businessOwnersResult['data'] as List<dynamic>?;
 
             if (backendBusinessTypes == null || backendBusinessOwners == null) {
-              return const SizedBox.shrink();
+              // ✅ Show skeleton instead of hiding section
+              return _buildBusinessTypesSkeleton();
             }
 
             if (backendBusinessTypes.isEmpty) {

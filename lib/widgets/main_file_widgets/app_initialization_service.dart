@@ -10,29 +10,28 @@ import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/providers/update_providers.dart';
+import 'package:food_app/widgets/update_dialog.dart';
 
 class AppInitializationService {
   final WidgetRef ref;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
-  // Store the navigator key globally
   static GlobalKey<NavigatorState>? navigatorKey;
 
   AppInitializationService(this.ref);
 
   Future<AppInitializationResult> initializeApp({GlobalKey<NavigatorState>? navKey}) async {
     try {
-      // Store navigator key
       if (navKey != null) {
         AppInitializationService.navigatorKey = navKey;
       }
 
-  
-      // Check authentication
+      // Check authentication FIRST - get user to their page fast!
       final authResult = await _checkAuthenticationStatus();
       
       return AppInitializationResult(
-        fcmToken: null, // No longer handled here
+        fcmToken: null,
         initialPage: authResult.initialPage,
         userData: authResult.userData,
         isLoading: false,
@@ -47,12 +46,37 @@ class AppInitializationService {
     }
   }
 
+  // ✅ NEW: Check for updates AFTER user is on their page
+  static Future<void> checkForUpdatesAfterNavigation(BuildContext context, WidgetRef ref) async {
+    try {
+      // Wait a bit for page to settle
+      await Future.delayed(const Duration(milliseconds: 1000));
+      
+      final updateResult = await ref.read(updateCheckProvider.future)
+          .timeout(const Duration(seconds: 5), onTimeout: () {
+        return {'success': false, 'update_available': false};
+      });
+      
+      if (updateResult['success'] == true && 
+          updateResult['update_available'] == true) {
+        
+        UpdateDialog.show(
+          context,
+          latestVersion: updateResult['latest_version'] ?? '1.0.0',
+          updateUrl: updateResult['update_url'] ?? '',
+          isForceUpdate: updateResult['force_update'] ?? false,
+          releaseNotes: updateResult['release_notes'] ?? '',
+        );
+      }
+    } catch (e) {
+      // Silent fail
+    }
+  }
+
   Future<AuthenticationResult> _checkAuthenticationStatus() async {
     try {
-      // Wait for app start authentication check
       await ref.read(appStartProvider.future);
       
-      // Check if user is logged in
       final isLogged = await _secureStorage.read(key: 'isLogged');
       
       if (isLogged == 'true') {
@@ -82,12 +106,10 @@ class AppInitializationService {
         
         final targetPage = _getPageForRole(role);
         
-        // Set delivery man ID if applicable
         if (role == 'delivery_driver' || role == 'delivery_man' || role == 'delivery') {
           _setDeliveryManId(userData);
         }
         
-        // Store user data in secure storage
         await _storeUserData(userData);
         
         return AuthenticationResult(
@@ -108,7 +130,6 @@ class AppInitializationService {
     }
   }
 
-  // Store user data
   Future<void> _storeUserData(Map<String, dynamic> userData) async {
     try {
       await _secureStorage.write(
@@ -139,11 +160,9 @@ class AppInitializationService {
     final deliveryDriverId = userData['delivery_driver_id'];
     if (deliveryDriverId != null) {
       ref.read(currentDeliveryManIdProvider.notifier).state = deliveryDriverId;
-    } else {
     }
   }
 
-  // Method to handle navigation from main app
   static void handleNavigation() {
     if (navigatorKey?.currentState?.mounted == true) {
     }

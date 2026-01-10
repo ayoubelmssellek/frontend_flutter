@@ -133,12 +133,12 @@ class AdminProfileSections extends StatelessWidget {
             Colors.blue,
             () => AdminProfileDialogs.showContactSupport(context),
           ),
-          _buildMenuButton(
-            'admin_profile_page.send_feedback'.tr(),
-            Icons.feedback,
-            Colors.grey,
-            () => AdminProfileDialogs.showFeedback(context),
-          ),
+          // _buildMenuButton(
+          //   'admin_profile_page.send_feedback'.tr(),
+          //   Icons.feedback,
+          //   Colors.grey,
+          //   () => AdminProfileDialogs.showFeedback(context),
+          // ),
          _buildMenuButton(
             'delivery_profile_sections.privacy_policy'.tr(),
             Icons.privacy_tip,

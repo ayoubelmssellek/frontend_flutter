@@ -308,7 +308,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Text(
-                _tr('checkout_page.add_items_message', 'Add some items from restaurants to continue'),
+                _tr('checkout_page.add_items_message', 'Add some items to continue'),
                 style: const TextStyle(
                   fontSize: 14,
                   color: greyText,
@@ -333,7 +333,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 ),
                 elevation: 0,
               ),
-              child: Text(_tr('checkout_page.browse_restaurants', 'Browse Restaurants')),
+              child: Text(_tr('checkout_page.add_items', 'add items')),
             ),
           ],
         ),
@@ -686,8 +686,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     // Calculate delivery fee based on number of shops
     final int numberOfShops = cartService.getNumberOfShops();
     final double deliveryFee = numberOfShops > 0 
-        ? 9.00 + ((numberOfShops - 1) * 3.00) 
-        : 9.00;
+        ? 10.00 + ((numberOfShops - 1) * 3.00) 
+        : 10.00;
     
     final double total = subtotal + deliveryFee + 1.00; // serviceFee is 1.00
 

@@ -1,4 +1,3 @@
-
 // ignore_for_file: empty_catches
 
 import 'dart:io' show Platform;
@@ -10,11 +9,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/update_providers.dart';
 import 'package:food_app/services/location_service_widget.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
-import 'package:food_app/widgets/update_dialog.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
@@ -78,27 +75,34 @@ class _MyAppState extends ConsumerState<MyApp> {
     try {
       await Future.delayed(const Duration(milliseconds: 500));
 
-      // 1. Check for updates FIRST
-      await _checkForUpdates();
-
-      // 2. Initialize Notification Service
+      // 1. Initialize Notification Service
       final notificationService = ref.read(notificationServiceProvider);
       await notificationService.initialize();
 
-      // 3. Initialize FCM Manager
+      // 2. Initialize FCM Manager
       final fcmManager = ref.read(fcmManagerProvider);
       await fcmManager.initialize();
 
-      // 4. Check notification permission status
+      // 3. Check notification permission status
       await _checkNotificationPermissionStatus(fcmManager);
 
-      // 5. Initialize App Service
+      // 4. Initialize App Service (NO update check - fast!)
       final appInitService = AppInitializationService(ref);
       final result = await appInitService.initializeApp(navKey: _navigatorKey);
       
       setState(() {
         _appInitResult = result;
         _isInitializing = false;
+      });
+
+      // ✅ 5. Check for updates AFTER page is loaded
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_navigatorKey.currentContext != null) {
+          AppInitializationService.checkForUpdatesAfterNavigation(
+            _navigatorKey.currentContext!,
+            ref,
+          );
+        }
       });
 
       // Send FCM token to server if user is logged in
@@ -119,35 +123,6 @@ class _MyAppState extends ConsumerState<MyApp> {
           isLoading: false,
         );
       });
-    }
-  }
-
-  Future<void> _checkForUpdates() async {
-    try {
-      // Use the provider to check for updates
-      final updateResult = await ref.read(updateCheckProvider.future);
-      
-      if (updateResult['success'] == true && 
-          updateResult['update_available'] == true) {
-        
-        final isForceUpdate = updateResult['force_update'] ?? false;
-        
-        // Wait for widget to be mounted
-        await Future.delayed(const Duration(milliseconds: 500));
-        
-        if (mounted && _navigatorKey.currentContext != null) {
-          UpdateDialog.show(
-            _navigatorKey.currentContext!,
-            latestVersion: updateResult['latest_version'] ?? '1.0.0',
-            updateUrl: updateResult['update_url'] ?? '',
-            isForceUpdate: isForceUpdate,
-            releaseNotes: updateResult['release_notes'] ?? '',
-          );
-        }
-      }
-    } catch (e) {
-      // Silent fail - don't block app initialization
-      print('Update check failed: $e');
     }
   }
 
@@ -212,12 +187,21 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isInitializing) {
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: const ClientHomePage(),
-      );
-    }
+ if (_isInitializing) {
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      backgroundColor: const Color(0xFFCFC000),
+      body: Center(
+        child: Image.asset(
+          'assets/images/splash_img.png',
+          width: 280,
+          height: 280,
+        ),
+      ),
+    ),
+  );
+}
 
     return MaterialApp(
       navigatorKey: _navigatorKey,

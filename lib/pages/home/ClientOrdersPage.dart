@@ -555,30 +555,34 @@ Future<void> _loadOrders() async {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${order.totalItemsQuantity} ${_tr('order.items', 'items')}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF333333),
-                            ),
-                          ),
-                          if (firstItem != null)
-                            Text(
-                              firstItem.productName,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFFC63232),
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                        ],
-                      ),
+                     Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '${order.totalItemsQuantity} ${_tr('order.items', 'items')}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF333333),
+            ),
+          ),
+          const SizedBox(width: 8), // ✅ Add spacing
+          if (firstItem != null)
+            Flexible( // ✅ Wrap with Flexible
+              child: Text(
+                firstItem.productName,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFFC63232),
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right, // ✅ Align to right
+              ),
+            ),
+        ],
+      ),
                       if (order.items.length > 1)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),

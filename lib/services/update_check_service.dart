@@ -1,8 +1,3 @@
-// ============================================
-// 1. UPDATE CHECK SERVICE
-// ============================================
-// File: services/update_check_service.dart
-
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
@@ -11,10 +6,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 class UpdateCheckService {
   
-  // Check if update is available
   Future<Map<String, dynamic>> checkForUpdate() async {
     try {
-      // Get current app version
       final PackageInfo packageInfo = await PackageInfo.fromPlatform();
       final String currentVersion = packageInfo.version;
       final String buildNumber = packageInfo.buildNumber;
@@ -67,5 +60,3 @@ class UpdateCheckService {
     }
   }
 }
-
-

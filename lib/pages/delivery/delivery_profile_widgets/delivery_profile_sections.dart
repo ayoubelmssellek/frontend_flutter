@@ -159,12 +159,12 @@ class DeliveryProfileSections extends StatelessWidget {
             Colors.blue,
             () => ProfileDialogs.showContactSupport(context),
           ),
-          _buildMenuButton(
-            'delivery_profile_sections.send_feedback'.tr(),
-            Icons.feedback,
-            Colors.grey,
-            () => ProfileDialogs.showFeedback(context),
-          ),
+          // _buildMenuButton(
+          //   'delivery_profile_sections.send_feedback'.tr(),
+          //   Icons.feedback,
+          //   Colors.grey,
+          //   () => ProfileDialogs.showFeedback(context),
+          // ),
           _buildMenuButton(
             'delivery_profile_sections.privacy_policy'.tr(),
             Icons.privacy_tip,

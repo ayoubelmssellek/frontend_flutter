@@ -206,7 +206,7 @@ class ContactSupportDialog extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '+212 522 123 456',
+                                '+212 609 054 399',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: black,
