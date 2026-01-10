@@ -304,6 +304,7 @@ Future<void> _completeClientRegistration(String firebaseUid) async {
       'password_confirmation': registrationData['password_confirmation'] ?? '',
       'firebase_uid': firebaseUid,
     };
+
     
     // 🔥 Step 1: Register client
     final result = await ref.read(registerClientProvider(requestData).future);
