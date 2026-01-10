@@ -1415,6 +1415,8 @@
     "failed_update_phone": "Failed to update phone number: {error}",
     "account_status": "Account Status",
     "refresh_status": "Refresh Status",
+     "go_to_home": "Go to Home",
+      "success_status_refreshed": "Account status successfully refreshed",
     "go_home": "Go to Home and Start Delivering",
     "contact_support": "Contact Support",
     "contact_support_reapply": "Contact Support to Reapply",

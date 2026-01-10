@@ -349,7 +349,7 @@ class FirebaseAuthService {
     await _auth.signOut();
     await _clearState();
   }
-  
+
   // Format phone number
   static String _formatPhoneNumber(String phone) {
     // Remove all non-digits

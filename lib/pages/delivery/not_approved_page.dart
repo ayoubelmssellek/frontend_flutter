@@ -206,7 +206,7 @@ Future<void> _refreshStatus() async {
         if (mounted) {
           MessageHandler.showMessage(
             context,
-            'not_approved_page.status_refreshed',
+            'not_approved_page.success_status_refreshed',
             namedArgs: {'status': _currentStatus.toUpperCase()},
           );
         }
@@ -542,7 +542,7 @@ Future<void> _refreshStatus() async {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Account Status'),
+        title:  Text('not_approved_page.account_status'.tr()),
         backgroundColor: _getStatusColor(_currentStatus),
         foregroundColor: Colors.white,
         actions: [
@@ -672,9 +672,9 @@ Future<void> _refreshStatus() async {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text(
-                              'Go to Home & Start Delivering',
-                              style: TextStyle(
+                          : Text(
+                              'not_approved_page.go_to_home'.tr(),
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -688,7 +688,7 @@ Future<void> _refreshStatus() async {
                       onPressed: () {
                         _refreshStatus();
                       },
-                      child: const Text('Refresh Status'),
+                      child: Text('not_approved_page.refresh_status'.tr()),
                     ),
                   ),
                 ] else if (_currentStatus == 'pending') ...[
@@ -703,7 +703,7 @@ Future<void> _refreshStatus() async {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: const Text('Contact Support'),
+                      child: Text('not_approved_page.contact_support'.tr()),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -717,7 +717,7 @@ Future<void> _refreshStatus() async {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Refresh Status'),
+                          : Text('not_approved_page.refresh_status'.tr()),
                     ),
                   ),
                 ] else if (_currentStatus == 'rejected') ...[
@@ -732,7 +732,7 @@ Future<void> _refreshStatus() async {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: const Text('Contact Support to Reapply'),
+                      child: Text('not_approved_page.contact_support_reapply'.tr()),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -746,7 +746,7 @@ Future<void> _refreshStatus() async {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Refresh Status'),
+                          : Text('not_approved_page.refresh_status'.tr()),
                     ),
                   ),
                 ] else if (_currentStatus == 'banned') ...[
@@ -761,7 +761,7 @@ Future<void> _refreshStatus() async {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: const Text('Contact Support'),
+                      child: Text('not_approved_page.go_to_home'.tr()),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -775,7 +775,7 @@ Future<void> _refreshStatus() async {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Refresh Status'),
+                          : Text('not_approved_page.refresh_status'.tr()),
                     ),
                   ),
                 ] else if (_currentStatus == 'unverified') ...[
@@ -880,8 +880,7 @@ Future<void> _refreshStatus() async {
       case 'banned':
         return 'not_approved_page.status_title_banned'.tr();
       default:
-        return 'not_approved_page.account_status'.tr() +
-            ': ${status.toUpperCase()}';
+        return '${'not_approved_page.account_status'.tr()}: ${status.toUpperCase()}';
     }
   }
 
@@ -911,9 +910,9 @@ Future<void> _refreshStatus() async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('not_approved_page.email'.tr() + ': support@foodapp.com'),
+            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com '),
             const SizedBox(height: 8),
-            Text('not_approved_page.phone'.tr() + ': +212 522 123 456'),
+            Text('${'not_approved_page.phone'.tr()}: +212 609 054 399'),
             const SizedBox(height: 16),
             Text(
               'not_approved_page.support_available'.tr(),
@@ -940,9 +939,9 @@ Future<void> _refreshStatus() async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('not_approved_page.email'.tr() + ': support@foodapp.com'),
+            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
             const SizedBox(height: 8),
-            Text('not_approved_page.phone'.tr() + ': +212 522 123 456'),
+            Text('${'not_approved_page.phone'.tr()}: +212 609 054 399'),
             const SizedBox(height: 16),
             Text(
               'not_approved_page.support_reapply'.tr(),
@@ -969,9 +968,9 @@ Future<void> _refreshStatus() async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('not_approved_page.email'.tr() + ': support@foodapp.com'),
+            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
             const SizedBox(height: 8),
-            Text('not_approved_page.phone'.tr() + ': +212 522 123 456'),
+            Text('${'not_approved_page.phone'.tr()}: +212 609 054 399'),
             const SizedBox(height: 16),
             Text(
               'not_approved_page.support_banned'.tr(),

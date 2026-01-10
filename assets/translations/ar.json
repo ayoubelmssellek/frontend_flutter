@@ -1433,6 +1433,8 @@
     "refresh_status": "تحديث الحالة",
     "go_home": "انتقل إلى الصفحة الرئيسية وابدأ التوصيل",
     "contact_support": "الاتصال بالدعم",
+    "go_to_home": "انتقل إلى الصفحة الرئيسية",
+      "success_status_refreshed": "تم تحديث حالة الحساب بنجاح",
     "contact_support_reapply": "الاتصال بالدعم لإعادة التقديم",
     "phone_verification_required": "التحقق من الهاتف مطلوب",
     "verification_needed_desc": "يحتاج حسابك إلى التحقق من الهاتف للمتابعة كشريك توصيل.",

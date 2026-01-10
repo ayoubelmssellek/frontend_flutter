@@ -1414,6 +1414,8 @@
     "account_status": "Statut du compte",
     "refresh_status": "Actualiser le statut",
     "go_home": "Aller à l'accueil et commencer à livrer",
+     "go_to_home": "Aller à la page d'accueil",
+      "success_status_refreshed": "Statut du compte mis à jour avec succès",
     "contact_support": "Contacter le support",
     "contact_support_reapply": "Contacter le support pour réappliquer",
     "phone_verification_required": "Vérification du téléphone requise",

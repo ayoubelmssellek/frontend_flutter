@@ -46,6 +46,9 @@ class _HomeAppBarState extends State<HomeAppBar> {
   bool _isLoadingLocation = false;
   StreamSubscription? _locationSub;
   LocationError? _currentError;
+  
+  // ✅ NEW: Static flag to track if initial app load is complete
+  static bool _hasCompletedInitialLoad = false;
 
   @override
   void initState() {
@@ -73,30 +76,52 @@ class _HomeAppBarState extends State<HomeAppBar> {
     }
   }
 
-Future<void> _loadSavedLocation() async {
-  try {
-    final location = await _locationManager.getValidLocation();
-    if (mounted) {
-      setState(() {
-        if (location != null) {
-          _city = location.city;
-          _street = location.street;
-          _currentError = null;
-          
-          if (location.isStale) {
+  // ✅ UPDATED: Added check for initial load
+  Future<void> _loadSavedLocation() async {
+    try {
+      final location = await _locationManager.getValidLocation();
+      if (mounted) {
+        setState(() {
+          if (location != null) {
+            _city = location.city;
+            _street = location.street;
+            _currentError = null;
+            
+            if (location.isStale) {
+            }
+          } else {
+            _city = _tr('home_app_bar.getting_location', 'جاري الحصول على الموقع...');
+            _street = '';
+            
+            // ✅ NEW: Only refresh and show dialogs AFTER initial app load
+            if (_hasCompletedInitialLoad) {
+              _refreshLocation();
+            }
           }
-        } else {
-          _city = _tr('home_app_bar.getting_location', 'جاري الحصول على الموقع...');
-          _street = '';
-          _refreshLocation();
+        });
+      }
+    } catch (e) {
+      // ✅ NEW: Only show error dialog AFTER initial app load
+      if (_hasCompletedInitialLoad) {
+        _handleLocationError();
+      } else {
+        // Still update UI even on first load
+        if (mounted) {
+          setState(() {
+            _city = _tr('home_app_bar.location_error', 'خطأ في الموقع');
+            _street = _tr('home_app_bar.tap_to_retry', 'انقر لإعادة المحاولة');
+          });
         }
-      });
+      }
+    } finally {
+      // ✅ NEW: Mark initial load as complete
+      if (!_hasCompletedInitialLoad) {
+        _hasCompletedInitialLoad = true;
+      }
     }
-  } catch (e) {
-    _handleLocationError();
   }
-}
   
+  // ✅ UPDATED: Added check for initial load
   Future<void> _refreshLocation() async {
     if (_isLoadingLocation) return;
 
@@ -106,9 +131,24 @@ Future<void> _loadSavedLocation() async {
       await _locationService.refreshAndStoreLocation();
       // Stream will update the UI automatically via _updateLocationFromStream
     } on LocationException catch (e) {
-      _handleLocationException(e);
+      // ✅ NEW: Only show dialogs AFTER initial load
+      if (_hasCompletedInitialLoad) {
+        _handleLocationException(e);
+      } else {
+        // Still update error state for UI
+        _currentError = e.error;
+        if (mounted) {
+          setState(() {
+            _city = _tr('home_app_bar.location_error', 'خطأ في الموقع');
+            _street = _tr('home_app_bar.tap_to_retry', 'انقر لإعادة المحاولة');
+          });
+        }
+      }
     } catch (e) {
-      _handleLocationError();
+      // ✅ NEW: Only show dialogs AFTER initial load
+      if (_hasCompletedInitialLoad) {
+        _handleLocationError();
+      }
     } finally {
       if (mounted) {
         setState(() => _isLoadingLocation = false);
@@ -116,6 +156,7 @@ Future<void> _loadSavedLocation() async {
     }
   }
 
+  // ✅ UPDATED: Added check for initial load before showing dialogs
   void _handleLocationException(LocationException exception) {
     _currentError = exception.error;
 
@@ -126,20 +167,22 @@ Future<void> _loadSavedLocation() async {
       });
     }
 
-    // Show appropriate dialog based on error type
-    switch (exception.error) {
-      case LocationError.serviceDisabled:
-        _showEnableLocationDialog();
-        break;
-      case LocationError.permissionDenied:
-        _showLocationPermissionDialog();
-        break;
-      case LocationError.permissionPermanentlyDenied:
-        _showManualPermissionDialog();
-        break;
-      case LocationError.unknown:
-        _handleLocationError();
-        break;
+    // ✅ NEW: Show appropriate dialog only AFTER initial load
+    if (_hasCompletedInitialLoad) {
+      switch (exception.error) {
+        case LocationError.serviceDisabled:
+          _showEnableLocationDialog();
+          break;
+        case LocationError.permissionDenied:
+          _showLocationPermissionDialog();
+          break;
+        case LocationError.permissionPermanentlyDenied:
+          _showManualPermissionDialog();
+          break;
+        case LocationError.unknown:
+          _handleLocationError();
+          break;
+      }
     }
 
     widget.onLocationError?.call();

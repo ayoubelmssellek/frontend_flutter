@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "1083482588570-3fbals263324984lp6op28othbk9ej48.apps.googleusercontent.com",
+          "client_id": "1083482588570-i0vu8aomd0nvdcohfljlf38rnvt309tt.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.oramadev.uniqque",
-            "certificate_hash": "21bb7aa7416c06403be99536e7feff2abad3ee6e"
+            "certificate_hash": "b7b6c66a26d7a1d0e2aba9307fbc9db50458aad4"
           }
         },
         {

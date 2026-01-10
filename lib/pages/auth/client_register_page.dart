@@ -108,7 +108,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
       // Send OTP
       await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
-
       // Navigate
       if (mounted) {
         Navigator.pushReplacement(
