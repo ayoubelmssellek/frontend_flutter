@@ -953,6 +953,7 @@
     "order_created": "Commande créée avec succès",
     "order_cancelled": "Commande annulée avec succès",
     "otp_sent": "Code de vérification envoyé avec succès",
+        "password_changed": "Mot de passe changé avec succès",
     "otp_resent": "Code de vérification renvoyé avec succès"
   },
   "cart": {

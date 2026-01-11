@@ -106,7 +106,7 @@ Future<void> _changePassword() async {
       } 
       // 🔧 للتوافق المؤقت فقط (النظام القديم)
       else if (mounted) {
-        MessageHandler.showMessage(context, 'profile.error.password_change_failed');
+        MessageHandler.showMessage(context, 'error.password_change_failed');
       }
       return;
     }
@@ -117,7 +117,7 @@ Future<void> _changePassword() async {
       MessageHandler.showMessage(context, messageKey);
     } else if (mounted) {
       // استخدام مفتاح النجاح الافتراضي
-      MessageHandler.showMessage(context, 'profile.success.password_changed');
+      MessageHandler.showMessage(context, 'success.password_changed');
     }
 
     // الانتظار قليلاً ثم إغلاق الصفحة

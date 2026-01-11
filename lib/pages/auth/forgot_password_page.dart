@@ -128,7 +128,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
 
       // ✅ Show success message
       if (mounted) {
-        MessageHandler.showMessage(context, 'auth.success.otp_sent');
+        MessageHandler.showMessage(context, 'success.otp_sent');
         
         // Small delay to show message
         await Future.delayed(const Duration(milliseconds: 500));

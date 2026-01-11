@@ -955,6 +955,7 @@
     "order_created": "Order created successfully",
     "order_cancelled": "Order cancelled successfully",
     "otp_sent": "Verification code sent successfully",
+        "password_changed": "Password changed successfully",
     "otp_resent": "Verification code resent successfully"
   },
   "cart": {
