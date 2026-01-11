@@ -40,16 +40,23 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
-		<!-- LOCATION (WHEN APP IS IN USE ONLY) -->
+		
+		<!-- ✅ LOCATION PERMISSIONS - With Required Example -->
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>Uniqque uses your location while the app is open to attach your delivery address to your order. The location is stored temporarily and removed after a short period.</string>
+		<string>We need your location to set your delivery address when you order. For example, when placing an order, we use your current location to automatically fill in your delivery address, which you can review before submitting.</string>
+		
+		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+		<string>We need your location to set your delivery address when you order. For example, when placing an order, we use your current location to automatically fill in your delivery address, which you can review before submitting.</string>
+		
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		
 		<!-- BACKGROUND MODES -->
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>remote-notification</string>
 		</array>
+		
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>
