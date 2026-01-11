@@ -1,5 +1,4 @@
 // widgets/checkout/order_confirmation_full_page.dart
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -26,10 +25,7 @@ class OrderConfirmationFullPage extends StatelessWidget {
     final items = orderData['items'] as List<dynamic>? ?? [];
     final realItemCount = orderData['item_count'] ?? items.length;
     final orderId = orderData['order_id'] ?? 'unknown';
-    if (kDebugMode) {
-      print(orderData);
-    }
-
+ 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
