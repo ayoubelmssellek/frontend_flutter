@@ -1,5 +1,12 @@
 {
   "common": {
+        "currency": "درهم",
+    "products": "منتجات",
+    "unknown_product": "منتج غير معروف",
+    "unknown_store": "متجر غير معروف",
+    "from": "من",
+    "extra": "إضافة",
+
     "hello": "مرحبا",
     "welcome": "أهلا وسهلا",
     "loading": "جاري التحميل...",
@@ -57,6 +64,30 @@
     "remove": "إزالة",
   "tap_to_add_more": "اضغط لإضافة المزيد",
   "connect_to_internet_message": "يرجى الاتصال بالإنترنت لإجراء هذا الإجراء."
+  },
+    "order_confirmation": {
+    "title": "تأكيد الطلب",
+    "success_title": "تم تأكيد الطلب!",
+    "success_message": "تم تقديم طلبك بنجاح",
+    "order_details": "تفاصيل الطلب",
+    "order_id": "رقم الطلب",
+    "status": "الحالة",
+    "address": "عنوان التوصيل",
+    "delivery_option": "خيار التوصيل",
+    "all_partners": "جميع الشركاء",
+    "selected_partner": "الشريك المختار",
+    "delivery_partner": "شريك التوصيل",
+    "total_amount": "المبلغ الإجمالي",
+    "items_count": "عدد المنتجات",
+    "order_items": "عناصر الطلب",
+    "more_items": "+ {moreItems} منتجات إضافية",
+    "extras": "الإضافات",
+    "item_total": "المجموع للعنصر",
+    "track_order": "تتبع الطلب",
+    "continue_shopping": "مواصلة التسوق",
+    "help_text": "ستتلقى رسالة تأكيد الطلب عبر البريد الإلكتروني قريبًا. يمكنك تتبع طلبك في قسم 'طلباتي'.",
+    "not_assigned": "غير معين",
+    "default_address": "عنوان المستخدم"
   },
    "update_dialog": {
     "update_required": "تحديث مطلوب",

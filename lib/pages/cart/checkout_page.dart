@@ -355,11 +355,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         final double subtotal = cartService.subtotal; // This now includes extras
         
         // ✅ NEW: Calculate delivery fee based on number of shops
-        // Base fee: 9 MAD, +3 MAD for each additional shop
+        // Base fee: 10 MAD, +3 MAD for each additional shop
         final int numberOfShops = cartService.getNumberOfShops();
-        final double deliveryFee = numberOfShops > 0 
-            ? 9.00 + ((numberOfShops - 1) * 3.00) 
-            : 9.00;
+          final double deliveryFee = numberOfShops > 1 
+          ? 10.00 + 3.00  // Flat 13 MAD for multiple shops
+          : 10.00;        // 10 MAD for single shop
         
         final double serviceFee = 1.00;
 
@@ -685,9 +685,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     
     // Calculate delivery fee based on number of shops
     final int numberOfShops = cartService.getNumberOfShops();
-    final double deliveryFee = numberOfShops > 0 
-        ? 10.00 + ((numberOfShops - 1) * 3.00) 
-        : 10.00;
+      final double deliveryFee = numberOfShops > 1 
+        ? 10.00 + 3.00  // Flat 13 MAD for multiple shops
+        : 10.00;        // 10 MAD for single shop
     
     final double total = subtotal + deliveryFee + 1.00; // serviceFee is 1.00
 
@@ -1161,7 +1161,6 @@ Future<Map<String, dynamic>> _buildOrderData(
           selectedDeliveryMan: _selectedDeliveryDriver?.name,
           total: totalPrice,
           itemCount: realItemCount,
-          orderId: orderId,
         ),
       ),
     );

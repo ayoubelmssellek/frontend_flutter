@@ -1,5 +1,11 @@
 {
   "common": {
+      "currency": "MAD",
+    "products": "produits",
+    "unknown_product": "Produit Inconnu",
+    "unknown_store": "Magasin Inconnu",
+    "from": "De",
+    "extra": "Supplément",
     "hello": "Bonjour",
     "welcome": "Bienvenue",
     "loading": "Chargement...",
@@ -198,6 +204,30 @@
     "extraQuestion": "Voulez-vous des extras ?",
     "extraAnswer": "Vous pouvez choisir jusqu'à 5 extras. Sélectionnés : {currentTotalExtras}/5",
     "currently_closed": "Actuellement fermé"
+  },
+  "order_confirmation": {
+    "title": "Confirmation de Commande",
+    "success_title": "Commande Confirmée !",
+    "success_message": "Votre commande a été passée avec succès",
+    "order_details": "Détails de la Commande",
+    "order_id": "Numéro de Commande",
+    "status": "Statut",
+    "address": "Adresse de Livraison",
+    "delivery_option": "Option de Livraison",
+    "all_partners": "Tous les Partenaires",
+    "selected_partner": "Partenaire Sélectionné",
+    "delivery_partner": "Partenaire de Livraison",
+    "total_amount": "Montant Total",
+    "items_count": "Nombre d'Articles",
+    "order_items": "Articles de la Commande",
+    "more_items": "+ {moreItems} articles supplémentaires",
+    "extras": "Suppléments",
+    "item_total": "Total de l'Article",
+    "track_order": "Suivre la Commande",
+    "continue_shopping": "Continuer les Achats",
+    "help_text": "Vous recevrez bientôt un e-mail de confirmation de commande. Vous pouvez suivre votre commande dans la section 'Mes Commandes'.",
+    "not_assigned": "Non attribué",
+    "default_address": "Adresse Utilisateur"
   },
   "api": {
     "error_phone_required": "Numéro de téléphone requis",

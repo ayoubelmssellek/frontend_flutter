@@ -1,5 +1,11 @@
 {
   "common": {
+    "currency": "MAD",
+    "products": "products",
+    "unknown_product": "Unknown Product",
+    "unknown_store": "Unknown Store",
+    "from": "From",
+    "extra": "Extra",
     "hello": "Hello",
     "welcome": "Welcome",
     "loading": "Loading...",
@@ -217,6 +223,31 @@
     "extraQuestion": "Would you like some extras?",
     "extraAnswer": "You can choose up to 5 extras. Selected: {currentTotalExtras}/5",
     "currently_closed": "Currently Closed"
+  },
+ 
+  "order_confirmation": {
+    "title": "Order Confirmation",
+    "success_title": "Order Confirmed!",
+    "success_message": "Your order has been successfully placed",
+    "order_details": "Order Details",
+    "order_id": "Order ID",
+    "status": "Status",
+    "address": "Delivery Address",
+    "delivery_option": "Delivery Option",
+    "all_partners": "All Partners",
+    "selected_partner": "Selected Partner",
+    "delivery_partner": "Delivery Partner",
+    "total_amount": "Total Amount",
+    "items_count": "Items Count",
+    "order_items": "Order Items",
+    "more_items": "+ {moreItems} more items",
+    "extras": "Extras",
+    "item_total": "Item Total",
+    "track_order": "Track Order",
+    "continue_shopping": "Continue Shopping",
+    "help_text": "You will receive an order confirmation email shortly. You can track your order in the 'My Orders' section.",
+    "not_assigned": "Not assigned",
+    "default_address": "User Address"
   },
   "api": {
     "error_phone_required": "Phone number required",
