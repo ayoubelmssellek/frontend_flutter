@@ -199,7 +199,7 @@ Future<void> _sendVerificationCode() async {
     
     // ✅ Show success message (Firebase success - no backend response here)
     if (mounted) {
-      MessageHandler.showMessage(context, 'auth.success.otp_sent');
+      MessageHandler.showMessage(context, 'success.otp_sent');
       await Future.delayed(const Duration(milliseconds: 500));
     }
     

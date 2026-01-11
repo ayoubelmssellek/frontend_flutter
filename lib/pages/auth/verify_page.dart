@@ -592,6 +592,7 @@ Future<void> _handleForgotPassword(String firebaseUid) async {
     }
   }
 }
+
 Future<void> _handlePhoneChange(String firebaseUid) async {
   try {
     // 🔥 Step 1: Get actual current phone from user data

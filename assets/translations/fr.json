@@ -561,7 +561,9 @@
     "timeout": "Connexion lente, vérifiez votre connexion et réessayez",
     "unknown": "Une erreur inconnue s'est produite, veuillez réessayer plus tard",
     "validation": "Erreur de validation des données, veuillez vérifier les entrées et réessayer",
-    "server": "Erreur du serveur, veuillez réessayer plus tard"
+    "server": "Erreur du serveur, veuillez réessayer plus tard",
+    "phone_not_found": "Numéro de téléphone non trouvé",
+    "otp_send_failed": "Échec de l'envoi du code de vérification",
   },
     "update_dialog": {
     "update_required": "Mise à jour requise",
