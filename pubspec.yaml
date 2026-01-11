@@ -92,6 +92,7 @@ flutter:
   assets:
     - assets/images/
     - assets/translations/
+    - assets/icon/
 
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -123,7 +124,7 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/logo.png"
+  image_path: "assets/icon/icon.png"
 
 # ADD THIS for notification icons
 android_notification_icons:

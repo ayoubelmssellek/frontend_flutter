@@ -240,6 +240,8 @@
     "error_name_required": "الاسم مطلوب",
     "error_firebase_uid_required": "معرف Firebase مطلوب",
     "error_avatar_required": "الصورة الشخصية مطلوبة",
+    "success_request_submitted_successfully": "تم إرسال الطلب بنجاح",
+    "phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",
     "error_phone_already_taken": "رقم الهاتف مستخدم بالفعل",
     "error_phone_not_found": "رقم الهاتف غير موجود",
     "error_user_not_found": "المستخدم غير موجود",

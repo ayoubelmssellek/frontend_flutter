@@ -360,18 +360,18 @@ final checkPhoneProvider = FutureProvider.family<Map<String, dynamic>, String>((
   }
 });
 
-/// ✅ NEW: Change phone number provider
-final changePhoneNumberProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, phoneNumber) async {
-  try {
-    final repo = ref.read(authRepositoryProvider);
-    final result = await repo.changePhoneNumber(phoneNumber: phoneNumber);
-    return result;
-  } on SocketException {
-    return {'success': false, 'error_key': 'error.no_internet'};
-  } catch (e) {
-    return {'success': false, 'error_key': 'error.unknown'};
-  }
-});
+// /// ✅ NEW: Change phone number provider
+// final changePhoneNumberProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, phoneNumber) async {
+//   try {
+//     final repo = ref.read(authRepositoryProvider);
+//     final result = await repo.changePhoneNumber(phoneNumber: phoneNumber);
+//     return result;
+//   } on SocketException {
+//     return {'success': false, 'error_key': 'error.no_internet'};
+//   } catch (e) {
+//     return {'success': false, 'error_key': 'error.unknown'};
+//   }
+// });
 
 /// ✅ Profile State Provider
 final profileStateProvider = StateNotifierProvider<ProfileStateNotifier, ProfileState>((ref) {

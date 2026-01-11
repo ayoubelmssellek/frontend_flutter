@@ -177,7 +177,7 @@ Future<void> _sendVerificationCode() async {
     
     if (phoneExists) {
       if (mounted) {
-        MessageHandler.showMessage(context, 'validation.error_phone_exists');
+        MessageHandler.showMessage(context, 'validation.phone_exists');
       }
       return;
     }
