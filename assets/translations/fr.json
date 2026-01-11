@@ -563,7 +563,7 @@
     "validation": "Erreur de validation des données, veuillez vérifier les entrées et réessayer",
     "server": "Erreur du serveur, veuillez réessayer plus tard",
     "phone_not_found": "Numéro de téléphone non trouvé",
-    "otp_send_failed": "Échec de l'envoi du code de vérification",
+    "otp_send_failed": "Échec de l'envoi du code de vérification"
   },
     "update_dialog": {
     "update_required": "Mise à jour requise",
@@ -1651,7 +1651,7 @@
   },
   "firebase": {
     "rate_limit": {
-      "too_many_requests": "Toutes les demandes de cet appareil sont bloquées en raison d'une activité inhabituelle. Veuillez réessayer plus tard.",
+      "too_many_requests":"Limite quotidienne de tentatives dépassée. Veuillez réessayer demain.",
       "quota_exceeded": "Limite quotidienne de tentatives dépassée. Veuillez réessayer demain.",
       "device_blocked": "Appareil temporairement bloqué. Veuillez réessayer plus tard."
     },

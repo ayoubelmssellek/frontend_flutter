@@ -1653,7 +1653,7 @@
   },
   "firebase": {
     "rate_limit": {
-      "too_many_requests": "All requests from this device are blocked due to unusual activity. Please try again later.",
+      "too_many_requests": "Daily attempt limit exceeded. Please try again tomorrow.",
       "quota_exceeded": "Daily attempt limit exceeded. Please try again tomorrow.",
       "device_blocked": "Device temporarily blocked. Please try again later."
     },
