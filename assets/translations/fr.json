@@ -230,7 +230,28 @@
     "default_address": "Adresse Utilisateur"
   },
   "api": {
-    "error_phone_required": "Numéro de téléphone requis",
+    "success_phone_verified_successfully": "Téléphone vérifié avec succès",
+    "success_phone_verified_driver_pending": "Téléphone vérifié avec succès. Votre compte conducteur est en cours d'examen",
+    "success_phone_changed_successfully": "Numéro de téléphone changé avec succès",
+    "success_phone_verified_for_password_reset": "Téléphone vérifié. Vous pouvez maintenant réinitialiser votre mot de passe",
+
+    "error_purpose_required": "L'objet est requis",
+    "error_phone_required": "Le numéro de téléphone est requis",
+    "error_user_id_required": "L'ID utilisateur est requis",
+    "error_old_phone_required": "L'ancien numéro de téléphone est requis",
+    
+    "error_firebase_uid_invalid": "L'UID Firebase doit être une chaîne de caractères",
+    "error_purpose_invalid": "L'objet doit être une chaîne de caractères",
+    "error_phone_invalid": "Le numéro de téléphone doit être une chaîne de caractères",
+    "error_old_phone_invalid": "L'ancien numéro de téléphone doit être une chaîne de caractères",
+    "error_user_id_invalid": "L'ID utilisateur doit être un nombre",
+
+    "error_invalid_purpose": "Objet invalide. Valeurs autorisées : registration, change_phone, forgot_password",
+    
+    "error_phone_mismatch": "Le numéro de téléphone ne correspond pas",
+
+    "error_invalid_verification_purpose": "Objet de vérification invalide",
+    "error_validation_failed": "Échec de la validation",
     "error_new_phone_required": "Nouveau numéro de téléphone requis",
     "error_fcm_required": "Jeton FCM requis",
     "error_password_required": "Mot de passe requis",
@@ -1351,7 +1372,15 @@
     "phone_change_failed": "Échec du changement de numéro de téléphone",
     "phone_change_error": "Échec du changement de numéro de téléphone",
     "send_code": "Envoyer le code",
-    "update_your_information": "Mettre à jour les informations de votre compte"
+    "update_your_information": "Mettre à jour les informations de votre compte",
+       "Failed_to_check_authentication_status": "Échec de la vérification du statut d'authentification",
+    "Failed_to_load_user_data": "Échec du chargement des données utilisateur",
+    "profile_load_error": "Erreur lors du chargement du profil",
+    "session_expired_message": "Session expirée, veuillez vous reconnecter",
+    "retry": "Réessayer",
+    "continue_as_guest": "Continuer en tant qu'invité",
+    "guest_mode_activated": "Mode invité activé",
+    "logged_out_locally": "Déconnexion locale effectuée"
   },
   "my_orders_page": {
     "session_expired_message": "Votre session a expiré. Veuillez vous reconnecter pour continuer.",

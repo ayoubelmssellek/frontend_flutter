@@ -262,14 +262,35 @@
     "currently_closed": " مغلق حالياً"
   },
   "api": {
+    "success_phone_verified_successfully": "تم التحقق من الهاتف بنجاح",
+    "success_phone_verified_driver_pending": "تم التحقق من الهاتف بنجاح. حساب السائق قيد المراجعة",
+    "success_phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",
+    "success_phone_verified_for_password_reset": "تم التحقق من الهاتف. يمكنك الآن إعادة تعيين كلمة المرور",
+
+    "error_firebase_uid_required": "معرف Firebase مطلوب",
+    "error_purpose_required": "الغرض مطلوب",
     "error_phone_required": "رقم الهاتف مطلوب",
+    "error_user_id_required": "معرف المستخدم مطلوب",
+    "error_old_phone_required": "رقم الهاتف القديم مطلوب",
+    
+    "error_firebase_uid_invalid": "معرف Firebase يجب أن يكون نصاً",
+    "error_purpose_invalid": "الغرض يجب أن يكون نصاً",
+    "error_phone_invalid": "رقم الهاتف يجب أن يكون نصاً",
+    "error_old_phone_invalid": "رقم الهاتف القديم يجب أن يكون نصاً",
+    "error_user_id_invalid": "معرف المستخدم يجب أن يكون رقماً",
+
+    "error_invalid_purpose": "غرض غير صالح. القيم المسموحة: registration, change_phone, forgot_password",
+    
+    "error_phone_mismatch": "رقم الهاتف لا يتطابق",
+
+    "error_invalid_verification_purpose": "غرض التحقق غير صالح",
+    "error_validation_failed": "فشل التحقق",
     "error_new_phone_required": "رقم الهاتف الجديد مطلوب",
     "error_fcm_required": "رمز FCM مطلوب",
     "error_password_required": "كلمة المرور مطلوبة",
     "error_current_password_required": "كلمة المرور الحالية مطلوبة",
     "error_new_password_required": "كلمة المرور الجديدة مطلوبة",
     "error_name_required": "الاسم مطلوب",
-    "error_firebase_uid_required": "معرف Firebase مطلوب",
     "error_avatar_required": "الصورة الشخصية مطلوبة",
     "success_request_submitted_successfully": "تم إرسال الطلب بنجاح",
     "phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",
@@ -1370,7 +1391,18 @@
     "phone_change_failed": "فشل تغيير رقم الهاتف",
     "phone_change_error": "فشل تغيير رقم الهاتف",
     "send_code": "إرسال الرمز",
-    "update_your_information": "تحديث معلومات حسابك"
+    "update_your_information": "تحديث معلومات حسابك",
+    "Failed_to_check_authentication_status": "فشل التحقق من حالة تسجيل الدخول",
+    "Failed_to_load_user_data": "فشل تحميل بيانات المستخدم",
+    "profile_load_error": "خطأ في تحميل الملف الشخصي",
+    "session_expired_message": "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى",
+    "retry": "إعادة المحاولة",
+    "continue_as_guest": "المتابعة كزائر",
+    "guest_mode_activated": "تم تفعيل وضع الزائر",
+    "logged_out_locally": "تم تسجيل الخروج محليًا"
+
+
+
   },
   "my_orders_page": {
     "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",

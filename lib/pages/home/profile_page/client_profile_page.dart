@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -169,7 +170,8 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
       final result = await ref.read(authRepositoryProvider).getCurrentUser();
 
       if (result['success'] == true && result['data'] != null) {
-        state = state.copyWith(
+        // ✅ SUCCESS: Clear ALL error states and set user data
+        state = ProfileState(
           userData: result['data'],
           isLoading: false,
           errorMessage: null,
@@ -266,17 +268,19 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
     state = state.copyWith(errorMessage: null, hasTokenError: false);
   }
 
-  void setGuestMode() async {
+  Future<void> setGuestMode() async {
     // Clear secure storage
     await SecureStorage.deleteToken();
 
-    state = state.copyWith(
+    // ✅ Update state - create fresh state to ensure clean transition
+    state = const ProfileState(
       isLoggedIn: false,
       userData: null,
       errorMessage: null,
       isLoading: false,
       hasTokenError: false,
     );
+    
     // Also update auth state
     ref.read(authStateProvider.notifier).state = false;
   }
@@ -336,16 +340,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             gradient: LinearGradient(
               colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
             ),
-            // borderRadius: const BorderRadius.only(
-            //   bottomLeft: Radius.circular(25.0),
-            //   bottomRight: Radius.circular(25.0),
-            // ),
           ),
         ),
         toolbarHeight: kToolbarHeight + 15,
         elevation: 0,
         iconTheme: const IconThemeData(color: Color(0xFF000000)),
-        // REMOVE THE BOTTOM PROPERTY
       ),
       body: RefreshIndicator(
         onRefresh: _handleRefresh,
@@ -797,12 +796,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     children: [
                       ElevatedButton(
                         onPressed: () async {
-                          try {
-                            await ref
-                                .read(profileStateProvider.notifier)
-                                .refreshProfile();
-                          } catch (e) {
-                          }
+                          // ✅ Clear error state before retrying
+                          ref.read(profileStateProvider.notifier).clearError();
+                          
+                          // Force immediate refresh
+                          await ref
+                              .read(profileStateProvider.notifier)
+                              .refreshProfile();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Color(0xFFC63232),
@@ -817,17 +817,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       OutlinedButton(
                         onPressed: () async {
                           try {
-                            ref
+                            // ✅ Wait for setGuestMode to complete
+                            await ref
                                 .read(profileStateProvider.notifier)
                                 .setGuestMode();
 
                             // ✅ Use MessageHandler for success message
-                            MessageHandler.showMessage(
-                              context,
-                              'profile_page.guest_mode_activated',
-                            );
+                            if (mounted) {
+                              MessageHandler.showMessage(
+                                context,
+                                'profile_page.guest_mode_activated',
+                              );
+                            }
                           } catch (e) {
-
                             // ✅ Use ErrorMapper for error handling
                             if (e is DioException) {
                               final errorKey = ErrorMapper.handleDioError(e);
@@ -1014,7 +1016,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                               .read(authStateProvider.notifier)
                                               .state =
                                           false;
-                                      ref
+                                      await ref
                                           .read(profileStateProvider.notifier)
                                           .setGuestMode();
 
@@ -1063,7 +1065,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
                                         // Even if API logout fails, clear local storage
                                         await SecureStorage.deleteToken();
-                                        ref
+                                        await ref
                                             .read(profileStateProvider.notifier)
                                             .setGuestMode();
 
@@ -1073,7 +1075,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                           'profile_page.logged_out_locally',
                                         );
                                       }
-                                      
                                     }
                                   },
                                   style: ElevatedButton.styleFrom(

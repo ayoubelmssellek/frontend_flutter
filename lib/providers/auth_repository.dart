@@ -738,19 +738,7 @@ Future<Map<String, dynamic>> verifyFirebaseToken({
   int? userId,
   String? oldPhone,
 }) async {
-  // 🟢 START - Log input parameters
-  print('\n═══════════════════════════════════════');
-  print('🚀 VERIFY FIREBASE TOKEN - START');
-  print('═══════════════════════════════════════');
-  print('📥 Input Parameters:');
-  print('  - firebase_uid: $firebaseUid');
-  print('  - purpose: $purpose');
-  print('  - phone: $phone');
-  print('  - user_id: ${userId ?? "null"}');
-  print('  - old_phone: ${oldPhone ?? "null"}');
-  
   try {
-    // Prepare request data
     final data = {
       'firebase_uid': firebaseUid,
       'purpose': purpose,
@@ -759,196 +747,35 @@ Future<Map<String, dynamic>> verifyFirebaseToken({
       if (oldPhone != null) 'old_phone': oldPhone,
     };
 
-    print('\n📤 Request Data:');
-    print('  $data');
-    print('\n🌐 Making API call to: /verify-firebase-token');
-    print('  Method: POST');
-    
-    // Make the API call
+
     final res = await ApiClient.dio.post(
       '/verify-firebase-token',
       data: data,
     );
 
-    // 🟢 SUCCESS - Log response
-    print('\n✅ API CALL SUCCESSFUL');
-    print('  Status Code: ${res.statusCode}');
-    print('\n📨 Full Response Data:');
-    print('  $res.data');
-    
-    // Check if response data is a Map
-    if (res.data is! Map) {
-      print('\n⚠️ WARNING: Response data is not a Map!');
-      print('  Type: ${res.data.runtimeType}');
-      print('  Value: $res.data');
-    }
-    
-    // Extract message_key
-    final messageKey = res.data['message_key'] ?? 'auth.success.verification_completed';
-    print('\n🔑 Message Key: $messageKey');
-    
-    // Check for user_id in response
-    if (res.data['user_id'] != null) {
-      print('👤 User ID from response: ${res.data['user_id']}');
-    }
-    
-    // Check for data object
-    if (res.data['data'] != null) {
-      print('📦 Data object present: ${res.data['data']}');
-    }
-    
-    final result = {
+    return {
       'success': true,
-      'message_key': messageKey,
+      'message_key': res.data['message_key'] ?? 'auth.success.verification_completed',
       'data': res.data,
     };
-    
-    print('\n📦 Final Result:');
-    print('  success: ${result['success']}');
-    print('  message_key: ${result['message_key']}');
-    print('  data: ${result['data']}');
-    print('═══════════════════════════════════════');
-    print('✅ VERIFY FIREBASE TOKEN - SUCCESS\n');
-    
-    return result;
-    
   } on DioException catch (e) {
-    // 🔴 DIO ERROR - Detailed logging
-    print('\n═══════════════════════════════════════');
-    print('❌ DIO EXCEPTION CAUGHT');
-    print('═══════════════════════════════════════');
-    
-    print('🔴 Error Type: ${e.type}');
-    print('🔴 Error Message: ${e.message}');
-    
-    if (e.response != null) {
-      print('\n📨 Error Response Details:');
-      print('  Status Code: ${e.response?.statusCode}');
-      print('  Status Message: ${e.response?.statusMessage}');
-      
-      print('\n📦 Response Data:');
-      print('  ${e.response?.data}');
-      
-      // Try to extract error_key from response
-      if (e.response?.data is Map) {
-        final responseData = e.response?.data as Map;
-        if (responseData.containsKey('error_key')) {
-          print('\n🔑 Error Key from API: ${responseData['error_key']}');
-        }
-        if (responseData.containsKey('message')) {
-          print('💬 Message from API: ${responseData['message']}');
-        }
-        if (responseData.containsKey('error')) {
-          print('❗ Error from API: ${responseData['error']}');
-        }
-      }
-      
-      print('\n📋 Response Headers:');
-      e.response?.headers.forEach((key, values) {
-        print('  $key: $values');
-      });
-    } else {
-      print('\n⚠️ No response received from server');
-      print('  This usually means:');
-      print('  ✗ Network timeout');
-      print('  ✗ Server not reachable');
-      print('  ✗ Connection refused');
-      print('  ✗ DNS lookup failed');
-    }
-    
-    // Check the specific DioException type
-    switch (e.type) {
-      case DioExceptionType.connectionTimeout:
-        print('\n⏱️ Connection Timeout');
-        break;
-      case DioExceptionType.sendTimeout:
-        print('\n⏱️ Send Timeout');
-        break;
-      case DioExceptionType.receiveTimeout:
-        print('\n⏱️ Receive Timeout');
-        break;
-      case DioExceptionType.badResponse:
-        print('\n📛 Bad Response (${e.response?.statusCode})');
-        break;
-      case DioExceptionType.cancel:
-        print('\n🚫 Request Cancelled');
-        break;
-      case DioExceptionType.connectionError:
-        print('\n🔌 Connection Error');
-        break;
-      case DioExceptionType.badCertificate:
-        print('\n🔒 Bad Certificate');
-        break;
-      case DioExceptionType.unknown:
-        print('\n❓ Unknown Error');
-        break;
-    }
-    
-    final errorKey = ErrorMapper.handleDioError(e);
-    print('\n🔑 Mapped Error Key: $errorKey');
-    
-    final result = {
+    return {
       'success': false,
-      'error_key': errorKey,
+      'error_key': ErrorMapper.handleDioError(e),
     };
-    
-    print('\n📦 Final Error Result:');
-    print('  success: ${result['success']}');
-    print('  error_key: ${result['error_key']}');
-    print('═══════════════════════════════════════\n');
-    
-    return result;
-    
-  } on SocketException catch (e) {
-    // 🔴 SOCKET ERROR - No internet connection
-    print('\n═══════════════════════════════════════');
-    print('❌ SOCKET EXCEPTION - NO INTERNET');
-    print('═══════════════════════════════════════');
-    print('🔴 Error: $e');
-    print('🔴 Message: ${e.message}');
-    print('🔴 Address: ${e.address?.toString() ?? "N/A"}');
-    print('🔴 Port: ${e.port ?? "N/A"}');
-    print('🔴 OS Error: ${e.osError?.toString() ?? "N/A"}');
-    
-    final result = {
+  } on SocketException {
+    return {
       'success': false, 
       'error_key': 'error.no_internet',
     };
-    
-    print('\n📦 Final Error Result:');
-    print('  success: ${result['success']}');
-    print('  error_key: ${result['error_key']}');
-    print('═══════════════════════════════════════\n');
-    
-    return result;
-    
-  } catch (e, stackTrace) {
-    // 🔴 GENERIC ERROR - Unknown error
-    print('\n═══════════════════════════════════════');
-    print('❌ GENERIC EXCEPTION CAUGHT');
-    print('═══════════════════════════════════════');
-    print('🔴 Error Type: ${e.runtimeType}');
-    print('🔴 Error: $e');
-    
-    print('\n📚 Stack Trace:');
-    print(stackTrace.toString());
-    
-    final errorKey = ErrorMapper.handleGenericError(e);
-    print('\n🔑 Mapped Error Key: $errorKey');
-    
-    final result = {
+  } catch (e) {
+    return {
       'success': false, 
-      'error_key': errorKey,
+      'error_key': ErrorMapper.handleGenericError(e),
     };
-    
-    print('\n📦 Final Error Result:');
-    print('  success: ${result['success']}');
-    print('  error_key: ${result['error_key']}');
-    print('═══════════════════════════════════════\n');
-    
-    return result;
   }
 }
+
 Future<Map<String, dynamic>> checkPhoneExists(String phoneNumber) async {
   try {
     final res = await ApiClient.dio.post(

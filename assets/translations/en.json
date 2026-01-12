@@ -250,6 +250,27 @@
     "default_address": "User Address"
   },
   "api": {
+    "success_phone_verified_successfully": "Phone verified successfully",
+    "success_phone_verified_driver_pending": "Phone verified successfully. Your driver account is under review",
+    "success_phone_changed_successfully": "Phone number changed successfully",
+    "success_phone_verified_for_password_reset": "Phone verified. You can now reset your password",
+
+    "error_purpose_required": "Purpose is required",
+    "error_user_id_required": "User ID is required",
+    "error_old_phone_required": "Old phone number is required",
+    
+    "error_firebase_uid_invalid": "Firebase UID must be a string",
+    "error_purpose_invalid": "Purpose must be a string",
+    "error_phone_invalid": "Phone number must be a string",
+    "error_old_phone_invalid": "Old phone number must be a string",
+    "error_user_id_invalid": "User ID must be a number",
+
+    "error_invalid_purpose": "Invalid purpose. Allowed values: registration, change_phone, forgot_password",
+    
+    "error_phone_mismatch": "Phone number does not match",
+
+    "error_invalid_verification_purpose": "Invalid verification purpose",
+    "error_validation_failed": "Validation failed",
     "error_phone_required": "Phone number required",
     "error_new_phone_required": "New phone number required",
     "error_fcm_required": "FCM token required",
@@ -1354,7 +1375,16 @@
     "phone_change_failed": "Failed to change phone number",
     "phone_change_error": "Failed to change phone number",
     "send_code": "Send Code",
-    "update_your_information": "Update your account information"
+    "update_your_information": "Update your account information",
+       "Failed_to_check_authentication_status": "Failed to check authentication status",
+    "Failed_to_load_user_data": "Failed to load user data",
+    "profile_load_error": "Error loading profile",
+    "session_expired_message": "Session expired, please log in again",
+    "retry": "Retry",
+    "continue_as_guest": "Continue as Guest",
+    "guest_mode_activated": "Guest mode activated",
+    "logged_out_locally": "Logged out locally"
+
   },
   "my_orders_page": {
     "session_expired_message": "Your session has expired. Please log in again to continue.",
