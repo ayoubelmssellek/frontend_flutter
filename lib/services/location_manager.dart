@@ -44,18 +44,21 @@ class LocationData {
   
   bool get isValid => city.isNotEmpty && street.isNotEmpty && latitude != 0.0 && longitude != 0.0;
   
-  // ✅ Check if location is too old (expired after 1 hour)
-  bool get isExpired {
-    final hoursSinceUpdate = DateTime.now().difference(timestamp).inHours;
-    return hoursSinceUpdate >= 1;
-  }
-  
+  // ✅ Check if location is too old (expired after 15 min)
+    bool get isExpired {
+      final minutesSinceUpdate = DateTime.now().difference(timestamp).inMinutes;
+      return minutesSinceUpdate >= 15; // Expires after 15 minutes
+    }
+      
   // ✅ Check if location is stale (older than 30 minutes)
   bool get isStale {
     final minutesSinceUpdate = DateTime.now().difference(timestamp).inMinutes;
     return minutesSinceUpdate >= 30;
   }
-  
+    // NEW PROPERTY
+    bool get isValidForOrder {
+      return isValid && !isExpired;
+    }
   // ✅ Get human-readable time ago
   String get timeAgo {
     final diff = DateTime.now().difference(timestamp);
@@ -166,7 +169,21 @@ class LocationManager {
     }
     return location;
   }
+// NEW METHOD - Get location valid for order placement
+Future<LocationData?> getLocationForOrder() async {
+  final location = await getStoredLocation();
+  if (location == null) {
+    return null; // No location at all
+  }
   
+  if (!location.isValidForOrder) {
+    // Clear expired location (following the pattern from getValidLocation)
+    await clearLocation();
+    return null; // Location exists but is expired
+  }
+  
+  return location;
+}
   // ✅ NEW: Check if location needs refresh
   Future<bool> needsRefresh() async {
     final location = await getStoredLocation();

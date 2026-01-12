@@ -613,7 +613,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _tr('order.restaurant', 'المطعم'),
+                                    _tr('order.store','المتجر'),
                                     style: TextStyle(fontSize: 11, color: greyText),
                                   ),
                                   const SizedBox(height: 2),

@@ -608,6 +608,7 @@
     "submit": "Submit Suggestion",
     "dismiss": "Dismiss",
     "dismiss_permanently": "Don't show again",
+    "dismissed_message": "You have dismissed the store suggestion prompt.",
     "success_message": "Thank you! Your suggestion has been submitted successfully.",
     "error_message": "Failed to submit suggestion. Please try again."
   },
@@ -615,6 +616,7 @@
     "home": "Home",
     "search": "Search",
     "cart": "Cart",
+    "active_orders": "Active Orders",
     "profile": "Profile",
     "failed_to_check_auth_status": "Failed to check authentication status",
     "failed_to_load_user_data": "Failed to load user data",
@@ -892,7 +894,7 @@
     "items": "Items",
     "address": "Address",
     "items_count": "Items count",
-    "restaurant": "Restaurant",
+    "store": "Store",
     "no_items": "No items",
     "more_items": "More items",
     "more_stores": "More stores",
@@ -1573,7 +1575,9 @@
     "cancel": "Cancel",
     "pending": "Pending",
     "not_assigned": "Not Assigned",
-    "total": "Total"
+    "total": "Total",
+    "location_not_set_message": "Please set your location",
+    "location_expired_message": "Location must be updated to continue"
   },
   "guest_profile_page": {
     "You_are_Guest": "You are a Guest",
@@ -1657,7 +1661,11 @@
     "no_businesses_found": "No businesses found",
     "try_different_keywords": "Try different keywords or categories",
     "of_total": " of total ",
-    "loading_businesses": "Loading businesses..."
+    "loading_businesses": "Loading businesses...",
+     "loading_error": " Failed to load businesses",
+    "no_businesses_available": "No businesses available",
+    "try_again_later": "Please try again later",
+    "clear_filters": "Clear filters"
   },
   "language": {
     "error_changing_language": "Error changing language",

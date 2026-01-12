@@ -588,7 +588,8 @@
     "dismiss": "Ignorer",
     "dismiss_permanently": "Ne plus afficher",
     "success_message": "Merci ! Votre suggestion a été soumise avec succès.",
-    "error_message": "Échec de la soumission de la suggestion. Veuillez réessayer."
+    "error_message": "Échec de la soumission de la suggestion. Veuillez réessayer.",
+    "dismissed_message": "Vous avez ignoré l'invite de suggestion de magasin."
   },
     "error": {
     "no_internet": "Pas de connexion internet",
@@ -613,6 +614,7 @@
     "home": "Accueil",
     "search": "Recherche",
     "cart": "Panier",
+    "active_orders": "Commandes actives",
     "profile": "Profil",
     "failed_to_check_auth_status": "Échec de la vérification du statut d'authentification",
     "failed_to_load_user_data": "Échec du chargement des données utilisateur",
@@ -889,7 +891,7 @@
     "items": "Articles",
     "address": "Adresse",
     "items_count": "Nombre d'articles",
-    "restaurant": "Restaurant",
+    "store": "Magasin",
     "no_items": "Aucun article",
     "more_items": "Plus d'articles",
     "more_stores": "Plus de magasins",
@@ -1570,7 +1572,9 @@
     "cancel": "Annuler",
     "pending": "En attente",
     "not_assigned": "Non assigné",
-    "total": "Total"
+    "total": "Total",
+       "location_not_set_message": "Veuillez définir votre emplacement",
+    "location_expired_message": "La localisation doit être mise à jour pour continuer"
   },
   "guest_profile_page": {
     "You_are_Guest": "Vous êtes un invité",
@@ -1654,7 +1658,11 @@
     "no_businesses_found": "Aucune entreprise trouvée",
     "try_different_keywords": "Essayez d'autres mots-clés ou catégories",
     "of_total": " sur ",
-    "loading_businesses": "Chargement des entreprises..."
+    "loading_businesses": "Chargement des entreprises...",
+     "loading_error": "Erreur de chargement",
+    "no_businesses_available": "Aucune entreprise disponible",
+    "try_again_later": "Veuillez réessayer plus tard",
+    "clear_filters": "Effacer les filtres"
   },
   "language": {
     "error_changing_language": "Erreur lors du changement de langue",

@@ -622,12 +622,14 @@
     "dismiss": "تجاهل",
     "dismiss_permanently": "عدم الظهور مرة أخرى",
     "success_message": "شكرًا! تم تقديم اقتراحك بنجاح.",
-    "error_message": "فشل في تقديم الاقتراح. الرجاء المحاولة مرة أخرى."
+    "error_message": "فشل في تقديم الاقتراح. الرجاء المحاولة مرة أخرى.",
+    "dismissed_message": "تم تجاهل الاقتراح بنجاح."
   },
   "home_page": {
     "home": "الرئيسية",
     "search": "بحث",
     "cart": "السلة",
+    "active_orders": "الطلبات النشطة",  
     "profile": "الملف الشخصي",
     "failed_to_check_auth_status": "فشل في التحقق من حالة المصادقة",
     "failed_to_load_user_data": "فشل في تحميل بيانات المستخدم",
@@ -906,7 +908,7 @@
     "items": "منتجات",
     "address": "العنوان",
     "items_count": "عدد المنتجات",
-    "restaurant": "المطعم",
+    "store": "المتجر",
     "no_items": "لا توجد منتجات",
     "more_items": "منتجات أخرى",
     "more_stores": "متاجر أخرى",
@@ -1589,7 +1591,11 @@
     "cancel": "إلغاء",
     "pending": "قيد الانتظار",
     "not_assigned": "غير معيّن",
-    "total":"المجموع"
+    "total":"المجموع",
+   "location_expired_message": "يجب تحديث الموقع للمتابعة",
+    "location_not_set_message": "يرجى تعيين موقعك"
+
+
   },
   "guest_profile_page": {
     "You_are_Guest": "أنت ضيف",
@@ -1674,7 +1680,11 @@
     "no_businesses_found": "لم يتم العثور على أي متاجر",
     "try_different_keywords": "جرّب كلمات مفتاحية أو فئات مختلفة",
     "of_total": " من الإجمالي ",
-    "loading_businesses": "جاري تحميل المتاجر..."
+    "loading_businesses": "جاري تحميل المتاجر...",
+    "loading_error": "خطأ في التحميل",
+    "no_businesses_available": "لا توجد متاجر متاحة",
+    "try_again_later": "يرجى المحاولة لاحقًا",
+    "clear_filters": "مسح الفلاتر"
   },
   "language": {
     "error_changing_language": "خطأ في تغيير اللغة",

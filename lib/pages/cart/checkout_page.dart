@@ -911,16 +911,52 @@ Future<void> _processOrder() async {
     return;
   }
   
-  // Check if location is set
-  final location = await LocationManager().getStoredLocation();
-  // ignore: unnecessary_null_comparison
-  if (location == null || (location.city == null)) {
-    MessageHandler.showMessage(
-      context,
-      'checkout_page.location_not_set_message'
-    );
-    return;
-  }
+  // // Check if location is set
+  // final location = await LocationManager().getStoredLocation();
+  // // ignore: unnecessary_null_comparison
+  // if (location == null || (location.city == null)) {
+  //   MessageHandler.showMessage(
+  //     context,
+  //     'checkout_page.location_not_set_message'
+  //   );
+  //   return;
+  // }
+  // NEW CODE:
+// First check if we have any location at all
+final storedLocation = await LocationManager().getStoredLocation();
+if (storedLocation == null) {
+  MessageHandler.showMessage(
+    context,
+    'checkout_page.location_not_set_message' // "Please set your location"
+  );
+  return;
+}
+
+// Now check if location is valid for order (not expired)
+final locationForOrder = await LocationManager().getLocationForOrder();
+if (locationForOrder == null) {
+  // Location exists but is expired
+  MessageHandler.showMessage(
+    context,
+    'checkout_page.location_expired_message' // New key: "Location expired, please refresh it"
+  );
+  return;
+}
+
+// Additional validation: ensure we have a valid address string
+final street = locationForOrder.street;
+final city = locationForOrder.city;
+
+if (street.isEmpty || city.isEmpty) {
+  MessageHandler.showMessage(
+    context,
+    'checkout_page.location_not_set_message'
+  );
+  return;
+}
+
+// Continue with order processing...
+// Use `locationForOrder` for the rest of the function
 
   // Validate delivery option
   if (_selectedDeliveryOption == 'choose' && _selectedDeliveryDriver == null) {
