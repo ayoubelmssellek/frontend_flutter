@@ -41,7 +41,7 @@
     "enter_rating": "أدخل تقييماً بين 0 و 5",
     "success.refresh_success": "تم تحديث البيانات بنجاح",
     "invalid_rating": "يرجى إدخال تقييم صحيح بين 0 و 5",
-    "25_35_min": "25-35 دقيقة",
+    "15_35_min": "25-35 دقيقة",
     "drivers": "السائقون",
     "20_30_min": "20-30 دقيقة",
     "15_25_min": "15-25 دقيقة",
@@ -319,7 +319,7 @@
     "error_avatar_upload_failed": "فشل رفع الصورة الشخصية",
     "error_account_already_registered": "الحساب مسجل بالفعل",
     "success_driver_registered_successfully": "تم تسجيل السائق بنجاح",
-    "success_client_registered_successfully": "تم تسجيل العميل بنجاح",
+    "success_client_registered_successfully": "تم تسجيل بنجاح",
     "error_firebase_uid_exists": "معرف Firebase موجود بالفعل",
     "error_forgot_password_failed": "فشل إرسال رابط استعادة كلمة المرور",
     "success_forgot_password_sent": "تم إرسال رابط استعادة كلمة المرور",
@@ -1010,7 +1010,8 @@
     "phone_not_found": "رقم الهاتف غير موجود",
     "phone_exists": "رقم الهاتف مستخدم بالفعل",
     "success_phone_changed": "تم تغيير رقم الهاتف بنجاح",
-    "error_user_data_missing": ""
+    "error_user_data_missing": "بيانات المستخدم مفقودة",
+    "image_required":"الصورة مطلوبة"
   },
   "errors": {
     "network_error": "خطأ في الشبكة",

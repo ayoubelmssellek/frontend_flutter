@@ -209,7 +209,7 @@ class DeliveryManCard extends StatelessWidget {
   }
 
   Widget _buildDeliveryTime() {
-    final deliveryTime = _tr('common.25_35_min', '25-35 دقيقة');
+    final deliveryTime = _tr('common.15_25_min', '15-25 دقيقة');
     
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

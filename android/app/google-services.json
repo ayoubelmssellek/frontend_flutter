@@ -14,10 +14,71 @@
       },
       "oauth_client": [
         {
+          "client_id": "1083482588570-3fbals263324984lp6op28othbk9ej48.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.oramadev.uniqque",
+            "certificate_hash": "21bb7aa7416c06403be99536e7feff2abad3ee6e"
+          }
+        },
+        {
+          "client_id": "1083482588570-hma3kjsn2fjs9t89rsbemf3pfo8qmtpr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.oramadev.uniqque",
+            "certificate_hash": "7fe19433ea9228a9bff60fd450148b4bf0a4c305"
+          }
+        },
+        {
           "client_id": "1083482588570-i0vu8aomd0nvdcohfljlf38rnvt309tt.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.oramadev.uniqque",
+            "certificate_hash": "b7b6c66a26d7a1d0e2aba9307fbc9db50458aad4"
+          }
+        },
+        {
+          "client_id": "1083482588570-ogo6kmveghlecu2qe48gllmaapuiham8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD5fIbRMXKqgJBnHlJ3PE6TilPtFcaH_oM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1083482588570-ogo6kmveghlecu2qe48gllmaapuiham8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1083482588570-oeihfek57osffdn5tafqa4bh3k8hq218.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.oramadev.uniqque",
+                "app_store_id": "6756579973"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1083482588570:android:421600fea7c82703f22623",
+        "android_client_info": {
+          "package_name": "com.oramadev.uniqque.v2"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1083482588570-49tfq353v12itu63bt3oiof7r43hcp0r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.oramadev.uniqque.v2",
             "certificate_hash": "b7b6c66a26d7a1d0e2aba9307fbc9db50458aad4"
           }
         },

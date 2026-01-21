@@ -34,10 +34,7 @@ void main() async {
   ApiClient.init();
 
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await FirebaseAppCheck.instance.activate(
-    appleProvider: AppleProvider.debug,
-    androidProvider: AndroidProvider.debug,
-  );
+
 
   runApp(
     EasyLocalization(

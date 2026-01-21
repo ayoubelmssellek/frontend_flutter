@@ -991,7 +991,8 @@
     "phone_not_found": "Numéro de téléphone non trouvé",
     "phone_exists": "Numéro de téléphone déjà existant",
     "success_phone_changed": "Numéro de téléphone changé avec succès",
-    "error_user_data_missing": ""
+     "error_user_data_missing": "Les données de l’utilisateur sont manquantes",
+    "image_required":"L’image est requise"
   },
   "errors": {
     "network_error": "Erreur réseau",

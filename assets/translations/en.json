@@ -994,7 +994,8 @@
     "phone_not_found": "Phone number not found",
     "phone_exists": "Phone number already exists",
     "success_phone_changed": "Phone number changed successfully",
-    "error_user_data_missing": ""
+    "error_user_data_missing": "User data is missing",
+    "image_required":"Image is required"
   },
   "errors": {
     "network_error": "Network error",

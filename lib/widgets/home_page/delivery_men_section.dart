@@ -525,9 +525,9 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
     if (totalDeliveries > 1000 && rating >= 4.5) {
       return _tr('common.15_25_min', '15-25 دقيقة');
     } else if (totalDeliveries > 500 && rating >= 4.0) {
-      return _tr('common.20_30_min', '20-30 دقيقة');
+      return _tr('common.15_25_min', '15-25 دقيقة');
     } else {
-      return _tr('common.25_35_min', '25-35 دقيقة');
+      return _tr('common.15_25_min', '15-25 دقيقة');
     }
   }
 
