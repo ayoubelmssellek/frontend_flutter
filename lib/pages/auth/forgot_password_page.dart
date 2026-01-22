@@ -71,14 +71,15 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
 
     setState(() => _isLoading = true);
 
+    // ✅ SECURITY FIX: Clean phone number
     final phone = _phoneController.text.trim();
     final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
 
     try {
-      // 🔥 Step 1: Check if phone exists
+      // Step 1: Check if phone exists
       final checkResult = await ref.refresh(checkPhoneProvider(cleanPhone).future);
       
-      // ✅ Handle check phone ERROR response (like login does)
+      // Handle check phone ERROR response
       if (checkResult['success'] != true) {
         final errorKey = ErrorMapper.extractMessageKey(checkResult);
         
@@ -93,13 +94,13 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
         return;
       }
 
-      // ✅ Extract SUCCESS message from check phone (if backend sends one)
+      // Extract SUCCESS message from check phone
       final checkMessageKey = ErrorMapper.extractMessageKey(checkResult);
       if (checkMessageKey != null && mounted) {
         MessageHandler.showMessage(context, checkMessageKey);
       }
 
-      // 🔥 Step 2: Check if phone exists in data
+      // Step 2: Check if phone exists in data
       final phoneExists = checkResult['exists'] == true || 
                          checkResult['data']?['exists'] == true;
 
@@ -110,7 +111,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
         return;
       }
 
-      // 🔥 Step 3: Format phone for Firebase
+      // Step 3: Format phone for Firebase
       String formattedPhone;
       if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
         formattedPhone = '+212${cleanPhone.substring(1)}';
@@ -122,15 +123,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
         formattedPhone = '+212$cleanPhone';
       }
 
-      // 🔥 Step 4: Send OTP via Firebase
+      // Step 4: Send OTP via Firebase
       FirebaseAuthService.clearData();
       await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
 
-      // ✅ Show success message
+      // Show success message
       if (mounted) {
         MessageHandler.showMessage(context, 'success.otp_sent');
         
-        // Small delay to show message
         await Future.delayed(const Duration(milliseconds: 500));
 
         Navigator.pushReplacement(
@@ -145,21 +145,18 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
       }
       
     } on FirebaseAuthException catch (e) {
-      // 🔥 Handle Firebase errors
       if (mounted) {
         final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
         MessageHandler.showMessage(context, firebaseErrorKey);
       }
       
     } on DioException catch (e) {
-      // 🔥 Handle network/API errors
       if (mounted) {
         final errorKey = ErrorMapper.handleDioError(e);
         MessageHandler.showMessage(context, errorKey);
       }
       
     } catch (e) {
-      // 🔥 Handle any other error
       if (mounted) {
         MessageHandler.showMessage(context, 'error.unknown');
       }
@@ -244,7 +241,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
                     ),
                     const SizedBox(height: 40),
 
-                    // Phone Input
+                    // Phone Input - ✅ FIXED VALIDATOR
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
@@ -274,9 +271,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
                           return 'validation.phone_required'.tr();
                         }
 
-                        final phone = val.trim();
-                        final cleanPhone =
-                            phone.replaceAll(RegExp(r'[^0-9]'), '');
+                        // ✅ FIX: Clean phone FIRST before validation
+                        final cleanPhone = val.trim().replaceAll(RegExp(r'[^0-9]'), '');
 
                         // Moroccan phone validation
                         if (cleanPhone.length != 10) {

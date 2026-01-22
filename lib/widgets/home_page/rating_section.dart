@@ -17,6 +17,59 @@ const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
 
+// ✅ ADDED: Sanitization function for rating inputs
+String _sanitizeRatingInput(String input) {
+  // Start with basic sanitization
+  String sanitized = input
+     .replaceAll(RegExp(r'[<>%;&()+]'), '')
+      .replaceAll('"', '')
+       .replaceAll('{{', '')
+        .replaceAll('script', '')
+        .replaceAll('javascript:', '')
+        .replaceAll('onerror', '')
+        .replaceAll('onload', '')
+        .replaceAll('}}', '')
+      .replaceAll("'", '')
+      .trim();
+  
+  // ✅ ADD SQL injection patterns protection
+  final sqlPatterns = [
+    RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+    RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+    RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+    RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+    RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+    RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+    RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+  ];
+  
+  for (final pattern in sqlPatterns) {
+    sanitized = sanitized.replaceAll(pattern, '');
+  }
+  
+  return sanitized.trim();
+}
+// ✅ ADDED: Validate and sanitize rating comment
+String _sanitizeAndValidateComment(String comment) {
+  if (comment.isEmpty) return '';
+  
+  final sanitized = _sanitizeRatingInput(comment);
+  
+  // Limit comment length (you already have maxLength: 200 in UI)
+  if (sanitized.length > 500) {
+    return sanitized.substring(0, 500);
+  }
+  
+  return sanitized;
+}
+
+// ✅ ADDED: Validate driver name from API response
+String _sanitizeDriverName(String? name) {
+  if (name == null || name.isEmpty) return 'Unknown Driver';
+  
+  return _sanitizeRatingInput(name);
+}
+
 class RatingSection extends ConsumerStatefulWidget {
   const RatingSection({super.key});
 
@@ -25,6 +78,15 @@ class RatingSection extends ConsumerStatefulWidget {
 }
 
 class _RatingSectionState extends ConsumerState<RatingSection> {
+  // ✅ ADDED: Controller for comment input with sanitization
+  final TextEditingController _commentController = TextEditingController();
+  
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -44,70 +106,69 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
           return const SizedBox.shrink();
         }
   
-        
         final orderId = lastOrderData['order_id'] as int? ?? 0;
-        final displayId = lastOrderData['display_id']?.toString() ?? ''; // Convert to String
+        final displayId = lastOrderData['display_id']?.toString() ?? '';
         final driverId = lastOrderData['driver_id'] as int? ?? 0;
         final driverName = lastOrderData['name'] as String? ?? '';
         final avatar = lastOrderData['avatar'] as String?;
         
-  
+        // ✅ FIXED: Sanitize driver name from API
+        final sanitizedDriverName = _sanitizeDriverName(driverName);
         
         return _buildModernRatingSection(
           orderId: orderId,
           driverId: driverId,
           displayId: displayId,
-          driverName: driverName,
+          driverName: sanitizedDriverName,
           avatar: avatar,
         );
       },
       loading: () {
-        // Check if we have any cached data to show while loading in background
         final cachedData = ref.read(lastOrderDataProvider).value;
         
         if (cachedData != null) {
-          // Show cached data with skeleton loading overlay
           final orderId = cachedData['order_id'] as int? ?? 0;
-          final displayId = cachedData['display_id']?.toString() ?? ''; // Convert to String
+          final displayId = cachedData['display_id']?.toString() ?? '';
           final driverId = cachedData['driver_id'] as int? ?? 0;
           final driverName = cachedData['name'] as String? ?? '';
           final avatar = cachedData['avatar'] as String?;
+          
+          // ✅ FIXED: Sanitize driver name from cached data
+          final sanitizedDriverName = _sanitizeDriverName(driverName);
           
           return _buildModernRatingSection(
             orderId: orderId,
             displayId: displayId,
             driverId: driverId,
-            driverName: driverName,
+            driverName: sanitizedDriverName,
             avatar: avatar,
-            isLoading: true, // Show skeleton loading state
+            isLoading: true,
           );
         } else {
-          // No cached data, don't show anything while loading in background
           return const SizedBox.shrink();
         }
       },
       error: (error, stack) {
-        // On error, check if we have cached data to show
         final cachedData = ref.read(lastOrderDataProvider).value;
       
-        
         if (cachedData != null) {
-          // Show cached data even if refresh failed
           final orderId = cachedData['order_id'] as int? ?? 0;
-          final displayId = cachedData['display_id']?.toString() ?? ''; // Convert to String
+          final displayId = cachedData['display_id']?.toString() ?? '';
           final driverId = cachedData['driver_id'] as int? ?? 0;
           final driverName = cachedData['name'] as String? ?? '';
           final avatar = cachedData['avatar'] as String?;
+          
+          // ✅ FIXED: Sanitize driver name from cached data
+          final sanitizedDriverName = _sanitizeDriverName(driverName);
           
           return _buildModernRatingSection(
             orderId: orderId,
             displayId: displayId,
             driverId: driverId,
-            driverName: driverName,
+            driverName: sanitizedDriverName,
             avatar: avatar,
           );
         } else {
-          // No cached data and error occurred - hide section
           return const SizedBox.shrink();
         }
       },
@@ -350,7 +411,6 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                   ),
                                 )
                               : Text(
-                                  // Using displayId which is now a String
                                   '${'order.order'.tr()} #$displayId',
                                   style: TextStyle(
                                     fontSize: 11,
@@ -509,8 +569,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     required String displayId,
   }) {
     int rating = 5;
-    final commentController = TextEditingController();
-
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -782,7 +841,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                 ),
                               ),
                               child: TextField(
-                                controller: commentController,
+                                controller: _commentController,
                                 decoration: InputDecoration(
                                   hintText: 'rating.comment_hint'.tr(),
                                   hintStyle: TextStyle(
@@ -794,6 +853,17 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                 maxLines: 3,
                                 maxLength: 200,
                                 style: const TextStyle(fontSize: 14),
+                                // ✅ ADDED: Input sanitization on change
+                                onChanged: (value) {
+                                  // Real-time sanitization
+                                  final sanitized = _sanitizeRatingInput(value);
+                                  if (value != sanitized) {
+                                    _commentController.text = sanitized;
+                                    _commentController.selection = TextSelection.fromPosition(
+                                      TextPosition(offset: sanitized.length),
+                                    );
+                                  }
+                                },
                               ),
                             ),
                           ],
@@ -812,7 +882,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                 orderId: orderId,
                                 driverId: driverId,
                                 rating: rating,
-                                comment: commentController.text,
+                                comment: _commentController.text,
                               ),
                             ),
                           ],
@@ -828,7 +898,10 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
           ),
         );
       },
-    );
+    ).then((_) {
+      // ✅ FIXED: Clear comment controller when dialog closes
+      _commentController.clear();
+    });
   }
 
   Widget _buildCancelButton(BuildContext context) {
@@ -913,9 +986,20 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     required String comment,
   }) async {
     try {
-      final trimmedComment = comment.trim();
-      final finalComment = trimmedComment.isNotEmpty ? trimmedComment : null;
+      // ✅ FIXED: Sanitize comment before sending to API
+      final sanitizedComment = _sanitizeAndValidateComment(comment);
+      final finalComment = sanitizedComment.isNotEmpty ? sanitizedComment : null;
  
+      // ✅ FIXED: Validate rating value (should be 1-5)
+      if (rating < 1 || rating > 5) {
+        if (mounted) {
+          MessageHandler.showMessage(
+            context,
+            'rating.error_invalid_rating'
+          );
+        }
+        return;
+      }
       
       final result = await ref.read(rateDriverOrOwnerProvider(
         RateParams(
@@ -926,30 +1010,25 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         ),
       ).future);
 
-      
       if (result['success'] == true) {
-        // Mark order as rated and refresh section immediately
         markOrderAsRated(ref, orderId);
         
         if (mounted) {
-          Navigator.pop(context); // Close bottom sheet
-          // ✅ Use MessageHandler for success message
+          Navigator.pop(context);
           MessageHandler.showMessage(
             context,
-            'rating.success.rating_submitted'
+            'rating.success_rating_submitted'
           );
         }
       } else {
         if (mounted) {
           Navigator.pop(context);
-          // ✅ Use MessageHandler for error message
           MessageHandler.showMessageFromResponse(context, result);
         }
       }
     } catch (e) {
       if (mounted) {
         Navigator.pop(context);
-        // ✅ Handle exceptions with ErrorMapper
         if (e is DioException) {
           final errorKey = ErrorMapper.handleDioError(e);
           MessageHandler.showMessage(context, errorKey);
@@ -963,30 +1042,24 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
 
   Future<void> _skipRating(int orderId) async {
     try {
-      
       final result = await ref.read(markOrderAsSkippedProvider(orderId).future);
 
-      
       if (result['success'] == true) {
-        // Mark order as skipped and refresh section immediately
         markOrderAsSkipped(ref, orderId);
         
         if (mounted) {
-          // ✅ Use MessageHandler for success message
           MessageHandler.showMessage(
             context,
-            'rating.success.rating_skipped'
+            'rating.success_rating_skipped'
           );
         }
       } else {
         if (mounted) {
-          // ✅ Use MessageHandler for error message
           MessageHandler.showMessageFromResponse(context, result);
         }
       }
     } catch (e) {
       if (mounted) {
-        // ✅ Handle exceptions with ErrorMapper
         if (e is DioException) {
           final errorKey = ErrorMapper.handleDioError(e);
           MessageHandler.showMessage(context, errorKey);

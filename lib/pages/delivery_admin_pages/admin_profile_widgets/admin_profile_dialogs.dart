@@ -14,48 +14,48 @@ import 'package:food_app/core/message_handler.dart';
 class AdminProfileDialogs {
   static void showUpdateProfileDialog(BuildContext context, Map<String, dynamic> userData, WidgetRef ref) {
     final user = userData['data'] ?? {};
-showDialog(
-  context: context,
-  builder: (context) => _UpdateProfileDialog(
-    currentName: user['name'] ?? '',
-    onSave: (name, avatar) async {
-      if (name.isEmpty) {
-        MessageHandler.showMessage(context, 'validation.name_required');
-        return false;
-      }
+    showDialog(
+      context: context,
+      builder: (context) => _UpdateProfileDialog(
+        currentName: user['name'] ?? '',
+        onSave: (name, avatar) async {
+          if (name.isEmpty) {
+            MessageHandler.showMessage(context, 'validation.name_required');
+            return false;
+          }
 
-      try {
-        final profileData = {
-          'name': name,
-          if (avatar != null) 'avatar': avatar,
-        };
+          try {
+            final profileData = {
+              'name': name,
+              if (avatar != null) 'avatar': avatar,
+            };
 
-        // ✅ Use the result properly with ErrorMapper
-        final result = await ref.read(updateProfileProvider(profileData).future);
-        
-        if (result['success'] == true) {
-          // ✅ Show success message using MessageHandler
-          MessageHandler.showMessageFromResponse(context, result);
-          return true;
-        } else {
-          // ✅ Show error message using MessageHandler
-          MessageHandler.showMessageFromResponse(context, result);
-          return false;
-        }
-      } catch (e) {
-        // ✅ Handle exceptions with ErrorMapper
-        if (e is DioException) {
-          final errorKey = ErrorMapper.handleDioError(e);
-          MessageHandler.showMessage(context, errorKey);
-        } else {
-          final errorKey = ErrorMapper.handleGenericError(e);
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return false;
-      }
-    },
-  ),
-);
+            // ✅ Use the result properly with ErrorMapper
+            final result = await ref.read(updateProfileProvider(profileData).future);
+            
+            if (result['success'] == true) {
+              // ✅ Show success message using MessageHandler
+              MessageHandler.showMessageFromResponse(context, result);
+              return true;
+            } else {
+              // ✅ Show error message using MessageHandler
+              MessageHandler.showMessageFromResponse(context, result);
+              return false;
+            }
+          } catch (e) {
+            // ✅ Handle exceptions with ErrorMapper
+            if (e is DioException) {
+              final errorKey = ErrorMapper.handleDioError(e);
+              MessageHandler.showMessage(context, errorKey);
+            } else {
+              final errorKey = ErrorMapper.handleGenericError(e);
+              MessageHandler.showMessage(context, errorKey);
+            }
+            return false;
+          }
+        },
+      ),
+    );
   }
 
   static void navigateToChangePasswordPage(BuildContext context) {
@@ -136,16 +136,30 @@ showDialog(
   }
 
   static void showFeedback(BuildContext context) {
+    final feedbackController = TextEditingController();
+    
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('admin_profile_page.send_feedback'.tr()),
         content: TextField(
+          controller: feedbackController,
           decoration: InputDecoration(
             hintText: 'admin_profile_page.feedback_hint'.tr(),
             border: const OutlineInputBorder(),
           ),
           maxLines: 5,
+          // ✅ ADDED: SQL injection protection for feedback
+          onChanged: (value) {
+            String sanitized = _sanitizeInput(value);
+            
+            if (value != sanitized) {
+              feedbackController.text = sanitized;
+              feedbackController.selection = TextSelection.fromPosition(
+                TextPosition(offset: sanitized.length),
+              );
+            }
+          },
         ),
         actions: [
           TextButton(
@@ -154,6 +168,13 @@ showDialog(
           ),
           TextButton(
             onPressed: () {
+              final sanitizedFeedback = _sanitizeInput(feedbackController.text);
+              
+              if (sanitizedFeedback.isEmpty) {
+                MessageHandler.showMessage(context, 'validation.feedback_required');
+                return;
+              }
+              
               Navigator.pop(context);
               // ✅ Use MessageHandler for feedback sent confirmation
               MessageHandler.showMessage(context, 'common.feedback_sent');
@@ -163,6 +184,63 @@ showDialog(
         ],
       ),
     );
+  }
+
+  // ✅ ADDED: Helper method to sanitize input
+  static String _sanitizeInput(String input) {
+    String sanitized = input;
+    
+    // Remove dangerous HTML/JavaScript characters
+    sanitized = sanitized
+        .replaceAll('<', '')
+        .replaceAll('>', '')
+        .replaceAll('&', '')
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .replaceAll(';', '')
+        .replaceAll('javascript:', '')
+        .replaceAll('script', '')
+        .replaceAll('onload', '')
+        .replaceAll('onerror', '')
+        .trim();
+    
+    // ✅ ADDED: SQL injection patterns
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+      RegExp(r'\bDROP\s+(TABLE|DATABASE)', caseSensitive: false),
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+      RegExp(r'\bEXEC\s+', caseSensitive: false),
+      RegExp(r'\bEXECUTE\s+', caseSensitive: false),
+      RegExp(r'\bCREATE\s+', caseSensitive: false),
+      RegExp(r'\bALTER\s+', caseSensitive: false),
+      RegExp(r'\bTRUNCATE\s+', caseSensitive: false),
+      RegExp(r'--', caseSensitive: false), // SQL comments
+      RegExp(r'/\*.*\*/', caseSensitive: false), // SQL block comments
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      sanitized = sanitized.replaceAll(pattern, '');
+    }
+    
+    // Remove other potentially dangerous patterns
+    final dangerousPatterns = [
+      RegExp(r'<script.*?>.*?</script>', caseSensitive: false),
+      RegExp(r'<\s*iframe.*?>', caseSensitive: false),
+      RegExp(r'<\s*object.*?>', caseSensitive: false),
+      RegExp(r'<\s*embed.*?>', caseSensitive: false),
+      RegExp(r'<\s*applet.*?>', caseSensitive: false),
+      RegExp(r'on\w+\s*=', caseSensitive: false), // Event handlers
+    ];
+    
+    for (final pattern in dangerousPatterns) {
+      sanitized = sanitized.replaceAll(pattern, '');
+    }
+    
+    return sanitized;
   }
 
 }
@@ -281,8 +359,11 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
     setState(() => _isLoading = true);
 
     try {
+      final name = _nameController.text.trim();
+      final sanitizedName = _sanitizeName(name);
+      
       final success = await widget.onSave(
-        _nameController.text.trim(),
+        sanitizedName,
         _selectedAvatar,
       );
 
@@ -294,6 +375,40 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  // ✅ ADDED: Helper method to sanitize name input
+  String _sanitizeName(String name) {
+    String sanitizedName = name;
+    
+    // Remove dangerous HTML/JavaScript characters
+    sanitizedName = sanitizedName
+        .replaceAll('<', '')
+        .replaceAll('>', '')
+        .replaceAll('&', '')
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .replaceAll(';', '')
+        .replaceAll('javascript:', '')
+        .replaceAll('script', '')
+        .trim();
+    
+    // ✅ ADDED: SQL injection patterns
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+      RegExp(r'\bDROP\s+(TABLE|DATABASE)', caseSensitive: false),
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      sanitizedName = sanitizedName.replaceAll(pattern, '');
+    }
+    
+    return sanitizedName;
   }
 
   @override
@@ -398,7 +513,7 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
               ),
               const SizedBox(height: 20),
 
-              // Name Field
+              // Name Field with input sanitization
               TextFormField(
                 controller: _nameController,
                 decoration: InputDecoration(
@@ -410,7 +525,41 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                   if (value == null || value.trim().isEmpty) {
                     return 'admin_profile_page.name_required'.tr();
                   }
+                  
+                  // ✅ ADDED: Check for dangerous patterns
+                  final dangerousPatterns = [
+                    RegExp(r'<script.*?>', caseSensitive: false),
+                    RegExp(r'javascript:', caseSensitive: false),
+                    RegExp(r'\b(SELECT|INSERT|UPDATE|DELETE|DROP|UNION)\b', caseSensitive: false),
+                  ];
+                  
+                  for (final pattern in dangerousPatterns) {
+                    if (pattern.hasMatch(value)) {
+                      return 'validation.invalid_name'.tr();
+                    }
+                  }
+                  
+                  // Check name length
+                  if (value.trim().length < 2) {
+                    return 'validation.name_min_length'.tr();
+                  }
+                  
+                  if (value.trim().length > 50) {
+                    return 'validation.name_max_length'.tr();
+                  }
+                  
                   return null;
+                },
+                // ✅ ADDED: Real-time input sanitization
+                onChanged: (value) {
+                  final sanitized = _sanitizeName(value);
+                  
+                  if (value != sanitized) {
+                    _nameController.text = sanitized;
+                    _nameController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: sanitized.length),
+                    );
+                  }
                 },
               ),
               const SizedBox(height: 24),

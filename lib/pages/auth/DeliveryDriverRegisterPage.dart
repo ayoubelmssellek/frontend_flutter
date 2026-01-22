@@ -68,31 +68,92 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     super.dispose();
   }
 
-  // ✅ ADDED: Clear all old user data before register
+  // ✅ FIXED: Separate sanitization functions
+  String _sanitizeName(String input) {
+    // For names: remove dangerous HTML/JS characters
+    return input
+        .replaceAll('<', '')
+        .replaceAll('>', '')
+        .replaceAll('&', '')
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .replaceAll(';', '')
+        .replaceAll('javascript:', '')
+        .replaceAll('onerror', '')
+        .replaceAll('onload', '')
+        .trim();
+  }
+
+  // ✅ FIXED: Phone sanitization - only remove non-digits
+  String _sanitizePhone(String input) {
+    return input.replaceAll(RegExp(r'[^0-9]'), '');
+  }
+
+  // ✅ FIXED: Password validation WITHOUT modifying the password
+  String? _validatePassword(String? password) {
+    if (password == null || password.isEmpty) {
+      return 'auth_page.password_required'.tr();
+    }
+    
+    if (password.length < 8) {
+      return 'auth_page.password_too_short'.tr();
+    }
+    
+    // ✅ Block obvious malicious patterns (without modifying password)
+    final maliciousPatterns = [
+      RegExp(r'<script\b[^>]*>', caseSensitive: false),
+      RegExp(r'javascript:', caseSensitive: false),
+      RegExp(r'data:', caseSensitive: false),
+      RegExp(r'''<img\s+[^>]*src\s*=\s*["']javascript:''', caseSensitive: false), // img with javascript
+      RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML event handlers
+    ];
+    
+    for (final pattern in maliciousPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_pattern'.tr();
+      }
+    }
+    
+    // ✅ Smart SQL pattern detection
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+      RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+      RegExp(r'--\s*$'),
+      RegExp(r';.*--'),
+      RegExp(r';.*SELECT', caseSensitive: false),
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_sql_pattern'.tr();
+      }
+    }
+    
+    return null;
+  }
+
   Future<void> _clearOldUserData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       
-      // Clear shared preferences
       await prefs.remove('current_user');
       await prefs.remove('firebase_blocked_until');
       
-      // Clear secure storage
       await SecureStorage.deleteToken();
       
-      // Clear provider states
       ref.read(authStateProvider.notifier).state = false;
       
-      // Invalidate providers to refresh data
       ref.invalidate(currentUserProvider);
       
-     
     } catch (e) {
-     
     }
   }
 
-  // ✅ UPDATED: Image picking with camera option
   Future<void> _pickImage() async {
     showModalBottomSheet(
       context: context,
@@ -102,7 +163,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
             children: [
               ListTile(
                 leading: const Icon(Icons.photo_library, color: Color(0xFF666666)),
-                title: Text('من المعرض', style: TextStyle(color: Colors.grey.shade800)),
+                title: Text('auth_page.pick_from_gallery'.tr(), style: TextStyle(color: Colors.grey.shade800)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageFromGallery();
@@ -110,7 +171,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF666666)),
-                title: Text('التقاط صورة', style: TextStyle(color: Colors.grey.shade800)),
+                title: Text('auth_page.take_photo'.tr(), style: TextStyle(color: Colors.grey.shade800)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageFromCamera();
@@ -129,7 +190,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     if (image != null) {
       setState(() {
         _avatarImage = File(image.path);
-        _imageError = null; // Clear image error when image is selected
+        _imageError = null;
       });
     }
   }
@@ -140,140 +201,131 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     if (image != null) {
       setState(() {
         _avatarImage = File(image.path);
-        _imageError = null; // Clear image error when image is selected
+        _imageError = null;
       });
     }
   }
 
- Future<void> _register() async {
-  if (!_formKey.currentState!.validate()) return;
+  Future<void> _register() async {
+    if (!_formKey.currentState!.validate()) return;
 
-  // Validate image is selected (REQUIRED)
-  if (_avatarImage == null) {
-    // 🔥 استخدام النظام الجديد للصورة
-    if (mounted) {
-      MessageHandler.showMessage(context, 'validation.image_required');
-    }
-    return;
-  }
-
-  setState(() {
-    _isLoading = true;
-  });
-
-  final name = _nameController.text.trim();
-  final phone = _whatsappController.text.trim();
-  final password = _passwordController.text.trim();
-  final confirmPassword = _confirmPasswordController.text.trim();
-  final avatar = _avatarImage;
-
-  try {
-    // ✅ STEP 1: Clear old user data before register
-    await _clearOldUserData();
-
-
-    
-    // **Check if phone number already exists before sending OTP**
-    try {
-      final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
-      
-      if (checkResult['exists'] == true) {
-        // 🔥 استخدام النظام الجديد لرقم الهاتف الموجود
-        if (mounted) {
-          MessageHandler.showMessage(context, 'validation.phone_exists');
-        }
-        return;
+    // Validate image is selected (REQUIRED)
+    if (_avatarImage == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'validation.image_required');
       }
-    } catch (e) {
-      // Continue with registration even if check fails
+      return;
     }
 
-    // Format phone for Firebase
-    String formattedPhone;
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    
-    if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
-      formattedPhone = '+212${cleanPhone.substring(1)}';
-    } else if (cleanPhone.length == 9) {
-      formattedPhone = '+212$cleanPhone';
-    } else if (cleanPhone.startsWith('212') && cleanPhone.length == 12) {
-      formattedPhone = '+$cleanPhone';
-    } else {
-      formattedPhone = '+212$cleanPhone';
-    }
+    setState(() {
+      _isLoading = true;
+    });
 
-    // ✅ STEP 2: Send OTP via Firebase
-    await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
+    // ✅ FIXED: Use separate sanitization functions
+    final name = _sanitizeName(_nameController.text);
+    final phone = _sanitizePhone(_whatsappController.text);
+    final password = _passwordController.text; // Keep original
+    final confirmPassword = _confirmPasswordController.text; // Keep original
+    final avatar = _avatarImage;
 
-    // ✅ STEP 3: Navigate to verify page with registration data
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => VerifyPage(
-            flowType: 'driver_register',
-            phoneNumber: phone,
-            registrationData: {
-              'name': name,
-              'phone': phone,
-              'password': password,
-              'password_confirmation': confirmPassword,
-              'avatar': avatar,
-            },
+    try {
+      // STEP 1: Clear old user data before register
+      await _clearOldUserData();
+
+      // Check if phone number already exists before sending OTP
+      try {
+        final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
+        
+        if (checkResult['exists'] == true) {
+          if (mounted) {
+            MessageHandler.showMessage(context, 'validation.phone_exists');
+          }
+          return;
+        }
+      } catch (e) {
+        // Continue with registration even if check fails
+      }
+
+      // Format phone for Firebase
+      String formattedPhone;
+      
+      if (phone.startsWith('0') && phone.length == 10) {
+        formattedPhone = '+212${phone.substring(1)}';
+      } else if (phone.length == 9) {
+        formattedPhone = '+212$phone';
+      } else if (phone.startsWith('212') && phone.length == 12) {
+        formattedPhone = '+$phone';
+      } else {
+        formattedPhone = '+212$phone';
+      }
+
+      // STEP 2: Send OTP via Firebase
+      await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
+
+      // STEP 3: Navigate to verify page with registration data
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VerifyPage(
+              flowType: 'driver_register',
+              phoneNumber: phone,
+              registrationData: {
+                'name': name,
+                'phone': phone,
+                'password': password, // ✅ Original password
+                'password_confirmation': confirmPassword, // ✅ Original
+                'avatar': avatar,
+              },
+            ),
           ),
-        ),
-      );
-    }
-  } on FirebaseAuthException catch (e) {
-    
-    if (mounted) {
-      // 🔥 استخدام النظام الجديد لأخطاء Firebase
-      MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
-    }
-    
-  } catch (e) {
-    
-    if (mounted) {
-      // 🔥 استخدام النظام الجديد للأخطاء العامة
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
+      }
+      
+    } catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
-}
-
 
   InputDecoration _inputDecoration(String label, IconData icon, {bool isPassword = false, VoidCallback? onToggleVisibility}) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: Color(0xFF666666)), // greyText
+      labelStyle: const TextStyle(color: Color(0xFF666666)),
       filled: true,
-      fillColor: const Color(0xFFF8F8F8), // greyBg
-      prefixIcon: Icon(icon, color: const Color(0xFF666666)), // greyText
+      fillColor: const Color(0xFFF8F8F8),
+      prefixIcon: Icon(icon, color: const Color(0xFF666666)),
       suffixIcon: isPassword ? IconButton(
         icon: Icon(
           isPassword ? (_obscurePassword ? Icons.visibility : Icons.visibility_off) : (_obscureConfirmPassword ? Icons.visibility : Icons.visibility_off),
-          color: const Color(0xFF666666), // greyText
+          color: const Color(0xFF666666),
         ),
         onPressed: onToggleVisibility,
       ) : null,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFF0F0F0), width: 1.5), // lightGrey
+        borderSide: const BorderSide(color: Color(0xFFF0F0F0), width: 1.5),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFCFC000), width: 1.5), // primaryYellow
+        borderSide: const BorderSide(color: Color(0xFFCFC000), width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFC63232), width: 1.5), // secondaryRed
+        borderSide: const BorderSide(color: Color(0xFFC63232), width: 1.5),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFC63232), width: 1.5), // secondaryRed
+        borderSide: const BorderSide(color: Color(0xFFC63232), width: 1.5),
       ),
     );
   }
@@ -286,7 +338,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)), // secondaryRed
+          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -324,15 +376,13 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                         "auth_page.register_delivery_subtitle".tr(),
                         style: const TextStyle(
                           fontSize: 16, 
-                          color: Color(0xFF666666) // greyText
+                          color: Color(0xFF666666)
                         ),
                       ),
                       
-      
-                      
                       const SizedBox(height: 32),
 
-                      // ✅ Avatar Upload
+                      // Avatar Upload
                       Center(
                         child: Stack(
                           children: [
@@ -341,8 +391,8 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                               child: CircleAvatar(
                                 radius: 50,
                                 backgroundColor: _imageError != null
-                                    ? const Color(0xFFC63232).withOpacity(0.1) // secondaryRed with opacity for error
-                                    : const Color(0xFFF0F0F0), // lightGrey
+                                    ? const Color(0xFFC63232).withOpacity(0.1)
+                                    : const Color(0xFFF0F0F0),
                                 backgroundImage: _avatarImage != null 
                                     ? FileImage(_avatarImage!) 
                                     : null,
@@ -353,14 +403,14 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                                           const Icon(
                                             Icons.camera_alt, 
                                             size: 40, 
-                                            color: Color(0xFF666666) // greyText
+                                            color: Color(0xFF666666)
                                           ),
                                           if (_imageError != null)
                                             Text(
-                                              'مطلوب',
+                                              'auth_page.image_required'.tr(),
                                               style: const TextStyle(
                                                 fontSize: 12,
-                                                color: Color(0xFFC63232), // secondaryRed
+                                                color: Color(0xFFC63232),
                                               ),
                                             ),
                                         ],
@@ -375,7 +425,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                                 child: Container(
                                   padding: const EdgeInsets.all(4),
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFFCFC000), // primaryYellow
+                                    color: Color(0xFFCFC000),
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(Icons.check, color: Colors.white, size: 16),
@@ -390,8 +440,8 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                           "auth_page.upload_profile_photo".tr(),
                           style: TextStyle(
                             color: _imageError != null 
-                                ? const Color(0xFFC63232) // secondaryRed for error
-                                : const Color(0xFF666666), // greyText
+                                ? const Color(0xFFC63232)
+                                : const Color(0xFF666666),
                             fontWeight: _imageError != null ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
@@ -401,8 +451,8 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                           "auth_page.photo_hint".tr(),
                           style: TextStyle(
                             color: _imageError != null 
-                                ? const Color(0xFFC63232).withOpacity(0.8) // secondaryRed for error
-                                : const Color(0xFF666666), // greyText
+                                ? const Color(0xFFC63232).withOpacity(0.8)
+                                : const Color(0xFF666666),
                             fontSize: 12,
                           ),
                         ),
@@ -415,7 +465,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                             child: Text(
                               _imageError!,
                               style: const TextStyle(
-                                color: Color(0xFFC63232), // secondaryRed
+                                color: Color(0xFFC63232),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -429,7 +479,19 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                       TextFormField(
                         controller: _nameController,
                         decoration: _inputDecoration('auth_page.full_name'.tr(), Icons.person),
-                        validator: (val) => val == null || val.isEmpty ? 'auth_page.name_required'.tr() : null,
+                        validator: (val) {
+                          if (val == null || val.isEmpty) {
+                            return 'auth_page.name_required'.tr();
+                          }
+                          
+                          // ✅ Check for dangerous patterns in name
+                          final sanitized = _sanitizeName(val);
+                          if (sanitized.isEmpty) {
+                            return 'auth_page.name_invalid_characters'.tr();
+                          }
+                          
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 20),
 
@@ -439,20 +501,18 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                         keyboardType: TextInputType.phone,
                         decoration: _inputDecoration('auth_page.whatsapp_number'.tr(), Icons.phone),
                         validator: (val) {
-                          if (val == null || val.isEmpty) return 'auth_page.whatsapp_required'.tr();
+                          if (val == null || val.isEmpty) {
+                            return 'auth_page.whatsapp_required'.tr();
+                          }
                           
-                          final phone = val.trim();
-                          final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                          // ✅ Use the sanitization function
+                          final cleanPhone = _sanitizePhone(val);
                           
                           if (cleanPhone.length != 10) {
-                            return 'رقم الهاتف يجب أن يكون 10 أرقام';
+                            return 'auth_page.phone_number_invalid'.tr();
                           }
                           
-                          if (!cleanPhone.startsWith('05') && 
-                              !cleanPhone.startsWith('06') && 
-                              !cleanPhone.startsWith('07')) {
-                            return 'رقم الهاتف يجب أن يبدأ ب 05 أو 06 أو 07';
-                          }
+                         
                           
                           return null;
                         },
@@ -460,7 +520,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                    
                       const SizedBox(height: 20),
 
-                      // Password - UPDATED: Just 8 characters minimum
+                      // Password
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
@@ -470,11 +530,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                           isPassword: true,
                           onToggleVisibility: () => setState(() => _obscurePassword = !_obscurePassword),
                         ),
-                        validator: (val) {
-                          if (val == null || val.isEmpty) return 'auth_page.password_required'.tr();
-                          if (val.length < 8) return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل';
-                          return null;
-                        },
+                        validator: _validatePassword, // ✅ Use the proper validator
                       ),
                     
                       const SizedBox(height: 20),
@@ -490,8 +546,12 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                           onToggleVisibility: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                         ),
                         validator: (val) {
-                          if (val == null || val.isEmpty) return 'تأكيد كلمة المرور مطلوب';
-                          if (val != _passwordController.text) return 'auth_page.passwords_not_match'.tr();
+                          if (val == null || val.isEmpty) {
+                            return 'auth_page.confirm_password_required'.tr();
+                          }
+                          if (val != _passwordController.text) {
+                            return 'auth_page.passwords_not_match'.tr();
+                          }
                           return null;
                         },
                       ),
@@ -503,7 +563,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                         height: 56,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFC63232), // primaryYellow
+                            backgroundColor: const Color(0xFFC63232),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -530,7 +590,7 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
                                 ),
                         ),
                       ),
-                            const SizedBox(height: 10),
+                      const SizedBox(height: 10),
 
                     ],
                   ),

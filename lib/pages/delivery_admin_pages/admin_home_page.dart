@@ -370,9 +370,9 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
               const SizedBox(height: 24),
               
               // Simple Title
-              const Text(
-                'No Internet Connection',
-                style: TextStyle(
+              Text(
+                'common.no_internet'.tr(),
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: Colors.black,
@@ -382,8 +382,8 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
               const SizedBox(height: 12),
               
               // Simple Message
-              const Text(
-                'Please check your internet connection and try again.',
+              Text(
+                      'common.check_internet_and_retry'.tr(),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
@@ -458,7 +458,7 @@ Future<void> _toggleStatus() async {
 
   if (userId == null) {
     if (mounted) {
-      MessageHandler.showMessage(context, 'admin.user_profile_not_loaded');
+      MessageHandler.showMessage(context, 'admin_home_page.user_profile_not_loaded');
     }
     return;
   }
@@ -517,7 +517,7 @@ Future<void> _toggleStatus() async {
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
           builder: (_) => TokenExpiredPage(
-            message: customMessage ?? 'Your session has expired. Please login again to continue.',
+            message: customMessage ?? 'common.session_expired_message'.tr(),
             allowGuestMode: false,
           ),
         ),
@@ -743,7 +743,7 @@ Future<void> _toggleStatus() async {
 
   Widget _buildTokenExpiredState() {
     return TokenExpiredPage(
-      message: 'Your session has expired. Please login again to continue.',
+      message: 'common.session_expired_message'.tr(),
       allowGuestMode: false,
     );
   }

@@ -6,8 +6,10 @@
     "unknown_store": "متجر غير معروف",
     "from": "من",
     "extra": "إضافة",
-
     "hello": "مرحبا",
+    "invalid_characters_patterns":" يحتوي النص على أنماط غير صالحة",
+      "password_invalid_sql_pattern": "كلمة المرور تحتوي على نمط غير صالح",
+      "password_invalid_pattern": "كلمة المرور تحتوي على نمط غير صالح",
     "welcome": "أهلا وسهلا",
     "loading": "جاري التحميل...",
     "close": "إغلاق",
@@ -54,6 +56,7 @@
     "password_too_short": "يجب أن تكون كلمة المرور 8 أحرف على الأقل",
     "otp_must_be_8_digits": "رمز التحقق يجب أن يتكون من 8 أرقام",
     "no_internet": "لا يوجد اتصال بالإنترنت",
+    "check_internet_and_retry": "يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى",
     "language_changed": "سيتم إعادة تشغيل التطبيق لتطبيق تغييرات اللغة",
     "login_for_full_acces.": "تصفح التطبيق بميزات محدودة. قم بتسجيل الدخول للوصول الكامل إلى جميع الوظائف.",
     "couninue_as_guest": "متابعة كضيف",
@@ -212,6 +215,7 @@
     "our_delivery_team": "فريق التوصيل الخاص بنا"
   },
     "register_page": {
+    "name_invalid_characters": "الاسم يحتوي على أحرف غير مسموح بها",
     "title": "إنشاء حساب جديد",
     "welcome_title": "انضم إلينا اليوم",
     "welcome_subtitle": "أنشئ حسابك للبدء في الطلب",
@@ -529,6 +533,13 @@
     "s11_body6": "إذا واجهت أي مشاكل أثناء محاولة حذف حسابك أو لديك أسئلة حول العملية، يرجى التواصل مع فريق الدعم لدينا على oramadev.agency@gmail.com. نحن هنا لمساعدتك وضمان احترام حقوق خصوصيتك."
   },
   "auth_page": {
+    "pick_from_gallery": "اختر من المعرض",
+    "take_photo": "التقط صورة",
+    "image_required": "الصورة مطلوبة",
+    "phone_number_invalid": "رقم الهاتف غير صالح",
+    "confirm_password_required": "تأكيد كلمة المرور مطلوب",
+    "password_too_short": "كلمة المرور قصيرة جداً",
+    "name_invalid_characters": "الاسم يحتوي على أحرف غير صالحة",
     "welcome_back": "أهلا بعودتك",
     "sign_in_to_account": "سجل دخولك إلى حسابك للمتابعة",
     "whatsapp_number": "رقم الهاتف",
@@ -1011,7 +1022,8 @@
     "phone_exists": "رقم الهاتف مستخدم بالفعل",
     "success_phone_changed": "تم تغيير رقم الهاتف بنجاح",
     "error_user_data_missing": "بيانات المستخدم مفقودة",
-    "image_required":"الصورة مطلوبة"
+    "image_required":"الصورة مطلوبة",
+    "phone_length":"رقم الهاتف يجب أن يكون 10 أرقام على الأقل"
   },
   "errors": {
     "network_error": "خطأ في الشبكة",
@@ -1146,7 +1158,12 @@
     "instructions_hint": "أضف أي تعليمات خاصة للتوصيل...",
     "contactless_delivery": "توصيل بدون تلامس",
     "leave_at_door": "اتركه عند الباب",
-    "hand_it_to_me": "سلمه لي شخصياً"
+    "hand_it_to_me": "سلمه لي شخصياً",
+     "success": {
+    "now_online": "أنت الآن متصل بالإنترنت"  
+  },
+  "now_offline": "أنت الآن غير متصل",  
+  "session_expired_toggle_status": "انتهت صلاحية الجلسة أثناء تبديل الحالة"
   },
   "payment": {
     "payment": "الدفع",
@@ -1209,6 +1226,9 @@
     "hours": "24/7 ساعات"
   },
   "rating": {
+    "success_rating_submitted": "تم إرسال التقييم بنجاح",
+    "success_rating_skipped": "تم تخطي التقييم بنجاح",
+    "error_invalid_rating": "التقييم غير صالح",
     "rate_your_experience": "قيم تجربتك",
     "rate_driver_message_prefix": "كيف كانت تجربة التوصيل مع ",
     "rate_driver_message_suffix": "؟",
@@ -1537,6 +1557,9 @@
     "refreshing_status": "جاري تحديث حالة الحساب..."
   },
   "admin_home_page": {
+  "offline_title": "لوحة التحكم - غير متصل",  
+  "you_are_offline": "أنت غير متصل",
+  "offline_description": "اتصل بالتطبيق لبدء إدارة العمليات والطلبات",
     "failed_to_check_auth": "فشل التحقق من حالة المصادقة",
     "failed_load_user_data": "فشل تحميل بيانات المستخدم",
     "admin_panel": "لوحة التحكم",

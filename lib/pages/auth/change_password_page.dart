@@ -45,6 +45,66 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
     super.dispose();
   }
 
+  // ✅ FIXED: Remove dangerous password sanitization - passwords should never be modified!
+  // Replace with proper validation only
+  String? _validatePassword(String? password, {bool isCurrentPassword = false}) {
+    if (password == null || password.isEmpty) {
+      return isCurrentPassword
+          ? 'delivery_profile_page.current_password_required'.tr()
+          : 'delivery_profile_page.new_password_required'.tr();
+    }
+    
+    // Only check minimum length for new password
+    if (!isCurrentPassword && password.length < 8) {
+      return 'delivery_profile_page.password_min_length'.tr();
+    }
+    
+    // ✅ Block obvious malicious code patterns (without modifying the password)
+    final maliciousPatterns = [
+      RegExp(r'<script\b[^>]*>', caseSensitive: false),                    // <script> tags
+      RegExp(r'javascript:', caseSensitive: false),                        // javascript: protocol
+      RegExp(r'data:', caseSensitive: false),                              // data: protocol
+      RegExp(r'vbscript:', caseSensitive: false),                          // vbscript: protocol
+      RegExp(r'<iframe\b[^>]*>', caseSensitive: false),                    // <iframe> tags
+      RegExp(r'<object\b[^>]*>', caseSensitive: false),                    // <object> tags
+      RegExp(r'<embed\b[^>]*>', caseSensitive: false), 
+      RegExp(r'''<img\s+[^>]*src\s*=\s*["']javascript:''', caseSensitive: false), // img with javascript
+      RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML event handlers                    // <embed> tags
+    ];
+    
+    for (final pattern in maliciousPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_pattern'.tr();
+      }
+    }
+    
+    // ✅ Smart SQL pattern detection
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),                      // SELECT *
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),                    // INSERT INTO
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),               // UPDATE table SET
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),                    // DELETE FROM
+      RegExp(r'\bDROP\s+TABLE', caseSensitive: false),                     // DROP TABLE
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),                   // UNION SELECT
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),                     // OR 1=1
+      RegExp(r'--\s*$'),                                                   // SQL comment at end
+      RegExp(r';.*--'),                                                    // Multiple statements with comment
+      RegExp(r';.*SELECT', caseSensitive: false),                          // Multiple statements
+      RegExp(r"'\s*OR\s*'", caseSensitive: false),                         // ' OR ' pattern
+      RegExp(r'"\s*OR\s*"', caseSensitive: false),                         // " OR " pattern
+      RegExp(r"'\s*AND\s*'", caseSensitive: false),                        // ' AND ' pattern
+      RegExp(r"'\s*=\s*'", caseSensitive: false),                          // ' = ' pattern (like ' = ')
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_sql_pattern'.tr();
+      }
+    }
+    
+    return null;
+  }
+
   Future<bool> _checkTokenBeforeAction() async {
     try {
       final token = await SecureStorage.getToken();
@@ -73,76 +133,75 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
     }
   }
 
-Future<void> _changePassword() async {
-  if (!_formKey.currentState!.validate()) return;
-  if (!await _checkTokenBeforeAction()) return;
+  Future<void> _changePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (!await _checkTokenBeforeAction()) return;
 
-  setState(() => _isLoading = true);
+    setState(() => _isLoading = true);
 
-  try {
-    final passwordData = {
-      'current_password': _currentPasswordController.text,
-      'new_password': _newPasswordController.text,
-      'confirm_password': _confirmPasswordController.text,
-    };
-     
-    final result = await ref.read(changePasswordProvider(passwordData).future);
-    
-    // 🔥 الخطوة 1: إذا فشل تغيير كلمة المرور
-    if (result['success'] != true) {
-      final errorKey = ErrorMapper.extractMessageKey(result);
-   
+    try {
+      // ✅ FIXED: Send passwords EXACTLY as entered (no sanitization)
+      final passwordData = {
+        'current_password': _currentPasswordController.text, // Original
+        'new_password': _newPasswordController.text,         // Original
+        'confirm_password': _confirmPasswordController.text, // Original
+      };
+       
+      final result = await ref.read(changePasswordProvider(passwordData).future);
       
-      // 🔥 استثناء: إذا كان token error أثناء تغيير كلمة المرور
-      if (errorKey != null && 
-          ErrorMapper.getMessageType(errorKey) == 'token_error') {
-        if (mounted) {
-          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+      // Step 1: If password change failed
+      if (result['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        
+        // Exception: If token error during password change
+        if (errorKey != null && 
+            ErrorMapper.getMessageType(errorKey) == 'token_error') {
+          if (mounted) {
+            MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+          }
+        } 
+        // Show normal error
+        else if (errorKey != null && mounted) {
+          MessageHandler.showMessage(context, errorKey);
+        } 
+        // Temporary compatibility (old system)
+        else if (mounted) {
+          MessageHandler.showMessage(context, 'error.password_change_failed');
         }
-      } 
-      // 🔥 عرض الخطأ العادي
-      else if (errorKey != null && mounted) {
-        MessageHandler.showMessage(context, errorKey);
-      } 
-      // 🔧 للتوافق المؤقت فقط (النظام القديم)
-      else if (mounted) {
-        MessageHandler.showMessage(context, 'error.password_change_failed');
+        return;
       }
-      return;
-    }
 
-    // 🔥 الخطوة 2: إذا نجح تغيير كلمة المرور - عرض رسالة النجاح
-    final messageKey = ErrorMapper.extractMessageKey(result);
-    if (messageKey != null && mounted) {
-      MessageHandler.showMessage(context, messageKey);
-    } else if (mounted) {
-      // استخدام مفتاح النجاح الافتراضي
-      MessageHandler.showMessage(context, 'success.password_changed');
-    }
+      // Step 2: If password change succeeded - show success message
+      final messageKey = ErrorMapper.extractMessageKey(result);
+      if (messageKey != null && mounted) {
+        MessageHandler.showMessage(context, messageKey);
+      } else if (mounted) {
+        // Use default success key
+        MessageHandler.showMessage(context, 'success.password_changed');
+      }
 
-    // الانتظار قليلاً ثم إغلاق الصفحة
-    if (mounted) {
-      await Future.delayed(const Duration(milliseconds: 500));
-      Navigator.pop(context);
-    }
+      // Wait a bit then close the page
+      if (mounted) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        Navigator.pop(context);
+      }
 
-  } on DioException catch (e) {
-    // 🔥 معالجة أخطاء الشبكة
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
+    } on DioException catch (e) {
+      // Handle network errors
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+      
+    } catch (e) {
+      // Handle any other error
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-    
-  } catch (e) {
-    // 🔥 معالجة أي خطأ آخر
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
   }
-}
- 
  
   void _navigateToForgotPassword() {
     Navigator.push(
@@ -169,7 +228,7 @@ Future<void> _changePassword() async {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)), // secondaryRed
+          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -243,12 +302,8 @@ Future<void> _changePassword() async {
                     fillColor: greyBg,
                   ),
                   obscureText: _obscureCurrentPassword,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'delivery_profile_page.current_password_required'.tr();
-                    }
-                    return null;
-                  },
+                  // ✅ FIXED: Use proper validation
+                  validator: (value) => _validatePassword(value, isCurrentPassword: true),
                 ),
                 const SizedBox(height: 20),
 
@@ -282,15 +337,8 @@ Future<void> _changePassword() async {
                     fillColor: greyBg,
                   ),
                   obscureText: _obscureNewPassword,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'delivery_profile_page.new_password_required'.tr();
-                    }
-                    if (value.length < 8) {
-                      return 'delivery_profile_page.password_min_length'.tr();
-                    }
-                    return null;
-                  },
+                  // ✅ FIXED: Use proper validation
+                  validator: (value) => _validatePassword(value, isCurrentPassword: false),
                 ),
                 const SizedBox(height: 8),
                 Padding(

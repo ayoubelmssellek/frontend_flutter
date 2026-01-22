@@ -46,7 +46,6 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
         .animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
 
     _animationController.forward();
-    
   }
 
   @override
@@ -56,71 +55,124 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage>
     _confirmPasswordController.dispose();
     super.dispose();
   }
-Future<void> _resetPassword() async {
-  if (!_formKey.currentState!.validate()) return;
 
-  setState(() => _isLoading = true);
-
-  try {
-    final result = await ref.read(resetPasswordProvider({
-      'user_id': widget.userId.toString(),
-      'new_password': _passwordController.text.trim(),
-      'new_password_confirmation': _confirmPasswordController.text.trim(),
-    }).future);
-
-    // 🔥 Step 1: Handle ERROR response
-    if (result['success'] != true) {
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      
-      // ✅ Check for token errors (like login does)
-      if (errorKey != null && 
-          ErrorMapper.getMessageType(errorKey) == 'token_error') {
-        if (mounted) {
-          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
-        }
-      } else if (errorKey != null && mounted) {
-        MessageHandler.showMessage(context, errorKey);
-      }
-      return;
-    }
-
-    // 🔥 Step 2: Handle SUCCESS response
-    final messageKey = ErrorMapper.extractMessageKey(result);
-    if (messageKey != null && mounted) {
-      MessageHandler.showMessage(context, messageKey);
+  // ✅ PROPER: Smart password validation that balances security with usability
+  String? _validatePassword(String? password) {
+    if (password == null || password.isEmpty) {
+      return 'common.password_required'.tr();
     }
     
-    // Small delay to show message
-    await Future.delayed(const Duration(milliseconds: 500));
-    
-    if (mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-        (route) => false,
-      );
+    // Only check minimum length
+    if (password.length < 8) {
+      return 'common.password_min_length'.tr();
     }
     
-  } on DioException catch (e) {
-    // 🔥 Handle network/API errors
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-    
-  } catch (e) {
-    // 🔥 Handle any other error
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
+  // ✅ FIXED: Block obvious malicious code patterns
+final maliciousPatterns = [
+  RegExp(r'<script\b[^>]*>', caseSensitive: false), // <script> tags
+  RegExp(r'javascript:', caseSensitive: false),     // javascript: protocol
+  RegExp(r'data:', caseSensitive: false),           // data: protocol
+  RegExp(r'vbscript:', caseSensitive: false),       // vbscript: protocol
+RegExp("on\\w+\\s*=\\s*[\"'][^\"']*[\"']", caseSensitive: false)  
+]; // Inline event handlers like onerror=, onload=
+for (final pattern in maliciousPatterns) {
+  if (pattern.hasMatch(password)) {
+    return 'common.password_invalid_pattern'.tr();
   }
 }
+    
+    // ✅ Smart SQL pattern detection
+    // Only flag if the pattern looks like a SQL injection attempt, not just if it contains the word
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),          // SELECT *
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),       // INSERT INTO
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),  // UPDATE table SET
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),       // DELETE FROM
+      RegExp(r'\bDROP\s+TABLE', caseSensitive: false),        // DROP TABLE
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),      // UNION SELECT
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),        // OR 1=1
+      RegExp(r'--\s*$'),                                      // SQL comment at end
+      RegExp(r';.*--'),                                       // Multiple statements with comment
+      RegExp(r';.*SELECT', caseSensitive: false),             // Multiple statements
+      RegExp(r"'\s*OR\s*'", caseSensitive: false),            // ' OR ' pattern
+      RegExp(r'"\s*OR\s*"', caseSensitive: false),            // " OR " pattern
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_sql_pattern'.tr();
+      }
+    }
+    
+    // ✅ Allow single quotes, double quotes, semicolons as regular characters
+    // Only flag if they're part of a dangerous pattern
+    
+    return null;
+  }
+
+  Future<void> _resetPassword() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      // ✅ Send password exactly as user typed it
+      final result = await ref.read(resetPasswordProvider({
+        'user_id': widget.userId.toString(),
+        'new_password': _passwordController.text,
+        'new_password_confirmation': _confirmPasswordController.text,
+      }).future);
+
+      // Step 1: Handle ERROR response
+      if (result['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        
+        // Check for token errors
+        if (errorKey != null && 
+            ErrorMapper.getMessageType(errorKey) == 'token_error') {
+          if (mounted) {
+            MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+          }
+        } else if (errorKey != null && mounted) {
+          MessageHandler.showMessage(context, errorKey);
+        }
+        return;
+      }
+
+      // Step 2: Handle SUCCESS response
+      final messageKey = ErrorMapper.extractMessageKey(result);
+      if (messageKey != null && mounted) {
+        MessageHandler.showMessage(context, messageKey);
+      }
+      
+      // Small delay to show message
+      await Future.delayed(const Duration(milliseconds: 500));
+      
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginPage()),
+          (route) => false,
+        );
+      }
+      
+    } on DioException catch (e) {
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+      
+    } catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
   
- 
   InputDecoration _inputDecoration(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
@@ -207,7 +259,7 @@ Future<void> _resetPassword() async {
                             onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                           ),
                         ),
-                        validator: (val) => val!.length < 6 ? "common.password_too_short".tr() : null,
+                        validator: _validatePassword,
                       ),
                       const SizedBox(height: 20),
 
@@ -224,7 +276,9 @@ Future<void> _resetPassword() async {
                             onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                           ),
                         ),
-                        validator: (val) => val != _passwordController.text ? "common.password_confirmation_not_match".tr() : null,
+                        validator: (val) => val != _passwordController.text 
+                            ? "common.password_confirmation_not_match".tr() 
+                            : null,
                       ),
                       const SizedBox(height: 40),
 

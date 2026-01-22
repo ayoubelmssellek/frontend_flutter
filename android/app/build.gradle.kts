@@ -33,8 +33,8 @@ android {
         applicationId = "com.oramadev.uniqque"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = 28
-        versionName = "1.0.5" 
+        versionCode = 30
+        versionName = "1.0.7" 
         multiDexEnabled = true
     }
 
@@ -57,6 +57,7 @@ android {
     buildTypes {
         release {
         signingConfig = signingConfigs.getByName("release")
+     
     }
     }
 }

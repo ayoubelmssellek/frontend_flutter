@@ -155,16 +155,56 @@ static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> use
   }
 
 static void showFeedback(BuildContext context) {
+  final feedbackController = TextEditingController();
+  
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('delivery_profile_page.send_feedback'.tr()),
       content: TextField(
+        controller: feedbackController,
         decoration: InputDecoration(
           hintText: 'delivery_profile_page.feedback_hint'.tr(),
           border: const OutlineInputBorder(),
         ),
         maxLines: 5,
+        // ✅ ADDED: SQL injection protection
+        onChanged: (value) {
+          String sanitized = value;
+          
+          // Remove dangerous characters
+          sanitized = sanitized
+              .replaceAll('<', '')
+              .replaceAll('>', '')
+              .replaceAll('&', '')
+              .replaceAll('"', '')
+              .replaceAll("'", '')
+              .replaceAll(';', '')
+              .replaceAll('javascript:', '')
+              .trim();
+          
+          // ✅ ADDED: SQL injection patterns
+          final sqlPatterns = [
+            RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+            RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+            RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+            RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+            RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+            RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+            RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+          ];
+          
+          for (final pattern in sqlPatterns) {
+            sanitized = sanitized.replaceAll(pattern, '');
+          }
+          
+          if (value != sanitized) {
+            feedbackController.text = sanitized;
+            feedbackController.selection = TextSelection.fromPosition(
+              TextPosition(offset: sanitized.length),
+            );
+          }
+        },
       ),
       actions: [
         TextButton(
@@ -310,8 +350,37 @@ Future<void> _takePhoto() async {
     setState(() => _isLoading = true);
 
     try {
+      final name = _nameController.text.trim();
+      String sanitizedName = name;
+      
+      // Remove dangerous characters
+      sanitizedName = sanitizedName
+          .replaceAll('<', '')
+          .replaceAll('>', '')
+          .replaceAll('&', '')
+          .replaceAll('"', '')
+          .replaceAll("'", '')
+          .replaceAll(';', '')
+          .replaceAll('javascript:', '')
+          .trim();
+      
+      // ✅ ADDED: SQL injection patterns
+      final sqlPatterns = [
+        RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+        RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+        RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+        RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+        RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+        RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+        RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+      ];
+      
+      for (final pattern in sqlPatterns) {
+        sanitizedName = sanitizedName.replaceAll(pattern, '');
+      }
+      
       final success = await widget.onSave(
-        _nameController.text.trim(),
+        sanitizedName,
         _selectedAvatar,
       );
 
@@ -449,6 +518,43 @@ Future<void> _takePhoto() async {
                     return 'delivery_profile_page.name_required'.tr();
                   }
                   return null;
+                },
+                // ✅ ADDED: SQL injection protection
+                onChanged: (value) {
+                  String sanitized = value;
+                  
+                  // Remove dangerous characters
+                  sanitized = sanitized
+                      .replaceAll('<', '')
+                      .replaceAll('>', '')
+                      .replaceAll('&', '')
+                      .replaceAll('"', '')
+                      .replaceAll("'", '')
+                      .replaceAll(';', '')
+                      .replaceAll('javascript:', '')
+                      .trim();
+                  
+                  // ✅ ADDED: SQL injection patterns
+                  final sqlPatterns = [
+                    RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+                    RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+                    RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+                    RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+                    RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+                    RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+                    RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+                  ];
+                  
+                  for (final pattern in sqlPatterns) {
+                    sanitized = sanitized.replaceAll(pattern, '');
+                  }
+                  
+                  if (value != sanitized) {
+                    _nameController.text = sanitized;
+                    _nameController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: sanitized.length),
+                    );
+                  }
                 },
               ),
               const SizedBox(height: 24),
@@ -716,7 +822,10 @@ class _ChangePhoneDialogState extends State<_ChangePhoneDialog> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await widget.onChangePhone(_phoneController.text.trim());
+      final phone = _phoneController.text.trim();
+      final sanitizedPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+      
+      final success = await widget.onChangePhone(sanitizedPhone);
 
       if (success && mounted) {
         // Navigation is handled in the parent
@@ -773,6 +882,18 @@ class _ChangePhoneDialogState extends State<_ChangePhoneDialog> {
                     return 'delivery_profile_page.phone_valid'.tr();
                   }
                   return null;
+                },
+                // ✅ ADDED: Remove non-digits in real-time
+                onChanged: (value) {
+                  // Remove all non-digit characters
+                  final sanitized = value.replaceAll(RegExp(r'[^0-9]'), '');
+                  
+                  if (value != sanitized) {
+                    _phoneController.text = sanitized;
+                    _phoneController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: sanitized.length),
+                    );
+                  }
                 },
               ),
               const SizedBox(height: 24),

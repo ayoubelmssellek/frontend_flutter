@@ -27,12 +27,80 @@ class _StoreSuggestionBottomSheetState extends State<StoreSuggestionBottomSheet>
     super.dispose();
   }
 
+  // ✅ ADDED: Input sanitization for store names
+  String _sanitizeStoreName(String input) {
+    // Remove dangerous HTML/JS characters
+    return input
+        .replaceAll('<', '')
+        .replaceAll('>', '')
+        .replaceAll('&', '')
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .replaceAll(';', '')
+        .replaceAll('javascript:', '')
+        .replaceAll('onerror', '')
+        .replaceAll('onload', '')
+        .trim();
+  }
+
+  // ✅ ADDED: Validate store name
+  String? _validateStoreName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return tr('store_suggestion.store_name_required');
+    }
+    
+    final trimmed = value.trim();
+    
+    if (trimmed.length < 2) {
+      return tr('store_suggestion.store_name_min_length');
+    }
+    
+    // ✅ Check for dangerous patterns
+    final dangerousPatterns = [
+      RegExp(r'<script\b[^>]*>', caseSensitive: false),
+      RegExp(r'javascript:', caseSensitive: false),
+      RegExp(r'data:', caseSensitive: false),
+RegExp(r'''<img\s+[^>]*src\s*=\s*["']javascript:''', caseSensitive: false), // img with javascript
+RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML event handlers    ];
+    ];
+    for (final pattern in dangerousPatterns) {
+      if (pattern.hasMatch(trimmed)) {
+        return tr('common.invalid_characters_patterns');
+      }
+    }
+    
+    // ✅ Check for SQL injection patterns
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+      RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+      RegExp(r'--\s*$'),
+      RegExp(r';.*--'),
+      RegExp(r';.*SELECT', caseSensitive: false),
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      if (pattern.hasMatch(trimmed)) {
+        return tr('common.invalid_characters_patterns');
+      }
+    }
+    
+    return null;
+  }
+
   void _submitSuggestion() {
     if (_formKey.currentState!.validate() && !_isSubmitting) {
       setState(() => _isSubmitting = true);
       
-      // Call the callback with ONLY the store name
-      widget.onSuggestStore(_storeNameController.text.trim());
+      // ✅ FIXED: Sanitize store name before sending
+      final sanitizedStoreName = _sanitizeStoreName(_storeNameController.text.trim());
+      
+      // Call the callback with sanitized store name
+      widget.onSuggestStore(sanitizedStoreName);
       
       // Close the bottom sheet after a short delay
       Future.delayed(const Duration(milliseconds: 500), () {
@@ -159,15 +227,8 @@ class _StoreSuggestionBottomSheetState extends State<StoreSuggestionBottomSheet>
                         fillColor: Colors.grey.shade50,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return tr('store_suggestion.store_name_required');
-                        }
-                        if (value.trim().length < 2) {
-                          return tr('store_suggestion.store_name_min_length');
-                        }
-                        return null;
-                      },
+                      // ✅ FIXED: Use the secure validator
+                      validator: _validateStoreName,
                     ),
                     
                     const SizedBox(height: 32),

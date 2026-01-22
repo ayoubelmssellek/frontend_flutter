@@ -5,11 +5,15 @@
     "unknown_product": "Unknown Product",
     "unknown_store": "Unknown Store",
     "from": "From",
+     "password_invalid_sql_pattern": "Password contains invalid pattern",
+      "password_invalid_pattern": "Password contains invalid pattern",
     "extra": "Extra",
     "hello": "Hello",
+    "invalid_characters_patterns":"The text contains invalid patterns",
     "welcome": "Welcome",
     "loading": "Loading...",
     "close": "Close",
+    "check_internet_and_retry": "Please check your internet connection and try again",
     "save": "Save",
     "select_language": "Select Language",
     "language_changed_to": "Language changed to {language}",
@@ -156,6 +160,7 @@
     }
   },
     "register_page": {
+      "name_invalid_characters": "Name contains invalid characters",
     "title": "Create New Account",
     "welcome_title": "Join Us Today",
     "welcome_subtitle": "Create your account to start ordering",
@@ -517,6 +522,12 @@
     "s11_body6": "If you encounter any issues while trying to delete your account or have questions about the process, please contact our support team at oramadev.agency@gmail.com. We're here to help and ensure your privacy rights are respected."
   },
   "auth_page": {
+    "pick_from_gallery": "Pick from Gallery",
+    "take_photo": "Take Photo",
+    "phone_number_invalid": "Phone Number Invalid",
+      "confirm_password_required": "Confirm Password Required",
+    "password_too_short": "Password Too Short",
+    "name_invalid_characters": "Name contains invalid characters",
     "welcome_back": "Welcome Back",
     "sign_in_to_account": "Sign in to your account to continue",
     "whatsapp_number": "Phone Number",
@@ -995,7 +1006,8 @@
     "phone_exists": "Phone number already exists",
     "success_phone_changed": "Phone number changed successfully",
     "error_user_data_missing": "User data is missing",
-    "image_required":"Image is required"
+    "image_required":"Image is required",
+    "phone_length": "Phone number must be at least 10 digits"
   },
   "errors": {
     "network_error": "Network error",
@@ -1130,6 +1142,11 @@
     "instructions_hint": "Add any special delivery instructions...",
     "contactless_delivery": "Contactless Delivery",
     "leave_at_door": "Leave at door",
+   "success": {
+    "now_online": "You are now online"
+  },
+  "now_offline": "You are now offline", 
+  "session_expired_toggle_status": "Session expired while toggling status",
     "hand_it_to_me": "Hand it to me"
   },
   "payment": {
@@ -1193,6 +1210,9 @@
     "hours": "24/7 hours"
   },
   "rating": {
+    "success_rating_submitted": "Rating submitted successfully",
+    "success_rating_skipped": "Rating skipped successfully",
+    "error_invalid_rating": "Invalid rating",
     "rate_your_experience": "Rate Your Experience",
     "rate_driver_message_prefix": "How was your delivery experience with ",
     "rate_driver_message_suffix": "?",
@@ -1519,6 +1539,10 @@
     "refreshing_status": "Refreshing account status..."
   },
   "admin_home_page": {
+      "offline_title": "Admin Panel - Offline",  
+  "you_are_offline": "You are offline",
+  "offline_description": "Connect to the app to start managing operations and orders",
+
     "failed_to_check_auth": "Failed to check authentication status",
     "failed_load_user_data": "Failed to load user data",
     "admin_panel": "Admin Panel",

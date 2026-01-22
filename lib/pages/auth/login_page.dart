@@ -60,18 +60,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
     _animationController.forward();
     
-    // ✅ Get FCM token like in main.dart
     _getFcmToken();
   }
 
-  // ✅ Get FCM token exactly like in main.dart
   Future<void> _getFcmToken() async {
     try {
       _fcmToken = await FirebaseMessaging.instance.getToken();
       if (_fcmToken != null && kDebugMode) {
       }
     } catch (e) {
-    
     }
   }
 
@@ -83,7 +80,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
     super.dispose();
   }
 
-  // ✅ Clear old user data before login
   Future<void> _clearOldUserData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -94,13 +90,10 @@ class _LoginPageState extends ConsumerState<LoginPage>
       ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.offline;
       ref.read(currentDeliveryManIdProvider.notifier).state = 0;
       
-     
     } catch (e) {
-     
     }
   }
 
-  // ✅ Save user data
   Future<void> _saveUserToLocalStorage(Map<String, dynamic> userData) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -112,151 +105,143 @@ class _LoginPageState extends ConsumerState<LoginPage>
       }
    
     } catch (e) {
-    
     }
   }
+
   Future<void> _login() async {
-  if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
 
-  setState(() => _isLoading = true);
+    setState(() => _isLoading = true);
 
-  try {
-    final creds = {
-      'number_phone': _whatsappController.text.trim(),
-      'password': _passwordController.text.trim(),
-    };
+    try {
+      // ✅ SECURITY FIX: Clean phone number
+      final creds = {
+        'number_phone': _whatsappController.text.trim().replaceAll(RegExp(r'[^0-9]'), ''),
+        'password': _passwordController.text.trim(),
+      };
 
+      // Clear old data
+      await _clearOldUserData();
 
-    // Clear old data
-    await _clearOldUserData();
+      // Login
+      final result = await ref.read(loginProvider(creds).future);
 
-    // Login
-    final result = await ref.read(loginProvider(creds).future);
+      // Step 1: If login failed
+      if (result['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        
+        // Exception: If token error during Login (Server Bug)
+        if (errorKey != null && 
+            ErrorMapper.getMessageType(errorKey) == 'token_error') {
+          if (mounted) {
+            MessageHandler.showMessage(context, 'error.server');
+          }
+        } 
+        // Show normal error
+        else if (errorKey != null && mounted) {
+          MessageHandler.showMessage(context, errorKey);
+        } 
+        // Temporary compatibility (old system)
+        else if (mounted) {
+          final message = result['message']?.toString();
+          if (message != null) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(message)));
+          }
+        }
+        return;
+      }
 
-    // 🔥 الخطوة 1: إذا فشل login
-    if (result['success'] != true) {
-      final errorKey = ErrorMapper.extractMessageKey(result);
+      // Step 2: If login succeeded - show success message
+      final messageKey = ErrorMapper.extractMessageKey(result);
+      if (messageKey != null && mounted) {
+        MessageHandler.showMessage(context, messageKey);
+      }
+
+      // Set auth state
+      ref.read(authStateProvider.notifier).state = true;
+
+      // CRITICAL: Invalidate providers to force refresh BEFORE getting user data
+      ref.invalidate(currentUserProvider);
+
+      // CRITICAL: Add small delay to ensure auth state is fully set
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Get user data via separate API call
+      final userResponse = await ref.read(authRepositoryProvider).getCurrentUser();
       
-      // 🔥 استثناء: إذا كان token error أثناء Login (Server Bug)
-      if (errorKey != null && 
-          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+      // Step 3: Handle user response
+      if (userResponse['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(userResponse);
+        if (errorKey != null && mounted) {
+          MessageHandler.showMessage(context, errorKey);
+        } else if (mounted) {
+          final message = userResponse['message']?.toString();
+          if (message != null) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(message)));
+          }
+        }
+        return;
+      }
+
+      final userData = userResponse['data'];
+      if (userData == null) {
         if (mounted) {
-          MessageHandler.showMessage(context, 'error.server');
+          MessageHandler.showMessage(context, 'error.unknown');
         }
-      } 
-      // 🔥 عرض الخطأ العادي
-      else if (errorKey != null && mounted) {
-        MessageHandler.showMessage(context, errorKey);
-      } 
-      // 🔧 للتوافق المؤقت فقط (النظام القديم)
-      else if (mounted) {
-        final message = result['message']?.toString();
-        if (message != null) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(message)));
-        }
+        return;
       }
-      return;
-    }
 
-    // 🔥 الخطوة 2: إذا نجح login - عرض رسالة النجاح
-    final messageKey = ErrorMapper.extractMessageKey(result);
-    if (messageKey != null && mounted) {
-      MessageHandler.showMessage(context, messageKey);
-    }
+      final role = userData['role_name'] ?? 'unknown';
 
+      // Save user data
+      await _saveUserToLocalStorage(userData);
 
-
-    // Set auth state
-    ref.read(authStateProvider.notifier).state = true;
-
-    // ✅ CRITICAL: Invalidate providers to force refresh BEFORE getting user data
-    ref.invalidate(currentUserProvider);
-
-    // ✅ CRITICAL: Add small delay to ensure auth state is fully set
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    // ✅ Get user data via separate API call
-    final userResponse = await ref.read(authRepositoryProvider).getCurrentUser();
-    
-    // 🔥 الخطوة 3: معالجة response المستخدم
-    if (userResponse['success'] != true) {
-      // 🔥 عرض الخطأ العادي فقط (لا token error check لأن Token جديد)
-      final errorKey = ErrorMapper.extractMessageKey(userResponse);
-      if (errorKey != null && mounted) {
-        MessageHandler.showMessage(context, errorKey);
-      } else if (mounted) {
-        final message = userResponse['message']?.toString();
-        if (message != null) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(message)));
-        }
+      // CRITICAL: Invalidate role-specific providers
+      if (role == 'delivery_driver' || role == 'delivery_admin') {
+        ref.invalidate(deliveryHomeStateProvider);
+        ref.invalidate(adminHomeStateProvider);
+        
+        // Initialize delivery status if needed
+        await _initializeDeliveryStatus(userData);
       }
-      return;
-    }
 
-    final userData = userResponse['data'];
-    if (userData == null) {
+      // FCM token: Force refresh after login
+      await _sendFcmTokenForUser(userData);
+
+      // CRITICAL: Force refresh providers again after user data is loaded
+      ref.invalidate(currentUserProvider);
+      
+      // Wait for providers to refresh with new user data
+      await Future.delayed(const Duration(milliseconds: 200));
+
+      if (!mounted) {
+        return;
+      }
+
+      // Navigate
+      _navigateBasedOnRole(role);
+
+    } on DioException catch (e) {
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+      ref.read(authStateProvider.notifier).state = false;
+      
+    } catch (e) {
       if (mounted) {
         MessageHandler.showMessage(context, 'error.unknown');
       }
-      return;
-    }
-
-    final role = userData['role_name'] ?? 'unknown';
-
-    // Save user data
-    await _saveUserToLocalStorage(userData);
-
-    // ✅ CRITICAL: Invalidate role-specific providers
-    if (role == 'delivery_driver' || role == 'delivery_admin') {
-      ref.invalidate(deliveryHomeStateProvider);
-      ref.invalidate(adminHomeStateProvider);
-      
-      // Initialize delivery status if needed
-      await _initializeDeliveryStatus(userData);
-    }
-
-    // ✅ FCM token: Force refresh after login
-    await _sendFcmTokenForUser(userData);
-
-    // ✅ CRITICAL: Force refresh providers again after user data is loaded
-    ref.invalidate(currentUserProvider);
-    
-    // Wait for providers to refresh with new user data
-    await Future.delayed(const Duration(milliseconds: 200));
-
-    if (!mounted) {
-      return;
-    }
-
-    // Navigate
-    _navigateBasedOnRole(role);
-
-  } on DioException catch (e) {
-    // 🔥 معالجة أخطاء الشبكة
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-    ref.read(authStateProvider.notifier).state = false;
-    
-  } catch (e) {
-    // 🔥 معالجة أي خطأ آخر
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-    ref.read(authStateProvider.notifier).state = false;
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
+      ref.read(authStateProvider.notifier).state = false;
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
-}
 
-
-
-// ✅ Initialize delivery status
   Future<void> _initializeDeliveryStatus(Map<String, dynamic> userData) async {
     try {
       final deliveryDriver = userData['delivery_driver'];
@@ -275,7 +260,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
-  // ✅ Navigation
   void _navigateBasedOnRole(String role) {
     if (!mounted) return;
     
@@ -295,31 +279,29 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
-  // ✅ FIXED: FCM TOKEN METHOD (identical to main.dart)
-Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
-  try {
-    // ✅ Force refresh: delete old token first
-    await FirebaseMessaging.instance.deleteToken();
+  Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
+    try {
+      // Force refresh: delete old token first
+      await FirebaseMessaging.instance.deleteToken();
 
-    // ثم جلب token جديد
-    final fcmToken = await FirebaseMessaging.instance.getToken();
+      // Get new token
+      final fcmToken = await FirebaseMessaging.instance.getToken();
 
-    if (fcmToken != null) {
-      if (kDebugMode) {
-      }
+      if (fcmToken != null) {
+        if (kDebugMode) {
+        }
 
-      final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
+        final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
 
-      if (result['success'] == true) {
-        final role = userData['role_name']?.toString().toLowerCase();
+        if (result['success'] == true) {
+          final role = userData['role_name']?.toString().toLowerCase();
+        } else {
+        }
       } else {
       }
-    } else {
+    } catch (e) {
     }
-  } catch (e) {
   }
-}
-
 
   @override
   Widget build(BuildContext context) {
@@ -370,6 +352,7 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
                       key: _formKey,
                       child: Column(
                         children: [
+                          // Phone Field - ✅ FIXED VALIDATOR
                           TextFormField(
                             controller: _whatsappController,
                             keyboardType: TextInputType.phone,
@@ -385,7 +368,11 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
                             ),
                             validator: (val) {
                               if (val == null || val.isEmpty) return 'auth_page.whatsapp_required'.tr();
-                              if (val.length < 10) return 'auth_page.invalid_phone'.tr();
+                              
+                              // ✅ FIX: Clean phone before validation
+                              final cleanPhone = val.trim().replaceAll(RegExp(r'[^0-9]'), '');
+                              
+                              if (cleanPhone.length < 10) return 'auth_page.invalid_phone'.tr();
                               return null;
                             },
                           ),

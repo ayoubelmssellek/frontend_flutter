@@ -49,7 +49,75 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     super.dispose();
   }
 
-  // Clear old user data
+  // ✅ FIXED: Proper input sanitization - SEPARATE functions for different fields
+  String _sanitizeName(String input) {
+    // For names: remove dangerous HTML/JS characters
+    return input
+        .replaceAll('<', '')
+        .replaceAll('>', '')
+        .replaceAll('&', '')
+        .replaceAll('"', '')
+        .replaceAll("'", '')
+        .replaceAll(';', '')
+        .replaceAll('javascript:', '')
+        .replaceAll('onerror', '')
+        .replaceAll('onload', '')
+        .trim();
+  }
+
+  // ✅ FIXED: Phone sanitization - only remove non-digits
+  String _sanitizePhone(String input) {
+    return input.replaceAll(RegExp(r'[^0-9]'), '');
+  }
+
+  // ✅ FIXED: Password validation WITHOUT modifying the password
+  String? _validatePassword(String? password) {
+    if (password == null || password.isEmpty) {
+      return 'register_page.password_required'.tr();
+    }
+    
+    if (password.length < 8) {
+      return 'register_page.password_min_length'.tr();
+    }
+    
+    // ✅ Block obvious malicious patterns (without modifying password)
+    final maliciousPatterns = [
+      RegExp(r'<script\b[^>]*>', caseSensitive: false),
+      RegExp(r'javascript:', caseSensitive: false),
+      RegExp(r'data:', caseSensitive: false),
+      RegExp(r'''<img\s+[^>]*src\s*=\s*["']javascript:''', caseSensitive: false), // img with javascript
+      RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML event handlers
+    ];
+
+    for (final pattern in maliciousPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_pattern'.tr();
+      }
+    }
+    
+    // ✅ Smart SQL pattern detection
+    final sqlPatterns = [
+      RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+      RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+      RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+      RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+      RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+      RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+      RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+      RegExp(r'--\s*$'),
+      RegExp(r';.*--'),
+      RegExp(r';.*SELECT', caseSensitive: false),
+    ];
+    
+    for (final pattern in sqlPatterns) {
+      if (pattern.hasMatch(password)) {
+        return 'common.password_invalid_sql_pattern'.tr();
+      }
+    }
+    
+    return null;
+  }
+
   Future<void> _clearOldUserData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -59,21 +127,19 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       await FirebaseAuthService.signOut();
       ref.read(authStateProvider.notifier).state = false;
       ref.invalidate(currentUserProvider);
-    } catch (e) {
-      // Silently ignore
-    }
+    } catch (e) {}
   }
 
-  // Main registration function
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
-    final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
-    final password = _passwordController.text.trim();
-    final confirmPassword = _confirmPasswordController.text.trim();
+    // ✅ FIXED: Use separate sanitization for different fields
+    final name = _sanitizeName(_nameController.text);
+    final phone = _sanitizePhone(_phoneController.text);
+    final password = _passwordController.text; // Keep original password
+    final confirmPassword = _confirmPasswordController.text; // Keep original
 
     try {
       await _clearOldUserData();
@@ -88,27 +154,25 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           }
           return;
         }
-      } catch (e) {
-        // Silently ignore
-      }
+      } catch (e) {}
 
-      // Format phone
+      // Format phone for Firebase
       String formattedPhone;
-      final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
       
-      if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
-        formattedPhone = '+212${cleanPhone.substring(1)}';
-      } else if (cleanPhone.length == 9) {
-        formattedPhone = '+212$cleanPhone';
-      } else if (cleanPhone.startsWith('212') && cleanPhone.length == 12) {
-        formattedPhone = '+$cleanPhone';
+      if (phone.startsWith('0') && phone.length == 10) {
+        formattedPhone = '+212${phone.substring(1)}';
+      } else if (phone.length == 9) {
+        formattedPhone = '+212$phone';
+      } else if (phone.startsWith('212') && phone.length == 12) {
+        formattedPhone = '+$phone';
       } else {
-        formattedPhone = '+212$cleanPhone';
+        formattedPhone = '+212$phone';
       }
 
       // Send OTP
       await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
-      // Navigate
+      
+      // Navigate to verification
       if (mounted) {
         Navigator.pushReplacement(
           context,
@@ -119,8 +183,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               registrationData: {
                 'name': name,
                 'phone': phone,
-                'password': password,
-                'password_confirmation': confirmPassword,
+                'password': password, // ✅ Original password
+                'password_confirmation': confirmPassword, // ✅ Original
               },
             ),
           ),
@@ -232,9 +296,19 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       'register_page.full_name_label'.tr(),
                       Icons.person
                     ),
-                    validator: (val) => val == null || val.isEmpty 
-                      ? 'register_page.full_name_required'.tr() 
-                      : null,
+                    validator: (val) {
+                      if (val == null || val.isEmpty) {
+                        return 'register_page.full_name_required'.tr();
+                      }
+                      
+                      // ✅ Check for dangerous patterns in name
+                      final sanitized = _sanitizeName(val);
+                      if (sanitized.isEmpty) {
+                        return 'register_page.name_invalid_characters'.tr();
+                      }
+                      
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 20),
 
@@ -251,8 +325,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                         return 'register_page.phone_required'.tr();
                       }
                       
-                      final phone = val.trim();
-                      final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                      final cleanPhone = _sanitizePhone(val);
                       
                       if (cleanPhone.length != 10) {
                         return 'register_page.phone_length_error'.tr();
@@ -277,16 +350,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       isPassword: true,
                       onToggleVisibility: () => setState(() => _obscurePassword = !_obscurePassword),
                     ),
-                    validator: (val) {
-                      if (val == null || val.isEmpty) {
-                        return 'register_page.password_required'.tr();
-                      }
-                      if (val.length < 8) {
-                        return 'register_page.password_min_length'.tr();
-                      }
-                      
-                      return null;
-                    },
+                    validator: _validatePassword, // ✅ Use the proper validator
                   ),
              
                   const SizedBox(height: 20),

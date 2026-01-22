@@ -5,8 +5,11 @@
     "unknown_product": "Produit Inconnu",
     "unknown_store": "Magasin Inconnu",
     "from": "De",
+    "invalid_characters_patterns":"The text contains invalid patterns",
     "extra": "Supplément",
     "hello": "Bonjour",
+     "password_invalid_sql_pattern": "Mot de passe contient un motif non valide",
+      "password_invalid_pattern": "Mot de passe contient un motif non valide",
     "welcome": "Bienvenue",
     "loading": "Chargement...",
     "close": "Fermer",
@@ -34,6 +37,7 @@
     "no_internet_connection": "Pas de connexion internet",
     "try_again": "Réessayer",
     "disable": "Désactiver",
+    "check_internet_and_retry": "Veuillez vérifier votre connexion internet et réessayer",
     "open_settings": "Ouvrir les paramètres",
     "notifications_enabled": "Notifications activées avec succès !",
     "new_rating": "Nouvelle note (0-5)",
@@ -144,6 +148,7 @@
     "deactivate_account_description": "Désactiver temporairement votre compte avec une période de grâce de 15 jours"
   },
     "register_page": {
+      "name_invalid_characters": "Le nom contient des caractères non valides",
     "title": "Créer un nouveau compte",
     "welcome_title": "Rejoignez-nous aujourd'hui",
     "welcome_subtitle": "Créez votre compte pour commencer à commander",
@@ -496,6 +501,13 @@
     "s11_sub5": "Besoin d'aide ?",
     "s11_body6": "Si vous rencontrez des problèmes en essayant de supprimer votre compte ou avez des questions sur le processus, veuillez contacter notre équipe de support à oramadev.agency@gmail.com. Nous sommes là pour vous aider et garantir que vos droits à la vie privée sont respectés."  },
   "auth_page": {
+    "pick_from_gallery": "Choisir dans la galerie",
+    "take_photo": "Prendre une photo",
+    "image_required": "Image requise",
+    "phone_number_invalid": "Numéro de téléphone invalide",
+      "confirm_password_required": "Confirmation du mot de passe requise",
+    "password_too_short": "Mot de passe trop court",
+    "name_invalid_characters": "Le nom contient des caractères invalides",
     "welcome_back": "Bon retour",
     "sign_in_to_account": "Connectez-vous à votre compte pour continuer",
     "whatsapp_number": "Numéro de téléphone",
@@ -992,7 +1004,8 @@
     "phone_exists": "Numéro de téléphone déjà existant",
     "success_phone_changed": "Numéro de téléphone changé avec succès",
      "error_user_data_missing": "Les données de l’utilisateur sont manquantes",
-    "image_required":"L’image est requise"
+    "image_required":"L’image est requise",
+    "phone_length": "Le numéro de téléphone doit comporter au moins 10 chiffres"
   },
   "errors": {
     "network_error": "Erreur réseau",
@@ -1127,7 +1140,12 @@
     "instructions_hint": "Ajoutez des instructions spéciales de livraison...",
     "contactless_delivery": "Livraison sans contact",
     "leave_at_door": "Laisser à la porte",
-    "hand_it_to_me": "Me le remettre en main propre"
+    "hand_it_to_me": "Me le remettre en main propre",
+     "success": {
+    "now_online": "Vous êtes maintenant en ligne"
+  },
+  "now_offline": "Vous êtes maintenant hors ligne",  
+  "session_expired_toggle_status": "La session a expiré pendant la bascule de statut"
   },
   "payment": {
     "payment": "Paiement",
@@ -1190,6 +1208,9 @@
     "hours": "24/7 heures"
   },
   "rating": {
+    "success_rating_submitted": "Évaluation soumise avec succès",
+    "success_rating_skipped": "Évaluation ignorée avec succès",
+    "error_invalid_rating": "Évaluation invalide",
     "rate_your_experience": "Évaluez votre expérience",
     "rate_driver_message_prefix": "Comment était votre expérience de livraison avec ",
     "rate_driver_message_suffix": " ?",
@@ -1515,6 +1536,11 @@
     "refreshing_status": "Actualisation du statut du compte..."
   },
   "admin_home_page": {
+ 
+  "offline_title": "Administrateur - Hors ligne",  
+  "you_are_offline": "Vous êtes hors ligne",
+  "offline_description": "Connectez-vous à l'application pour commencer à gérer les opérations et les commandes",
+
     "failed_to_check_auth": "Échec de la vérification du statut d'authentification",
     "failed_load_user_data": "Échec du chargement des données utilisateur",
     "admin_panel": "Panneau d'administration",

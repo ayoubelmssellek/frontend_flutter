@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Color palette
@@ -51,8 +50,37 @@ class _UpdateProfileDialogState extends State<UpdateProfileDialog> {
     setState(() => _isLoading = true);
 
     try {
+      final name = _nameController.text.trim();
+      String sanitizedName = name;
+      
+      // ✅ ADDED: Real-time cleaning before saving
+      sanitizedName = sanitizedName
+          .replaceAll('<', '')
+          .replaceAll('>', '')
+          .replaceAll('&', '')
+          .replaceAll('"', '')
+          .replaceAll("'", '')
+          .replaceAll(';', '')
+          .replaceAll('javascript:', '')
+          .trim();
+      
+      // ✅ ADDED: SQL injection patterns
+      final sqlPatterns = [
+        RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+        RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+        RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+        RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+        RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+        RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+        RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+      ];
+      
+      for (final pattern in sqlPatterns) {
+        sanitizedName = sanitizedName.replaceAll(pattern, '');
+      }
+      
       final success = await widget.onSave(
-        _nameController.text.trim(),
+        sanitizedName,
         null,
       );
 
@@ -130,7 +158,7 @@ class _UpdateProfileDialogState extends State<UpdateProfileDialog> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Name Field
+                    // Name Field with real-time cleaning
                     Container(
                       decoration: BoxDecoration(
                         color: lightGrey,
@@ -162,6 +190,43 @@ class _UpdateProfileDialogState extends State<UpdateProfileDialog> {
                             return 'profile_page.name_required'.tr();
                           }
                           return null;
+                        },
+                        // ✅ ADDED: Real-time input cleaning
+                        onChanged: (value) {
+                          String sanitized = value;
+                          
+                          // Remove dangerous characters
+                          sanitized = sanitized
+                              .replaceAll('<', '')
+                              .replaceAll('>', '')
+                              .replaceAll('&', '')
+                              .replaceAll('"', '')
+                              .replaceAll("'", '')
+                              .replaceAll(';', '')
+                              .replaceAll('javascript:', '')
+                              .trim();
+                          
+                          // ✅ ADDED: SQL injection patterns
+                          final sqlPatterns = [
+                            RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+                            RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+                            RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+                            RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+                            RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+                            RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+                            RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+                          ];
+                          
+                          for (final pattern in sqlPatterns) {
+                            sanitized = sanitized.replaceAll(pattern, '');
+                          }
+                          
+                          if (value != sanitized) {
+                            _nameController.text = sanitized;
+                            _nameController.selection = TextSelection.fromPosition(
+                              TextPosition(offset: sanitized.length),
+                            );
+                          }
                         },
                       ),
                     ),
