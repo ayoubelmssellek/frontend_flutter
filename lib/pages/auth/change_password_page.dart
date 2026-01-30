@@ -423,19 +423,19 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                 const SizedBox(height: 20),
 
                 // Forgot Password Link
-                Center(
-                  child: TextButton(
-                    onPressed: _navigateToForgotPassword,
-                    child: Text(
-                      'delivery_profile_page.forgot_password'.tr(),
-                      style: const TextStyle(
-                        color: secondaryRed,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ),
+                // Center(
+                //   child: TextButton(
+                //     onPressed: _navigateToForgotPassword,
+                //     child: Text(
+                //       'delivery_profile_page.forgot_password'.tr(),
+                //       style: const TextStyle(
+                //         color: secondaryRed,
+                //         fontWeight: FontWeight.w600,
+                //         fontSize: 14,
+                //       ),
+                //     ),
+                //   ),
+                // ),
               ],
             ),
           ),

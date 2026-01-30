@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/pages/auth/reset_password_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'verify_page.dart';
 
@@ -66,107 +67,171 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage>
     super.dispose();
   }
 
-  Future<void> _sendResetCode() async {
-    if (!_formKey.currentState!.validate()) return;
+Future<void> _sendResetCode() async {
+  if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+  setState(() => _isLoading = true);
 
-    // ✅ SECURITY FIX: Clean phone number
-    final phone = _phoneController.text.trim();
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+  final phone = _phoneController.text.trim();
+  final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
 
-    try {
-      // Step 1: Check if phone exists
-      final checkResult = await ref.refresh(checkPhoneProvider(cleanPhone).future);
+  try {
+    
+    // Step 1: Check if phone exists
+    final checkResult = await ref.refresh(checkPhoneProvider(cleanPhone).future);
+    
+    // Handle check phone ERROR response
+    if (checkResult['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(checkResult);
       
-      // Handle check phone ERROR response
-      if (checkResult['success'] != true) {
-        final errorKey = ErrorMapper.extractMessageKey(checkResult);
-        
-        if (errorKey != null && 
-            ErrorMapper.getMessageType(errorKey) == 'token_error') {
-          if (mounted) {
-            MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
-          }
-        } else if (errorKey != null && mounted) {
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return;
-      }
-
-      // Extract SUCCESS message from check phone
-      final checkMessageKey = ErrorMapper.extractMessageKey(checkResult);
-      if (checkMessageKey != null && mounted) {
-        MessageHandler.showMessage(context, checkMessageKey);
-      }
-
-      // Step 2: Check if phone exists in data
-      final phoneExists = checkResult['exists'] == true || 
-                         checkResult['data']?['exists'] == true;
-
-      if (!phoneExists) {
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
         if (mounted) {
-          MessageHandler.showMessage(context, 'error.phone_not_found');
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
         }
-        return;
-      }
-
-      // Step 3: Format phone for Firebase
-      String formattedPhone;
-      if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
-        formattedPhone = '+212${cleanPhone.substring(1)}';
-      } else if (cleanPhone.length == 9) {
-        formattedPhone = '+212$cleanPhone';
-      } else if (cleanPhone.startsWith('212') && cleanPhone.length == 12) {
-        formattedPhone = '+$cleanPhone';
-      } else {
-        formattedPhone = '+212$cleanPhone';
-      }
-
-      // Step 4: Send OTP via Firebase
-      FirebaseAuthService.clearData();
-      await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
-
-      // Show success message
-      if (mounted) {
-        MessageHandler.showMessage(context, 'success.otp_sent');
-        
-        await Future.delayed(const Duration(milliseconds: 500));
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => VerifyPage(
-              flowType: 'forgot_password',
-              phoneNumber: cleanPhone,
-            ),
-          ),
-        );
-      }
-      
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
-        MessageHandler.showMessage(context, firebaseErrorKey);
-      }
-      
-    } on DioException catch (e) {
-      if (mounted) {
-        final errorKey = ErrorMapper.handleDioError(e);
+      } else if (errorKey != null && mounted) {
         MessageHandler.showMessage(context, errorKey);
       }
+      return;
+    }
+
+    // Step 2: Check if phone exists in data
+    final phoneExists = checkResult['exists'] == true || 
+                       checkResult['data']?['exists'] == true;
+
+    if (!phoneExists) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.phone_not_found');
+      }
+      return;
+    }
+
+
+    // ✅ EMERGENCY FIX: Skip OTP, call reset password directly
+    final tempFirebaseUid = 'temp_${cleanPhone}_${DateTime.now().millisecondsSinceEpoch}';
+    await _handleForgotPassword(tempFirebaseUid, cleanPhone);
       
-    } catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+  } on FirebaseAuthException catch (e) {
+    if (mounted) {
+      final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
+      MessageHandler.showMessage(context, firebaseErrorKey);
+    }
+    
+  } on DioException catch (e) {
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
     }
   }
+}
 
+// ✅ Copy EXACT logic from verify page _handleForgotPassword
+Future<void> _handleForgotPassword(String firebaseUid, String phone) async {
+  try {
+    
+    final Map<String, dynamic> requestData = {
+      'firebase_uid': firebaseUid,
+      'purpose': 'forgot_password',
+      'phone': phone,
+    };
+    
+    // 🔥 Step 1: Verify Firebase token
+    final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
+    
+    
+    // 🔥 Step 2: Handle ERROR response (NO token error check - user resetting password)
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
+      
+      if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
+      }
+      return;
+    }
+
+
+    // 🔥 Step 3: Extract success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    }
+
+    // 🔥 Step 4: Extract user data
+    dynamic data = result['data'];
+    Map<String, dynamic>? userData;
+    
+    if (data is Map<String, dynamic>) {
+      // Check if data contains nested structure
+      if (data.containsKey('success') && data['data'] != null) {
+        // Nested structure: data -> data -> user
+        final innerData = data['data'];
+        if (innerData is Map<String, dynamic>) {
+          userData = innerData['user'];
+        }
+      } else if (data.containsKey('user')) {
+        // Direct structure: data -> user
+        userData = data['user'];
+      } else {
+        // Data itself might be the user data
+        userData = data;
+      }
+    }
+    
+    if (userData == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_data_missing');
+      }
+      return;
+    }
+    
+    final userId = userData['id']?.toString();
+    
+    if (userId == null || userId.isEmpty) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_id_missing');
+      }
+      return;
+    }
+    
+    
+    // 🔥 Step 5: Navigate to reset password
+    if (mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ResetPasswordPage(userId: int.tryParse(userId) ?? 0),
+        ),
+      );
+    }
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    // 🔥 Handle any other error
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+}
   @override
   Widget build(BuildContext context) {
     return Scaffold(

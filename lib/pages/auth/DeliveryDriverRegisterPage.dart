@@ -1,13 +1,19 @@
 // ignore_for_file: empty_catches
 
 import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:food_app/core/api_client.dart';
+import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/pages/delivery/delivery_home_page.dart';
+import 'package:food_app/pages/delivery/not_approved_page.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -206,97 +212,240 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     }
   }
 
-  Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
+ Future<void> _register() async {
+  if (!_formKey.currentState!.validate()) return;
 
-    // Validate image is selected (REQUIRED)
-    if (_avatarImage == null) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'validation.image_required');
+  // Validate image is selected (REQUIRED)
+  if (_avatarImage == null) {
+    if (mounted) {
+      MessageHandler.showMessage(context, 'validation.image_required');
+    }
+    return;
+  }
+
+  setState(() {
+    _isLoading = true;
+  });
+
+  final name = _sanitizeName(_nameController.text);
+  final phone = _sanitizePhone(_whatsappController.text);
+  final password = _passwordController.text;
+  final confirmPassword = _confirmPasswordController.text;
+  final avatar = _avatarImage;
+
+  try {
+    // STEP 1: Clear old user data before register
+    await _clearOldUserData();
+
+    // Check if phone number already exists
+    try {
+      final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
+      
+      if (checkResult['exists'] == true) {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'validation.phone_exists');
+        }
+        return;
+      }
+    } catch (e) {
+      // Continue with registration even if check fails
+    }
+
+    // ✅ EMERGENCY FIX: Skip OTP for drivers
+    // Create temporary Firebase UID
+    final tempFirebaseUid = 'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
+    
+    // Call the same registration logic that was in verify page
+    await _completeDriverRegistration(tempFirebaseUid, name, phone, password, confirmPassword, avatar);
+      
+  } on FirebaseAuthException catch (e) {
+    if (mounted) {
+      MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
+    }
+    
+  } catch (e) {
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+}
+
+// ✅ Copy EXACT logic from verify page _completeDriverRegistration
+Future<void> _completeDriverRegistration(
+  String firebaseUid,
+  String name,
+  String phone,
+  String password,
+  String confirmPassword,
+  dynamic avatar,
+) async {
+  try {
+    final Map<String, dynamic> requestData = {
+      'name': name,
+      'phone': phone,
+      'password': password,
+      'password_confirmation': confirmPassword,
+      'firebase_uid': firebaseUid,
+      'avatar': avatar ?? '',
+    };
+    
+    // 🔥 Step 1: Register driver
+    final result = await ref.read(deliveryDriverRegisterProvider(requestData).future);
+
+    // 🔥 Step 2: Handle ERROR response (NO token error check - this is registration)
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
+      
+      if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
       }
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
-
-    // ✅ FIXED: Use separate sanitization functions
-    final name = _sanitizeName(_nameController.text);
-    final phone = _sanitizePhone(_whatsappController.text);
-    final password = _passwordController.text; // Keep original
-    final confirmPassword = _confirmPasswordController.text; // Keep original
-    final avatar = _avatarImage;
-
-    try {
-      // STEP 1: Clear old user data before register
-      await _clearOldUserData();
-
-      // Check if phone number already exists before sending OTP
-      try {
-        final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
-        
-        if (checkResult['exists'] == true) {
-          if (mounted) {
-            MessageHandler.showMessage(context, 'validation.phone_exists');
-          }
-          return;
+    // 🔥 Step 3: Clear old data and set NEW token
+    await _clearOldUserData();
+    
+    final token = result['token'];
+    if (token != null) {
+      await SecureStorage.setToken(token.toString());
+      await ApiClient.setAuthHeader();
+    }
+    
+    // 🔥 Step 4: Set auth state
+    ref.read(authStateProvider.notifier).state = true;
+    ref.invalidate(currentUserProvider);
+    
+    // 🔥 Step 5: Extract user data
+    Map<String, dynamic>? userData;
+    
+    if (result.containsKey('user')) {
+      userData = result['user'] as Map<String, dynamic>?;
+    } else {
+      // Try to extract user data from response
+      userData = {};
+      final keys = ['id', 'name', 'number_phone', 'status', 'role_name'];
+      for (var key in keys) {
+        if (result.containsKey(key)) {
+          userData[key] = result[key];
         }
-      } catch (e) {
-        // Continue with registration even if check fails
-      }
-
-      // Format phone for Firebase
-      String formattedPhone;
-      
-      if (phone.startsWith('0') && phone.length == 10) {
-        formattedPhone = '+212${phone.substring(1)}';
-      } else if (phone.length == 9) {
-        formattedPhone = '+212$phone';
-      } else if (phone.startsWith('212') && phone.length == 12) {
-        formattedPhone = '+$phone';
-      } else {
-        formattedPhone = '+212$phone';
-      }
-
-      // STEP 2: Send OTP via Firebase
-      await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
-
-      // STEP 3: Navigate to verify page with registration data
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => VerifyPage(
-              flowType: 'driver_register',
-              phoneNumber: phone,
-              registrationData: {
-                'name': name,
-                'phone': phone,
-                'password': password, // ✅ Original password
-                'password_confirmation': confirmPassword, // ✅ Original
-                'avatar': avatar,
-              },
-            ),
-          ),
-        );
-      }
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
-      }
-      
-    } catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
       }
     }
+    
+    if (userData == null || userData.isEmpty) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.user_data_missing');
+      }
+      return;
+    }
+    
+    // 🔥 Step 6: Show success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    }
+    
+    ref.invalidate(currentUserProvider);
+    
+    if (!mounted) return;
+    
+    // 🔥 Step 7: Check status and navigate
+    final status = userData['status']?.toString().toLowerCase() ?? 'pending';
+    
+    if (status == 'approved') {
+      await _sendFcmTokenForUser(userData);
+      _navigateToDeliveryHome();
+    } else {
+      final userForNotApproved = {
+        'id': userData['id'] ?? result['id'] ?? 0,
+        'name': userData['name'] ?? name,
+        'number_phone': userData['number_phone'] ?? phone,
+        'status': status,
+        'role_name': userData['role_name'] ?? 'delivery_driver',
+      };
+      _navigateToNotApprovedPage(userForNotApproved);
+    }
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    ref.read(authStateProvider.notifier).state = false;
+    
+  } catch (e) {
+    // 🔥 Handle any other error
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+    ref.read(authStateProvider.notifier).state = false;
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
+}
 
+// ✅ Copy from verify page
+Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
+  try {
+    if (userData == null) return;
+    
+    await FirebaseMessaging.instance.deleteToken();
+    final fcmToken = await FirebaseMessaging.instance.getToken();
+
+    if (fcmToken != null) {
+      final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
+      
+      if (result['success'] == true) {
+        final role = userData['role_name']?.toString().toLowerCase();
+      } else {
+      }
+    }
+  } catch (e) {
+  }
+}
+
+// ✅ Copy from verify page
+void _navigateToDeliveryHome() {
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
+    (route) => false,
+  );
+}
+
+// ✅ Copy from verify page
+void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
+  if (!mounted) {
+    return;
+  }
+  
+  final status = userData['status']?.toString().toLowerCase() ?? 'pending';
+
+  // Delay navigation slightly to ensure UI is ready
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) {
+      return;
+    }
+    
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => NotApprovedPage(
+          status: status,
+          user: userData,
+          fromVerifyPage: true,
+        ),
+      ),
+      (route) => false,
+    );
+  });
+}
   InputDecoration _inputDecoration(String label, IconData icon, {bool isPassword = false, VoidCallback? onToggleVisibility}) {
     return InputDecoration(
       labelText: label,

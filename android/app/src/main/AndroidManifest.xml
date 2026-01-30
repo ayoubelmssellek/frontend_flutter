@@ -9,6 +9,7 @@
     android:name="com.google.android.gms.permission.AD_ID"
     tools:node="remove" />
 
+
     <application
         android:name="${applicationName}"
         android:label="Uniqque"

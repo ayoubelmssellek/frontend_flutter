@@ -23,6 +23,7 @@ class Order {
   final DateTime? updatedAt;
   final DateTime? acceptedDate;
   final int itemCount;
+  final String? notes; // ✅ NEW: Additional notes field
 
   const Order({
     required this.id,
@@ -39,6 +40,7 @@ class Order {
     this.updatedAt,
     this.acceptedDate,
     required this.itemCount,
+    this.notes, // ✅ NEW: Optional notes
   });
 
   factory Order.fromFcmData({
@@ -51,6 +53,7 @@ class Order {
     String? clientName,
     String? clientPhone,
     int? deliveryDriverId,
+    String? notes, // ✅ NEW: Optional notes parameter
   }) {
     return Order(
       id: id,
@@ -65,6 +68,7 @@ class Order {
       items: items,
       itemCount: items.length,
       deliveryDriverId: deliveryDriverId,
+      notes: notes, // ✅ NEW: Pass notes
     );
   }
 
@@ -80,6 +84,7 @@ class Order {
       address: '',
       items: {},
       itemCount: 0,
+      notes: null, // ✅ NEW: null for empty order
     );
   }
 
@@ -126,6 +131,7 @@ class Order {
         updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
         acceptedDate: json['accepted_date'] != null ? DateTime.parse(json['accepted_date']) : null,
         itemCount: _parseInt(json['item_count'] ?? items.length),
+        notes: _parseString(json['notes']).trim().isNotEmpty ? json['notes']?.toString() : null, // ✅ NEW: Parse notes
       );
     } catch (e) {
      
@@ -157,6 +163,7 @@ class Order {
         updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
         acceptedDate: json['accepted_date'] != null ? DateTime.parse(json['accepted_date']) : null,
         itemCount: _parseInt(json['item_count'] ?? (json['items'] != null ? (json['items'] is List ? (json['items'] as List).length : (json['items'] as Map).length) : 0)),
+        notes: _parseString(json['notes']).trim().isNotEmpty ? json['notes']?.toString() : null, // ✅ NEW: Parse notes
       );
     } catch (e) {
 
@@ -181,6 +188,7 @@ class Order {
       'updated_at': updatedAt?.toIso8601String(),
       'accepted_date': acceptedDate?.toIso8601String(),
       'item_count': itemCount,
+      'notes': notes, // ✅ NEW: Include notes in JSON
     };
   }
 
@@ -199,6 +207,7 @@ class Order {
     DateTime? updatedAt,
     DateTime? acceptedDate,
     int? itemCount,
+    String? notes, // ✅ NEW: Add notes parameter
   }) {
     return Order(
       id: id ?? this.id,
@@ -215,6 +224,7 @@ class Order {
       updatedAt: updatedAt ?? this.updatedAt,
       acceptedDate: acceptedDate ?? this.acceptedDate,
       itemCount: itemCount ?? this.itemCount,
+      notes: notes ?? this.notes, // ✅ NEW: Copy notes
     );
   }
 
@@ -232,6 +242,9 @@ class Order {
   String? get restaurantAddress => 'Unknown';
   bool get isEmpty => id == 0;
   List<OrderItem> get itemsList => items.values.toList();
+
+  // ✅ NEW: Check if order has notes
+  bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
 
   int get totalItemsQuantity {
     int total = 0;
@@ -266,7 +279,7 @@ class Order {
 
   @override
   String toString() {
-    return 'Order(id: $id, orderNumber: #$orderNumber, status: $status, totalPrice: $totalPrice, client: $clientName, phone: $clientPhone, items: ${items.length}, itemCount: $itemCount)';
+    return 'Order(id: $id, orderNumber: #$orderNumber, status: $status, totalPrice: $totalPrice, client: $clientName, phone: $clientPhone, items: ${items.length}, itemCount: $itemCount, notes: ${notes?.substring(0, notes!.length > 20 ? 20 : notes!.length)}...)';
   }
 
   @override

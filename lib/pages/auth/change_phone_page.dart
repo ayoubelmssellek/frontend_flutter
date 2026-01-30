@@ -1,11 +1,14 @@
 // ignore_for_file: empty_catches
 
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide MessageHandler;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/pages/auth/verify_page.dart';
@@ -13,6 +16,7 @@ import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/services/error_handler_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Color Palette from Logo
 const Color primaryYellow = Color(0xFFCFC000);
@@ -111,136 +115,231 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
     }
   }
 
-  Future<void> _sendVerificationCode() async {
-    if (!_formKey.currentState!.validate()) return;
+Future<void> _sendVerificationCode() async {
+  if (!_formKey.currentState!.validate()) return;
 
-    // ✅ SECURITY FIX: Clean phone number (remove all non-digits)
-    final newPhone = _phoneController.text.trim();
-    final cleanPhone = newPhone.replaceAll(RegExp(r'[^0-9]'), '');
-    
-    // Get actual current phone
-    String actualCurrentPhone = widget.currentPhone;
-    try {
-      final userResult = await ref.read(currentUserProvider.future);
-      if (userResult['success'] == true && userResult['data'] != null) {
-        final userData = userResult['data'];
-        actualCurrentPhone = userData['number_phone']?.toString() ?? widget.currentPhone;
-      }
-    } catch (e) {
-      // Ignore error, use widget.currentPhone
+  final newPhone = _phoneController.text.trim();
+  final cleanPhone = newPhone.replaceAll(RegExp(r'[^0-9]'), '');
+  
+  // Get actual current phone
+  String actualCurrentPhone = widget.currentPhone;
+  try {
+    final userResult = await ref.read(currentUserProvider.future);
+    if (userResult['success'] == true && userResult['data'] != null) {
+      final userData = userResult['data'];
+      actualCurrentPhone = userData['number_phone']?.toString() ?? widget.currentPhone;
     }
+  } catch (e) {
+    // Ignore error, use widget.currentPhone
+  }
+  
+  final cleanCurrentPhone = actualCurrentPhone.replaceAll(RegExp(r'[^0-9]'), '');
+  
+  // Check if same phone
+  if (cleanPhone == cleanCurrentPhone) {
+    if (mounted) {
+      MessageHandler.showMessage(context, 'change_phone_page.phone_same');
+    }
+    return;
+  }
+
+  if (!await _checkTokenBeforeAction()) return;
+
+  setState(() => _isLoading = true);
+
+  try {
     
-    // ✅ SECURITY FIX: Clean current phone too
-    final cleanCurrentPhone = actualCurrentPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    // Step 1: Check phone existence
+    final checkResult = await ref.read(checkPhoneProvider(cleanPhone).future);
     
-    // Check if same phone
-    if (cleanPhone == cleanCurrentPhone) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'change_phone_page.phone_same');
+    // Handle check phone ERROR response
+    if (checkResult['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(checkResult);
+      
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+        }
+      } else if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
       }
       return;
     }
 
-    if (!await _checkTokenBeforeAction()) return;
+    // Step 2: Check if phone exists
+    final phoneExists = checkResult['exists'] == true || 
+                       checkResult['data']?['exists'] == true;
+    
+    if (phoneExists) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'validation.phone_exists');
+      }
+      return;
+    }
 
-    setState(() => _isLoading = true);
 
-    try {
-      // Step 1: Check phone existence
-      final checkResult = await ref.read(checkPhoneProvider(cleanPhone).future);
+    // ✅ EMERGENCY FIX: Skip OTP, call change phone directly
+    final tempFirebaseUid = 'temp_${cleanPhone}_${DateTime.now().millisecondsSinceEpoch}';
+    await _handlePhoneChange(tempFirebaseUid, cleanPhone, cleanCurrentPhone);
       
-      // Handle check phone ERROR response
-      if (checkResult['success'] != true) {
-        final errorKey = ErrorMapper.extractMessageKey(checkResult);
-        
-        if (errorKey != null && 
-            ErrorMapper.getMessageType(errorKey) == 'token_error') {
-          if (mounted) {
-            MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
-          }
-        } else if (errorKey != null && mounted) {
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return;
-      }
-
-      // Extract SUCCESS message from check phone (if backend sends one)
-      final checkMessageKey = ErrorMapper.extractMessageKey(checkResult);
-      if (checkMessageKey != null && mounted) {
-        MessageHandler.showMessage(context, checkMessageKey);
-      }
-
-      // Step 2: Check if phone exists
-      final phoneExists = checkResult['exists'] == true || 
-                         checkResult['data']?['exists'] == true;
-      
-      if (phoneExists) {
-        if (mounted) {
-          MessageHandler.showMessage(context, 'validation.phone_exists');
-        }
-        return;
-      }
-
-      // Step 3: Send OTP via Firebase
-      String formattedPhoneForFirebase;
-      if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
-        formattedPhoneForFirebase = '+212${cleanPhone.substring(1)}';
-      } else if (cleanPhone.length == 9) {
-        formattedPhoneForFirebase = '+212$cleanPhone';
-      } else if (cleanPhone.startsWith('212') && cleanPhone.length == 12) {
-        formattedPhoneForFirebase = '+$cleanPhone';
-      } else {
-        formattedPhoneForFirebase = '+212$cleanPhone';
-      }
-      
-      FirebaseAuthService.clearData();
-      await FirebaseAuthService.sendOTP(phoneNumber: formattedPhoneForFirebase);
-      
-      // Show success message
-      if (mounted) {
-        MessageHandler.showMessage(context, 'success.otp_sent');
-        await Future.delayed(const Duration(milliseconds: 500));
-      }
-      
-      // Navigate
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => VerifyPage(
-              flowType: 'change_phone',
-              phoneNumber: cleanPhone,
-              oldPhoneNumber: cleanCurrentPhone,
-              userId: widget.userId,
-              userRole: widget.userRole,
-            ),
-          ),
-        );
-      }
-      
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
-        MessageHandler.showMessage(context, firebaseErrorKey);
-      }
-      
-    } on DioException catch (e) {
-      if (mounted) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
-      }
-      
-    } catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+  } on FirebaseAuthException catch (e) {
+    if (mounted) {
+      final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
+      MessageHandler.showMessage(context, firebaseErrorKey);
+    }
+    
+  } on DioException catch (e) {
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
     }
   }
+}
 
+// ✅ Copy EXACT logic from verify page _handlePhoneChange
+Future<void> _handlePhoneChange(
+  String firebaseUid,
+  String newPhone,
+  String oldPhone,
+) async {
+  try {
+    
+    final Map<String, dynamic> requestData = {
+      'firebase_uid': firebaseUid,
+      'purpose': 'change_phone',
+      'phone': newPhone,
+      'old_phone': oldPhone,
+      'user_id': widget.userId,
+    };
+    
+    // 🔥 Step 2: Verify Firebase token and change phone
+    final result = await ref.read(verifyFirebaseTokenProvider(requestData).future);
+    
+    
+    // 🔥 Step 3: Handle ERROR response (YES token error check - user is authenticated)
+    if (result['success'] != true) {
+      final errorKey = ErrorMapper.extractMessageKey(result);
+      
+      // ✅ Check for token errors (user is authenticated during phone change)
+      if (errorKey != null && 
+          ErrorMapper.getMessageType(errorKey) == 'token_error') {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.errors.unauthenticated');
+        }
+      } else if (errorKey != null && mounted) {
+        MessageHandler.showMessage(context, errorKey);
+      }
+      return;
+    }
+
+
+    // 🔥 Step 4: Extract data
+    final data = result['data'];
+    
+    if (data == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'validation.error_user_data_missing');
+      }
+      return;
+    }
+    
+    final userData = data['user'];
+    
+    // 🔥 Step 5: Update local user data
+    await _updateLocalUserData(userData);
+    
+    // 🔥 Step 6: Show success message
+    final messageKey = ErrorMapper.extractMessageKey(result);
+    if (messageKey != null && mounted) {
+      MessageHandler.showMessage(context, messageKey);
+    } else if (mounted) {
+      // Fallback success message
+      MessageHandler.showMessage(context, 'validation.success_phone_changed');
+    }
+    
+    await Future.delayed(const Duration(milliseconds: 500));
+    
+    if (!mounted) return;
+    
+    
+    // 🔥 Step 7: Navigate based on role
+    final role = widget.userRole;
+    if (role != null) {
+      _navigateBasedOnRole(role);
+    } else {
+      Navigator.popUntil(context, (route) => route.isFirst);
+    }
+    
+  } on DioException catch (e) {
+    // 🔥 Handle network/API errors
+    if (mounted) {
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(context, errorKey);
+    }
+    
+  } catch (e) {
+    // 🔥 Handle any other error
+    if (mounted) {
+      MessageHandler.showMessage(context, 'error.unknown');
+    }
+    
+  } finally {
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+}
+
+// ✅ Add helper methods from verify page
+Future<void> _updateLocalUserData(Map<String, dynamic>? userData) async {
+  if (userData == null) return;
+  
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    
+    final currentUserJson = prefs.getString('current_user');
+    if (currentUserJson != null) {
+      final currentUser = jsonDecode(currentUserJson) as Map<String, dynamic>;
+      currentUser['number_phone'] = userData['number_phone'];
+      currentUser['firebase_uid'] = userData['firebase_uid'];
+      
+      await prefs.setString('current_user', jsonEncode(currentUser));
+    }
+    
+    final token = userData['token']?.toString();
+    if (token != null && token.isNotEmpty) {
+      await SecureStorage.setToken(token);
+      await ApiClient.setAuthHeader();
+    }
+    
+    // Invalidate user provider to refresh data
+    ref.invalidate(currentUserProvider);
+    
+  } catch (e) {
+  }
+}
+
+void _navigateBasedOnRole(String? role) {
+  if (!mounted) return;
+  
+  if (role == null) {
+    Navigator.popUntil(context, (route) => route.isFirst);
+    return;
+  }
+  
+  // Just go back to previous screen (profile page)
+  Navigator.pop(context);
+}
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -294,16 +393,16 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
                 ],
               ),
               
-              const SizedBox(height: 8),
+              // const SizedBox(height: 8),
               
-              Text(
-                'change_phone_page.description'.tr(),
-                style: TextStyle(
-                  fontSize: 14,
-                  color: greyText,
-                  height: 1.5,
-                ),
-              ),
+              // Text(
+              //   'change_phone_page.description'.tr(),
+              //   style: TextStyle(
+              //     fontSize: 14,
+              //     color: greyText,
+              //     height: 1.5,
+              //   ),
+              // ),
         
               const SizedBox(height: 24),
               

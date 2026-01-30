@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -912,7 +914,13 @@ Future<void> _refreshStatus() async {
           children: [
             Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com '),
             const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}: +212 609 054 399'),
+            Text('${'not_approved_page.phone'.tr()}:'),
+            Text(
+              '+212 609 054 399',
+              textDirection: ui.TextDirection.ltr,
+            ),
+
+
             const SizedBox(height: 16),
             Text(
               'not_approved_page.support_available'.tr(),
@@ -941,7 +949,13 @@ Future<void> _refreshStatus() async {
           children: [
             Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
             const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}: +212 609 054 399'),
+            Text('${'not_approved_page.phone'.tr()}:'),
+                        Text(
+              '+212 609 054 399',
+              textDirection: ui.TextDirection.ltr,
+            ),
+
+
             const SizedBox(height: 16),
             Text(
               'not_approved_page.support_reapply'.tr(),
@@ -970,7 +984,11 @@ Future<void> _refreshStatus() async {
           children: [
             Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
             const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}: +212 609 054 399'),
+            Text('${'not_approved_page.phone'.tr()}:'),
+                        Text(
+              '+212 609 054 399',
+              textDirection: ui.TextDirection.ltr,
+            ),
             const SizedBox(height: 16),
             Text(
               'not_approved_page.support_banned'.tr(),

@@ -178,9 +178,9 @@ class BusinessTypesSection extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 
-                // Category Name
+                // Category Name - WITH TRANSLATION
                 Text(
-                  typeName,
+                  _translateCategoryName(typeName),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -274,38 +274,49 @@ class BusinessTypesSection extends ConsumerWidget {
     );  
   }
 
+  // ✅ ADDED: Translate category names (Simplified for your categories)
+  String _translateCategoryName(String categoryName) {
+    final lowerName = categoryName.toLowerCase();
+    
+    // Your specific categories
+    if (lowerName.contains('restaurant') || lowerName.contains('food') || lowerName.contains('meal')) {
+      return _tr('categories.restaurants', 'مطاعم');
+    } else if (lowerName.contains('shop') || lowerName.contains('store') || lowerName.contains('boutique')) {
+      return _tr('categories.shop', 'متجر');
+    } else if (lowerName.contains('electronic') || lowerName.contains('electronics') || lowerName.contains('tech')) {
+      return _tr('categories.electronics', 'إلكترونيات');
+    } else if (lowerName.contains('supermarket') || lowerName.contains('grocery') || lowerName.contains('groceries')) {
+      return _tr('categories.supermarket', 'سوبرماركت');
+    } else if (lowerName.contains('gift') || lowerName.contains('present')) {
+      return _tr('categories.gifts', 'هدايا');
+    } else if (lowerName.contains('para') || lowerName.contains('parapharmacy') || 
+               lowerName.contains('beauty') || lowerName.contains('beuty') ||
+               lowerName.contains('cosmetic')) {
+      return _tr('categories.parapharmacy_beauty', 'بارافارمسي & تجميل');
+    } else {
+      // If no specific translation, return original name
+      return categoryName;
+    }
+  }
+
   // Helper function to get icon for category
   IconData _getCategoryIcon(String categoryName) {
     final lowerName = categoryName.toLowerCase();
     
     if (lowerName.contains('restaurant') || lowerName.contains('food') || lowerName.contains('meal')) {
       return Icons.restaurant_rounded;
-    } else if (lowerName.contains('cafe') || lowerName.contains('coffee') || lowerName.contains('tea')) {
-      return Icons.local_cafe_rounded;
-    } else if (lowerName.contains('bakery') || lowerName.contains('bread') || lowerName.contains('pastry')) {
-      return Icons.bakery_dining_rounded;
-    } else if (lowerName.contains('supermarket') || lowerName.contains('grocery') || lowerName.contains('market')) {
-      return Icons.shopping_cart_rounded;
-    } else if (lowerName.contains('pharmacy') || lowerName.contains('drug') || lowerName.contains('medical')) {
-      return Icons.local_pharmacy_rounded;
-    } else if (lowerName.contains('electronics') || lowerName.contains('tech')) {
+    } else if (lowerName.contains('shop') || lowerName.contains('store') || lowerName.contains('boutique')) {
+      return Icons.storefront_rounded;
+    } else if (lowerName.contains('electronic') || lowerName.contains('electronics') || lowerName.contains('tech')) {
       return Icons.computer_rounded;
-    } else if (lowerName.contains('clothing') || lowerName.contains('fashion') || lowerName.contains('apparel')) {
-      return Icons.checkroom_rounded;
-    } else if (lowerName.contains('book') || lowerName.contains('stationery')) {
-      return Icons.menu_book_rounded;
-    } else if (lowerName.contains('flower') || lowerName.contains('florist')) {
-      return Icons.local_florist_rounded;
-    } else if (lowerName.contains('hardware') || lowerName.contains('tool')) {
-      return Icons.handyman_rounded;
-    } else if (lowerName.contains('cosmetic') || lowerName.contains('beauty')) {
-      return Icons.spa_rounded;
-    } else if (lowerName.contains('sport') || lowerName.contains('fitness')) {
-      return Icons.sports_rounded;
-    } else if (lowerName.contains('toy') || lowerName.contains('game')) {
-      return Icons.toys_rounded;
-    } else if (lowerName.contains('jewelry') || lowerName.contains('jewellery')) {
-      return Icons.diamond_rounded;
+    } else if (lowerName.contains('supermarket') || lowerName.contains('grocery') || lowerName.contains('groceries')) {
+      return Icons.shopping_cart_rounded;
+    } else if (lowerName.contains('gift') || lowerName.contains('present')) {
+      return Icons.card_giftcard_rounded;
+    } else if (lowerName.contains('para') || lowerName.contains('parapharmacy') || 
+               lowerName.contains('beauty') || lowerName.contains('beuty') ||
+               lowerName.contains('cosmetic')) {
+      return Icons.local_pharmacy_rounded;
     } else {
       return Icons.storefront_rounded;
     }

@@ -211,6 +211,7 @@
     "currently_closed": "Actuellement fermé"
   },
   "order_confirmation": {
+        "additional_notes": "Notes supplémentaires",
     "title": "Confirmation de Commande",
     "success_title": "Commande Confirmée !",
     "success_message": "Votre commande a été passée avec succès",
@@ -896,6 +897,7 @@
     "privacy_policy": "Politique de confidentialité"
   },
   "delivery_profile_state": {
+        "load_user_error": "Erreur de chargement des données utilisateur",
     "failed_check_auth": "Échec de la vérification du statut de connexion",
     "failed_load_user_data": "Échec du chargement des données utilisateur",
     "token_error": "Session expirée, veuillez vous reconnecter",
@@ -912,6 +914,14 @@
     "delivered_on": "Livré le",
     "all": "Toutes"
   },
+    "categories": {
+    "restaurants": "Restaurants",
+    "shop": "Magasins",
+    "electronics": "Électronique",
+    "supermarket": "Supermarché",
+    "gifts": "Cadeaux",
+    "parapharmacy_beauty": "Parapharmacie & Beauté"
+  },
   "order_status": {
     "pending": "En attente",
     "accepted": "Acceptée",
@@ -920,6 +930,8 @@
     "status": "Statut"
   },
   "order": {
+        "additional_notes": "Notes supplémentaires",
+
     "order": "Commande",
     "items": "Articles",
     "address": "Adresse",
@@ -986,10 +998,10 @@
   "forgot_password_page": {
     "title": "Mot de passe oublié",
     "header": "Réinitialiser le mot de passe",
-    "subtitle": "Entrez votre numéro de téléphone pour recevoir le code de vérification",
+    "subtitle": "Entrez votre numéro de téléphone ",
     "phone_label": "Numéro de téléphone",
     "phone_hint": "Exemple : 0612345678",
-    "send_button": "Envoyer le code de vérification"
+    "send_button": "suivante"
   },
   "validation": {
     "email_required": "E-mail requis",
@@ -1302,6 +1314,7 @@
     "online_delivering": "En ligne - En livraison"
   },
   "available_orders_page": {
+    "additional_notes": "Notes supplémentaires",
     "assigned_to_you": "Assigné à vous",
     "accept_assigned_order": "Accepter la commande assignée à vous",
     "confirm_assigned_acceptance": "Confirmer l'acceptation de la commande assignée",
@@ -1436,6 +1449,7 @@
     "no_orders_found": "Aucune commande trouvée"
   },
   "order_details_page": {
+        "additional_notes": "Notes supplémentaires",
     "could_not_open_phone": "Impossible d'ouvrir l'application téléphone",
     "error_opening_phone": "Erreur d'ouverture du téléphone : {error}",
     "call_customer": "Appeler le client",
@@ -1605,6 +1619,10 @@
     "approved": "Approuvé"
   },
   "checkout_page": {
+   "additional_notes": "Notes supplémentaires",
+    "optional": "(facultatif)",
+    "notes_hint": "Ajoutez des instructions spéciales pour votre commande ",
+    "notes_info": "Les notes supplémentaires aident le magasin et le livreur à mieux comprendre vos besoins.",
     "checkout": "Commander",
     "home": "Accueil",
     "cart": "Panier",
@@ -1680,7 +1698,7 @@
     "current_phone": "Numéro de téléphone actuel",
     "new_phone": "Nouveau numéro de téléphone",
     "new_phone_hint": "Entrez le nouveau numéro de téléphone",
-    "send_code": "Envoyer le code de vérification",
+    "send_code": "suivante",
     "cancel": "Annuler",
     "phone_required": "Numéro de téléphone requis",
     "phone_invalid": "Le numéro de téléphone doit commencer par 06 et comporter 10 chiffres",

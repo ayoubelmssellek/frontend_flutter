@@ -15,6 +15,7 @@ class ClientOrder {
   final Map<String, ClientOrderItem> items;
   final String? restaurantName;
   final int itemCount;
+  final String? notes; // ✅ ADDED: Additional notes field
 
   const ClientOrder({
     required this.id,
@@ -29,6 +30,7 @@ class ClientOrder {
     required this.items,
     this.restaurantName,
     required this.itemCount,
+    this.notes, // ✅ ADDED: Optional notes parameter
   });
 
   // Empty order for error handling
@@ -46,10 +48,14 @@ class ClientOrder {
       items: {},
       restaurantName: null,
       itemCount: 0,
+      notes: null, // ✅ ADDED: null for empty order
     );
   }
 
   bool get isEmpty => id == 0;
+
+  // ✅ ADDED: Check if order has notes
+  bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
 
 factory ClientOrder.fromJson(Map<String, dynamic> json) {
   try {
@@ -134,6 +140,9 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
         ? DateTime.parse(json['updated_at'] as String)
         : createdAt;
 
+    // ✅ ADDED: Parse notes from JSON
+    final String? notes = _parseNotes(json['notes']);
+
     final order = ClientOrder(
       id: orderId, // Use parsed orderId
       clientId: json['client_id'] as int? ?? 0,
@@ -149,6 +158,7 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
       items: items,
       restaurantName: restaurantName,
       itemCount: json['item_count'] as int? ?? items.length,
+      notes: notes, // ✅ ADDED: Include notes
     );
 
     
@@ -158,6 +168,12 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
     return ClientOrder.empty();
   }
 }
+
+  static String? _parseNotes(dynamic notesValue) {
+    if (notesValue == null) return null;
+    final notesString = notesValue.toString().trim();
+    return notesString.isNotEmpty ? notesString : null;
+  }
  
   static OrderStatus _parseOrderStatus(String status) {
     switch (status) {
@@ -186,6 +202,7 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
         'updated_at': updatedAt.toIso8601String(),
         'items': items.map((key, value) => MapEntry(key, value.toJson())),
         'item_count': itemCount,
+        'notes': notes, // ✅ ADDED: Include notes in JSON
       };
 
 
@@ -264,6 +281,7 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
     Map<String, ClientOrderItem>? items,
     String? restaurantName,
     int? itemCount,
+    String? notes, // ✅ ADDED: Add notes parameter
   }) {
     return ClientOrder(
       id: id ?? this.id,
@@ -278,6 +296,7 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
       items: items ?? this.items,
       restaurantName: restaurantName ?? this.restaurantName,
       itemCount: itemCount ?? this.itemCount,
+      notes: notes ?? this.notes, // ✅ ADDED: Copy notes
     );
   }
 
@@ -289,6 +308,11 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
 
   @override
   int get hashCode => id.hashCode;
+
+  @override
+  String toString() {
+    return 'ClientOrder(id: $id, status: $status, totalPrice: $totalPrice, hasNotes: $hasNotes)';
+  }
 }
 
 @immutable

@@ -1,7 +1,6 @@
 // ignore_for_file: empty_catches
 
 import 'dart:io' show Platform;
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,12 +27,10 @@ void main() async {
 
   try {
     await Firebase.initializeApp();
-  } catch (e) {
+  } catch (e) { 
   }
 
   ApiClient.init();
-
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
 
   runApp(
@@ -47,7 +44,6 @@ void main() async {
     ),
   );
 }
-
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 

@@ -60,6 +60,31 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         .toList();
   }
 
+  // ✅ ADDED: Translate category name
+  String _translateCategoryName(String categoryName) {
+    final lowerName = categoryName.toLowerCase();
+    
+    // Your specific categories
+    if (lowerName.contains('restaurant') || lowerName.contains('food') || lowerName.contains('meal')) {
+      return _tr('categories.restaurants', 'مطاعم');
+    } else if (lowerName.contains('shop') || lowerName.contains('store') || lowerName.contains('boutique')) {
+      return _tr('categories.shop', 'متجر');
+    } else if (lowerName.contains('electronic') || lowerName.contains('electronics') || lowerName.contains('tech')) {
+      return _tr('categories.electronics', 'إلكترونيات');
+    } else if (lowerName.contains('supermarket') || lowerName.contains('grocery') || lowerName.contains('groceries')) {
+      return _tr('categories.supermarket', 'سوبرماركت');
+    } else if (lowerName.contains('gift') || lowerName.contains('present')) {
+      return _tr('categories.gifts', 'هدايا');
+    } else if (lowerName.contains('para') || lowerName.contains('parapharmacy') || 
+               lowerName.contains('beauty') || lowerName.contains('beuty') ||
+               lowerName.contains('cosmetic')) {
+      return _tr('categories.parapharmacy_beauty', ' صحة وجمال  ');
+    } else {
+      // If no specific translation, return original name
+      return categoryName;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final businessOwnersAsync = ref.watch(businessOwnersProvider);
@@ -67,8 +92,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     return Scaffold(
       backgroundColor: white,
       appBar: AppBar(
+        // ✅ UPDATED: Use translated category name in AppBar
         title: Text(
-          widget.categoryName,
+          _translateCategoryName(widget.categoryName),
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -76,17 +102,17 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           ),
         ),
         flexibleSpace: Container(
-           decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(25.0),
+              bottomRight: Radius.circular(25.0),
+            ),
           ),
-          borderRadius: const BorderRadius.only(
-            bottomLeft: Radius.circular(25.0),
-            bottomRight: Radius.circular(25.0),
-          ),
-        ),
         ),
         toolbarHeight: kToolbarHeight + 15, // Add 15px height
         elevation: 0,
@@ -150,10 +176,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           child: RefreshIndicator(
             backgroundColor: primaryYellow,
             color: white,
-         onRefresh: () async {
-            ref.invalidate(businessOwnersProvider);
-            await ref.read(businessOwnersProvider.future);
-          },
+            onRefresh: () async {
+              ref.invalidate(businessOwnersProvider);
+              await ref.read(businessOwnersProvider.future);
+            },
             child: ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: shops.length,
@@ -405,9 +431,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ),
             ),
             const SizedBox(height: 24),
-          Text(
+            // ✅ UPDATED: Use translated category name in empty state message
+            Text(
               _tr("category_details_page.no_category_found", "لم يتم العثور على {category}")
-                .replaceAll('{category}', widget.categoryName),
+                .replaceAll('{category}', _translateCategoryName(widget.categoryName)),
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,

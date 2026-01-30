@@ -22,9 +22,7 @@ class UserService extends ChangeNotifier {
       _isInitialized = true;
       notifyListeners();
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error initializing user data: $e');
-      }
+    
       _isInitialized = true;
       notifyListeners();
     }
@@ -46,15 +44,10 @@ class UserService extends ChangeNotifier {
       
       if (userDataString != null && userDataString.isNotEmpty) {
         _currentUser = json.decode(userDataString) as Map<String, dynamic>;
-        if (kDebugMode) {
-          print('📂 User data loaded from local storage');
-          print('🆔 User ID from storage: ${_currentUser?['client_id']}');
-        }
+      
       }
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error loading user data from storage: $e');
-      }
+     
     }
   }
 
@@ -64,15 +57,10 @@ class UserService extends ChangeNotifier {
       await prefs.setString('current_user', json.encode(userData));
       _currentUser = userData;
       
-      if (kDebugMode) {
-        print('💾 User data saved to local storage');
-        print('🆔 Saved User ID: ${userData['client_id']}');
-      }
+      
       notifyListeners();
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error saving user data: $e');
-      }
+     
     }
   }
 
@@ -85,9 +73,7 @@ class UserService extends ChangeNotifier {
       _currentUser = null;
       notifyListeners();
     } catch (e) {
-      if (kDebugMode) {
-        print('❌ Error clearing user data: $e');
-      }
+      
     }
   }
 

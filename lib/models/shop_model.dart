@@ -80,31 +80,37 @@ class Shop {
     };
   }
 
-  // Helper method to check if business is open
-  static bool _isBusinessOpen(String? openingTime, String? closingTime, DateTime now) {
-    if (openingTime == null || closingTime == null) return true;
-    
-    try {
-      final openParts = openingTime.split(':');
-      final openHour = int.parse(openParts[0]);
-      final openMinute = int.parse(openParts[1]);
-      
-      final closeParts = closingTime.split(':');
-      final closeHour = int.parse(closeParts[0]);
-      final closeMinute = int.parse(closeParts[1]);
-      
-      final openToday = DateTime(now.year, now.month, now.day, openHour, openMinute);
-      DateTime closeToday = DateTime(now.year, now.month, now.day, closeHour, closeMinute);
-      
-      if (closeToday.isBefore(openToday)) {
+ static bool _isBusinessOpen(String? openingTime, String? closingTime, DateTime now) {
+  if (openingTime == null || closingTime == null) return true;
+
+  try {
+    final openParts = openingTime.split(':');
+    final openHour = int.parse(openParts[0]);
+    final openMinute = int.parse(openParts[1]);
+
+    final closeParts = closingTime.split(':');
+    final closeHour = int.parse(closeParts[0]);
+    final closeMinute = int.parse(closeParts[1]);
+
+    final openToday = DateTime(now.year, now.month, now.day, openHour, openMinute);
+    DateTime closeToday = DateTime(now.year, now.month, now.day, closeHour, closeMinute);
+
+    if (closeToday.isBefore(openToday)) {
+      // فترة العمل تمتد بعد منتصف الليل
+      if (now.isBefore(closeToday)) {
+        // ما زلنا بعد منتصف الليل، نعتبر المتجر مفتوح من اليوم السابق
+        return true;
+      } else {
         closeToday = closeToday.add(const Duration(days: 1));
       }
-      
-      return now.isAfter(openToday) && now.isBefore(closeToday);
-    } catch (e) {
-      return true;
     }
+
+    return now.isAfter(openToday) && now.isBefore(closeToday);
+  } catch (e) {
+    return true;
   }
+}
+
 
 // Create from cart item data
 factory Shop.fromCartItem(Map<String, dynamic> cartItem) {

@@ -231,6 +231,8 @@
   },
  
   "order_confirmation": {
+        "additional_notes": "Additional Notes",
+
     "title": "Order Confirmation",
     "success_title": "Order Confirmed!",
     "success_message": "Your order has been successfully placed",
@@ -898,6 +900,7 @@
     "privacy_policy": "Privacy Policy"
   },
   "delivery_profile_state": {
+        "load_user_error": "Error loading user data",
     "failed_check_auth": "Failed to check login status",
     "failed_load_user_data": "Failed to load user data",
     "token_error": "Session expired, please log in again",
@@ -921,7 +924,17 @@
     "cancelled": "Cancelled",
     "status": "Status"
   },
+   "categories": {
+    "restaurants": "Restaurants",
+    "shop": "Shop",
+    "electronics": "Electronics",
+    "supermarket": "Supermarket",
+    "gifts": "Gifts",
+    "parapharmacy_beauty": "Parapharmacy & Beauty"
+  },
   "order": {
+        "additional_notes": "Additional Notes",
+
     "order": "Order",
     "items": "Items",
     "address": "Address",
@@ -988,10 +1001,10 @@
   "forgot_password_page": {
     "title": "Forgot Password",
     "header": "Reset Password",
-    "subtitle": "Enter your phone number to receive verification code",
+    "subtitle": "Enter your phone number ",
     "phone_label": "Phone Number",
     "phone_hint": "Example: 0612345678",
-    "send_button": "Send Verification Code"
+    "send_button": "next"
   },
   "validation": {
     "email_required": "Email required",
@@ -1304,6 +1317,7 @@
     "online_delivering": "Online - Delivering"
   },
   "available_orders_page": {
+        "additional_notes": "Additional Notes",
     "assigned_to_you": "Assigned to you",
     "accept_assigned_order": "Accept order assigned to you",
     "confirm_assigned_acceptance": "Confirm acceptance of assigned order",
@@ -1439,6 +1453,8 @@
     "no_orders_found": "No orders found"
   },
   "order_details_page": {
+        "additional_notes": "Additional Notes",
+
     "could_not_open_phone": "Could not open phone app",
     "error_opening_phone": "Error opening phone: {error}",
     "call_customer": "Call Customer",
@@ -1607,6 +1623,10 @@
     "approved": "Approved"
   },
   "checkout_page": {
+       "additional_notes": "Additional Notes",
+    "optional": "(optional)",
+    "notes_hint": "Add special instructions for your order",
+    "notes_info": "Your notes will be shared with the store and delivery partner",
     "checkout": "Checkout",
     "home": "Home",
     "cart": "Cart",
@@ -1682,7 +1702,7 @@
     "current_phone": "Current Phone Number",
     "new_phone": "New Phone Number",
     "new_phone_hint": "Enter new phone number",
-    "send_code": "Send Verification Code",
+    "send_code": "next",
     "cancel": "Cancel",
     "phone_required": "Phone number required",
     "phone_invalid": "Phone number must start with 06 and be 10 digits",

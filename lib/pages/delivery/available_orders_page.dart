@@ -155,6 +155,7 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
       address: data['address']?.toString() ?? 'Unknown Address',
       items: _parseItemsFromFCM(data['items']),
       deliveryDriverId: null,
+      notes: data['notes']?.toString(), // ✅ ADDED: Parse notes from FCM
     ).copyWith(
       createdAt: createdAt ?? DateTime.now(), // Set createdAt for Firebase orders
     );
@@ -735,7 +736,7 @@ Future<void> _showOrderTakenDialog() async {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-            // In _buildOrderDetailsSheet method, update the price container:
+                // In _buildOrderDetailsSheet method, update the price container:
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -809,6 +810,16 @@ Future<void> _showOrderTakenDialog() async {
                     title: 'available_orders_page.delivery_address'.tr(),
                     value: order.address,
                   ),
+
+                  // ✅ ADDED: Additional Notes (if available)
+                  if (order.hasNotes) ...[
+                    const SizedBox(height: 12),
+                    _buildDetailRow(
+                      icon: Icons.note,
+                      title: 'available_orders_page.additional_notes'.tr(),
+                      value: order.notes!,
+                    ),
+                  ],
 
                   // Show business list for multiple stores
                   if (businesses.length > 1) ...[
@@ -1478,6 +1489,29 @@ Widget _buildOrderCard(Order order, bool isAcceptedByOther, bool isAccepting, bo
           ),
 
           const SizedBox(height: 4),
+
+          // ✅ ADDED: Additional Notes preview in card (if available)
+          if (order.hasNotes) ...[
+            Row(
+              children: [
+                Icon(Icons.note, size: 14, color: Colors.grey),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    order.notes!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.orange.shade700, // Highlight color for notes
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
 
           Row(
             children: [

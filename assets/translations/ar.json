@@ -69,6 +69,7 @@
   "connect_to_internet_message": "يرجى الاتصال بالإنترنت لإجراء هذا الإجراء."
   },
     "order_confirmation": {
+    "additional_notes": "ملاحظات إضافية",
     "title": "تأكيد الطلب",
     "success_title": "تم تأكيد الطلب!",
     "success_message": "تم تقديم طلبك بنجاح",
@@ -912,6 +913,7 @@
     "privacy_policy": "سياسة الخصوصية"
   },
   "delivery_profile_state": {
+    "load_user_error": "خطأ في تحميل بيانات المستخدم",
     "failed_check_auth": "فشل التحقق من حالة تسجيل الدخول",
     "failed_load_user_data": "فشل تحميل بيانات المستخدم",
     "token_error": "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى",
@@ -935,7 +937,16 @@
     "cancelled": "ملغى",
     "status": "الحالة"
   },
+ "categories": {
+    "restaurants": "مطاعم",
+    "shop": "متاجر",
+    "electronics": "إلكترونيات",
+    "supermarket": "سوبرماركت",
+    "gifts": "هدايا",
+    "parapharmacy_beauty": " صحة وجمال "
+  },
   "order": {
+      "additional_notes": "ملاحظات إضافية",
     "order": "طلب",
     "items": "منتجات",
     "address": "العنوان",
@@ -1004,10 +1015,10 @@
   "forgot_password_page": {
     "title": "نسيت كلمة المرور",
     "header": "إعادة تعيين كلمة المرور",
-    "subtitle": "أدخل رقم هاتفك لتلقي رمز التحقق",
+    "subtitle": "أدخل رقم هاتفك للتحقق",
     "phone_label": "رقم الهاتف",
     "phone_hint": "مثال: 0612345678",
-    "send_button": "إرسال رمز التحقق"
+    "send_button": "التالي"
   },
   "validation": {
     "email_required": "البريد الإلكتروني مطلوب",
@@ -1320,6 +1331,7 @@
     "online_delivering": "متصل - قيد التسليم"
   },
   "available_orders_page": {
+   "additional_notes": "ملاحظات إضافية",
     "assigned_to_you": "مُخصّص لك",
     "accept_assigned_order": "قبول الطلب المُخصّص لك",
     "confirm_assigned_acceptance": "تأكيد قبول الطلب المُخصّص لك",
@@ -1457,6 +1469,7 @@
     "no_orders_found": "لم يتم العثور على طلبات"
   },
   "order_details_page": {
+        "additional_notes": "ملاحظات إضافية",
     "could_not_open_phone": "لم يتمكن من فتح تطبيق الهاتف",
     "error_opening_phone": "خطأ في فتح الهاتف: {error}",
     "call_customer": "اتصل بالعميل",
@@ -1626,6 +1639,10 @@
   "checkout_page": {
     "checkout": "السلة",
     "home": "الرئيسية",
+      "additional_notes": "ملاحظات إضافية",
+    "optional": "(اختياري)",
+    "notes_hint": "أضف تعليمات خاصة لطلبك",
+    "notes_info": "سيتم مشاركة ملاحظاتك مع المتجر وشريك التوصيل",
     "cart": "السلة",
     "browse_stores": "تصفح المتاجر",
     "add_items": "أضف منتجات",
@@ -1701,7 +1718,7 @@
     "current_phone": "رقم الهاتف الحالي",
     "new_phone": "رقم الهاتف الجديد",
     "new_phone_hint": "أدخل رقم الهاتف الجديد",
-    "send_code": "إرسال رمز التحقق",
+    "send_code": "التالي",
     "cancel": "إلغاء",
     "phone_required": "رقم الهاتف مطلوب",
     "phone_invalid": "رقم الهاتف يجب أن يبدأ بـ 06 ويتكون من 10 أرقام",

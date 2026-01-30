@@ -518,6 +518,41 @@ Future<void> _loadOrders() async {
                 
                 const SizedBox(height: 12),
                 
+                // ✅ ADDED: Additional Notes preview in order card (if available)
+                if (order.hasNotes) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.note_rounded,
+                        size: 14,
+                        color: Colors.orange.shade700,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            order.notes!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.orange.shade800,
+                              fontStyle: FontStyle.italic,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                
                 // Address
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -967,6 +1002,59 @@ Future<void> _loadOrders() async {
                             order.address,
                           ),
                          
+                          
+                          // ✅ ADDED: Additional Notes in order details (if available)
+                          if (order.hasNotes) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.shade100,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    Icons.note_rounded,
+                                    size: 18,
+                                    color: Colors.orange.shade700,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _tr('order.additional_notes', 'Additional Notes'),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF757575),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: Colors.orange.shade50,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          order.notes!,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: Colors.orange.shade900,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           
                           if (order.deliveryDriver != null)
                             Column(

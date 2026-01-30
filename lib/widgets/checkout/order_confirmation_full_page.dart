@@ -8,6 +8,7 @@ class OrderConfirmationFullPage extends StatelessWidget {
   final String? selectedDeliveryMan;
   final double total;
   final int itemCount;
+  final String? notes; // ✅ NEW: Added notes parameter
 
   const OrderConfirmationFullPage({
     super.key,
@@ -16,6 +17,7 @@ class OrderConfirmationFullPage extends StatelessWidget {
     required this.selectedDeliveryMan,
     required this.total,
     required this.itemCount,
+    this.notes, // ✅ NEW: Optional notes parameter
   });
 
   @override
@@ -79,7 +81,6 @@ class OrderConfirmationFullPage extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    // Pulsing circle
                     Container(
                       width: 100,
                       height: 100,
@@ -223,6 +224,12 @@ class OrderConfirmationFullPage extends StatelessWidget {
                       color: Colors.deepOrange,
                     ),
                     
+                    // ✅ NEW: Display notes if available
+                    if (notes != null && notes!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      _buildNotesSection(notes!),
+                    ],
+                    
                     // Show order items with extras
                     if (items.isNotEmpty) ...[
                       const SizedBox(height: 24),
@@ -319,10 +326,78 @@ class OrderConfirmationFullPage extends StatelessWidget {
                   ),
                 ],
               ),
-              
            
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // ✅ NEW: Build notes section
+  Widget _buildNotesSection(String notesText) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.amber.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.amber.shade200,
+            width: 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.edit_note_rounded,
+                    color: Colors.amber.shade700,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'order_confirmation.additional_notes'.tr(),
+                  style: TextStyle(
+                    color: Colors.amber.shade900,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.amber.shade100,
+                ),
+              ),
+              child: Text(
+                notesText,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.black87,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

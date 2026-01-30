@@ -399,18 +399,18 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               return null;
                             },
                           ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(
-                                onPressed: () { 
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage()));
-                                },
-                                child: Text('auth_page.forgot_password_btn'.tr(), style: const TextStyle(color: Color(0xFFC63232), fontWeight: FontWeight.w600)),
-                              ),
-                            ],
-                          ),
+                          // const SizedBox(height: 16),
+                          // Row(
+                          //   mainAxisAlignment: MainAxisAlignment.end,
+                          //   children: [
+                          //     TextButton(
+                          //       onPressed: () { 
+                          //         Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage()));
+                          //       },
+                          //       child: Text('auth_page.forgot_password_btn'.tr(), style: const TextStyle(color: Color(0xFFC63232), fontWeight: FontWeight.w600)),
+                          //     ),
+                          //   ],
+                          // ),
                           const SizedBox(height: 24),
                           SizedBox(
                             width: double.infinity,

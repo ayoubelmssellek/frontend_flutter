@@ -56,6 +56,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String _selectedDeliveryOption = 'all';
   DeliveryDriver? _selectedDeliveryDriver;
   bool _isInitializing = true;
+  
+  // ✅ NEW: Additional notes controller
+  final TextEditingController _notesController = TextEditingController();
+  final FocusNode _notesFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -63,12 +67,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _initializeCart();
   }
 
+  @override
+  void dispose() {
+    _notesController.dispose();
+    _notesFocusNode.dispose();
+    super.dispose();
+  }
+
   Future<void> _initializeCart() async {
     try {
       final cartService = ref.read(cartServiceProvider);
       await cartService.initializeCart();
       
-      // ✅ NEW: Debug cart contents on initialization
       if (kDebugMode) {
         cartService.debugCartContents();
       }
@@ -89,53 +99,51 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     return Scaffold(
       backgroundColor: greyBg,
-     appBar: PreferredSize(
-  preferredSize: const Size.fromHeight(60), // Same height as SearchPage
-  child: Container(
-    decoration: BoxDecoration(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(30),
-        bottomRight: Radius.circular(30),
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: black.withOpacity(0.1),
-          blurRadius: 10,
-          offset: const Offset(0, 4),
-        ),
-      ],
-    ),
-    child: ClipRRect(
-      borderRadius: const BorderRadius.only(
-        bottomLeft: Radius.circular(30),
-        bottomRight: Radius.circular(30),
-      ),
-      child: AppBar(
-        title: Text(
-          _tr('checkout_page.checkout', 'Checkout'),
-          style: const TextStyle(
-            color: black,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        flexibleSpace: Container(
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(60),
+        child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [primaryYellow, accentYellow],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(30),
+              bottomRight: Radius.circular(30),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: black.withOpacity(0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(30),
+              bottomRight: Radius.circular(30),
+            ),
+            child: AppBar(
+              title: Text(
+                _tr('checkout_page.checkout', 'Checkout'),
+                style: const TextStyle(
+                  color: black,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              flexibleSpace: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [primaryYellow, accentYellow],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+              ),
+              elevation: 0,
+              centerTitle: true,
+              iconTheme: const IconThemeData(color: black),
             ),
           ),
         ),
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: black),
       ),
-    ),
-  ),
-),
-
-
       body: _buildBody(userAsync, cartService),
       bottomSheet: _buildBottomSheet(cartService, userAsync),
       bottomNavigationBar: _buildBottomNavigationBar(2),
@@ -276,30 +284,30 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 100,
-              height: 100,
+              width: 120,
+              height: 120,
               decoration: BoxDecoration(
                 color: white,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                    color: primaryYellow.withOpacity(0.2),
+                    blurRadius: 20,
+                    spreadRadius: 5,
                   ),
                 ],
               ),
               child: Icon(
                 Icons.shopping_cart_outlined,
-                size: 48,
+                size: 60,
                 color: primaryYellow,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Text(
               _tr('checkout_page.cart_empty', 'Your cart is empty'),
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 20,
                 color: black,
                 fontWeight: FontWeight.w700,
               ),
@@ -310,30 +318,31 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               child: Text(
                 _tr('checkout_page.add_items_message', 'Add some items to continue'),
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   color: greyText,
                 ),
                 textAlign: TextAlign.center,
               ),
             ),
-            const SizedBox(height: 24),
-            ElevatedButton(
+            const SizedBox(height: 32),
+            ElevatedButton.icon(
               onPressed: () {
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(builder: (_) => const ClientHomePage()),
                 );
               },
+              icon: const Icon(Icons.store, size: 20),
+              label: Text(_tr('checkout_page.add_items', 'Browse Menu')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: secondaryRed,
                 foregroundColor: white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                elevation: 0,
+                elevation: 2,
               ),
-              child: Text(_tr('checkout_page.add_items', 'add items')),
             ),
           ],
         ),
@@ -351,15 +360,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       data: (userData) {
         final isLoggedIn = userData['success'] == true;
         
-        // ✅ FIXED: Calculate totals including extras
-        final double subtotal = cartService.subtotal; // This now includes extras
+        final double subtotal = cartService.subtotal;
         
-        // ✅ NEW: Calculate delivery fee based on number of shops
-        // Base fee: 10 MAD, +3 MAD for each additional shop
         final int numberOfShops = cartService.getNumberOfShops();
-          final double deliveryFee = numberOfShops > 1 
-          ? 10.00 + 3.00  // Flat 13 MAD for multiple shops
-          : 10.00;        // 10 MAD for single shop
+        final double deliveryFee = numberOfShops > 1 
+            ? 10.00 + 3.00
+            : 10.00;
         
         final double serviceFee = 1.00;
 
@@ -375,8 +381,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   children: [
                     const CartItemsWidget(),
                     const SizedBox(height: 16),
+                    // ✅ NEW: Additional Notes Section
+                    _buildNotesSection(),
+                    const SizedBox(height: 16),
                     OrderSummaryWidget(
-                      subtotal: subtotal, // ✅ Now includes extras
+                      subtotal: subtotal,
                       deliveryFee: deliveryFee,
                       serviceFee: serviceFee,
                       selectedDeliveryOption: _selectedDeliveryOption,
@@ -386,7 +395,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       },
                       onSelectDeliveryMan: () => _selectDeliveryMan(),
                     ),
-                    const SizedBox(height: 80),
+                    const SizedBox(height: 120),
                   ],
                 ),
               ),
@@ -394,6 +403,124 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           ],
         );
       },
+    );
+  }
+
+  // ✅ NEW: Build notes section widget
+  Widget _buildNotesSection() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: primaryYellow.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.edit_note_rounded,
+                  color: primaryYellow,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _tr('checkout_page.additional_notes', 'Additional Notes'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: black,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                _tr('checkout_page.optional', '(Optional)'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: greyText,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notesController,
+            focusNode: _notesFocusNode,
+            maxLines: 3,
+            maxLength: 200,
+            decoration: InputDecoration(
+              hintText: _tr(
+                'checkout_page.notes_hint',
+                'Add special instructions for your order (e.g., door code, allergies, preferences)',
+              ),
+              hintStyle: TextStyle(
+                color: greyText.withOpacity(0.7),
+                fontSize: 13,
+              ),
+              filled: true,
+              fillColor: greyBg,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: lightGrey),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: lightGrey),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: primaryYellow, width: 2),
+              ),
+              contentPadding: const EdgeInsets.all(12),
+              counterStyle: TextStyle(
+                fontSize: 11,
+                color: greyText,
+              ),
+            ),
+            style: const TextStyle(
+              fontSize: 14,
+              color: black,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 14, color: greyText),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _tr(
+                    'checkout_page.notes_info',
+                    'Your notes will be shared with the store and delivery partner',
+                  ),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: greyText,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -680,16 +807,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Widget _buildBottomSheet(CartService cartService, AsyncValue<dynamic> userAsync) {
     if (cartService.isEmpty) return const SizedBox.shrink();
 
-    // ✅ FIXED: Calculate total including extras and dynamic delivery fee
-    final double subtotal = cartService.subtotal; // This includes extras
+    final double subtotal = cartService.subtotal;
     
-    // Calculate delivery fee based on number of shops
     final int numberOfShops = cartService.getNumberOfShops();
-      final double deliveryFee = numberOfShops > 1 
-        ? 10.00 + 3.00  // Flat 13 MAD for multiple shops
-        : 10.00;        // 10 MAD for single shop
+    final double deliveryFee = numberOfShops > 1 
+        ? 10.00 + 3.00
+        : 10.00;
     
-    final double total = subtotal + deliveryFee + 1.00; // serviceFee is 1.00
+    final double total = subtotal + deliveryFee + 1.00;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -717,7 +842,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             return isLoggedIn
                 ? OrderProcessingWidget(
                     isSubmitting: _isSubmittingOrder,
-                    total: total, // ✅ Now includes extras and dynamic delivery fee
+                    total: total,
                     onProcessOrder: _processOrder,
                   )
                 : _buildGuestOrderWidget(total);
@@ -774,92 +899,100 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: secondaryRed.withOpacity(0.1),
+            gradient: LinearGradient(
+              colors: [
+                secondaryRed.withOpacity(0.1),
+                secondaryRed.withOpacity(0.05),
+              ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
             borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            _tr('checkout_page.login_to_place_order', 'Login to place order'),
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: black,
+            border: Border.all(
+              color: secondaryRed.withOpacity(0.2),
+              width: 1,
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _tr('checkout_page.total', 'Total'),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: black,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [secondaryRed, Color(0xFFE04B4B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: secondaryRed.withOpacity(0.3),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, color: secondaryRed, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _tr('checkout_page.login_to_place_order', 'Login to place order'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: black,
                   ),
-                ],
-              ),
-              child: Text(
-                '${total.toStringAsFixed(2)} MAD',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: white,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: lightGrey),
-                  backgroundColor: white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  _tr('checkout_page.continue_browsing', 'Continue Browsing'),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _tr('checkout_page.total', 'Total'),
                   style: const TextStyle(
-                    color: black,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
+                    color: greyText,
                   ),
                 ),
-              ),
+                const SizedBox(height: 2),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [secondaryRed, Color(0xFFE04B4B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: secondaryRed.withOpacity(0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    '${total.toStringAsFixed(2)} MAD',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: white,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: ElevatedButton(
+              child: ElevatedButton.icon(
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const LoginPage()),
                 ).then((_) {
                   ref.refresh(currentUserProvider);
                 }),
+                icon: const Icon(Icons.login, size: 18),
+                label: Text(
+                  _tr('checkout_page.login_now', 'Login Now'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: secondaryRed,
                   foregroundColor: white,
@@ -867,13 +1000,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  elevation: 0,
-                ),
-                child: Text(
-                  _tr('checkout_page.login_now', 'Login Now'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  elevation: 2,
                 ),
               ),
             ),
@@ -883,189 +1010,167 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     );
   }
 
-Future<void> _processOrder() async {
-  final cartService = ref.read(cartServiceProvider);
-  final userAsync = ref.read(currentUserProvider);
+  Future<void> _processOrder() async {
+    final cartService = ref.read(cartServiceProvider);
+    final userAsync = ref.read(currentUserProvider);
 
-  // ✅ NEW: Debug cart contents before processing
-  if (kDebugMode) {
-    cartService.debugCartContents();
-  }
+    if (kDebugMode) {
+      cartService.debugCartContents();
+    }
 
-  // Check if user is logged in
-  final userData = userAsync.value;
-  if (userData == null || userData['success'] != true) {
-    _showLoginRequiredDialog();
-    return;
-  }
+    final userData = userAsync.value;
+    if (userData == null || userData['success'] != true) {
+      _showLoginRequiredDialog();
+      return;
+    }
 
-  final user = userData['data'];
-  final clientId = user['client_id'];
-  
-  // Validate user ID
-  if (clientId == null || clientId == 0) {
-    MessageHandler.showMessage(
-      context,
-      'checkout_page.invalid_user_account_message'
-    );
-    return;
-  }
-  
-  // // Check if location is set
-  // final location = await LocationManager().getStoredLocation();
-  // // ignore: unnecessary_null_comparison
-  // if (location == null || (location.city == null)) {
-  //   MessageHandler.showMessage(
-  //     context,
-  //     'checkout_page.location_not_set_message'
-  //   );
-  //   return;
-  // }
-  // NEW CODE:
-// First check if we have any location at all
-final storedLocation = await LocationManager().getStoredLocation();
-if (storedLocation == null) {
-  MessageHandler.showMessage(
-    context,
-    'checkout_page.location_not_set_message' // "Please set your location"
-  );
-  return;
-}
+    final user = userData['data'];
+    final clientId = user['client_id'];
+    
+    if (clientId == null || clientId == 0) {
+      MessageHandler.showMessage(
+        context,
+        'checkout_page.invalid_user_account_message'
+      );
+      return;
+    }
 
-// Now check if location is valid for order (not expired)
-final locationForOrder = await LocationManager().getLocationForOrder();
-if (locationForOrder == null) {
-  // Location exists but is expired
-  MessageHandler.showMessage(
-    context,
-    'checkout_page.location_expired_message' // New key: "Location expired, please refresh it"
-  );
-  return;
-}
+    final storedLocation = await LocationManager().getStoredLocation();
+    if (storedLocation == null) {
+      MessageHandler.showMessage(
+        context,
+        'checkout_page.location_not_set_message'
+      );
+      return;
+    }
 
-// Additional validation: ensure we have a valid address string
-final street = locationForOrder.street;
-final city = locationForOrder.city;
+    final locationForOrder = await LocationManager().getLocationForOrder();
+    if (locationForOrder == null) {
+      MessageHandler.showMessage(
+        context,
+        'checkout_page.location_expired_message'
+      );
+      return;
+    }
 
-if (street.isEmpty || city.isEmpty) {
-  MessageHandler.showMessage(
-    context,
-    'checkout_page.location_not_set_message'
-  );
-  return;
-}
+    final street = locationForOrder.street;
+    final city = locationForOrder.city;
 
-// Continue with order processing...
-// Use `locationForOrder` for the rest of the function
+    if (street.isEmpty || city.isEmpty) {
+      MessageHandler.showMessage(
+        context,
+        'checkout_page.location_not_set_message'
+      );
+      return;
+    }
 
-  // Validate delivery option
-  if (_selectedDeliveryOption == 'choose' && _selectedDeliveryDriver == null) {
-    MessageHandler.showMessage(
-      context,
-      'checkout_page.please_select_a_delivery_driver'
-    );
-    return;
-  }
+    if (_selectedDeliveryOption == 'choose' && _selectedDeliveryDriver == null) {
+      MessageHandler.showMessage(
+        context,
+        'checkout_page.please_select_a_delivery_driver'
+      );
+      return;
+    }
 
-  setState(() => _isSubmittingOrder = true);
+    setState(() => _isSubmittingOrder = true);
 
-  try {
-    // Show loading page first
-    Navigator.of(context).push(
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const OrderLoadingWidget(
-          duration: Duration(seconds: 3),
+    try {
+      Navigator.of(context).push(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => const OrderLoadingWidget(
+            duration: Duration(seconds: 3),
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(
+              opacity: animation,
+              child: child,
+            );
+          },
         ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: animation,
-            child: child,
-          );
-        },
-      ),
-    );
+      );
 
-    // Wait for the loading animation to complete
-    await Future.delayed(const Duration(seconds: 3));
+      await Future.delayed(const Duration(seconds: 3));
 
-    // ✅ UPDATED: Build order data using new format
-    final orderData = await _buildOrderData(user, cartService);
+      // ✅ NEW: Include notes in order data
+      final orderData = await _buildOrderData(user, cartService);
   
 
-    // Use the createOrderProvider to send the request
-    final orderResult = await ref.read(createOrderProvider(orderData).future);
+      final orderResult = await ref.read(createOrderProvider(orderData).future);
 
-    if (orderResult['success'] == true) {
-      // Order created successfully
-      await cartService.clearCart();
+      if (orderResult['success'] == true) {
+        await cartService.clearCart();
+        
+        // ✅ NEW: Clear notes after successful order
+        _notesController.clear();
+        
+        final apiResponse = orderResult['data'] ?? orderResult;
+        
+        Navigator.of(context).pop();
+        
+        // ✅ UPDATED: Pass notes to confirmation page
+        _showOrderConfirmation(apiResponse, cartService.subtotal);
+      } else {
+        Navigator.of(context).pop();
+        MessageHandler.showMessageFromResponse(context, orderResult);
+      }
+    } catch (e) {
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
       
-      final apiResponse = orderResult['data'] ?? orderResult;
-      
-      // Remove loading page and show full page confirmation
-      Navigator.of(context).pop();
-      
-      // Pass the actual API response to show real data
-      _showOrderConfirmation(apiResponse, cartService.subtotal);
-    } else {
-      // ✅ Handle error from API using MessageHandler
-      Navigator.of(context).pop();
-      MessageHandler.showMessageFromResponse(context, orderResult);
-    }
-  } catch (e) {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-    
-    // ✅ Handle exceptions with ErrorMapper
-    if (e is DioException) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    } else {
-      final errorKey = ErrorMapper.handleGenericError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _isSubmittingOrder = false);
-    }
-  }
-}
-// ✅ UPDATED: Build order data with proper extras format
-Future<Map<String, dynamic>> _buildOrderData(
-  Map<String, dynamic> user, 
-  CartService cartService,
-) async {
-  final location = await LocationManager().getStoredLocation();
-  
-  // Build address string only if we have valid location data
-  String? fullAddress;
-  if (location != null && (location.city?.isNotEmpty == true || location.street?.isNotEmpty == true)) {
-    final street = location.street?.isNotEmpty == true ? location.street : '';
-    final city = location.city?.isNotEmpty == true ? location.city : '';
-    
-    if (street.isNotEmpty && city.isNotEmpty) {
-      fullAddress = '$street, $city';
-    } else if (street.isNotEmpty) {
-      fullAddress = street;
-    } else if (city.isNotEmpty) {
-      fullAddress = city;
+      if (e is DioException) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      } else {
+        final errorKey = ErrorMapper.handleGenericError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmittingOrder = false);
+      }
     }
   }
 
-  final deliveryDriverId = _selectedDeliveryOption == 'choose' && _selectedDeliveryDriver != null 
-      ? _selectedDeliveryDriver!.id 
-      : null;
+  // ✅ UPDATED: Build order data with notes
+  Future<Map<String, dynamic>> _buildOrderData(
+    Map<String, dynamic> user, 
+    CartService cartService,
+  ) async {
+    final location = await LocationManager().getStoredLocation();
+    
+    String? fullAddress;
+    if (location != null && (location.city?.isNotEmpty == true || location.street?.isNotEmpty == true)) {
+      final street = location.street?.isNotEmpty == true ? location.street : '';
+      final city = location.city?.isNotEmpty == true ? location.city : '';
+      
+      if (street.isNotEmpty && city.isNotEmpty) {
+        fullAddress = '$street, $city';
+      } else if (street.isNotEmpty) {
+        fullAddress = street;
+      } else if (city.isNotEmpty) {
+        fullAddress = city;
+      }
+    }
 
-  // ✅ UPDATED: Use the new order format that includes extras
-  final orderFormat = cartService.toOrderFormat();
-  
-  return {
-    "client_id": user['client_id'],
-    "delivery_driver_id": deliveryDriverId,
-    "address": fullAddress, // Will be null if address is unknown
-    "products": orderFormat['products'], // This now includes extras properly
-  };
-}
+    final deliveryDriverId = _selectedDeliveryOption == 'choose' && _selectedDeliveryDriver != null 
+        ? _selectedDeliveryDriver!.id 
+        : null;
+
+    final orderFormat = cartService.toOrderFormat();
+    
+    // ✅ NEW: Get notes from controller (trim whitespace)
+    final notes = _notesController.text.trim();
+    
+    return {
+      "client_id": user['client_id'],
+      "delivery_driver_id": deliveryDriverId,
+      "address": fullAddress,
+      "products": orderFormat['products'],
+      // ✅ NEW: Add notes to order data (only if not empty)
+      if (notes.isNotEmpty) "notes": notes,
+    };
+  }
 
   void _showLoginRequiredDialog() {
     showDialog(
@@ -1173,11 +1278,9 @@ Future<Map<String, dynamic>> _buildOrderData(
   void _showOrderConfirmation(Map<String, dynamic> orderResponse, double cartSubtotal) {
     final cartService = ref.read(cartServiceProvider);
     
-    
     final orderData = orderResponse['order'] ?? orderResponse;
     final orderId = orderData['id']?.toString() ?? 'N/A';
     
-    // ✅ FIXED: Use the actual cart subtotal that includes extras
     final double totalPrice = orderData['total_price']?.toDouble() ?? (cartSubtotal + 2.99 + 1.50);
     
     final address = orderData['address'] ?? 'User Address';
@@ -1187,8 +1290,9 @@ Future<Map<String, dynamic>> _buildOrderData(
     final items = orderData['items'] as List<dynamic>? ?? [];
     final realItemCount = orderData['item_count'] ?? items.length;
     
+    // ✅ NEW: Get notes from order response
+    final notes = orderData['notes']?.toString();
     
-    // Navigate to full page order confirmation
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => OrderConfirmationFullPage(
@@ -1197,6 +1301,7 @@ Future<Map<String, dynamic>> _buildOrderData(
           selectedDeliveryMan: _selectedDeliveryDriver?.name,
           total: totalPrice,
           itemCount: realItemCount,
+          notes: notes, // ✅ NEW: Pass notes to confirmation page
         ),
       ),
     );
