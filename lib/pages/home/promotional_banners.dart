@@ -1,8 +1,11 @@
 // lib/widgets/home_page/promotional_banners.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
+import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
+import 'package:food_app/core/image_helper.dart';
 
 // Color Palette
 const Color primaryYellow = Color(0xFFCFC000);
@@ -14,61 +17,140 @@ const Color greyBg = Color(0xFFF8F8F8);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
 
-class PromotionalBannersSection extends StatefulWidget {
+class BannerItem {
+  final String imageUrl;
+  final bool isLocal;
+  final int duration; // Duration in seconds
+
+  BannerItem({
+    required this.imageUrl,
+    required this.isLocal,
+    required this.duration,
+  });
+}
+
+class PromotionalBannersSection extends ConsumerStatefulWidget {
   const PromotionalBannersSection({super.key});
 
   @override
-  State<PromotionalBannersSection> createState() => _PromotionalBannersSectionState();
+  ConsumerState<PromotionalBannersSection> createState() => _PromotionalBannersSectionState();
 }
 
-class _PromotionalBannersSectionState extends State<PromotionalBannersSection> {
+class _PromotionalBannersSectionState extends ConsumerState<PromotionalBannersSection> {
   int _currentIndex = 0;
   final CarouselSliderController _carouselController = CarouselSliderController();
-  List<String> _validBanners = [];
-  bool _isLoading = true;
+  List<BannerItem> _allBanners = [];
+  bool _isLoadingLocal = true;
+  bool _hasLoadedApiBanners = false;
 
   @override
   void initState() {
     super.initState();
-    // Only initialize non-context dependent state here
-    _validBanners = [];
-    _isLoading = true;
+    _allBanners = [];
+    _isLoadingLocal = true;
+    _hasLoadedApiBanners = false;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Load banners here since we need context.locale
-    _loadValidBanners();
+    // Load local banners first
+    if (_isLoadingLocal) {
+      _loadLocalBanners();
+    }
   }
 
-  // ✅ Check which images exist and only show valid ones
-  Future<void> _loadValidBanners() async {
-    final List<String> bannerImages = _getBannersForLanguage();
-    final List<String> validBanners = [];
+  /// Load local banners (quick, no waiting)
+  Future<void> _loadLocalBanners() async {
+    final List<String> localBannerPaths = _getLocalBannersForLanguage();
+    final List<BannerItem> validLocalBanners = [];
 
-    for (String imagePath in bannerImages) {
+    for (String imagePath in localBannerPaths) {
       try {
         await rootBundle.load(imagePath);
-        validBanners.add(imagePath);
+        validLocalBanners.add(BannerItem(
+          imageUrl: imagePath,
+          isLocal: true,
+          duration: 4, // 4 seconds for local banners
+        ));
       } catch (e) {
         // Silently skip missing images
-        print('Skipping missing banner: $imagePath');
       }
     }
 
     if (mounted) {
       setState(() {
-        _validBanners = validBanners;
-        _isLoading = false;
+        _allBanners = validLocalBanners;
+        _isLoadingLocal = false;
       });
+      
+      // Now load API banners in background
+      _loadApiBanners();
     }
   }
 
-  List<String> _getBannersForLanguage() {
+  /// Load API banners (in background, add when ready)
+  Future<void> _loadApiBanners() async {
+    if (_hasLoadedApiBanners) return;
+
+    // Get current language
+    final languageCode = context.locale.languageCode;
+    
+    // Fetch banners for current language
+    final bannersAsync = ref.read(promotionalBannersProvider(languageCode));
+    
+    bannersAsync.when(
+      data: (result) {
+        if (result['success'] == true && result['data'] != null) {
+          final data = result['data'];
+          
+          // Handle both array and object responses
+          List<dynamic> bannersList = [];
+          if (data is List) {
+            bannersList = data;
+          } else if (data is Map && data['banners'] != null) {
+            bannersList = data['banners'] as List;
+          }
+          
+          if (bannersList.isNotEmpty && mounted && !_hasLoadedApiBanners) {
+            final List<BannerItem> apiBanners = [];
+            
+            for (var banner in bannersList) {
+              if (banner is Map) {
+                final imageUrl = banner['image_url'] ?? banner['image'] ?? banner['url'];
+                if (imageUrl != null && imageUrl.toString().isNotEmpty) {
+                  apiBanners.add(BannerItem(
+                    imageUrl: imageUrl.toString(),
+                    isLocal: false,
+                    duration: 6, // 6 seconds for API banners (longer)
+                  ));
+                }
+              }
+            }
+            
+            if (apiBanners.isNotEmpty) {
+              setState(() {
+                // Add API banners after local banners
+                _allBanners = [..._allBanners, ...apiBanners];
+                _hasLoadedApiBanners = true;
+              });
+            }
+          }
+        }
+      },
+      loading: () {
+        // Do nothing, local banners are already showing
+      },
+      error: (error, stack) {
+        // Silently fail, local banners are still showing
+      },
+    );
+  }
+
+  List<String> _getLocalBannersForLanguage() {
     final String languageCode = context.locale.languageCode;
     
-    // Define banners for each language
+    // Define local banners for each language
     final Map<String, List<String>> languageBanners = {
       'ar': [
         'assets/images/ar1.png',
@@ -93,8 +175,8 @@ class _PromotionalBannersSectionState extends State<PromotionalBannersSection> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ If loading or no valid banners, hide section completely
-    if (_isLoading || _validBanners.isEmpty) {
+    // Show local banners immediately, no loading state
+    if (_allBanners.isEmpty) {
       return const SizedBox.shrink();
     }
     
@@ -104,14 +186,17 @@ class _PromotionalBannersSectionState extends State<PromotionalBannersSection> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: CarouselSlider(
+            child: CarouselSlider.builder(
               carouselController: _carouselController,
+              itemCount: _allBanners.length,
               options: CarouselOptions(
                 height: 180,
                 viewportFraction: 1.0,
                 enlargeCenterPage: false,
                 autoPlay: true,
-                autoPlayInterval: const Duration(seconds: 4),
+                autoPlayInterval: Duration(
+                  seconds: _allBanners[_currentIndex].duration,
+                ),
                 autoPlayAnimationDuration: const Duration(milliseconds: 800),
                 autoPlayCurve: Curves.fastOutSlowIn,
                 onPageChanged: (index, reason) {
@@ -122,32 +207,46 @@ class _PromotionalBannersSectionState extends State<PromotionalBannersSection> {
                   }
                 },
               ),
-              items: _validBanners.map((imagePath) {
-                return Builder(
-                  builder: (BuildContext context) {
-                    return Container(
-                      width: MediaQuery.of(context).size.width,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: black.withOpacity(0.1),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
+              itemBuilder: (BuildContext context, int index, int realIndex) {
+                final banner = _allBanners[index];
+                
+                return Container(
+                  width: MediaQuery.of(context).size.width,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: black.withOpacity(0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: banner.isLocal
+                        ? Image.asset(
+                            banner.imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: lightGrey,
+                                child: const Center(
+                                  child: Icon(Icons.image_not_supported, color: greyText),
+                                ),
+                              );
+                            },
+                          )
+                        : CustomNetworkImage(
+                            imageUrl: banner.imageUrl,
+                            fit: BoxFit.cover,
+                            width: MediaQuery.of(context).size.width,
+                            height: 180,
+                            placeholder: 'default',
                           ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.asset(
-                          imagePath,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    );
-                  },
+                  ),
                 );
-              }).toList(),
+              },
             ),
           ),
           
@@ -156,7 +255,7 @@ class _PromotionalBannersSectionState extends State<PromotionalBannersSection> {
           // Dots Indicator
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: _validBanners.asMap().entries.map((entry) {
+            children: _allBanners.asMap().entries.map((entry) {
               return GestureDetector(
                 onTap: () => _carouselController.animateToPage(entry.key),
                 child: Container(

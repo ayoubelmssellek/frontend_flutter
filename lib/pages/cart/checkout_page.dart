@@ -15,6 +15,7 @@ import 'package:food_app/pages/home/search_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
+import 'package:food_app/providers/delivery_fees_providers.dart'; // ✅ NEW: Import delivery fees provider
 import 'package:food_app/services/location_manager.dart';
 import 'package:food_app/widgets/checkout/cart_items_widget.dart';
 import 'package:food_app/widgets/checkout/order_summary_widget.dart';
@@ -57,7 +58,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   DeliveryDriver? _selectedDeliveryDriver;
   bool _isInitializing = true;
   
-  // ✅ NEW: Additional notes controller
   final TextEditingController _notesController = TextEditingController();
   final FocusNode _notesFocusNode = FocusNode();
 
@@ -362,12 +362,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         
         final double subtotal = cartService.subtotal;
         
+        // ✅ UPDATED: Get fees from API provider
+        final feesAsync = ref.watch(deliveryFeesProvider);
         final int numberOfShops = cartService.getNumberOfShops();
-        final double deliveryFee = numberOfShops > 1 
-            ? 10.00 + 3.00
-            : 10.00;
-        
-        final double serviceFee = 1.00;
+        final double deliveryFee = getDeliveryFee(feesAsync, numberOfShops);
+        final double serviceFee = getServiceFee(feesAsync);
 
         
         return Column(
@@ -381,7 +380,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   children: [
                     const CartItemsWidget(),
                     const SizedBox(height: 16),
-                    // ✅ NEW: Additional Notes Section
                     _buildNotesSection(),
                     const SizedBox(height: 16),
                     OrderSummaryWidget(
@@ -406,7 +404,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     );
   }
 
-  // ✅ NEW: Build notes section widget
   Widget _buildNotesSection() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -809,12 +806,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     final double subtotal = cartService.subtotal;
     
+    // ✅ UPDATED: Get fees from API provider
+    final feesAsync = ref.watch(deliveryFeesProvider);
     final int numberOfShops = cartService.getNumberOfShops();
-    final double deliveryFee = numberOfShops > 1 
-        ? 10.00 + 3.00
-        : 10.00;
+    final double deliveryFee = getDeliveryFee(feesAsync, numberOfShops);
+    final double serviceFee = getServiceFee(feesAsync);
     
-    final double total = subtotal + deliveryFee + 1.00;
+    final double total = subtotal + deliveryFee + serviceFee;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1091,7 +1089,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
       await Future.delayed(const Duration(seconds: 3));
 
-      // ✅ NEW: Include notes in order data
       final orderData = await _buildOrderData(user, cartService);
   
 
@@ -1100,14 +1097,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       if (orderResult['success'] == true) {
         await cartService.clearCart();
         
-        // ✅ NEW: Clear notes after successful order
         _notesController.clear();
         
         final apiResponse = orderResult['data'] ?? orderResult;
         
         Navigator.of(context).pop();
         
-        // ✅ UPDATED: Pass notes to confirmation page
         _showOrderConfirmation(apiResponse, cartService.subtotal);
       } else {
         Navigator.of(context).pop();
@@ -1132,7 +1127,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
-  // ✅ UPDATED: Build order data with notes
   Future<Map<String, dynamic>> _buildOrderData(
     Map<String, dynamic> user, 
     CartService cartService,
@@ -1159,7 +1153,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     final orderFormat = cartService.toOrderFormat();
     
-    // ✅ NEW: Get notes from controller (trim whitespace)
     final notes = _notesController.text.trim();
     
     return {
@@ -1167,7 +1160,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       "delivery_driver_id": deliveryDriverId,
       "address": fullAddress,
       "products": orderFormat['products'],
-      // ✅ NEW: Add notes to order data (only if not empty)
       if (notes.isNotEmpty) "notes": notes,
     };
   }
@@ -1290,7 +1282,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final items = orderData['items'] as List<dynamic>? ?? [];
     final realItemCount = orderData['item_count'] ?? items.length;
     
-    // ✅ NEW: Get notes from order response
     final notes = orderData['notes']?.toString();
     
     Navigator.of(context).push(
@@ -1301,7 +1292,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           selectedDeliveryMan: _selectedDeliveryDriver?.name,
           total: totalPrice,
           itemCount: realItemCount,
-          notes: notes, // ✅ NEW: Pass notes to confirmation page
+          notes: notes,
         ),
       ),
     );
