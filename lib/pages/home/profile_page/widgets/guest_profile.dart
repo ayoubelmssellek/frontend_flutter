@@ -54,126 +54,153 @@ class GuestProfile extends ConsumerWidget { // ✅ Change to ConsumerWidget
     const Color accentYellow = Color(0xFFFFD600);
     const Color black = Color(0xFF000000);
     const Color white = Color(0xFFFFFFFF);
+// Replace your guest profile Container with this code:
 
-return Container(
-  width: double.infinity,
-  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-  decoration: BoxDecoration(
-      gradient: LinearGradient(
-            colors: [primaryYellow, accentYellow],
-        
-          ),
-    borderRadius: const BorderRadius.only(
-      bottomLeft: Radius.circular(25.0),
-      bottomRight: Radius.circular(25.0),
+return Stack(
+  children: [
+    // ✅ Ramadan image background
+    Positioned.fill(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(25.0),
+          bottomRight: Radius.circular(25.0),
+        ),
+        child: Image.asset(
+          'assets/images/ramadandeign.png',
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (context, error, stackTrace) {
+            // Fallback to gradient
+            return Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [primaryYellow, accentYellow],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     ),
-  ),
-  child: Column(
-    children: [
-      // Avatar
-      Container(
-        width: 80,
-        height: 80,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: white,
-            width: 2.5,
-          ),
-          color: white,
-          boxShadow: [
-            BoxShadow(
-              color: black.withOpacity(0.15),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Icon(
-          Icons.person_outline_rounded,
-          size: 40,
-          color: secondaryRed,
+    
+    // ✅ Content on top of image
+    Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+      decoration: BoxDecoration(
+        // No background color - image shows through
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(25.0),
+          bottomRight: Radius.circular(25.0),
         ),
       ),
-      const SizedBox(height: 16),
-      
-      // Title
-      Text(
-        _tr('guest_profile_page.You_are_Guest','Guest Mode'),
-        style: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          color: black,
-        ),
-      ),
-      const SizedBox(height: 6),
-      
-      // Subtitle
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
-          _tr('guest_profile_page.Please_login_or_register','Login or register for full access'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            color: black.withOpacity(0.8),
-          ),
-        ),
-      ),
-      const SizedBox(height: 24),
-      
-      // Buttons
-      Row(
+      child: Column(
         children: [
-          Expanded(
-            child: ElevatedButton(
-              onPressed: navigateToLogin,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 2,
+          // Avatar
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: white,
+                width: 2.5,
               ),
-              child: Text(
-                _tr('guest_profile_page.Login','Login'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+              color: white,
+              boxShadow: [
+                BoxShadow(
+                  color: black.withOpacity(0.15),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
                 ),
+              ],
+            ),
+            child: Icon(
+              Icons.person_outline_rounded,
+              size: 40,
+              color: secondaryRed,
+            ),
+          ),
+          const SizedBox(height: 16),
+          
+          // Title
+          Text(
+            _tr('guest_profile_page.You_are_Guest','Guest Mode'),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: white,
+            ),
+          ),
+          const SizedBox(height: 6),
+          
+          // Subtitle
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              _tr('guest_profile_page.Please_login_or_register','Login or register for full access'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: white.withOpacity(0.8),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: OutlinedButton(
-              onPressed: navigateToRegister,
-              style: OutlinedButton.styleFrom(
-                backgroundColor: white.withOpacity(0.95),
-                foregroundColor: secondaryRed,
-                side: BorderSide(color: secondaryRed, width: 2),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+          const SizedBox(height: 24),
+          
+          // Buttons
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: navigateToLogin,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: secondaryRed,
+                    foregroundColor: white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 2,
+                  ),
+                  child: Text(
+                    _tr('guest_profile_page.Login','Login'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-              child: Text(
-                _tr("guest_profile_page.Register","Register"),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: navigateToRegister,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: white.withOpacity(0.95),
+                    foregroundColor: secondaryRed,
+                    side: BorderSide(color: secondaryRed, width: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    _tr("guest_profile_page.Register","Register"),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),
-    ],
-  ),
+    ),
+  ],
 );
- 
  
   }
 

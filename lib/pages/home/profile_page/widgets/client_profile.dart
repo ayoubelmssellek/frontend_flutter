@@ -182,111 +182,152 @@ void _navigateToAdvancedSettings(BuildContext context) {
   }
 
   Widget _buildUserHeader(BuildContext context, Map<String, dynamic> userData) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(25.0),
-          bottomRight: Radius.circular(25.0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Avatar
-          Container(
-            width: 70,
-            height: 70,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: ClipOval(
-              child: CustomNetworkImage(
-                imageUrl: ImageHelper.getImageUrl(userData['avatar']),
-                width: 70,
-                height: 70,
-                fit: BoxFit.cover,
-                placeholder: 'avatar',
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    width: 70,
-                    height: 70,
-                    color: Color(0xFFC63232),
-                    child: Center(
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 30,
-                        color: Colors.white,
-                      ),
-                    ),
-                  );
-                },
+return Container(
+  width: double.infinity,
+  decoration: const BoxDecoration(
+    borderRadius: BorderRadius.only(
+      bottomLeft: Radius.circular(25.0),
+      bottomRight: Radius.circular(25.0),
+    ),
+  ),
+  child: Stack(
+    children: [
+      // 🔹 Background Image - fills entire container
+Positioned.fill(
+  child: ClipRRect(
+    borderRadius: const BorderRadius.only(
+      bottomLeft: Radius.circular(25.0),
+      bottomRight: Radius.circular(25.0),
+    ),
+    child: Transform.scale(
+      scale: 1.2, // 🔹 Scale up (bigger number = bigger image)
+      child: Image.asset(
+        'assets/images/ramadandeign.png',
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFFCFC000),
+                  Color(0xFFFFD600),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(25.0),
+                bottomRight: Radius.circular(25.0),
               ),
             ),
-          ),
-          const SizedBox(width: 16),
-
-          // User Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  userData['name'] ?? 'No Name',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.phone_rounded,
-                      size: 14,
-                      color: Colors.black87.withOpacity(0.7),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      userData['number_phone'] ?? 'No Phone',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.black87.withOpacity(0.7),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ],
+          );
+        },
+      ),
+    ),
+  ),
+),
+      
+      // 🔹 Semi-transparent overlay (optional)
+      Positioned.fill(
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.1),
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(25.0),
+              bottomRight: Radius.circular(25.0),
             ),
           ),
-        ],
+        ),
       ),
-    );
+      
+      // 🔹 Content with padding - defines the height
+      Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 6,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ClipOval(
+                child: CustomNetworkImage(
+                  imageUrl: ImageHelper.getImageUrl(userData['avatar']),
+                  width: 70,
+                  height: 70,
+                  fit: BoxFit.cover,
+                  placeholder: 'avatar',
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 70,
+                      height: 70,
+                      color: const Color(0xFFC63232),
+                      child: const Center(
+                        child: Icon(
+                          Icons.person_rounded,
+                          size: 30,
+                          color: Colors.white,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    userData['name'] ?? 'No Name',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.phone_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        userData['number_phone'] ?? 'No Phone',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.white,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  ),
+);
   }
 
   Widget _buildAccountSection(

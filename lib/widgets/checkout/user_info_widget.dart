@@ -53,6 +53,10 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   Timer? _verificationDialogTimer;
   bool _hasAutoDialogBeenShown = false;
 
+  // ✅ NEW: Controllers for manual address input
+  final TextEditingController _manualStreetController = TextEditingController();
+  final TextEditingController _manualCityController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -243,6 +247,184 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
       _verificationDialogTimer?.cancel();
       VerificationDialog.showVerificationRequiredDialog(context, _currentUserData!, ref);
     }
+  }
+
+  // ✅ UPDATED: Show manual address input with Dakhla as default city
+  void _showManualAddressInput() {
+    // Pre-fill city with "Dakhla"
+    _manualCityController.text = 'Dakhla';
+    
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: primaryYellow.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.edit_location_alt,
+                  size: 30,
+                  color: primaryYellow,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _tr('user_info_widget.enter_address_manually', 'إدخال العنوان يدوياً'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: black,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _tr('user_info_widget.manual_address_description', 'أدخل عنوان التوصيل الخاص بك'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: greyText,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              // ✅ City field - READ ONLY, always "Dakhla"
+              TextField(
+                controller: _manualCityController,
+                readOnly: true, // ✅ Can't edit, always Dakhla
+                decoration: InputDecoration(
+                  labelText: _tr('user_info_widget.city', 'المدينة'),
+                  prefixIcon: Icon(Icons.location_city, color: primaryYellow),
+                  filled: true,
+                  fillColor: lightGrey, // Gray background to show it's read-only
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: lightGrey),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: lightGrey),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _manualStreetController,
+                decoration: InputDecoration(
+                  labelText: _tr('user_info_widget.street_address', 'عنوان الشارع'),
+                  prefixIcon: Icon(Icons.home, color: primaryYellow),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: primaryYellow, width: 2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        _manualCityController.clear();
+                        _manualStreetController.clear();
+                        Navigator.pop(context);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: lightGrey),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        _tr('common.cancel', 'إلغاء'),
+                        style: const TextStyle(
+                          color: black,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        // ✅ City is always "Dakhla", just validate street
+                        final street = _manualStreetController.text.trim();
+                        
+                        if (street.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _tr('user_info_widget.please_enter_street', 'يرجى إدخال عنوان الشارع'),
+                              ),
+                              backgroundColor: secondaryRed,
+                            ),
+                          );
+                          return;
+                        }
+                        
+                        // ✅ Always save with "Dakhla" as city
+                        await _locationManager.saveManualLocation('Dakhla', street);
+                        
+                        setState(() {
+                          _city = 'Dakhla';
+                          _street = street;
+                          _currentError = null;
+                        });
+                        
+                        _manualCityController.clear();
+                        _manualStreetController.clear();
+                        Navigator.pop(context);
+                        
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              _tr('user_info_widget.address_saved', 'تم حفظ العنوان بنجاح'),
+                            ),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryYellow,
+                        foregroundColor: black,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        _tr('user_info_widget.save_address', 'حفظ العنوان'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildEnableLocationDialog() {
@@ -585,6 +767,8 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   void dispose() {
     _locationSub?.cancel();
     _verificationDialogTimer?.cancel();
+    _manualStreetController.dispose();
+    _manualCityController.dispose();
     super.dispose();
   }
 
@@ -776,6 +960,40 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
               ),
             ),
           ),
+          
+        // ✅ NEW: Manual Address Input Button - ONLY show on iOS when there's an error
+        if (defaultTargetPlatform == TargetPlatform.iOS &&
+            (_currentError != null || 
+            _city == _tr('home_app_bar.location_error', 'خطأ في الموقع') ||
+            _city.contains('Failed') ||
+            _city.contains('disabled') ||
+            _city.contains('permission')))
+          ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _showManualAddressInput,
+                icon: Icon(Icons.edit_location_alt, size: 14, color: primaryYellow),
+                label: Text(
+                  _tr('user_info_widget.enter_address_manually', 'إدخال العنوان يدوياً'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: black,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  side: BorderSide(color: primaryYellow.withOpacity(0.5)),
+                  backgroundColor: primaryYellow.withOpacity(0.05),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

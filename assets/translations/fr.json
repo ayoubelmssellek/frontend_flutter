@@ -69,6 +69,12 @@
     "connect_to_internet_message": "Veuillez vous connecter à Internet pour effectuer cette action."
   },
   "user_info_widget": {
+      "enter_address_manually": "Entrez l'adresse manuellement",
+  "manual_address_description": "Veuillez entrer votre adresse manuellement",
+  "street_address": "Adresse de la rue",
+  "please_enter_street": "Veuillez entrer l'adresse de la rue",
+  "address_saved": "Adresse enregistrée avec succès",
+  "save_address": "Enregistrer l'adresse",
     "user_information": "Informations utilisateur",
     "delivery_address": "Adresse de livraison",
     "user": "Utilisateur",

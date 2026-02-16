@@ -207,6 +207,34 @@ Future<LocationData?> getLocationForOrder() async {
     }
   }
 
+  // ✅ NEW: Save manual location (for when GPS fails)
+  Future<void> saveManualLocation(String city, String street) async {
+    try {
+      final timestamp = DateTime.now();
+      
+      // Save with default coordinates (0.0, 0.0) since this is manual entry
+      await Future.wait([
+        _storage.write(key: _cityKey, value: city),
+        _storage.write(key: _streetKey, value: street),
+        _storage.write(key: _latitudeKey, value: '0.0'),
+        _storage.write(key: _longitudeKey, value: '0.0'),
+        _storage.write(key: _timestampKey, value: timestamp.toIso8601String()),
+      ]);
+      
+      final location = LocationData(
+        city: city,
+        street: street,
+        latitude: 0.0,
+        longitude: 0.0,
+        timestamp: timestamp,
+      );
+      
+      _locationController.add(location);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   void dispose() {
     _locationController.close();
   }

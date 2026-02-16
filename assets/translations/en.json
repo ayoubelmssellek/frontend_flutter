@@ -88,6 +88,12 @@
     "otp_send_failed": "Failed to send verification code"
   },
   "user_info_widget": {
+      "enter_address_manually": "Enter Address Manually",
+  "manual_address_description": "Please enter your address manually",
+  "street_address": "Street Address",
+  "please_enter_street": "Please enter street address",
+  "address_saved": "Address saved successfully",
+  "save_address": "Save Address",
     "user_information": "User Information",
     "delivery_address": "Delivery Address",
     "user": "User",

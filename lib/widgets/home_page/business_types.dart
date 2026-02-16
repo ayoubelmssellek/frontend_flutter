@@ -184,7 +184,7 @@ class BusinessTypesSection extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? secondaryRed : greyText,
+                    color: isSelected ? secondaryRed : white,
                   ),
                   textAlign: TextAlign.center,
                   maxLines: 2,

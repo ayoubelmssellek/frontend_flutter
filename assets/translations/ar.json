@@ -113,6 +113,12 @@
     "otp_send_failed": "فشل في إرسال رمز التحقق"
   },
  "user_info_widget": {
+  "manual_address_description": " يرجى إدخال عنوانك يدوياً",
+  "street_address": "عنوان الشارع",
+  "please_enter_street": "يرجى إدخال عنوان الشارع",
+  "address_saved": "تم حفظ العنوان بنجاح",
+  "save_address": "حفظ العنوان",
+  "enter_address_manually": "أدخل العنوان يدوياً",
     "user_information": "معلومات المستخدم",
     "delivery_address": "عنوان التوصيل",
     "user": "مستخدم",
