@@ -132,12 +132,17 @@ Future<void> _loadOrders() async {
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: Colors.white,
+            color: Colors.black,
             letterSpacing: -0.5,
           ),
         ),
-        backgroundColor: const Color(0xFFCFC000),
-        foregroundColor: Colors.white,
+         flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+            ),
+          ),
+        ),     foregroundColor: Colors.black,
         toolbarHeight: kToolbarHeight + 15, // Add 15px height
         elevation: 0,
         shape: const RoundedRectangleBorder(

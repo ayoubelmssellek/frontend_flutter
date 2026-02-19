@@ -14,6 +14,7 @@ class Shop {
   final String? closingTime;
   final String? phone;
   final int isActive;
+  final int isAvailable; // ✅ NEW: 1 = available, 0 = temporarily closed by owner
 
   Shop({
     required this.id,
@@ -30,11 +31,13 @@ class Shop {
     this.closingTime,
     this.phone,
     required this.isActive,
+    required this.isAvailable, // ✅ NEW: Required field
   });
 
   // Convert from JSON (API response)
   factory Shop.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
+    final isAvailable = json['is_available'] as int? ?? 1; // ✅ Get from API (default 1)
     
     return Shop(
       id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
@@ -43,11 +46,14 @@ class Shop {
       avatarImage: json['avatar']?.toString(),
       rating: double.tryParse(json['rating']?.toString() ?? '0.0') ?? 0.0,
       businessType: json['business_type']?.toString() ?? 'General',
-      isOpen: (json['is_active'] == 1) && _isBusinessOpen(
-        json['opening_time']?.toString(),
-        json['closing_time']?.toString(),
-        now,
-      ),
+      // ✅ UPDATED: isOpen considers BOTH time-based schedule AND manual availability
+      isOpen: (json['is_active'] == 1) && 
+              (isAvailable == 1) &&  // ✅ Check if owner set as available
+              _isBusinessOpen(
+                json['opening_time']?.toString(),
+                json['closing_time']?.toString(),
+                now,
+              ),
       description: json['description']?.toString(),
       location: json['location']?.toString(),
       categories: (json['categories'] as List<dynamic>? ?? [])
@@ -58,6 +64,7 @@ class Shop {
       closingTime: json['closing_time']?.toString(),
       phone: json['number_phone']?.toString(),
       isActive: json['is_active'] as int? ?? 0,
+      isAvailable: isAvailable, // ✅ Store the value
     );
   }
 
@@ -71,6 +78,7 @@ class Shop {
       'rating': rating,
       'business_type': businessType,
       'is_active': isActive,
+      'is_available': isAvailable, // ✅ Include in JSON
       'description': description,
       'location': location,
       'categories': categories,
@@ -80,57 +88,57 @@ class Shop {
     };
   }
 
- static bool _isBusinessOpen(String? openingTime, String? closingTime, DateTime now) {
-  if (openingTime == null || closingTime == null) return true;
+  static bool _isBusinessOpen(String? openingTime, String? closingTime, DateTime now) {
+    if (openingTime == null || closingTime == null) return true;
 
-  try {
-    final openParts = openingTime.split(':');
-    final openHour = int.parse(openParts[0]);
-    final openMinute = int.parse(openParts[1]);
+    try {
+      final openParts = openingTime.split(':');
+      final openHour = int.parse(openParts[0]);
+      final openMinute = int.parse(openParts[1]);
 
-    final closeParts = closingTime.split(':');
-    final closeHour = int.parse(closeParts[0]);
-    final closeMinute = int.parse(closeParts[1]);
+      final closeParts = closingTime.split(':');
+      final closeHour = int.parse(closeParts[0]);
+      final closeMinute = int.parse(closeParts[1]);
 
-    final openToday = DateTime(now.year, now.month, now.day, openHour, openMinute);
-    DateTime closeToday = DateTime(now.year, now.month, now.day, closeHour, closeMinute);
+      final openToday = DateTime(now.year, now.month, now.day, openHour, openMinute);
+      DateTime closeToday = DateTime(now.year, now.month, now.day, closeHour, closeMinute);
 
-    if (closeToday.isBefore(openToday)) {
-      // فترة العمل تمتد بعد منتصف الليل
-      if (now.isBefore(closeToday)) {
-        // ما زلنا بعد منتصف الليل، نعتبر المتجر مفتوح من اليوم السابق
-        return true;
-      } else {
-        closeToday = closeToday.add(const Duration(days: 1));
+      if (closeToday.isBefore(openToday)) {
+        // فترة العمل تمتد بعد منتصف الليل
+        if (now.isBefore(closeToday)) {
+          // ما زلنا بعد منتصف الليل، نعتبر المتجر مفتوح من اليوم السابق
+          return true;
+        } else {
+          closeToday = closeToday.add(const Duration(days: 1));
+        }
       }
+
+      return now.isAfter(openToday) && now.isBefore(closeToday);
+    } catch (e) {
+      return true;
     }
-
-    return now.isAfter(openToday) && now.isBefore(closeToday);
-  } catch (e) {
-    return true;
   }
-}
 
-
-// Create from cart item data
-factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
-  return Shop(
-    id: int.tryParse(cartItem['business_owner_id']?.toString() ?? '0') ?? 0,
-    name: cartItem['restaurantName']?.toString() ?? 'Restaurant',
-    avatarImage: cartItem['shop_avatar']?.toString(),      // ✅ Get from cart
-    coverImage: cartItem['shop_cover']?.toString(),        // ✅ Get from cart
-    rating: double.tryParse(cartItem['shop_rating']?.toString() ?? '0.0') ?? 0.0,
-    businessType: cartItem['business_type']?.toString() ?? 'store',
-    isOpen: true,
-    description: cartItem['shop_description']?.toString(),
-    location: cartItem['shop_location']?.toString(),
-    categories: [],
-    openingTime: cartItem['opening_time']?.toString() ?? 'unknown',
-    closingTime: cartItem['closing_time']?.toString() ?? 'unknown',
-    phone: cartItem['shop_phone']?.toString(),
-    isActive: 1,
-  );
-}
+  // Create from cart item data
+  factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
+    return Shop(
+      id: int.tryParse(cartItem['business_owner_id']?.toString() ?? '0') ?? 0,
+      name: cartItem['restaurantName']?.toString() ?? 'Restaurant',
+      avatarImage: cartItem['shop_avatar']?.toString(),
+      coverImage: cartItem['shop_cover']?.toString(),
+      rating: double.tryParse(cartItem['shop_rating']?.toString() ?? '0.0') ?? 0.0,
+      businessType: cartItem['business_type']?.toString() ?? 'store',
+      isOpen: true,
+      description: cartItem['shop_description']?.toString(),
+      location: cartItem['shop_location']?.toString(),
+      categories: [],
+      openingTime: cartItem['opening_time']?.toString() ?? 'unknown',
+      closingTime: cartItem['closing_time']?.toString() ?? 'unknown',
+      phone: cartItem['shop_phone']?.toString(),
+      isActive: 1,
+      isAvailable: cartItem['is_available'] as int? ?? 1, // ✅ Get from cart
+    );
+  }
 
   // Copy with method for updates
   Shop copyWith({
@@ -148,6 +156,7 @@ factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
     String? closingTime,
     String? phone,
     int? isActive,
+    int? isAvailable, // ✅ NEW: Can update availability
   }) {
     return Shop(
       id: id ?? this.id,
@@ -164,12 +173,13 @@ factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
       closingTime: closingTime ?? this.closingTime,
       phone: phone ?? this.phone,
       isActive: isActive ?? this.isActive,
+      isAvailable: isAvailable ?? this.isAvailable, // ✅ NEW
     );
   }
 
   @override
   String toString() {
-    return 'Shop(id: $id, name: $name, rating: $rating, isOpen: $isOpen)';
+    return 'Shop(id: $id, name: $name, rating: $rating, isOpen: $isOpen, isAvailable: $isAvailable)';
   }
 
   @override

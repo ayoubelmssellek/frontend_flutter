@@ -332,42 +332,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
-appBar: AppBar(
-  title: Text(_tr("profile_page.profile", "Profile"),
-      style: const TextStyle(
-        color: Color(0xFFFFFFFF),
-        fontWeight: FontWeight.w700,
-      ),
-  ),
-  backgroundColor: Colors.transparent,
-  
-  flexibleSpace: Stack(
-    fit: StackFit.expand,
-    children: [
-      Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+      appBar: AppBar(
+        title: Text(_tr("profile_page.profile", "Profile")),
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+            ),
           ),
         ),
+        toolbarHeight: kToolbarHeight + 15,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Color(0xFF000000)),
       ),
-      
-      Image.asset(
-        'assets/images/ramadandeign.png',
-        fit: BoxFit.cover,
-        alignment: Alignment(0, -0.3), // ✅ Shows middle-upper part
-        errorBuilder: (context, error, stackTrace) {
-          return const SizedBox.shrink();
-        },
-      ),
-    ],
-  ),
-  
-  toolbarHeight: kToolbarHeight + 15,
-  elevation: 0,
-  iconTheme: const IconThemeData(color: Colors.white),
-),
-
       body: RefreshIndicator(
         onRefresh: _handleRefresh,
         color: Color(0xFFC63232),
@@ -378,170 +356,135 @@ appBar: AppBar(
     );
   }
 
-Widget _buildBottomNavigationBar(int currentIndex) {
-  const Color white = Color(0xFFFFFFFF);
-  const Color black = Color(0xFF000000);
+  Widget _buildBottomNavigationBar(int currentIndex) {
+    const Color secondaryRed = Color(0xFFC63232);
+    const Color white = Color(0xFFFFFFFF);
+    const Color black = Color(0xFF000000);
+    const Color greyText = Color(0xFF666666);
 
-  return Container(
-    decoration: BoxDecoration(
-      boxShadow: [
-        BoxShadow(
-          color: black.withOpacity(0.08),
-          blurRadius: 20,
-          offset: const Offset(0, -2),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        // 🔹 Background Image
-        Positioned.fill(
-          child: Image.asset(
-            'assets/images/ramadandeign.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            errorBuilder: (context, error, stackTrace) {
-              // Fallback to gradient if image not found
-              return Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFFCFC000),
-                      Color(0xFFFFD600),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-              );
-            },
+    return Container(
+      decoration: BoxDecoration(
+        color: white,
+        boxShadow: [
+          BoxShadow(
+            color: black.withOpacity(0.08),
+            blurRadius: 20,
+            offset: const Offset(0, -2),
           ),
+        ],
+      ),
+      child: BottomNavigationBar(
+        currentIndex: currentIndex,
+        onTap: (index) {
+          // Handle navigation based on index
+          if (index == 0) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => ClientHomePage()),
+            );
+          } else if (index == 1) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => SearchPage()),
+            );
+          } else if (index == 2) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => CheckoutPage()),
+            );
+          } else if (index == 3) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => ProfilePage()),
+            );
+          }
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: white,
+        selectedItemColor: secondaryRed,
+        unselectedItemColor: greyText,
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 11,
         ),
-        
-        // 🔹 Semi-transparent dark overlay (optional - for better contrast)
-        Positioned.fill(
-          child: Container(
-            color: Colors.black.withOpacity(0.2), // Adjust or remove if too dark
-          ),
+        unselectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w500,
+          fontSize: 11,
         ),
-        
-        // 🔹 Original BottomNavigationBar with WHITE icons/text
-        BottomNavigationBar(
-          currentIndex: currentIndex,
-          onTap: (index) {
-            // Handle navigation based on index
-            if (index == 0) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => ClientHomePage()),
-              );
-            } else if (index == 1) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => SearchPage()),
-              );
-            } else if (index == 2) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => CheckoutPage()),
-              );
-            } else if (index == 3) {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => ProfilePage()),
-              );
-            }
-          },
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.transparent, // 🔹 Transparent to show background
-          elevation: 0, // 🔹 Remove default elevation
-          selectedItemColor: white, // 🔹 Changed to white
-          unselectedItemColor: white.withOpacity(0.7), // 🔹 Changed to white with opacity
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
-            color: white, // 🔹 White text
+        items: [
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              decoration: BoxDecoration(
+                color: currentIndex == 0
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.home_rounded,
+                size: 22,
+                color: currentIndex == 0 ? secondaryRed : greyText,
+              ),
+            ),
+            label: _tr('home_page.home', 'Home'),
           ),
-          unselectedLabelStyle: TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: 11,
-            color: white.withOpacity(0.7), // 🔹 White text with opacity
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              decoration: BoxDecoration(
+                color: currentIndex == 1
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.search_rounded,
+                size: 22,
+                color: currentIndex == 1 ? secondaryRed : greyText,
+              ),
+            ),
+            label: _tr('home_page.search', 'Search'),
           ),
-          items: [
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: currentIndex == 0
-                      ? white.withOpacity(0.2) // 🔹 White semi-transparent background
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.home_rounded,
-                  size: 22,
-                  color: white, // 🔹 White icon
-                ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              decoration: BoxDecoration(
+                color: currentIndex == 2
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
               ),
-              label: _tr('home_page.home', 'Home'),
-            ),
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: currentIndex == 1
-                      ? white.withOpacity(0.2)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.search_rounded,
-                  size: 22,
-                  color: white,
-                ),
+              child: Icon(
+                Icons.shopping_cart_rounded,
+                size: 22,
+                color: currentIndex == 2 ? secondaryRed : greyText,
               ),
-              label: _tr('home_page.search', 'Search'),
             ),
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: currentIndex == 2
-                      ? white.withOpacity(0.2)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.shopping_cart_rounded,
-                  size: 22,
-                  color: white,
-                ),
+            label: _tr('home_page.cart', 'Cart'),
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              decoration: BoxDecoration(
+                color: currentIndex == 3
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
               ),
-              label: _tr('home_page.cart', 'Cart'),
-            ),
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: currentIndex == 3
-                      ? white.withOpacity(0.2)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 22,
-                  color: white,
-                ),
+              child: Icon(
+                Icons.person_rounded,
+                size: 22,
+                color: currentIndex == 3 ? secondaryRed : greyText,
               ),
-              label: _tr('home_page.profile', 'Profile'),
             ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
+            label: _tr('home_page.profile', 'Profile'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildContent(ProfileState profileState) {
     // ✅ Check for token not provided error first
     if (!profileState.isLoading &&

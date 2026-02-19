@@ -64,14 +64,6 @@ class ShopCard extends StatelessWidget {
           right: 12,
           child: _buildStatusBadge(shop.isOpen),
         ),
-
-        // // Categories Badge - Top Left (if available)
-        // if (shop.categories.isNotEmpty)
-        //   Positioned(
-        //     top: 12,
-        //     left: 12,
-        //     child: _buildCategoriesBadge(),
-        //   ),
       ],
     );
   }
@@ -115,26 +107,6 @@ class ShopCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoriesBadge() {
-    final mainCategory = shop.categories.isNotEmpty ? shop.categories.first : '';
-    
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.7),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        mainCategory.toUpperCase(),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
   Widget _buildBusinessInfo() {
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -161,38 +133,6 @@ class ShopCard extends StatelessWidget {
               ),
               
               const SizedBox(width: 12),
-              
-              // // Rating
-              // Container(
-              //   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              //   decoration: BoxDecoration(
-              //     color: Colors.amber.shade50,
-              //     borderRadius: BorderRadius.circular(8),
-              //     border: Border.all(
-              //       color: Colors.amber.shade200,
-              //       width: 1,
-              //     ),
-              //   ),
-              //   child: Row(
-              //     mainAxisSize: MainAxisSize.min,
-              //     children: [
-              //       Icon(
-              //         Icons.star_rounded,
-              //         color: Colors.amber.shade700,
-              //         size: 16,
-              //       ),
-              //       const SizedBox(width: 4),
-              //       Text(
-              //         shop.rating.toStringAsFixed(1),
-              //         style: TextStyle(
-              //           fontSize: 14,
-              //           fontWeight: FontWeight.w700,
-              //           color: Colors.amber.shade800,
-              //         ),
-              //       ),
-              //     ],
-              //   ),
-              // ),
             ],
           ),
           
@@ -271,8 +211,11 @@ class ShopCard extends StatelessWidget {
               ],
             ),
 
-          // Opening Hours
-          if (shop.openingTime != null && shop.closingTime != null)
+          // ✅ UPDATED: Opening Hours - Only show if shop.isAvailable is true
+          // Hide when owner manually closed the shop (is_available = false)
+          if (shop.isAvailable == 1 && 
+              shop.openingTime != null && 
+              shop.closingTime != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(

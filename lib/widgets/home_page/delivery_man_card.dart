@@ -195,7 +195,7 @@ class DeliveryManCard extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            _tr('delivery_man_card.deliveries_count', '${deliveries} توصيلة').replaceAll('{count}', deliveries.toString()),
+            _tr('delivery_man_card.deliveries_this_month', '${deliveries} توصيلة هذا الشهر').replaceAll('{count}', deliveries.toString()),
             style: const TextStyle(
               fontSize: 12,
               color: greyText,

@@ -5,6 +5,7 @@ import 'package:food_app/repositories/delivery_fees_repository.dart';
 final deliveryFeesRepositoryProvider = Provider((ref) => DeliveryFeesRepository());
 
 /// Get Delivery Fees Provider
+/// ✅ NO keepAlive - always fetches fresh data when watched
 final deliveryFeesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final feesRepo = ref.read(deliveryFeesRepositoryProvider);
   return await feesRepo.getDeliveryFees();
@@ -15,34 +16,43 @@ void refreshDeliveryFees(WidgetRef ref) {
   ref.invalidate(deliveryFeesProvider);
 }
 
+// ✅ FIXED: Extract actual fees from nested response
+// API returns: {success, data: {success, data: {base_delivery_fee, ...}}}
+// But we need:                              ^^^^ this part
+Map<String, dynamic>? _extractFeesData(Map<String, dynamic> result) {
+  if (result['success'] != true) return null;
+
+  final outer = result['data'];
+  if (outer == null) return null;
+
+  // Case 1: Nested wrapper - result['data']['data'] has the fees
+  if (outer is Map && outer['data'] != null && outer['data'] is Map) {
+    return Map<String, dynamic>.from(outer['data'] as Map);
+  }
+
+  // Case 2: Flat - result['data'] already has the fees directly
+  if (outer is Map && outer['base_delivery_fee'] != null) {
+    return Map<String, dynamic>.from(outer as Map);
+  }
+
+  return null;
+}
+
 /// Helper to get delivery fee with fallback to defaults
 double getDeliveryFee(AsyncValue<Map<String, dynamic>> feesAsync, int numberOfShops) {
   return feesAsync.when(
     data: (result) {
-      if (result['success'] == true && result['data'] != null) {
-        final data = result['data'];
-        
-        // Get base delivery fee
-        final baseDeliveryFee = (data['base_delivery_fee'] ?? 10.0).toDouble();
-        
-        if (numberOfShops > 1) {
-          // Get additional shop fee
-          final additionalShopFee = (data['additional_shop_fee'] ?? 3.0).toDouble();
-          return baseDeliveryFee + additionalShopFee;
-        }
-        
-        return baseDeliveryFee;
+      final data = _extractFeesData(result);
+      if (data != null) {
+        final base = (data['base_delivery_fee'] ?? 10.0).toDouble();
+        final additional = (data['additional_shop_fee'] ?? 3.0).toDouble();
+        final fee = numberOfShops > 1 ? base + additional : base;
+        return fee;
       }
-      
-      // Fallback to hardcoded values if API fails
       return numberOfShops > 1 ? 13.0 : 10.0;
     },
-    loading: () {
-      // Use defaults while loading
-      return numberOfShops > 1 ? 13.0 : 10.0;
-    },
+    loading: () => numberOfShops > 1 ? 13.0 : 10.0,
     error: (error, stack) {
-      // Use defaults on error
       return numberOfShops > 1 ? 13.0 : 10.0;
     },
   );
@@ -52,15 +62,14 @@ double getDeliveryFee(AsyncValue<Map<String, dynamic>> feesAsync, int numberOfSh
 double getServiceFee(AsyncValue<Map<String, dynamic>> feesAsync) {
   return feesAsync.when(
     data: (result) {
-      if (result['success'] == true && result['data'] != null) {
-        final data = result['data'];
-        return (data['service_fee'] ?? 1.0).toDouble();
+      final data = _extractFeesData(result);
+      if (data != null) {
+        final fee = (data['service_fee'] ?? 1.0).toDouble();
+        return fee;
       }
-      
-      // Fallback to hardcoded value if API fails
       return 1.0;
     },
-    loading: () => 1.0, // Use default while loading
-    error: (error, stack) => 1.0, // Use default on error
+    loading: () => 1.0,
+    error: (error, stack) => 1.0,
   );
 }

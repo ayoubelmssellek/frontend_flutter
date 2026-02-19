@@ -470,13 +470,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     }
   }
 
-  void _closeSuggestionBar() {
-    if (_mounted) {
-      setState(() {
-        _showSuggestionBar = false;
-      });
-    }
-  }
 
   int _getClientId() {
     if (!_mounted) return 0;
@@ -730,84 +723,51 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-           // ONLY CHANGE: Replaced gradient background with Ramadan image
-// Everything else is EXACTLY the same
-
-// Find this section in your client_home_page.dart (around line 730-780)
-// Replace the SliverToBoxAdapter section with this:
-
                 SliverToBoxAdapter(
-                  child: Stack(
-                    children: [
-                      // ✅ Ramadan background image - ONLY covers content area
-                      Positioned.fill(
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(24),
-                          ),
-                          child: Image.asset(
-                            'assets/images/ramadandeign.png',
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            alignment: Alignment.topCenter,
-                            errorBuilder: (context, error, stackTrace) {
-                              // Fallback to gradient if image not found
-                              return Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [primaryYellow, accentYellow],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [primaryYellow, accentYellow],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      
-                      // Content - defines the height
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(24),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: black.withOpacity(0.1),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            const HomeAppBar(),
-                            if (_hasInternet)
-                              Column(
-                                children: [
-                                  const SizedBox(height: 10),
-                                  BusinessTypesSection(
-                                    selectedBusinessType: _selectedBusinessType,
-                                    onBusinessTypeSelected: (businessType) {
-                                      setState(
-                                        () =>
-                                            _selectedBusinessType = businessType,
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 12), // ✅ Small spacing at bottom
-                                ],
-                              )
-                            else
-                              const SizedBox(height: 12),
-                          ],
-                        ),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(24),
                       ),
-                    ],
+                      boxShadow: [
+                        BoxShadow(
+                          color: black.withOpacity(0.1),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        const HomeAppBar(),
+                        if (_hasInternet)
+                          Column(
+                            children: [
+                              const SizedBox(height: 16),
+                              BusinessTypesSection(
+                                selectedBusinessType: _selectedBusinessType,
+                                onBusinessTypeSelected: (businessType) {
+                                  setState(
+                                    () =>
+                                        _selectedBusinessType = businessType,
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 24),
+                            ],
+                          )
+                        else
+                          const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
                 ),
- 
+
                 SliverToBoxAdapter(
                   child: Container(
                     decoration: const BoxDecoration(
@@ -843,7 +803,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                                   ),
                                   const SizedBox(height: 16),
                                   Text(
-                                    'common.no_internet'.tr(),
+                                    'Connect to internet to see content',
                                     style: TextStyle(color: greyText),
                                   ),
                                 ],
@@ -952,7 +912,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                       ),
                       const SizedBox(width: 8),
                       IconButton(
-                        onPressed: _closeSuggestionBar,
+                        onPressed: _handleDismissStoreSuggestion,
                         icon: const Icon(
                           Icons.close_rounded,
                           color: greyText,
@@ -972,156 +932,116 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     );
   }
 
-Widget _buildBottomNavBar() {
-  return Container(
-    decoration: BoxDecoration(
-      boxShadow: [
-        BoxShadow(
-          color: black.withOpacity(0.08),
-          blurRadius: 20,
-          offset: const Offset(0, -2),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        // 🔹 Background Image
-        Positioned.fill(
-          child: Image.asset(
-            'assets/images/ramadandeign.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            errorBuilder: (context, error, stackTrace) {
-              // Fallback to gradient if image not found
-              return Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFFCFC000),
-                      Color(0xFFFFD600),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-              );
-            },
+  Widget _buildBottomNavBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: white,
+        boxShadow: [
+          BoxShadow(
+            color: black.withOpacity(0.08),
+            blurRadius: 20,
+            offset: const Offset(0, -2),
           ),
+        ],
+      ),
+      child: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        onTap: (index) => _handleTabNavigation(index),
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: white,
+        selectedItemColor: secondaryRed,
+        unselectedItemColor: greyText,
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 11,
         ),
-        
-        // 🔹 Semi-transparent dark overlay (optional - for better contrast)
-        Positioned.fill(
-          child: Container(
-            color: Colors.black.withOpacity(0.2), // Adjust or remove if too dark
-          ),
+        unselectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w500,
+          fontSize: 11,
         ),
-        
-        // 🔹 Original BottomNavigationBar with WHITE icons/text
-        BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) => _handleTabNavigation(index),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.transparent, // 🔹 Transparent to show background
-          elevation: 0, // 🔹 Remove default elevation
-          selectedItemColor: white, // 🔹 Changed to white
-          unselectedItemColor: white.withOpacity(0.7), // 🔹 Changed to white with opacity
-          selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
-            color: white, // 🔹 White text
+        items: [
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: 6,
+                horizontal: 12,
+              ),
+              decoration: BoxDecoration(
+                color: _currentIndex == 0
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.home_rounded,
+                size: 22,
+                color: _currentIndex == 0 ? secondaryRed : greyText,
+              ),
+            ),
+            label: _tr('home_page.home', 'Home'),
           ),
-          unselectedLabelStyle: TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: 11,
-            color: white.withOpacity(0.7), // 🔹 White text with opacity
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: 6,
+                horizontal: 12,
+              ),
+              decoration: BoxDecoration(
+                color: _currentIndex == 1
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.search_rounded,
+                size: 22,
+                color: _currentIndex == 1 ? secondaryRed : greyText,
+              ),
+            ),
+            label: _tr('home_page.search', 'Search'),
           ),
-          items: [
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 6,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: _currentIndex == 0
-                      ? white.withOpacity(0.2) // 🔹 White semi-transparent background
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.home_rounded,
-                  size: 22,
-                  color: white, // 🔹 White icon
-                ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: 6,
+                horizontal: 12,
               ),
-              label: _tr('home_page.home', 'Home'),
-            ),
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 6,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: _currentIndex == 1
-                      ? white.withOpacity(0.2)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.search_rounded,
-                  size: 22,
-                  color: white,
-                ),
+              decoration: BoxDecoration(
+                color: _currentIndex == 2
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
               ),
-              label: _tr('home_page.search', 'Search'),
-            ),
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 6,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: _currentIndex == 2
-                      ? white.withOpacity(0.2)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.shopping_cart_rounded,
-                  size: 22,
-                  color: white,
-                ),
+              child: Icon(
+                Icons.shopping_cart_rounded,
+                size: 22,
+                color: _currentIndex == 2 ? secondaryRed : greyText,
               ),
-              label: _tr('home_page.cart', 'Cart'),
             ),
-            BottomNavigationBarItem(
-              icon: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 6,
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: _currentIndex == 3
-                      ? white.withOpacity(0.2)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 22,
-                  color: white,
-                ),
+            label: _tr('home_page.cart', 'Cart'),
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: 6,
+                horizontal: 12,
               ),
-              label: _tr('home_page.profile', 'Profile'),
+              decoration: BoxDecoration(
+                color: _currentIndex == 3
+                    ? secondaryRed.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.person_rounded,
+                size: 22,
+                color: _currentIndex == 3 ? secondaryRed : greyText,
+              ),
             ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-
+            label: _tr('home_page.profile', 'Profile'),
+          ),
+        ],
+      ),
+    );
+  }
 }

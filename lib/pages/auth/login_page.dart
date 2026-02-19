@@ -364,7 +364,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.deepOrange)),
                               filled: true,
                               fillColor: Colors.grey.shade50,
-                              hintText: 'e.g. +212644567890',
+                              hintText: 'e.g. 0644567890',
                             ),
                             validator: (val) {
                               if (val == null || val.isEmpty) return 'auth_page.whatsapp_required'.tr();

@@ -333,7 +333,7 @@ class _DeliveryManSelectionWidgetState extends ConsumerState<DeliveryManSelectio
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            _tr('delivery_selection.deliveries', '{count} deliveries').tr(
+            _tr('delivery_selection.deliveries_this_month', '{count} deliveries this month').tr(
               namedArgs: {'count': deliveries.toString()}
             ),
             style: const TextStyle(

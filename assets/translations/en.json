@@ -153,7 +153,7 @@
     "driver": "Driver",
     "unknown_driver": "Unknown Driver",
     "reviews_count": "({count} reviews)",
-    "deliveries_count": "{count} deliveries"
+    "deliveries_this_month": "{count} deliveries this month"
   },
   "location": {
     "unknown_city": "Unknown City",
@@ -196,7 +196,7 @@
     "delivery_stats": "Delivery Statistics",
     "no_reviews_yet": "No reviews yet",
     "be_the_first_to_review": "Be the first to review this driver!",
-    "total_deliveries": "Total Deliveries",
+    "deliveries_this_month": "Total Deliveries This Month",
     "customer_reviews": "Customer Reviews",
     "average_rating": "Average Rating",
     "delivery_time_estimate": "Delivery Time Estimate",
@@ -211,7 +211,7 @@
     "unknown_driver": "Unknown Driver",
     "select": "Select",
     "reviews": "({count} reviews)",
-    "deliveries": "{count} deliveries",
+    "deliveries_this_month": "{count} deliveries this month",
     "error_title": "Failed to load delivery partners",
     "error_message": "Please try again later",
     "empty_title": "No delivery partners available",
@@ -263,6 +263,8 @@
     "default_address": "User Address"
   },
   "api": {
+    "error_store_closed_cannot_order": "Store is currently closed, cannot place order",
+    "error_store_unavailable_cannot_order": "Store is currently unavailable, cannot place order",
     "success_phone_verified_successfully": "Phone verified successfully",
     "success_phone_verified_driver_pending": "Phone verified successfully. Your driver account is under review",
     "success_phone_changed_successfully": "Phone number changed successfully",

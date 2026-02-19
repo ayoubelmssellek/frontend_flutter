@@ -210,7 +210,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                           Icon(Icons.local_shipping, size: 14, color: primaryYellow),
                           const SizedBox(width: 4),
                           Text(
-                            _tr('delivery_man_card.deliveries_count', '${driver.totalDeliveries ?? 0} توصيلة').replaceAll('{count}', (driver.totalDeliveries ?? 0).toString()),
+                            _tr('delivery_man_card.deliveries_this_month', '${driver.totalDeliveries ?? 0} توصيلة هذا الشهر').replaceAll('{count}', (driver.totalDeliveries ?? 0).toString()),
                             style: const TextStyle(
                               fontSize: 14,
                               color: greyText,
@@ -400,7 +400,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStatItem(_tr('delivery_men_section.total_deliveries', 'إجمالي التوصيلات'), '${driver.totalDeliveries ?? 0}', Icons.local_shipping),
+          _buildStatItem(_tr('delivery_men_section.deliveries_this_month', 'إجمالي التوصيلات هذا الشهر'), '${driver.totalDeliveries ?? 0}', Icons.local_shipping),
           _buildStatItem(_tr('delivery_men_section.customer_reviews', 'تقييمات العملاء'), '${driver.reviewsCount ?? 0}', Icons.reviews),
           _buildStatItem(_tr('delivery_men_section.average_rating', 'متوسط التقييم'), (driver.rating ?? 0.0).toStringAsFixed(1), Icons.star),
           const SizedBox(height: 20),

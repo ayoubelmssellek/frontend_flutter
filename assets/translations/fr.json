@@ -134,7 +134,7 @@
     "driver": "Livreur",
     "unknown_driver": "Livreur inconnu",
     "reviews_count": "({count} avis)",
-    "deliveries_count": "{count} livraisons"
+    "deliveries_this_month": "{count} livraisons ce mois-ci"
   },
   "location": {
     "unknown_city": "Ville inconnue",
@@ -177,7 +177,7 @@
     "delivery_stats": "Statistiques de livraison",
     "no_reviews_yet": "Aucun avis pour le moment",
     "be_the_first_to_review": "Soyez le premier à donner votre avis",
-    "total_deliveries": "Total des livraisons",
+    "deliveries_this_month": "Total des livraisons ce mois-ci",
     "customer_reviews": "Avis des clients",
     "average_rating": "Note moyenne",
     "delivery_time_estimate": "Temps de livraison estimé",
@@ -192,7 +192,7 @@
     "unknown_driver": "Livreur inconnu",
     "select": "Sélectionner",
     "reviews": "({count} avis)",
-    "deliveries": "{count} livraisons",
+    "deliveries_this_month": "{count} livraisons ce mois-ci",
     "error_title": "Échec du chargement des partenaires de livraison",
     "error_message": "Veuillez réessayer plus tard",
     "empty_title": "Aucun partenaire de livraison disponible",
@@ -242,6 +242,8 @@
     "default_address": "Adresse Utilisateur"
   },
   "api": {
+    "error_store_closed_cannot_order":"Le magasin est actuellement fermé, impossible de passer la commande",
+    "error_store_unavailable_cannot_order": "Le magasin est actuellement indisponible, impossible de passer la commande",
     "success_phone_verified_successfully": "Téléphone vérifié avec succès",
     "success_phone_verified_driver_pending": "Téléphone vérifié avec succès. Votre compte conducteur est en cours d'examen",
     "success_phone_changed_successfully": "Numéro de téléphone changé avec succès",

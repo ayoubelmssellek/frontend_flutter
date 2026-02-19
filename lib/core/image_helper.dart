@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
 class ImageHelper {
   static const String baseUrl = 'https://api.uniqque.online';
 
@@ -56,19 +58,41 @@ class CustomNetworkImage extends StatelessWidget {
   }
 
   Widget _buildNetworkImage(String url) {
-    return Image.network(
-      url,
+    return CachedNetworkImage(
+      imageUrl: url,
       width: width,
       height: height,
       fit: fit,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _buildLoadingWidget(),
-      errorBuilder: (context, error, stackTrace) {
+      fadeInDuration: const Duration(milliseconds: 300), // ✅ Smooth fade in on first load
+      fadeOutDuration: Duration.zero,
+      placeholderFadeInDuration: Duration.zero,
+      imageBuilder: (context, imageProvider) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: imageProvider,
+            fit: fit,
+          ),
+        ),
+      ),
+      // ✅ Show shimmer animation while downloading for first time
+      placeholder: (context, url) => _buildShimmerLoading(),
+      errorWidget: (context, url, error) {
         if (errorBuilder != null) {
-          return errorBuilder!(context, error, stackTrace);
+          return errorBuilder!(context, error, null);
         }
         return _buildPlaceholderImage();
       },
+    );
+  }
+
+  Widget _buildShimmerLoading() {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.grey.shade200,
+      child: _ShimmerWidget(width: width, height: height),
     );
   }
 
@@ -115,6 +139,70 @@ class CustomNetworkImage extends StatelessWidget {
         size: 32,
         color: Colors.grey.shade400,
       ),
+    );
+  }
+}
+
+// ✅ Shimmer animation widget - shows while image downloads for first time
+class _ShimmerWidget extends StatefulWidget {
+  final double? width;
+  final double? height;
+
+  const _ShimmerWidget({this.width, this.height});
+
+  @override
+  State<_ShimmerWidget> createState() => _ShimmerWidgetState();
+}
+
+class _ShimmerWidgetState extends State<_ShimmerWidget>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+    _animation = Tween<double>(begin: -1.0, end: 2.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) {
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              stops: [
+                (_animation.value - 1).clamp(0.0, 1.0),
+                _animation.value.clamp(0.0, 1.0),
+                (_animation.value + 1).clamp(0.0, 1.0),
+              ],
+              colors: const [
+                Color(0xFFEEEEEE),
+                Color(0xFFDDDDDD),
+                Color(0xFFEEEEEE),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

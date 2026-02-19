@@ -190,7 +190,7 @@
     "driver": "سائق",
     "unknown_driver": "سائق غير معروف",
     "reviews_count": "(تقييمات {count} )",
-    "deliveries_count": "توصيلة {count}"
+    "deliveries_this_month":   "{count} توصيلة هذا الشهر"
   },
   "location": {
     "unknown_city": "مدينة غير معروفة",
@@ -214,7 +214,7 @@
     "delivery_stats": "إحصائيات التوصيل",
     "no_reviews_yet": "لا توجد مراجعات بعد",
     "be_the_first_to_review": "كن أول من يقيم",
-    "total_deliveries": "إجمالي التوصيلات",
+    "deliveries_this_month": "إجمالي التوصيلات هذا الشهر",
     "customer_reviews": "مراجعات العملاء",
     "average_rating": "متوسط التقييم",
     "delivery_time_estimate": "وقت التوصيل المتوقع",
@@ -248,7 +248,7 @@
     "unknown_driver": "سائق غير معروف",
     "select": "اختيار",
     "reviews": "({count} تقييم)",
-    "deliveries": "{count} عملية توصيل",
+    "deliveries_this_month": "{count}  توصيلة هذا الشهر",
     "error_title": "فشل تحميل شركاء التوصيل",
     "error_message": "يرجى المحاولة مرة أخرى لاحقاً",
     "empty_title": "لا يوجد شركاء توصيل متاحين",
@@ -273,6 +273,8 @@
     "currently_closed": " مغلق حالياً"
   },
   "api": {
+    "error_store_closed_cannot_order": "المتجر مغلق حالياً، لا يمكن تقديم الطلب",
+    "error_store_unavailable_cannot_order": "المتجر غير متاح حالياً، لا يمكن تقديم الطلب",
     "success_phone_verified_successfully": "تم التحقق من الهاتف بنجاح",
     "success_phone_verified_driver_pending": "تم التحقق من الهاتف بنجاح. حساب السائق قيد المراجعة",
     "success_phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",

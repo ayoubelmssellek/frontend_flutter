@@ -115,7 +115,6 @@ class AdminRepository {
               try {
                 deliveryMen.add(DeliveryMan.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing delivery man: $e');
               }
             }
           }
@@ -140,7 +139,6 @@ class AdminRepository {
               try {
                 deliveryMen.add(DeliveryMan.fromJson(item));
               } catch (e) {
-                print('⚠️ Error parsing delivery man: $e');
               }
             }
           }

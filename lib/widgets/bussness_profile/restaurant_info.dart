@@ -71,21 +71,25 @@ class RestaurantInfo extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              const Icon(
-                Icons.access_time_rounded,
-                size: 16,
-                color: Colors.grey,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                '${_formatTime(shop.openingTime) ?? '09:00'} - ${_formatTime(shop.closingTime) ?? '23:00'}',
-                style: TextStyle(
-                  color: Colors.grey.shade700,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+              // ✅ UPDATED: Only show opening hours if shop.isAvailable == 1
+              // Hidden when owner manually closed shop (is_available = 0)
+              if (shop.isAvailable == 1) ...[
+                const SizedBox(width: 12),
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 16,
+                  color: Colors.grey,
                 ),
-              ),
+                const SizedBox(width: 4),
+                Text(
+                  '${_formatTime(shop.openingTime) ?? '09:00'} - ${_formatTime(shop.closingTime) ?? '23:00'}',
+                  style: TextStyle(
+                    color: Colors.grey.shade700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ],
           ),
           

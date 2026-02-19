@@ -6,6 +6,8 @@ final promotionalBannersRepositoryProvider = Provider((ref) => PromotionalBanner
 
 /// Get Promotional Banners Provider with language support
 final promotionalBannersProvider = FutureProvider.family<Map<String, dynamic>, String?>((ref, languageCode) async {
+  ref.keepAlive(); // ✅ Stays in memory when navigating away - no refetch on return!
+  
   final bannersRepo = ref.read(promotionalBannersRepositoryProvider);
   return await bannersRepo.getPromotionalBanners(languageCode: languageCode);
 });

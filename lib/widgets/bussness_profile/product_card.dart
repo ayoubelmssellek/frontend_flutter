@@ -94,22 +94,7 @@ class ProductCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (!isBusinessOpen)
-                      Container(
-                        width: 80,
-                        height: 80,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          color: Colors.black54,
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.access_time,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                      ),
+                   
                   ],
                 ),
                 const SizedBox(width: 16),
@@ -131,7 +116,7 @@ class ProductCard extends ConsumerWidget {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 16,
-                                    color: isBusinessOpen ? Colors.black : Colors.grey.shade600,
+                                    color:  Colors.black ,
                                     height: 1.3,
                                   ),
                                   maxLines: 2,
@@ -154,7 +139,7 @@ class ProductCard extends ConsumerWidget {
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
-                              color: isBusinessOpen ? Color(0xFFC63232) : Colors.grey.shade500,
+                              color:   Color(0xFFC63232) ,
                             ),
                           ),
                         ],
