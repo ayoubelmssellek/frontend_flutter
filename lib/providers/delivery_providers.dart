@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/delivery_repository.dart';
+import 'package:food_app/repositories/delivery_repository.dart';
 import '../models/order_model.dart';
 import '../models/delivery_driver_model.dart';
 import '../core/api_client.dart';

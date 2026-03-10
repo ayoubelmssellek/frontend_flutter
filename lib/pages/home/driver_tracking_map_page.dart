@@ -1,0 +1,1052 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:food_app/repositories/tracking_repository.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../config/google_maps_config.dart';
+import '../../providers/tracking_provider.dart';
+
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+class DriverTrackingMapPage extends ConsumerStatefulWidget {
+  final int orderId;
+  final String orderLabel;
+  final String? driverName;
+  final String? driverPhone;
+  final String? destinationLabel;
+  final String? destinationAddress;
+  final double? storeLat;
+  final double? storeLng;
+  final String? storeLabel;
+  final double? destinationLat;
+  final double? destinationLng;
+
+  const DriverTrackingMapPage({
+    super.key,
+    required this.orderId,
+    required this.orderLabel,
+    this.driverName,
+    this.driverPhone,
+    this.destinationLabel,
+    this.destinationAddress,
+    this.storeLat,
+    this.storeLng,
+    this.storeLabel,
+    this.destinationLat,
+    this.destinationLng,
+  });
+
+  @override
+  ConsumerState<DriverTrackingMapPage> createState() =>
+      _DriverTrackingMapPageState();
+}
+
+class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
+  GoogleMapController? _controller;
+  Set<Polyline> _polylines = {};
+  LatLng? _initialCenter;
+  bool _focusedOnLiveDriver = false;
+  LatLng? _clientPosition;
+  LatLng? _snappedDriverPosition;
+  LatLng? _snappedClientRoutePosition;
+  String? _lastFittedPair;
+  bool _isFetchingDirections = false;
+  bool _isSnappingRoadPoints = false;
+  DateTime? _lastDirectionsAt;
+  LatLng? _lastDirectionsFrom;
+  DateTime? _lastRoadSnapAt;
+  LatLng? _lastRoadSnapFrom;
+  bool _initialCenterResolved = false;
+  String? _routeDuration;
+  BitmapDescriptor _driverMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
+    BitmapDescriptor.hueAzure,
+  );
+  BitmapDescriptor _clientMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
+    BitmapDescriptor.hueRed,
+  );
+  BitmapDescriptor _storeMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
+    BitmapDescriptor.hueOrange,
+  );
+
+  static const int _directionsRefreshSeconds = 90;
+  static const double _directionsRefreshMeters = 250;
+  static const int _roadsSnapRefreshSeconds = 8;
+  static const double _roadsSnapRefreshMeters = 12;
+  static const double _arrivedHideRouteMeters = 18;
+  static const double _arrivedBannerMeters = 35;
+
+  @override
+  void initState() {
+    super.initState();
+    _initMarkerIcons();
+    _resolveClientPosition();
+    _bootstrapInitialCenter();
+  }
+
+  Future<void> _initMarkerIcons() async {
+    try {
+      final driver = await _bitmapFromIcon(
+        icon: Icons.delivery_dining_rounded,
+        bgColor: const Color(0xFF1E88E5),
+        topLabel: _tr('driver_tracking_page.your_order', 'Your order'),
+      );
+      final client = await _bitmapFromIcon(
+        icon: Icons.person_rounded,
+        bgColor: const Color(0xFFE53935),
+      );
+      final store = await _bitmapFromIcon(
+        icon: Icons.storefront_rounded,
+        bgColor: const Color(0xFFFF9800),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _driverMarkerIcon = driver;
+        _clientMarkerIcon = client;
+        _storeMarkerIcon = store;
+      });
+    } catch (_) {
+      // Keep default marker icons if custom generation fails.
+    }
+  }
+
+  Future<BitmapDescriptor> _bitmapFromIcon({
+    required IconData icon,
+    required Color bgColor,
+    String? topLabel,
+  }) async {
+    const width = 220.0;
+    const height = 170.0;
+    const circleCenter = Offset(110, 106);
+    const circleRadius = 38.0;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final paint = Paint()..color = bgColor;
+
+    if (topLabel != null && topLabel.trim().isNotEmpty) {
+      final labelRect = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(50, 10, 120, 38),
+        const Radius.circular(16),
+      );
+      canvas.drawRRect(labelRect, Paint()..color = const Color(0xCC000000));
+
+      final labelParagraph =
+          ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: TextAlign.center))
+            ..pushStyle(
+              ui.TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+            ..addText(topLabel);
+
+      final lp = labelParagraph.build()
+        ..layout(const ui.ParagraphConstraints(width: 120));
+      canvas.drawParagraph(lp, const Offset(50, 18));
+    }
+
+    canvas.drawCircle(circleCenter, circleRadius, paint);
+
+    final paragraphBuilder =
+        ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: TextAlign.center))
+          ..pushStyle(
+            ui.TextStyle(
+              color: Colors.white,
+              fontSize: 48,
+              fontFamily: icon.fontFamily,
+            ),
+          )
+          ..addText(String.fromCharCode(icon.codePoint));
+
+    final paragraph = paragraphBuilder.build()
+      ..layout(const ui.ParagraphConstraints(width: width));
+    canvas.drawParagraph(paragraph, const Offset(0, 72));
+
+    final img = await recorder.endRecording().toImage(
+      width.toInt(),
+      height.toInt(),
+    );
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
+  }
+
+  Future<void> _resolveClientPosition() async {
+    if (widget.destinationLat != null && widget.destinationLng != null) {
+      setState(() {
+        _clientPosition = LatLng(
+          widget.destinationLat!,
+          widget.destinationLng!,
+        );
+      });
+      return;
+    }
+
+    // Fallback for legacy/partial backend data: use device location so map still works.
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return;
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+      if (!mounted) return;
+      setState(() {
+        _clientPosition = LatLng(pos.latitude, pos.longitude);
+        _initialCenter ??= _clientPosition;
+      });
+    } catch (_) {
+      // Keep map visible even if fallback cannot be resolved.
+    }
+  }
+
+  Future<void> _bootstrapInitialCenter() async {
+    try {
+      final latest = await ref
+          .read(trackingRepositoryProvider)
+          .getLatestTracking(widget.orderId);
+
+      if (!mounted) return;
+
+      if (latest != null) {
+        setState(() {
+          _initialCenter = LatLng(latest.lat, latest.lng);
+          _initialCenterResolved = true;
+        });
+        if (_controller != null) {
+          _controller!.animateCamera(
+            CameraUpdate.newLatLngZoom(_initialCenter!, 16),
+          );
+        }
+        return;
+      }
+
+      if (_clientPosition != null) {
+        setState(() {
+          _initialCenter = _clientPosition;
+          _initialCenterResolved = true;
+        });
+      } else {
+        setState(() {
+          _initialCenterResolved = true;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      if (_clientPosition != null) {
+        setState(() {
+          _initialCenter = _clientPosition;
+          _initialCenterResolved = true;
+        });
+      } else {
+        setState(() {
+          _initialCenterResolved = true;
+        });
+      }
+    }
+  }
+
+  LatLng get _fallbackCenter {
+    if (_clientPosition != null) {
+      return _clientPosition!;
+    }
+    // Casablanca fallback to avoid invalid camera position
+    return const LatLng(33.5731, -7.5898);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          '${_tr('driver_tracking_page.title', 'Track Driver')} • ${widget.orderLabel}',
+        ),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: Colors.black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+      ),
+      body: StreamBuilder<DriverTrackingPoint?>(
+        stream: ref
+            .read(trackingControllerProvider.notifier)
+            .trackingStreamForOrder(widget.orderId),
+        builder: (context, snapshot) {
+          final tracking = snapshot.data;
+          final hasDriverLocation = tracking != null;
+          final rawDriverPos = hasDriverLocation
+              ? LatLng(tracking!.lat, tracking.lng)
+              : null;
+          final driverPos = rawDriverPos == null
+              ? null
+              : (_snappedDriverPosition ?? rawDriverPos);
+          final clientPos = _clientPosition;
+          final routeClientPos = _snappedClientRoutePosition ?? clientPos;
+          final storePos = (widget.storeLat != null && widget.storeLng != null)
+              ? LatLng(widget.storeLat!, widget.storeLng!)
+              : null;
+          final isArrivedForRoute =
+              driverPos != null &&
+              routeClientPos != null &&
+              Geolocator.distanceBetween(
+                    driverPos.latitude,
+                    driverPos.longitude,
+                    routeClientPos.latitude,
+                    routeClientPos.longitude,
+                  ) <=
+                  _arrivedHideRouteMeters;
+
+          if (driverPos != null &&
+              _controller != null &&
+              !_focusedOnLiveDriver) {
+            _focusedOnLiveDriver = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _controller?.animateCamera(
+                CameraUpdate.newLatLngZoom(driverPos, 16),
+              );
+            });
+          }
+
+          if (driverPos == null && !_initialCenterResolved) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (rawDriverPos != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _snapDriverLocationIfNeeded(rawDriverPos);
+            });
+          }
+
+          final markers = <Marker>{};
+
+          if (driverPos != null) {
+            markers.add(
+              Marker(
+                markerId: const MarkerId('driver'),
+                position: driverPos,
+                infoWindow: InfoWindow(
+                  title:
+                      '${_tr('driver_tracking_page.driver', 'Driver')} #${tracking!.driverId}',
+                ),
+                icon: _driverMarkerIcon,
+                anchor: const Offset(0.5, 0.62),
+              ),
+            );
+          }
+
+          if (clientPos != null) {
+            markers.add(
+              Marker(
+                markerId: const MarkerId('client'),
+                position: clientPos,
+                infoWindow: InfoWindow(
+                  title: _tr('driver_tracking_page.client', 'Client'),
+                ),
+                icon: _clientMarkerIcon,
+                anchor: const Offset(0.5, 0.5),
+              ),
+            );
+          }
+
+          if (storePos != null) {
+            markers.add(
+              Marker(
+                markerId: const MarkerId('store'),
+                position: storePos,
+                infoWindow: InfoWindow(
+                  title: widget.storeLabel?.trim().isNotEmpty == true
+                      ? widget.storeLabel!.trim()
+                      : _tr('driver_tracking_page.store', 'Store'),
+                ),
+                icon: _storeMarkerIcon,
+                anchor: const Offset(0.5, 0.5),
+              ),
+            );
+          }
+
+          // Road-only route rendering: no straight lines.
+          if (driverPos != null && routeClientPos != null) {
+            if (isArrivedForRoute) {
+              if (_polylines.isNotEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _clearRoute();
+                });
+              }
+            } else {
+              final pairKey =
+                  '${driverPos.latitude.toStringAsFixed(5)},${driverPos.longitude.toStringAsFixed(5)}|'
+                  '${routeClientPos.latitude.toStringAsFixed(5)},${routeClientPos.longitude.toStringAsFixed(5)}';
+
+              if (_controller != null && _lastFittedPair != pairKey) {
+                _lastFittedPair = pairKey;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _fitBothMarkers(driverPos, routeClientPos);
+                });
+              }
+
+              if (_shouldRefreshDirections(rawDriverPos ?? driverPos)) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _fetchDirectionsIfNeeded(
+                    rawDriverPos ?? driverPos,
+                    clientPos ?? routeClientPos,
+                  );
+                });
+              }
+            }
+          }
+
+          String? bannerMessage;
+          Color bannerColor = const Color(0xFF1E88E5);
+          final hasArrived =
+              driverPos != null &&
+              routeClientPos != null &&
+              Geolocator.distanceBetween(
+                    driverPos.latitude,
+                    driverPos.longitude,
+                    routeClientPos.latitude,
+                    routeClientPos.longitude,
+                  ) <=
+                  _arrivedBannerMeters;
+
+          if (snapshot.hasError) {
+            bannerMessage = _tr(
+              'driver_tracking_page.tracking_unavailable',
+              'Tracking unavailable right now. Please check database rules/connection.',
+            );
+            bannerColor = const Color(0xFFD32F2F);
+          } else if (hasArrived) {
+            bannerMessage = _tr(
+              'driver_tracking_page.driver_arrived',
+              'Driver has arrived at your location.',
+            );
+            bannerColor = const Color(0xFF25A565);
+          } else if (!hasDriverLocation) {
+            bannerMessage = _tr(
+              'driver_tracking_page.waiting_updates',
+              'Waiting for driver location updates...',
+            );
+          }
+
+          return Stack(
+            children: [
+              GoogleMap(
+                initialCameraPosition: CameraPosition(
+                  target: driverPos ?? _initialCenter ?? _fallbackCenter,
+                  zoom: 15,
+                ),
+                markers: markers,
+                polylines: _polylines,
+                myLocationEnabled: false,
+                myLocationButtonEnabled: false,
+                zoomControlsEnabled: false,
+                onMapCreated: (controller) {
+                  _controller = controller;
+                  final target = driverPos ?? _initialCenter ?? _fallbackCenter;
+                  controller.animateCamera(
+                    CameraUpdate.newLatLngZoom(target, 15),
+                  );
+                },
+              ),
+              if (bannerMessage != null)
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: bannerColor,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      bannerMessage,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              _buildTrackingSummarySection(driverPos),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTrackingSummarySection(LatLng? driverPos) {
+    final title = widget.driverName?.trim().isNotEmpty == true
+        ? widget.driverName!.trim()
+        : _tr('driver_tracking_page.your_driver', 'Your driver');
+    final subtitle = widget.driverPhone?.trim().isNotEmpty == true
+        ? widget.driverPhone!.trim()
+        : _tr(
+            'driver_tracking_page.live_tracking_active',
+            'Live tracking active',
+          );
+    final etaText = _computeEtaText(driverPos, _clientPosition);
+    final addressText = widget.destinationLabel?.trim().isNotEmpty == true
+        ? widget.destinationLabel!.trim()
+        : (widget.destinationAddress?.trim().isNotEmpty == true
+              ? widget.destinationAddress!.trim()
+              : _tr(
+                  'driver_tracking_page.destination_not_provided',
+                  'Destination not provided',
+                ));
+
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: 14,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x22000000),
+              blurRadius: 12,
+              offset: Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF7EE),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color(0xFF25A565),
+                    child: Text(
+                      title.isNotEmpty ? title[0].toUpperCase() : 'D',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF5F6368),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _buildActionIcon(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    onTap: _openDriverChat,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildActionIcon(
+                    icon: Icons.call_outlined,
+                    onTap: _callDriver,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildInfoRow(
+              icon: Icons.schedule_rounded,
+              title: _tr('driver_tracking_page.delivery_time', 'Delivery Time'),
+              value: etaText,
+            ),
+            const SizedBox(height: 10),
+            _buildInfoRow(
+              icon: Icons.location_on_outlined,
+              title: _tr(
+                'driver_tracking_page.delivery_address',
+                'Delivery Address',
+              ),
+              value: addressText,
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _centerOnDriver(driverPos),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF1E88E5),
+                ),
+                icon: const Icon(Icons.my_location_rounded, size: 18),
+                label: Text(
+                  _tr(
+                    'driver_tracking_page.center_on_driver',
+                    'Center on driver',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionIcon({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: const Color(0xFF25A565),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: const Color(0x1125A565),
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: Icon(icon, color: const Color(0xFF25A565), size: 18),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Color(0xFF5F6368)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _callDriver() async {
+    final phone = widget.driverPhone?.trim();
+    if (phone == null || phone.isEmpty) {
+      _showHint(
+        _tr(
+          'driver_tracking_page.driver_phone_not_available',
+          'Driver phone is not available.',
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri.parse('tel:$phone');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      _showHint(
+        _tr(
+          'driver_tracking_page.could_not_open_phone',
+          'Could not open phone dialer.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _openDriverChat() async {
+    final phone = widget.driverPhone?.trim();
+    if (phone == null || phone.isEmpty) {
+      _showHint(
+        _tr(
+          'driver_tracking_page.driver_chat_not_available',
+          'Driver chat is not available.',
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri.parse('sms:$phone');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      _showHint(
+        _tr(
+          'driver_tracking_page.could_not_open_messages',
+          'Could not open messages.',
+        ),
+      );
+    }
+  }
+
+  void _centerOnDriver(LatLng? driverPos) {
+    if (_controller == null) return;
+    final target = driverPos ?? _initialCenter ?? _fallbackCenter;
+    _controller!.animateCamera(CameraUpdate.newLatLngZoom(target, 16));
+  }
+
+  void _showHint(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  void _fitBothMarkers(LatLng a, LatLng b) {
+    if (_controller == null) return;
+
+    final south = a.latitude < b.latitude ? a.latitude : b.latitude;
+    final north = a.latitude > b.latitude ? a.latitude : b.latitude;
+    final west = a.longitude < b.longitude ? a.longitude : b.longitude;
+    final east = a.longitude > b.longitude ? a.longitude : b.longitude;
+
+    // Avoid invalid bounds when points are effectively the same.
+    if ((north - south).abs() < 0.00001 && (east - west).abs() < 0.00001) {
+      _controller!.animateCamera(CameraUpdate.newLatLngZoom(a, 16));
+      return;
+    }
+
+    final bounds = LatLngBounds(
+      southwest: LatLng(south, west),
+      northeast: LatLng(north, east),
+    );
+
+    _controller!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 70));
+  }
+
+  bool _shouldRefreshDirections(LatLng driverPos) {
+    if (_isFetchingDirections) return false;
+    if (_lastDirectionsAt == null || _lastDirectionsFrom == null) return true;
+
+    final secondsSinceLast = DateTime.now()
+        .difference(_lastDirectionsAt!)
+        .inSeconds;
+    if (secondsSinceLast >= _directionsRefreshSeconds) return true;
+
+    final movedMeters = Geolocator.distanceBetween(
+      _lastDirectionsFrom!.latitude,
+      _lastDirectionsFrom!.longitude,
+      driverPos.latitude,
+      driverPos.longitude,
+    );
+
+    return movedMeters >= _directionsRefreshMeters;
+  }
+
+  void _clearRoute() {
+    if (!mounted) return;
+    setState(() {
+      _polylines = {};
+    });
+  }
+
+  Future<void> _snapDriverLocationIfNeeded(LatLng rawDriverPos) async {
+    if (_isSnappingRoadPoints) return;
+
+    if (_lastRoadSnapAt != null && _lastRoadSnapFrom != null) {
+      final seconds = DateTime.now().difference(_lastRoadSnapAt!).inSeconds;
+      final moved = Geolocator.distanceBetween(
+        _lastRoadSnapFrom!.latitude,
+        _lastRoadSnapFrom!.longitude,
+        rawDriverPos.latitude,
+        rawDriverPos.longitude,
+      );
+      if (seconds < _roadsSnapRefreshSeconds &&
+          moved < _roadsSnapRefreshMeters) {
+        return;
+      }
+    }
+
+    _isSnappingRoadPoints = true;
+    try {
+      final snapped = await _snapPointToRoad(rawDriverPos);
+      _lastRoadSnapAt = DateTime.now();
+      _lastRoadSnapFrom = rawDriverPos;
+      if (snapped == null || !mounted) return;
+
+      if (_snappedDriverPosition == null ||
+          _metersBetween(_snappedDriverPosition!, snapped) > 2) {
+        setState(() {
+          _snappedDriverPosition = snapped;
+        });
+      }
+    } catch (_) {
+      // If snapping fails temporarily, keep latest known position.
+    } finally {
+      _isSnappingRoadPoints = false;
+    }
+  }
+
+  Future<LatLng?> _snapPointToRoad(LatLng point) async {
+    try {
+      final url = Uri.parse(
+        'https://roads.googleapis.com/v1/snapToRoads'
+        '?path=${point.latitude},${point.longitude}'
+        '&interpolate=false'
+        '&key=${GoogleMapsConfig.apiKey}',
+      );
+
+      final response = await http.get(url).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final snappedPoints = data['snappedPoints'] as List?;
+      if (snappedPoints == null || snappedPoints.isEmpty) return null;
+
+      final location = snappedPoints.first['location'] as Map<String, dynamic>?;
+      if (location == null) return null;
+
+      final lat = (location['latitude'] as num?)?.toDouble();
+      final lng = (location['longitude'] as num?)?.toDouble();
+      if (lat == null || lng == null) return null;
+
+      return LatLng(lat, lng);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _fetchDirectionsIfNeeded(LatLng from, LatLng to) async {
+    if (_isFetchingDirections) return;
+    _isFetchingDirections = true;
+    try {
+      final snappedFrom = await _snapPointToRoad(from) ?? from;
+      final snappedTo = await _snapPointToRoad(to) ?? to;
+
+      if (mounted) {
+        setState(() {
+          _snappedDriverPosition = snappedFrom;
+          _snappedClientRoutePosition = snappedTo;
+        });
+      } else {
+        _snappedDriverPosition = snappedFrom;
+        _snappedClientRoutePosition = snappedTo;
+      }
+
+      final url = Uri.parse(
+        'https://maps.googleapis.com/maps/api/directions/json'
+        '?origin=${snappedFrom.latitude},${snappedFrom.longitude}'
+        '&destination=${snappedTo.latitude},${snappedTo.longitude}'
+        '&mode=driving'
+        '&key=${GoogleMapsConfig.apiKey}',
+      );
+
+      final response = await http.get(url).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return;
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final routes = data['routes'] as List?;
+      if (routes == null || routes.isEmpty) return;
+
+      final legs = routes[0]['legs'] as List?;
+      if (legs != null && legs.isNotEmpty) {
+        final durationText = legs[0]['duration']?['text']?.toString();
+        if (durationText != null && durationText.trim().isNotEmpty) {
+          if (mounted) {
+            setState(() {
+              _routeDuration = durationText;
+            });
+          } else {
+            _routeDuration = durationText;
+          }
+        }
+      }
+
+      final points =
+          routes[0]['overview_polyline']?['points']?.toString() ?? '';
+      if (points.isEmpty) return;
+
+      final decoded = _stitchRouteEndpoints(
+        snappedFrom,
+        snappedTo,
+        _decodePolyline(points),
+      );
+      if (!mounted) return;
+      setState(() {
+        _polylines = {
+          Polyline(
+            polylineId: const PolylineId('driver_to_client_road'),
+            points: decoded,
+            width: 5,
+            color: const Color(0xFF1E88E5),
+          ),
+        };
+      });
+      _lastDirectionsAt = DateTime.now();
+      _lastDirectionsFrom = from;
+    } catch (_) {
+      // Keep previous road polyline if API fails temporarily.
+    } finally {
+      _isFetchingDirections = false;
+    }
+  }
+
+  List<LatLng> _decodePolyline(String encoded) {
+    final points = <LatLng>[];
+    int index = 0;
+    int lat = 0;
+    int lng = 0;
+
+    while (index < encoded.length) {
+      int b;
+      int shift = 0;
+      int result = 0;
+      do {
+        b = encoded.codeUnitAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      final dLat = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+      lat += dLat;
+
+      shift = 0;
+      result = 0;
+      do {
+        b = encoded.codeUnitAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      final dLng = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+      lng += dLng;
+
+      points.add(LatLng(lat / 1E5, lng / 1E5));
+    }
+    return points;
+  }
+
+  List<LatLng> _stitchRouteEndpoints(
+    LatLng from,
+    LatLng to,
+    List<LatLng> route,
+  ) {
+    if (route.isEmpty) return [from, to];
+    final points = List<LatLng>.from(route);
+
+    if (_metersBetween(points.first, from) <= 20) {
+      points[0] = from;
+    } else {
+      points.insert(0, from);
+    }
+
+    if (_metersBetween(points.last, to) <= 20) {
+      points[points.length - 1] = to;
+    } else {
+      points.add(to);
+    }
+
+    return points;
+  }
+
+  double _metersBetween(LatLng a, LatLng b) {
+    return Geolocator.distanceBetween(
+      a.latitude,
+      a.longitude,
+      b.latitude,
+      b.longitude,
+    );
+  }
+
+  String _computeEtaText(LatLng? driverPos, LatLng? clientPos) {
+    if (_routeDuration != null && _routeDuration!.trim().isNotEmpty) {
+      return _routeDuration!;
+    }
+
+    if (driverPos != null && clientPos != null) {
+      final meters = Geolocator.distanceBetween(
+        driverPos.latitude,
+        driverPos.longitude,
+        clientPos.latitude,
+        clientPos.longitude,
+      );
+
+      if (meters <= 20) {
+        return _tr('driver_tracking_page.arrived_now', 'Arrived');
+      }
+
+      // Fallback ETA with city-driving average speed (~28 km/h).
+      final minutes = ((meters / 1000) / 28 * 60).clamp(1, 120).round();
+      return _tr(
+        'driver_tracking_page.eta_estimate',
+        '{min} min (est.)',
+      ).replaceAll('{min}', minutes.toString());
+    }
+
+    return _tr('driver_tracking_page.calculating_eta', 'Calculating ETA...');
+  }
+}

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
-import 'package:food_app/providers/auth_repository.dart';
+import 'package:food_app/repositories/auth_repository.dart';
 
 /// ✅ Repository Providers
 final authRepositoryProvider = Provider((ref) => AuthRepository());

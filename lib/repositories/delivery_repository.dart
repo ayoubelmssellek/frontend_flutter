@@ -22,15 +22,14 @@ class DeliveryRepository {
       if (response.statusCode == 200) {
         final dynamic data = response.data;
         List<DeliveryDriver> drivers = [];
-        
+
         // ✅ Handle array response
         if (data is List) {
           for (var item in data) {
             if (item is Map<String, dynamic>) {
               try {
                 drivers.add(DeliveryDriver.fromJson(item));
-              } catch (e) {
-              }
+              } catch (e) {}
             }
           }
           return {
@@ -38,29 +37,29 @@ class DeliveryRepository {
             'message_key': 'delivery.success.drivers_fetched',
             'data': drivers,
           };
-        } 
+        }
         // ✅ Handle object response
         else if (data is Map) {
           List<dynamic> driversList;
-          
+
           if (data.containsKey('data')) {
             driversList = data['data'] ?? [];
           } else {
             driversList = [];
           }
-          
+
           for (var item in driversList) {
             if (item is Map<String, dynamic>) {
               try {
                 drivers.add(DeliveryDriver.fromJson(item));
-              } catch (e) {
-              }
+              } catch (e) {}
             }
           }
-          
+
           return {
             'success': data['success'] ?? true,
-            'message_key': data['message_key'] ?? 'delivery.success.drivers_fetched',
+            'message_key':
+                data['message_key'] ?? 'delivery.success.drivers_fetched',
             'data': drivers,
           };
         }
@@ -85,40 +84,33 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': 'error.unknown',
-      };
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 
   // Get available orders - UPDATED to Map pattern
   Future<Map<String, dynamic>> getAvailableOrders() async {
     try {
-      final response = await ApiClient.dio.get('/delivery-driver/pending-orders');
+      final response = await ApiClient.dio.get(
+        '/delivery-driver/pending-orders',
+      );
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
         List<Order> orders = [];
-        
+
         // ✅ Handle array response
         if (data is List) {
+          final rawList = data.cast<dynamic>();
           for (var item in data) {
             if (item is Map<String, dynamic>) {
               try {
                 orders.add(Order.fromJson(item));
-              } catch (e) {
-              }
+              } catch (e) {}
             }
           }
           return {
@@ -126,11 +118,11 @@ class DeliveryRepository {
             'message_key': 'delivery.success.available_orders_fetched',
             'data': orders,
           };
-        } 
+        }
         // ✅ Handle object response
         else if (data is Map) {
           List<dynamic> ordersList;
-          
+
           if (data.containsKey('data')) {
             ordersList = data['data'] ?? [];
           } else if (data.containsKey('orders')) {
@@ -138,19 +130,20 @@ class DeliveryRepository {
           } else {
             ordersList = [];
           }
-          
+
           for (var item in ordersList) {
             if (item is Map<String, dynamic>) {
               try {
                 orders.add(Order.fromJson(item));
-              } catch (e) {
-              }
+              } catch (e) {}
             }
           }
-          
+
           return {
             'success': data['success'] ?? true,
-            'message_key': data['message_key'] ?? 'delivery.success.available_orders_fetched',
+            'message_key':
+                data['message_key'] ??
+                'delivery.success.available_orders_fetched',
             'data': orders,
           };
         }
@@ -175,20 +168,11 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': 'error.unknown',
-      };
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 
@@ -202,20 +186,23 @@ class DeliveryRepository {
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
-        
+
         if (data is Map) {
-          final success = data['success'] == true || data['status'] == 'success';
-          
+          final success =
+              data['success'] == true || data['status'] == 'success';
+
           if (success) {
             return {
               'success': true,
-              'message_key': data['message_key'] ?? 'delivery.success.order_accepted',
+              'message_key':
+                  data['message_key'] ?? 'delivery.success.order_accepted',
               'data': data,
             };
           } else {
             return {
               'success': false,
-              'error_key': data['error_key'] ?? 'delivery.error.order_accept_failed',
+              'error_key':
+                  data['error_key'] ?? 'delivery.error.order_accept_failed',
               'data': data,
             };
           }
@@ -239,20 +226,11 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': 'error.unknown',
-      };
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 
@@ -264,15 +242,15 @@ class DeliveryRepository {
       if (response.statusCode == 200) {
         final dynamic data = response.data;
         List<Order> orders = [];
-        
+
         // ✅ Handle array response
         if (data is List) {
+          final rawList = data.cast<dynamic>();
           for (var item in data) {
             if (item is Map<String, dynamic>) {
               try {
                 orders.add(Order.fromJson(item));
-              } catch (e) {
-              }
+              } catch (e) {}
             }
           }
           return {
@@ -280,11 +258,11 @@ class DeliveryRepository {
             'message_key': 'delivery.success.my_orders_fetched',
             'data': orders,
           };
-        } 
+        }
         // ✅ Handle object response
         else if (data is Map) {
           List<dynamic> ordersList;
-          
+
           if (data.containsKey('orders')) {
             ordersList = data['orders'] ?? [];
           } else if (data.containsKey('data')) {
@@ -292,19 +270,19 @@ class DeliveryRepository {
           } else {
             ordersList = [];
           }
-          
+
           for (var item in ordersList) {
             if (item is Map<String, dynamic>) {
               try {
                 orders.add(Order.fromJson(item));
-              } catch (e) {
-              }
+              } catch (e) {}
             }
           }
-          
+
           return {
             'success': data['success'] ?? true,
-            'message_key': data['message_key'] ?? 'delivery.success.my_orders_fetched',
+            'message_key':
+                data['message_key'] ?? 'delivery.success.my_orders_fetched',
             'data': orders,
           };
         }
@@ -329,25 +307,19 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': 'error.unknown',
-      };
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 
   // Update order status - UPDATED to Map pattern
-  Future<Map<String, dynamic>> updateOrderStatus(int orderId, OrderStatus status) async {
+  Future<Map<String, dynamic>> updateOrderStatus(
+    int orderId,
+    OrderStatus status,
+  ) async {
     try {
       final response = await ApiClient.dio.post(
         '/delivery-driver/deliver-order/$orderId',
@@ -356,20 +328,23 @@ class DeliveryRepository {
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
-        
+
         if (data is Map) {
-          final success = data['success'] == true || data['status'] == 'success';
-          
+          final success =
+              data['success'] == true || data['status'] == 'success';
+
           if (success) {
             return {
               'success': true,
-              'message_key': data['message_key'] ?? 'delivery.success.status_updated',
+              'message_key':
+                  data['message_key'] ?? 'delivery.success.status_updated',
               'data': data,
             };
           } else {
             return {
               'success': false,
-              'error_key': data['error_key'] ?? 'delivery.error.status_update_failed',
+              'error_key':
+                  data['error_key'] ?? 'delivery.error.status_update_failed',
               'data': data,
             };
           }
@@ -393,118 +368,108 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': 'error.unknown',
-      };
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 
-Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
-  try {
-    
-    final response = await ApiClient.dio.put(
-      '/delivery-driver/$userId/toggle-status',
-    );
-    
-  
-    if (response.statusCode == 200) {
-      final data = response.data;
+  Future<Map<String, dynamic>> toggleDeliveryManStatus(int userId) async {
+    try {
+      final response = await ApiClient.dio.put(
+        '/delivery-driver/$userId/toggle-status',
+      );
 
-      // ✅ FIXED: Properly parse the response
-      if (data is Map && data['success'] == true) {
-        // The is_active might be in data['data']
-        final responseData = data['data'] as Map<String, dynamic>?;
-        
-        // Handle different response formats
-        bool isActive = false;
-        
-        if (responseData != null) {
-          // Check for is_active in the nested data
-          if (responseData['is_active'] != null) {
-            isActive = responseData['is_active'] == true || responseData['is_active'] == 1;
+      if (response.statusCode == 200) {
+        final data = response.data;
+
+        // ✅ FIXED: Properly parse the response
+        if (data is Map && data['success'] == true) {
+          // The is_active might be in data['data']
+          final responseData = data['data'] as Map<String, dynamic>?;
+
+          // Handle different response formats
+          bool isActive = false;
+
+          if (responseData != null) {
+            // Check for is_active in the nested data
+            if (responseData['is_active'] != null) {
+              isActive =
+                  responseData['is_active'] == true ||
+                  responseData['is_active'] == 1;
+            }
+          } else if (data['is_active'] != null) {
+            // Check for is_active in the root
+            isActive = data['is_active'] == true || data['is_active'] == 1;
           }
-        } else if (data['is_active'] != null) {
-          // Check for is_active in the root
-          isActive = data['is_active'] == true || data['is_active'] == 1;
-        }
-        
-        
-        return {
-          'success': true,
-          'data': isActive, // ✅ Now returns the correct boolean
-          'message_key': data['message_key'] ?? 'delivery_driver.success.status_toggled',
-        };
-      }
 
-      return {
-        'success': false,
-        'error_key': 'delivery.status_toggle_failed',
-        'data': false,
-      };
-    } else {
-      
-      // Handle specific status codes
-      if (response.statusCode == 404) {
-        return {
-          'success': false,
-          'error_key': 'delivery.driver_not_found',
-          'data': false,
-        };
-      } else if (response.statusCode == 401) {
-        return {
-          'success': false,
-          'error_key': 'auth.unauthenticated',
-          'data': false,
-        };
-      } else if (response.statusCode == 403) {
-        return {
-          'success': false,
-          'error_key': 'delivery.no_permission',
-          'data': false,
-        };
-      } else {
+          return {
+            'success': true,
+            'data': isActive, // ✅ Now returns the correct boolean
+            'message_key':
+                data['message_key'] ?? 'delivery_driver.success.status_toggled',
+          };
+        }
+
         return {
           'success': false,
           'error_key': 'delivery.status_toggle_failed',
           'data': false,
         };
+      } else {
+        // Handle specific status codes
+        if (response.statusCode == 404) {
+          return {
+            'success': false,
+            'error_key': 'delivery.driver_not_found',
+            'data': false,
+          };
+        } else if (response.statusCode == 401) {
+          return {
+            'success': false,
+            'error_key': 'auth.unauthenticated',
+            'data': false,
+          };
+        } else if (response.statusCode == 403) {
+          return {
+            'success': false,
+            'error_key': 'delivery.no_permission',
+            'data': false,
+          };
+        } else {
+          return {
+            'success': false,
+            'error_key': 'delivery.status_toggle_failed',
+            'data': false,
+          };
+        }
       }
-    }
-  } on DioException catch (dioError) {
-   
-    // Handle Dio-specific errors
-    if (dioError.response?.statusCode == 404) {
+    } on DioException catch (dioError) {
+      // Handle Dio-specific errors
+      if (dioError.response?.statusCode == 404) {
+        return {
+          'success': false,
+          'error_key': 'delivery.driver_not_found',
+          'data': false,
+        };
+      }
+
       return {
         'success': false,
-        'error_key': 'delivery.driver_not_found',
+        'error_key': ErrorMapper.handleDioError(dioError),
+        'data': false,
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleGenericError(e),
         'data': false,
       };
     }
-    
-    return {
-      'success': false,
-      'error_key': ErrorMapper.handleDioError(dioError),
-      'data': false,
-    };
-  } catch (e) {
-    return {
-      'success': false,
-      'error_key': ErrorMapper.handleGenericError(e),
-      'data': false,
-    };
   }
-}
+
   String _statusToString(OrderStatus status) {
     switch (status) {
       case OrderStatus.pending:

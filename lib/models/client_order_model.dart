@@ -3,13 +3,21 @@ import 'dart:convert';
 
 @immutable
 class ClientOrder {
-  final int id;
+  final int id; // Database ID (used for API calls like cancel)
+  final int displayOrderId; // Display order number shown to user
   final int clientId;
   final DeliveryDriver? deliveryDriver;
   final OrderStatus status;
   final DateTime? acceptedDate;
   final double totalPrice;
   final String address;
+  final String? locationName;
+  final String? floor;
+  final String? buildingName;
+  final String? locationNotes;
+  final double? latitude;
+  final double? longitude;
+  final bool enableDriverTracking;
   final DateTime createdAt;
   final DateTime updatedAt;
   final Map<String, ClientOrderItem> items;
@@ -19,12 +27,20 @@ class ClientOrder {
 
   const ClientOrder({
     required this.id,
+    required this.displayOrderId,
     required this.clientId,
     required this.deliveryDriver,
     required this.status,
     required this.acceptedDate,
     required this.totalPrice,
     required this.address,
+    this.locationName,
+    this.floor,
+    this.buildingName,
+    this.locationNotes,
+    this.latitude,
+    this.longitude,
+    this.enableDriverTracking = false,
     required this.createdAt,
     required this.updatedAt,
     required this.items,
@@ -37,12 +53,20 @@ class ClientOrder {
   factory ClientOrder.empty() {
     return ClientOrder(
       id: 0,
+      displayOrderId: 0,
       clientId: 0,
       deliveryDriver: null,
       status: OrderStatus.pending,
       acceptedDate: null,
       totalPrice: 0.0,
       address: '',
+      locationName: null,
+      floor: null,
+      buildingName: null,
+      locationNotes: null,
+      latitude: null,
+      longitude: null,
+      enableDriverTracking: false,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       items: {},
@@ -57,124 +81,146 @@ class ClientOrder {
   // ✅ ADDED: Check if order has notes
   bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
 
-factory ClientOrder.fromJson(Map<String, dynamic> json) {
-  try {
-    
-    // Parse ID - FIXED: Handle both string (with #) and int formats
-    int orderId;
-    final idValue = json['id'];
-    if (idValue is int) {
-      orderId = idValue;
-    } else if (idValue is String) {
-      // Remove # prefix if present and try to parse as int
-      final cleanId = idValue.replaceFirst('#', '');
-      orderId = int.tryParse(cleanId) ?? 0;
-    } else {
-      // Fallback to order_id field if id is not int/string
+  factory ClientOrder.fromJson(Map<String, dynamic> json) {
+    try {
+      // Parse Database ID (id field - used for API calls)
+      int databaseId = 0;
+      final idValue = json['id'];
+      if (idValue is int) {
+        databaseId = idValue;
+      } else if (idValue is String) {
+        databaseId = int.tryParse(idValue) ?? 0;
+      }
+
+      // Parse Display Order ID (order_id field - shown to user)
+      int displayOrderId = 0;
       final orderIdValue = json['order_id'];
       if (orderIdValue is int) {
-        orderId = orderIdValue;
+        displayOrderId = orderIdValue;
       } else if (orderIdValue is String) {
         final cleanId = orderIdValue.replaceFirst('#', '');
-        orderId = int.tryParse(cleanId) ?? 0;
-      } else {
-        orderId = 0;
+        displayOrderId = int.tryParse(cleanId) ?? 0;
       }
-    }
-    
 
-    // Parse delivery driver
-    DeliveryDriver? deliveryDriver;
-    if (json['delivery_driver'] != null && json['delivery_driver'] is Map) {
-      deliveryDriver = DeliveryDriver.fromJson(json['delivery_driver']);
-    }
-
-    // Parse items - FIXED: Handle List format from API
-    Map<String, ClientOrderItem> items = {};
-    int totalItemsQuantity = 0;
-    String? restaurantName;
-
-    if (json['items'] != null && json['items'] is List) {
-      
-      final itemsList = json['items'] as List<dynamic>;
-      for (int i = 0; i < itemsList.length; i++) {
-        try {
-          final itemData = itemsList[i] as Map<String, dynamic>;
-          final item = ClientOrderItem.fromJson(itemData);
-          items[i.toString()] = item; // Use index as key
-          
-          // Calculate total quantity
-          totalItemsQuantity += item.quantity;
-          
-          // Get restaurant name from first item
-          if (restaurantName == null && item.businessName.isNotEmpty) {
-            restaurantName = item.businessName;
-          }
-          
-        } catch (e) {
-        }
+      // Parse delivery driver
+      DeliveryDriver? deliveryDriver;
+      if (json['delivery_driver'] != null && json['delivery_driver'] is Map) {
+        deliveryDriver = DeliveryDriver.fromJson(json['delivery_driver']);
       }
-    } else if (json['items'] != null && json['items'] is Map) {
-      // Fallback for Map format
-      final itemsMap = json['items'] as Map<String, dynamic>;
-      itemsMap.forEach((key, value) {
-        try {
-          if (value is Map<String, dynamic>) {
-            final item = ClientOrderItem.fromJson(value);
-            items[key] = item;
-            totalItemsQuantity += item.quantity;
-            
+
+      // Parse items - FIXED: Handle List format from API
+      Map<String, ClientOrderItem> items = {};
+      String? restaurantName;
+
+      if (json['items'] != null && json['items'] is List) {
+        final itemsList = json['items'] as List<dynamic>;
+        for (int i = 0; i < itemsList.length; i++) {
+          try {
+            final itemData = itemsList[i] as Map<String, dynamic>;
+            final item = ClientOrderItem.fromJson(itemData);
+            items[i.toString()] = item; // Use index as key
+
+            // Get restaurant name from first item
             if (restaurantName == null && item.businessName.isNotEmpty) {
               restaurantName = item.businessName;
             }
-          }
-        } catch (e) {
+          } catch (e) {}
         }
-      });
-    } else {
+      } else if (json['items'] != null && json['items'] is Map) {
+        // Fallback for Map format
+        final itemsMap = json['items'] as Map<String, dynamic>;
+        itemsMap.forEach((key, value) {
+          try {
+            if (value is Map<String, dynamic>) {
+              final item = ClientOrderItem.fromJson(value);
+              items[key] = item;
+
+              if (restaurantName == null && item.businessName.isNotEmpty) {
+                restaurantName = item.businessName;
+              }
+            }
+          } catch (e) {}
+        });
+      } else {}
+
+      // Parse dates
+      DateTime createdAt = DateTime.parse(json['created_at'] as String);
+      DateTime updatedAt = json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'] as String)
+          : createdAt;
+
+      // ✅ ADDED: Parse notes from JSON
+      final String? notes = _parseNotes(json['notes']);
+
+      final order = ClientOrder(
+        id: databaseId, // Database ID for API calls
+        displayOrderId: displayOrderId, // Display order number for UI
+        clientId: json['client_id'] as int? ?? 0,
+        deliveryDriver: deliveryDriver,
+        status: _parseOrderStatus(json['status'] as String),
+        acceptedDate: json['accepted_date'] != null
+            ? DateTime.parse(json['accepted_date'] as String)
+            : null,
+        totalPrice:
+            double.tryParse(json['total_price']?.toString() ?? '0') ?? 0.0,
+        address: json['address'] as String? ?? '',
+        locationName: _parseNullableString(
+          json['location_name'] ?? json['locationName'],
+        ),
+        floor: _parseNullableString(json['floor']),
+        buildingName: _parseNullableString(
+          json['building_name'] ?? json['buildingName'],
+        ),
+        locationNotes: _parseNullableString(
+          json['location_notes'] ?? json['locationNotes'],
+        ),
+        latitude: _parseNullableDouble(json['latitude'] ?? json['lat']),
+        longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
+        enableDriverTracking: _parseBool(json['enable_driver_tracking']),
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        items: items,
+        restaurantName: restaurantName,
+        itemCount: json['item_count'] as int? ?? items.length,
+        notes: notes, // ✅ ADDED: Include notes
+      );
+
+      return order;
+    } catch (e) {
+      return ClientOrder.empty();
     }
-
-    // Parse dates
-    DateTime createdAt = DateTime.parse(json['created_at'] as String);
-    DateTime updatedAt = json['updated_at'] != null 
-        ? DateTime.parse(json['updated_at'] as String)
-        : createdAt;
-
-    // ✅ ADDED: Parse notes from JSON
-    final String? notes = _parseNotes(json['notes']);
-
-    final order = ClientOrder(
-      id: orderId, // Use parsed orderId
-      clientId: json['client_id'] as int? ?? 0,
-      deliveryDriver: deliveryDriver,
-      status: _parseOrderStatus(json['status'] as String),
-      acceptedDate: json['accepted_date'] != null 
-          ? DateTime.parse(json['accepted_date'] as String)
-          : null,
-      totalPrice: double.tryParse(json['total_price']?.toString() ?? '0') ?? 0.0,
-      address: json['address'] as String? ?? '',
-      createdAt: createdAt,
-      updatedAt: updatedAt,
-      items: items,
-      restaurantName: restaurantName,
-      itemCount: json['item_count'] as int? ?? items.length,
-      notes: notes, // ✅ ADDED: Include notes
-    );
-
-    
-    return order;
-  } catch (e) {
-   
-    return ClientOrder.empty();
   }
-}
 
   static String? _parseNotes(dynamic notesValue) {
     if (notesValue == null) return null;
     final notesString = notesValue.toString().trim();
     return notesString.isNotEmpty ? notesString : null;
   }
- 
+
+  static String? _parseNullableString(dynamic value) {
+    if (value == null) return null;
+    final parsed = value.toString().trim();
+    return parsed.isNotEmpty ? parsed : null;
+  }
+
+  static double? _parseNullableDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+
+  static bool _parseBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is int) return value == 1;
+    if (value is String) {
+      final v = value.toLowerCase().trim();
+      return v == '1' || v == 'true' || v == 'yes';
+    }
+    return false;
+  }
+
   static OrderStatus _parseOrderStatus(String status) {
     switch (status) {
       case 'pending':
@@ -191,20 +237,26 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'client_id': clientId,
-        'delivery_driver': deliveryDriver?.toJson(),
-        'status': _statusToString(status),
-        'accepted_date': acceptedDate?.toIso8601String(),
-        'total_price': totalPrice.toStringAsFixed(2),
-        'address': address,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt.toIso8601String(),
-        'items': items.map((key, value) => MapEntry(key, value.toJson())),
-        'item_count': itemCount,
-        'notes': notes, // ✅ ADDED: Include notes in JSON
-      };
-
+    'id': id,
+    'client_id': clientId,
+    'delivery_driver': deliveryDriver?.toJson(),
+    'status': _statusToString(status),
+    'accepted_date': acceptedDate?.toIso8601String(),
+    'total_price': totalPrice.toStringAsFixed(2),
+    'address': address,
+    'location_name': locationName,
+    'floor': floor,
+    'building_name': buildingName,
+    'location_notes': locationNotes,
+    'latitude': latitude,
+    'longitude': longitude,
+    'enable_driver_tracking': enableDriverTracking,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+    'items': items.map((key, value) => MapEntry(key, value.toJson())),
+    'item_count': itemCount,
+    'notes': notes, // ✅ ADDED: Include notes in JSON
+  };
 
   static String _statusToString(OrderStatus status) {
     switch (status) {
@@ -244,38 +296,52 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
   // Get items preview text
   String get itemsPreview {
     if (items.isEmpty) return 'No items';
-    final itemNames = items.values.take(2).map((item) => item.productName).toList();
+    final itemNames = items.values
+        .take(2)
+        .map((item) => item.productName)
+        .toList();
     final preview = itemNames.join(', ');
-    
+
     if (items.length > 2) {
       return '$preview, +${items.length - 2} more';
     }
-    
+
     return preview;
   }
 
   // Check if order can be rated (delivered and has driver and not already rated)
-  bool get canBeRated => status == OrderStatus.delivered && 
-                        deliveryDriver != null && 
-                        !deliveryDriver!.isRated;
+  bool get canBeRated =>
+      status == OrderStatus.delivered &&
+      deliveryDriver != null &&
+      !deliveryDriver!.isRated;
 
   // Get last delivered order
   static ClientOrder? getLastDeliveredOrder(List<ClientOrder> orders) {
-    final deliveredOrders = orders.where((order) => order.status == OrderStatus.delivered).toList();
+    final deliveredOrders = orders
+        .where((order) => order.status == OrderStatus.delivered)
+        .toList();
     if (deliveredOrders.isEmpty) return null;
-    
+
     deliveredOrders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return deliveredOrders.first;
   }
 
   ClientOrder copyWith({
     int? id,
+    int? displayOrderId,
     int? clientId,
     DeliveryDriver? deliveryDriver,
     OrderStatus? status,
     DateTime? acceptedDate,
     double? totalPrice,
     String? address,
+    String? locationName,
+    String? floor,
+    String? buildingName,
+    String? locationNotes,
+    double? latitude,
+    double? longitude,
+    bool? enableDriverTracking,
     DateTime? createdAt,
     DateTime? updatedAt,
     Map<String, ClientOrderItem>? items,
@@ -285,12 +351,20 @@ factory ClientOrder.fromJson(Map<String, dynamic> json) {
   }) {
     return ClientOrder(
       id: id ?? this.id,
+      displayOrderId: displayOrderId ?? this.displayOrderId,
       clientId: clientId ?? this.clientId,
       deliveryDriver: deliveryDriver ?? this.deliveryDriver,
       status: status ?? this.status,
       acceptedDate: acceptedDate ?? this.acceptedDate,
       totalPrice: totalPrice ?? this.totalPrice,
       address: address ?? this.address,
+      locationName: locationName ?? this.locationName,
+      floor: floor ?? this.floor,
+      buildingName: buildingName ?? this.buildingName,
+      locationNotes: locationNotes ?? this.locationNotes,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      enableDriverTracking: enableDriverTracking ?? this.enableDriverTracking,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       items: items ?? this.items,
@@ -341,71 +415,67 @@ class ClientOrderItem {
     this.extras,
   });
 
- factory ClientOrderItem.fromJson(Map<String, dynamic> json) {
-  try {
-    
-    // Parse extras if they exist - FIXED for API structure
-    Map<String, ClientOrderExtra>? extras;
-    if (json['extras'] != null && json['extras'] is Map) {
-      final extrasMap = json['extras'] as Map<String, dynamic>;
-      if (extrasMap.isNotEmpty) {
-        extras = {};
-        extrasMap.forEach((key, value) {
-          try {
-            if (value is Map<String, dynamic>) {
-              extras![key] = ClientOrderExtra.fromJson(value);
-            }
-          } catch (e) {
-          }
-        });
+  factory ClientOrderItem.fromJson(Map<String, dynamic> json) {
+    try {
+      // Parse extras if they exist - FIXED for API structure
+      Map<String, ClientOrderExtra>? extras;
+      if (json['extras'] != null && json['extras'] is Map) {
+        final extrasMap = json['extras'] as Map<String, dynamic>;
+        if (extrasMap.isNotEmpty) {
+          extras = {};
+          extrasMap.forEach((key, value) {
+            try {
+              if (value is Map<String, dynamic>) {
+                extras![key] = ClientOrderExtra.fromJson(value);
+              }
+            } catch (e) {}
+          });
+        }
       }
+
+      final item = ClientOrderItem(
+        orderItemId: json['order_item_id'] as int? ?? 0,
+        productId: json['product_id'] as int? ?? 0,
+        productName: json['product_name'] as String? ?? 'Unknown Product',
+        productImage: json['product_image'] as String? ?? '',
+        businessOwnerId: json['business_owner_id'] as int? ?? 0,
+        businessName: json['business_name'] as String? ?? 'Unknown Store',
+        quantity: json['quantity'] as int? ?? 1, // Default to 1 if not provided
+        unitPrice:
+            double.tryParse(json['unit_price']?.toString() ?? '0') ?? 0.0,
+        price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
+        extras: extras,
+      );
+
+      return item;
+    } catch (e) {
+      // Return a fallback item
+      return ClientOrderItem(
+        orderItemId: 0,
+        productId: 0,
+        productName: 'Error Loading Item',
+        productImage: '',
+        businessOwnerId: 0,
+        businessName: 'Unknown Store',
+        quantity: 1,
+        unitPrice: 0.0,
+        price: 0.0,
+        extras: null,
+      );
     }
-
-    final item = ClientOrderItem(
-      orderItemId: json['order_item_id'] as int? ?? 0,
-      productId: json['product_id'] as int? ?? 0,
-      productName: json['product_name'] as String? ?? 'Unknown Product',
-      productImage: json['product_image'] as String? ?? '',
-      businessOwnerId: json['business_owner_id'] as int? ?? 0,
-      businessName: json['business_name'] as String? ?? 'Unknown Store',
-      quantity: json['quantity'] as int? ?? 1, // Default to 1 if not provided
-      unitPrice: double.tryParse(json['unit_price']?.toString() ?? '0') ?? 0.0,
-      price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
-      extras: extras,
-    );
-
-
-    
-    return item;
-  } catch (e) {
-    
-    // Return a fallback item
-    return ClientOrderItem(
-      orderItemId: 0,
-      productId: 0,
-      productName: 'Error Loading Item',
-      productImage: '',
-      businessOwnerId: 0,
-      businessName: 'Unknown Store',
-      quantity: 1,
-      unitPrice: 0.0,
-      price: 0.0,
-      extras: null,
-    );
   }
-}
   Map<String, dynamic> toJson() => {
-        'order_item_id': orderItemId,
-        'product_id': productId,
-        'product_name': productName,
-        'product_image': productImage,
-        'business_owner_id': businessOwnerId,
-        'business_name': businessName,
-        'quantity': quantity,
-        'unit_price': unitPrice.toStringAsFixed(2),
-        'price': price.toStringAsFixed(2),
-        'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
-      };
+    'order_item_id': orderItemId,
+    'product_id': productId,
+    'product_name': productName,
+    'product_image': productImage,
+    'business_owner_id': businessOwnerId,
+    'business_name': businessName,
+    'quantity': quantity,
+    'unit_price': unitPrice.toStringAsFixed(2),
+    'price': price.toStringAsFixed(2),
+    'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
+  };
 
   // Calculate item subtotal including extras
   double get subtotal {
@@ -421,11 +491,8 @@ class ClientOrderItem {
   List<ClientOrderExtra> get extrasList => extras?.values.toList() ?? [];
 
   // Getter for compatibility with existing code
-  Product get product => Product(
-        name: productName,
-        image: productImage,
-        price: unitPrice,
-      );
+  Product get product =>
+      Product(name: productName, image: productImage, price: unitPrice);
 
   ClientOrderItem copyWith({
     int? orderItemId,
@@ -487,14 +554,14 @@ class ClientOrderExtra {
   }
 
   Map<String, dynamic> toJson() => {
-        'order_item_id': orderItemId,
-        'product_id': productId,
-        'product_name': productName,
-        'product_image': productImage,
-        'quantity': quantity,
-        'unit_price': unitPrice.toStringAsFixed(2),
-        'price': price.toStringAsFixed(2),
-      };
+    'order_item_id': orderItemId,
+    'product_id': productId,
+    'product_name': productName,
+    'product_image': productImage,
+    'quantity': quantity,
+    'unit_price': unitPrice.toStringAsFixed(2),
+    'price': price.toStringAsFixed(2),
+  };
 
   // Calculate extra subtotal
   double get subtotal => price; // Price already includes quantity
@@ -526,17 +593,14 @@ class Product {
   final String image;
   final double price;
 
-  Product({
-    required this.name,
-    required this.image,
-    required this.price,
-  });
+  Product({required this.name, required this.image, required this.price});
 }
 
 @immutable
 class DeliveryDriver {
   final int id;
   final String name;
+  final String? phone;
   final bool isActive;
   final String? avatar;
   final bool isRated;
@@ -544,6 +608,7 @@ class DeliveryDriver {
   const DeliveryDriver({
     required this.id,
     required this.name,
+    this.phone,
     required this.isActive,
     required this.avatar,
     this.isRated = false,
@@ -553,6 +618,7 @@ class DeliveryDriver {
     return DeliveryDriver(
       id: json['id'] as int,
       name: json['name'] as String,
+      phone: json['phone']?.toString() ?? json['number_phone']?.toString(),
       isActive: (json['is_active'] as int) == 1,
       avatar: json['avatar'] as String?,
       isRated: json['is_rated'] as bool? ?? false,
@@ -560,16 +626,18 @@ class DeliveryDriver {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'is_active': isActive ? 1 : 0,
-        'avatar': avatar,
-        'is_rated': isRated,
-      };
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'is_active': isActive ? 1 : 0,
+    'avatar': avatar,
+    'is_rated': isRated,
+  };
 
   DeliveryDriver copyWith({
     int? id,
     String? name,
+    String? phone,
     bool? isActive,
     String? avatar,
     bool? isRated,
@@ -577,6 +645,7 @@ class DeliveryDriver {
     return DeliveryDriver(
       id: id ?? this.id,
       name: name ?? this.name,
+      phone: phone ?? this.phone,
       isActive: isActive ?? this.isActive,
       avatar: avatar ?? this.avatar,
       isRated: isRated ?? this.isRated,
@@ -584,9 +653,4 @@ class DeliveryDriver {
   }
 }
 
-enum OrderStatus {
-  pending,
-  accepted,
-  delivered,
-  cancelled,
-}
+enum OrderStatus { pending, accepted, delivered, cancelled }

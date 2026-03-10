@@ -23,6 +23,7 @@
     "refresh_failed": "فشل تحديث البيانات",
     "cancel": "إلغاء",
     "ok": "حسناً",
+    "later": "لاحقاً",
     "not_available": "غير متوفر",
     "retry": "إعادة المحاولة",
     "all_categories": "جميع الفئات",
@@ -66,13 +67,15 @@
     "update": "تحديث",
     "remove": "إزالة",
   "tap_to_add_more": "اضغط لإضافة المزيد",
-  "connect_to_internet_message": "يرجى الاتصال بالإنترنت لإجراء هذا الإجراء."
+  "connect_to_internet_message": "يرجى الاتصال بالإنترنت لإجراء هذا الإجراء.",
+  "selected": "تم الاختيار"
   },
     "order_confirmation": {
     "additional_notes": "ملاحظات إضافية",
     "title": "تأكيد الطلب",
     "success_title": "تم تأكيد الطلب!",
     "success_message": "تم تقديم طلبك بنجاح",
+    "summary": "ملخص الطلب",
     "order_details": "تفاصيل الطلب",
     "order_id": "رقم الطلب",
     "status": "الحالة",
@@ -83,6 +86,8 @@
     "delivery_partner": "شريك التوصيل",
     "total_amount": "المبلغ الإجمالي",
     "items_count": "عدد المنتجات",
+    "estimated_time": "الوقت المتوقع",
+    "estimated_time_fallback": "15-25 دقيقة",
     "order_items": "عناصر الطلب",
     "more_items": "+ {moreItems} منتجات إضافية",
     "extras": "الإضافات",
@@ -92,6 +97,24 @@
     "help_text": "ستتلقى رسالة تأكيد الطلب عبر البريد الإلكتروني قريبًا. يمكنك تتبع طلبك في قسم 'طلباتي'.",
     "not_assigned": "غير معين",
     "default_address": "عنوان المستخدم"
+  },
+  "verification_dialog": {
+    "title": "مطلوب التحقق من الحساب",
+    "description": "يجب التحقق من حسابك لطلب الطلبات والوصول إلى جميع الميزات.",
+    "current_status": "الحالة الحالية: {status}",
+    "security_note": "يساعد التحقق على حماية حسابك ويتيح:",
+    "feature_place_orders": "إجراء الطلبات والدفع",
+    "feature_order_history": "عرض سجل الطلبات",
+    "feature_contact_delivery": "التواصل مع شركاء التوصيل",
+    "feature_all_features": "استخدام جميع ميزات التطبيق",
+    "verify_later": "التحقق لاحقًا",
+    "verify_now": "تحقق الآن",
+    "phone_verification_title": "التحقق من الهاتف",
+    "current_phone": "الحالي: {phone}",
+    "new_phone_label": "رقم هاتف جديد",
+    "phone_required": "رقم الهاتف مطلوب",
+    "phone_invalid": "يرجى إدخال رقم هاتف صالح",
+    "send_code": "إرسال الرمز"
   },
    "update_dialog": {
     "update_required": "تحديث مطلوب",
@@ -121,6 +144,11 @@
   "enter_address_manually": "أدخل العنوان يدوياً",
     "user_information": "معلومات المستخدم",
     "delivery_address": "عنوان التوصيل",
+    "delivery_to": "التوصيل إلى",
+    "select_address": "اختر عنوان التوصيل",
+    "outside_service_area": "خارج منطقة الخدمة - لا يمكن تقديم الطلب",
+    "change": "تغيير",
+    "saved": "المحفوظة",
     "user": "مستخدم",
     "phone_not_available": "الهاتف غير متوفر",
     "not_available": "غير متوفر",
@@ -130,6 +158,36 @@
     "getting_location": "جاري الحصول على الموقع..."
   }
 ,
+  "order_notes": {
+    "title": "ملاحظات إضافية",
+    "add_delivery_note": "أضف ملاحظة للتوصيل",
+    "optional": "اختياري",
+    "hint": "مثال: رمز الباب، حساسية طعام، طلبات خاصة...",
+    "info": "سيتم مشاركة ملاحظاتك مع المتجر والموصل"
+  },
+  "price_breakdown": {
+    "title": "ملخص الأسعار",
+    "subtotal": "المجموع الفرعي",
+    "delivery": "رسوم التوصيل",
+    "service_fee": "رسوم الخدمة",
+    "total": "المجموع الكلي",
+    "delivery_preference": "تفضيل التوصيل",
+    "all_partners": "جميع الشركاء",
+    "fastest": "الأسرع",
+    "choose": "اختيار",
+    "preferred": "المفضل",
+    "selected": "محدد",
+    "change": "تغيير",
+    "select_driver": "اختر موصل"
+  },
+  "service_fee": {
+    "title": "رسوم الخدمة",
+    "description": "تغطي رسوم الخدمة:",
+    "maintenance": "• صيانة المنصة",
+    "support": "• دعم العملاء",
+    "development": "• تطوير التطبيق",
+    "management": "• إدارة الطلبات"
+  },
 
   "cart_bottom_bar": {
     "view_cart": "عرض السلة ( عناصر {count}) - {total} د.م"
@@ -201,6 +259,97 @@
       "permission_permanently_denied": "تم رفض أذونات الموقع بشكل دائم",
       "unknown": "خطأ غير معروف في الموقع"
     }
+  },
+  "address_details": {
+    "title": "تفاصيل العنوان",
+    "label": "اسم العنوان",
+    "label_hint": "مثال: منزلي، مكتبي",
+    "apartment": "الطابق / الشقة",
+    "apartment_hint": "مثال: الطابق 3، شقة 12",
+    "building": "اسم العمارة",
+    "building_hint": "مثال: برج النخيل",
+    "notes": "ملاحظات إضافية",
+    "notes_hint": "معلومات تساعد في الوصول إليك",
+    "save_address": "حفظ العنوان",
+    "label_required": "يرجى إدخال اسم العنوان"
+  },
+  "address_type": {
+    "title": "شنو هي هاذ البلاصة؟",
+    "home": "المنزل",
+    "work": "العمل",
+    "gym": "قاعة الرياضة",
+    "school": "المدرسة",
+    "other": "أخرى"
+  },
+  "address_selection": {
+    "title": "اختر عنوان التوصيل",
+    "error": "خطأ في تحميل العناوين",
+    "manage": "إدارة العناوين",
+    "no_addresses": "لا توجد عناوين محفوظة",
+    "add_first": "أضف عنوانك الأول"
+  },
+  "saved_addresses": {
+    "title": "العناوين المحفوظة",
+    "error": "خطأ في تحميل العناوين",
+    "add_new": "إضافة عنوان",
+    "no_addresses": "لا توجد عناوين محفوظة",
+    "add_first": "أضف عنوانك الأول لتسهيل الطلبات",
+    "add_address": "إضافة عنوان",
+    "select": "اختيار",
+    "delete": "حذف",
+    "delete_confirm": "حذف العنوان؟",
+    "delete_message": "هل تريد حذف \"{label}\"؟"
+  },
+  "location_permission": {
+    "gps_disabled": "GPS غير مفعّل",
+    "gps_disabled_message": "لتحديد موقعك، يجب تفعيل GPS من إعدادات الجهاز",
+    "ios_gps_hint": "الإعدادات > الخصوصية > خدمات الموقع",
+    "android_gps_hint": "الإعدادات > الموقع > تشغيل",
+    "open_settings": "فتح الإعدادات",
+    "permission_denied": "تم رفض الإذن",
+    "permission_denied_message": "نحتاج إلى إذن الوصول لموقعك لنتمكن من توصيل طلباتك",
+    "access_required": "الوصول مطلوب",
+    "repeated_denial_message": "لقد رفضت الإذن عدة مرات. يرجى السماح يدوياً من إعدادات التطبيق",
+    "app_settings": "إعدادات التطبيق",
+    "manual_enable": "تفعيل يدوي مطلوب",
+    "permanently_denied_message": "تم رفض إذن الموقع بشكل دائم. يجب السماح يدوياً من إعدادات التطبيق",
+    "open_app_settings": "فتح الإعدادات",
+    "how_to_enable": "كيفية التفعيل:",
+    "ios_step1": "اضغط على \"فتح الإعدادات\" أدناه",
+    "ios_step2": "اختر \"الموقع\"",
+    "ios_step3": "اختر \"أثناء استخدام التطبيق\"",
+    "android_step1": "اضغط على \"فتح الإعدادات\" أدناه",
+    "android_step2": "اختر \"الأذونات\"",
+    "android_step3": "اختر \"الموقع\"",
+    "android_step4": "فعّل \"السماح فقط أثناء استخدام التطبيق\""
+  },
+  "location_search": {
+    "hint": "ابحث عن موقع",
+    "no_results": "لا توجد نتائج",
+    "no_history": "لا يوجد سجل بحث",
+    "search_to_save": "ابحث عن مواقع لحفظها هنا",
+    "recent": "عمليات البحث الأخيرة",
+    "clear_history": "مسح السجل؟",
+    "clear_confirm": "هل تريد مسح سجل البحث؟",
+    "clear": "مسح"
+  },
+  "maps": {
+    "deliver_to": "التوصيل إلى",
+    "getting_location": "جاري تحديد الموقع...",
+    "select_location": "اختر الموقع",
+    "unknown_location": "موقع غير معروف",
+    "service_unavailable": "الخدمة غير متوفرة",
+    "not_available_in_area": "عذرًا، نحن غير متوفرين في هذه المنطقة حاليًا.",
+    "outside_service_area": "خارج منطقة الخدمة",
+    "where_to_deliver": "أين تريدنا أن نوصل طلبك؟",
+    "selected_location": "الموقع المحدد",
+    "confirm_location": "تأكيد الموقع",
+    "location_error": "خطأ في الموقع"
+  },
+  "location_options": {
+    "title": "اختر موقعك",
+    "saved_addresses": "العناوين المحفوظة",
+    "add_new": "إضافة عنوان جديد"
   },
    "advanced_settings": {
     "title": "الإعدادات المتقدمة",
@@ -955,6 +1104,24 @@
   },
   "order": {
       "additional_notes": "ملاحظات إضافية",
+    "cancel_order": "إلغاء الطلب",
+    "cancel_reason": "لماذا تريد إلغاء الطلب؟",
+    "cancel_reasons": {
+      "not_ready": "الطلب غير جاهز بعد",
+      "wrong_address": "عنوان خاطئ",
+      "changed_mind": "غيرت رأيي",
+      "too_expensive": "مكلف جداً",
+      "duplicate": "طلب مكرر"
+    },
+    "or_type_reason": "أو اكتب سبباً آخر:",
+    "custom_reason_hint": "يرجى إخبارنا لماذا...",
+    "cancel_reason_help": "اختر السبب الذي يعكس بشكل أفضل سبب إلغاء طلبك، أو أدخل سبباً مخصصاً",
+    "cancel_confirm": "هل أنت متأكد أنك تريد إلغاء هذا الطلب؟",
+    "cancel_not_pending": "لا يمكن إلغاء الطلب. تم قبوله بالفعل.",
+    "cancelling": "جاري الإلغاء...",
+    "cancelled_success": "تم إلغاء الطلب بنجاح",
+    "help": "مساعدة",
+    "accepted_at": "تم القبول في",
     "order": "طلب",
     "items": "منتجات",
     "address": "العنوان",
@@ -977,11 +1144,52 @@
     "order_time": "وقت الطلب",
     "accepted_time": "وقت القبول",
     "delivery_driver": "سائق التوصيل",
+    "track_driver": "تتبع السائق",
     "extras": "إضافات",
-    "more": "المزيد"
+    "more": "المزيد",
+    "help_page": {
+      "title": "مساعدة الطلب",
+      "header": "هل تحتاج مساعدة بخصوص هذا الطلب؟",
+      "select_reason": "يرجى اختيار سبب الإلغاء أو كتابة سببك الخاص.",
+      "subtitle_pending": "اختر السبب ثم أرسل طلب الإلغاء.",
+      "subtitle_not_pending": "الإلغاء متاح فقط عندما يكون الطلب قيد الانتظار.",
+      "not_pending": "لا يمكن إلغاء هذا الطلب الآن.",
+      "not_pending_accepted": "تم قبول هذا الطلب بالفعل ولا يمكن إلغاؤه الآن.",
+      "not_pending_delivered": "تم توصيل هذا الطلب بالفعل ولا يمكن إلغاؤه.",
+      "not_pending_cancelled": "هذا الطلب ملغى بالفعل.",
+      "cancel_failed": "تعذر إلغاء الطلب الآن. حاول مرة أخرى.",
+      "cancel_error": "حدث خطأ أثناء إلغاء الطلب.",
+      "tip": "نصيحة: أضف سببًا مخصصًا لتسريع معالجة طلبك.",
+      "submit": "إرسال طلب الإلغاء",
+      "submit_disabled": "الإلغاء غير متاح",
+      "why_disabled": "زر الإلغاء معطّل لأن الإلغاء متاح فقط للطلبات قيد الانتظار.",
+      "reasons": {
+        "delay": {
+          "title": "غيّرت رأيي",
+          "subtitle": "لم أعد أرغب في متابعة هذا الطلب."
+        },
+        "change_location": {
+          "title": "تغيير موقع التوصيل",
+          "subtitle": "عنوان التوصيل غير صحيح أو يحتاج تحديثًا."
+        },
+        "items_not_suitable": {
+          "title": "المنتجات غير مناسبة",
+          "subtitle": "أحتاج منتجات أو كميات مختلفة."
+        },
+        "by_mistake": {
+          "title": "تم الطلب بالخطأ",
+          "subtitle": "تم إرسال هذا الطلب دون قصد."
+        },
+        "cost_issue": {
+          "title": "مشكلة في السعر",
+          "subtitle": "السعر النهائي أعلى من المتوقع."
+        }
+      }
+    }
   },
   "currency": {
-    "mad": "درهم"
+    "mad": "درهم",
+    "dh": "د.م."
   },
   "time": {
     "unknown": "وقت غير معروف",
@@ -1067,18 +1275,36 @@
     "otp_resent": "تم إعادة إرسال رمز التحقق بنجاح"
   },
   "cart": {
+    "select_location": "اختر الموقع",
+    "deliver_to": "التوصيل إلى",
     "cart": "عربة التسوق",
+    "empty": "السلة فارغة",
+    "add_items": "أضف منتجات لتتمكن من الطلب",
+    "browse_menu": "تصفح القائمة",
     "empty_cart": "عربة التسوق فارغة",
     "empty_cart_description": "أضف بعض المنتجات إلى عربة التسوق الخاصة بك",
     "total": "المجموع",
     "checkout": "إتمام الطلب",
     "remove": "إزالة",
+  "location_options": {
+    "title": "اختر موقعك",
+    "saved_addresses": "العناوين المحفوظة",
+    "add_new": "إضافة عنوان جديد"
+  },
     "quantity": "الكمية",
     "add_to_cart": "أضف إلى العربة",
     "item_added": "تمت الإضافة إلى العربة",
     "item_removed": "تمت الإزالة من العربة",
     "clear_cart": "تفريغ العربة",
     "clear_cart_confirmation": "هل أنت متأكد أنك تريد تفريغ عربة التسوق؟"
+  },
+  "cart_summary": {
+    "your_order": "طلبك",
+    "items_from_shops": "{items} منتجات من {shops} متاجر",
+    "view": "عرض",
+    "items": "منتجات",
+    "more_shops": "+ {count} متاجر أخرى",
+    "subtotal": "المجموع الفرعي"
   },
   "products": {
     "products": "المنتجات",
@@ -1121,6 +1347,10 @@
     "search_businesses": "بحث في المتاجر"
   },
   "notifications": {
+    "title": "الإشعارات",
+    "empty": "لا توجد إشعارات بعد",
+    "empty_hint": "أنت على اطلاع. ستظهر الإشعارات الجديدة هنا.",
+    "error": "فشل تحميل الإشعارات",
     "settings_title": "إعدادات الإشعارات",
     "enabled": "الإشعارات مفعلة",
     "disabled": "الإشعارات معطلة",
@@ -1182,6 +1412,7 @@
     "now_online": "أنت الآن متصل بالإنترنت"  
   },
   "now_offline": "أنت الآن غير متصل",  
+  "now": "الآن",
   "session_expired_toggle_status": "انتهت صلاحية الجلسة أثناء تبديل الحالة"
   },
   "payment": {
@@ -1200,7 +1431,11 @@
     "no_saved_cards": "لا توجد بطاقات محفوظة"
   },
   "checkout": {
+    "title": "إتمام الطلب",
     "checkout": "إتمام الطلب",
+    "continue": "المتابعة",
+    "login_to_order": "تسجيل الدخول للطلب",
+    "review_order": "مراجعة الطلب",
     "order_summary": "ملخص الطلب",
     "delivery_address": "عنوان التوصيل",
     "payment_method": "طريقة الدفع",
@@ -1523,7 +1758,22 @@
     "status_pending": "قيد الانتظار",
     "status_accepted": "تم القبول",
     "status_delivered": "تم التسليم",
-    "status_cancelled": "ملغى"
+    "status_cancelled": "ملغى",
+    "get_directions": "الحصول على الاتجاهات",
+    "direction_to_store": "اتجاهات المتجر",
+    "direction_to_client": "اتجاهات العميل",
+    "location_permission_required": "إذن الموقع مطلوب للحصول على الاتجاهات",
+    "could_not_get_location": "تعذر الحصول على موقعك الحالي"
+  },
+  "order_map": {
+    "loading": "جاري تحميل الخريطة...",
+    "my_location": "موقعي",
+    "no_location": "الموقع غير متاح",
+    "location_unavailable": "الموقع غير متاح",
+    "start_navigation": "بدء الملاحة",
+    "geocode_failed": "تعذر تحديد موقع هذا العنوان على الخريطة.",
+    "open_in_browser": "فتح في خرائط Google",
+    "route_failed_opening_maps": "تعذر عرض المسار داخل التطبيق. سيتم فتح خرائط Google."
   },
   "unverified_phone_page": {
     "enter_phone": "يرجى إدخال رقم الهاتف",
@@ -1663,6 +1913,12 @@
     "continue_browsing": "متابعة التصفح",
     "login_now": "تسجيل الدخول الآن",
     "invalid_user_account_message": "حسابك غير صالح لإجراء الطلبات. يرجى تسجيل الدخول بحساب زبون.",
+    "location_not_set": "الموقع غير محدد",
+    "please_set_location": "يرجى تحديد موقعك",
+    "location_expired": "الموقع منتهي",
+    "please_refresh_location": "يرجى تحديث الموقع",
+    "service_unavailable": "الخدمة غير متوفرة",
+    "not_available_in_area": "غير متوفر في منطقتك",
     "please_select_a_delivery_driver": "يرجى اختيار سائق التوصيل",
     "error_processing_order": "حدث خطأ أثناء معالجة الطلب: {}",
     "unknown_city": "مدينة غير معروفة",
@@ -1829,5 +2085,28 @@
     "send_otp_failed": "فشل إرسال رمز التحقق. يرجى المحاولة مرة أخرى.",
     "resend_failed": "فشل إعادة إرسال رمز التحقق. يرجى المحاولة مرة أخرى.",
     "verification_failed": "فشل التحقق من الرمز. يرجى المحاولة مرة أخرى."
+  },
+  "driver_tracking_page": {
+    "title": "تتبع السائق",
+    "your_order": "طلبك",
+    "driver": "السائق",
+    "client": "العميل",
+    "store": "المتجر",
+    "tracking_unavailable": "التتبع غير متاح حاليا. يرجى التحقق من الاتصال وقواعد قاعدة البيانات.",
+    "driver_arrived": "وصل السائق إلى موقعك.",
+    "waiting_updates": "بانتظار تحديثات موقع السائق...",
+    "your_driver": "سائقك",
+    "live_tracking_active": "التتبع المباشر نشط",
+    "calculating_eta": "جار حساب وقت الوصول...",
+    "destination_not_provided": "لم يتم توفير الوجهة",
+    "delivery_time": "وقت التوصيل",
+    "arrived_now": "وصل",
+    "eta_estimate": "{min} د (تقديري)",
+    "delivery_address": "عنوان التوصيل",
+    "center_on_driver": "توسيط على السائق",
+    "driver_phone_not_available": "رقم السائق غير متوفر.",
+    "could_not_open_phone": "تعذر فتح الاتصال.",
+    "driver_chat_not_available": "دردشة السائق غير متوفرة.",
+    "could_not_open_messages": "تعذر فتح الرسائل."
   }
 }

@@ -6,7 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/login_page.dart';
-import 'package:food_app/pages/cart/checkout_page.dart';
+import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/client_profile.dart';
 import 'package:food_app/pages/home/profile_page/widgets/guest_profile.dart';
@@ -390,7 +390,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           } else if (index == 2) {
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (_) => CheckoutPage()),
+              MaterialPageRoute(builder: (_) => Step1DeliveryDetailsPage()),
             );
           } else if (index == 3) {
             Navigator.pushReplacement(

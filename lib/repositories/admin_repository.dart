@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/models/delivery_driver_stats_model.dart';
-import '../../models/delivery_man_model.dart';
+import '../models/delivery_man_model.dart';
 
 class AdminRepository {
   // Get pending delivery men (those who registered but not approved)

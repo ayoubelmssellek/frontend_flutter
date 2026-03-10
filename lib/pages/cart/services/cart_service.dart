@@ -10,7 +10,17 @@ class CartService extends ChangeNotifier {
   
   bool get isEmpty => _cartItems.isEmpty;
   int get itemCount => _cartItems.length;
-  
+
+int get totalItems {
+  int total = 0;
+
+  _cartItems.forEach((key, item) {
+    final quantity = int.tryParse(item['quantity'].toString()) ?? 0;
+    total += quantity;
+  });
+
+  return total;
+}
   double get subtotal {
     double total = 0.0;
     _cartItems.forEach((key, item) {

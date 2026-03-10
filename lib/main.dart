@@ -3,12 +3,16 @@
 import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:food_app/config/google_maps_config.dart';
+import 'package:food_app/config/service_areas_config.dart';
+import 'package:food_app/services/location/location_service.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/services/location_service_widget.dart';
+// ❌ REMOVED: import 'package:food_app/services/location_service_widget.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -18,21 +22,42 @@ import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  
+  // 1. Load environment variables FIRST
+  await dotenv.load(fileName: ".env");
+  
+  // 2. Validate Google Maps is configured
+  if (!GoogleMapsConfig.isConfigured) {
+    throw Exception('❌ Google Maps API key not configured!');
+  }
+  
+  // 3. Initialize Service Areas
+  await ServiceAreasConfig.initialize();
+  print('📍 [Main] Loaded ${ServiceAreasConfig.availableAreas.length} service areas');
+  
+  // 4. Initialize Location Service
+  await LocationService().initialize();
+  print('🌍 [Main] Location service initialized');
+  
+  // 5. Initialize EasyLocalization
   await EasyLocalization.ensureInitialized();
 
+  // 6. Load saved locale
   final prefs = await SharedPreferences.getInstance();
   final String? savedLangCode = prefs.getString('locale');
   final Locale startLocale = savedLangCode != null ? Locale(savedLangCode) : const Locale('ar');
 
+  // 7. Initialize Firebase
   try {
     await Firebase.initializeApp();
-  } catch (e) { 
+  } catch (e) {
+    print('⚠️ Firebase initialization failed: $e');
   }
 
+  // 8. Initialize API Client
   ApiClient.init();
 
-
+  // 9. Run app
   runApp(
     EasyLocalization(
       supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
@@ -44,6 +69,7 @@ void main() async {
     ),
   );
 }
+
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
@@ -79,7 +105,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       // 3. Check notification permission status
       await _checkNotificationPermissionStatus(fcmManager);
 
-      // 4. Initialize App Service (NO update check - fast!)
+      // 4. Initialize App Service
       final appInitService = AppInitializationService(ref);
       final result = await appInitService.initializeApp(navKey: _navigatorKey);
       
@@ -88,7 +114,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         _isInitializing = false;
       });
 
-      // ✅ 5. Check for updates AFTER page is loaded
+      // 5. Check for updates AFTER page is loaded
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_navigatorKey.currentContext != null) {
           AppInitializationService.checkForUpdatesAfterNavigation(
@@ -98,7 +124,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         }
       });
 
-      // Send FCM token to server if user is logged in
+      // 6. Send FCM token to server if user is logged in
       if (result.userData != null) {
         final token = await fcmManager.getToken();
         if (token != null) {
@@ -107,6 +133,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       }
 
     } catch (e) {
+      print('❌ [Main] App initialization error: $e');
       setState(() {
         _isInitializing = false;
         _appInitResult = AppInitializationResult(
@@ -180,21 +207,21 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   Widget build(BuildContext context) {
- if (_isInitializing) {
-  return MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: Scaffold(
-      backgroundColor: const Color(0xFFCFC000),
-      body: Center(
-        child: Image.asset(
-          'assets/images/splash_img.png',
-          width: 280,
-          height: 280,
+    if (_isInitializing) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          backgroundColor: const Color(0xFFCFC000),
+          body: Center(
+            child: Image.asset(
+              'assets/images/splash_img.png',
+              width: 280,
+              height: 280,
+            ),
+          ),
         ),
-      ),
-    ),
-  );
-}
+      );
+    }
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
@@ -208,10 +235,8 @@ class _MyAppState extends ConsumerState<MyApp> {
       locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
-      home: LocationServiceWidget(
-        showLocationRequest: true,
-        child: _appInitResult!.initialPage,
-      ),
+      // ✅ CHANGED: Direct to home page (no location wrapper)
+      home: _appInitResult!.initialPage,
     );
   }
 }

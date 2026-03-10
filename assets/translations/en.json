@@ -25,6 +25,7 @@
         "all_categories": "All Categories",
     "cancel": "Cancel",
     "ok": "OK",
+    "later": "Later",
     "not_available": "Not available",
       "new_password": "New Password",
     "confirm_password": "Confirm Password",
@@ -66,7 +67,8 @@
     "update": "Update",
     "remove": "Remove",
     "tap_to_add_more": "Tap to add more",
-    "connect_to_internet_message": "Please connect to the internet to perform this action."
+    "connect_to_internet_message": "Please connect to the internet to perform this action.",
+    "selected": "Selected"
   },
    "update_dialog": {
     "update_required": "Update Required",
@@ -96,6 +98,11 @@
   "save_address": "Save Address",
     "user_information": "User Information",
     "delivery_address": "Delivery Address",
+    "delivery_to": "Deliver to",
+    "select_address": "Select delivery address",
+    "outside_service_area": "Outside service area - order cannot be placed",
+    "change": "Change",
+    "saved": "Saved",
     "user": "User",
     "phone_not_available": "Phone not available",
     "not_available": "Not available",
@@ -103,6 +110,36 @@
     "pending": "Pending",
     "unverified": "Unverified",
     "getting_location": "Getting location..."
+  },
+  "order_notes": {
+    "title": "Additional notes",
+    "add_delivery_note": "Add a delivery note",
+    "optional": "Optional",
+    "hint": "Example: door code, food allergy, special requests...",
+    "info": "Your notes will be shared with the store and delivery partner"
+  },
+  "price_breakdown": {
+    "title": "Price breakdown",
+    "subtotal": "Subtotal",
+    "delivery": "Delivery fee",
+    "service_fee": "Service fee",
+    "total": "Total",
+    "delivery_preference": "Delivery preference",
+    "all_partners": "All partners",
+    "fastest": "Fastest",
+    "choose": "Choose",
+    "preferred": "Preferred",
+    "selected": "Selected",
+    "change": "Change",
+    "select_driver": "Select a driver"
+  },
+  "service_fee": {
+    "title": "Service fee",
+    "description": "Service fee covers:",
+    "maintenance": "• Platform maintenance",
+    "support": "• Customer support",
+    "development": "• App development",
+    "management": "• Order management"
   },
   "cart_bottom_bar": {
     "view_cart": "View Cart ({count} items) - {total} MAD"
@@ -164,6 +201,97 @@
       "permission_permanently_denied": "Location permissions permanently denied",
       "unknown": "Unknown location error"
     }
+  },
+  "maps": {
+    "deliver_to": "Deliver to",
+    "getting_location": "Getting location...",
+    "select_location": "Select location",
+    "unknown_location": "Unknown location",
+    "service_unavailable": "Service unavailable",
+    "not_available_in_area": "Sorry, we are not available in this area right now.",
+    "outside_service_area": "Outside service area",
+    "where_to_deliver": "Where should we deliver?",
+    "selected_location": "Selected location",
+    "confirm_location": "Confirm location",
+    "location_error": "Location error"
+  },
+  "location_options": {
+    "title": "Choose your location",
+    "saved_addresses": "Saved addresses",
+    "add_new": "Add new address"
+  },
+  "address_details": {
+    "title": "Address details",
+    "label": "Address label",
+    "label_hint": "Example: Home, Office",
+    "apartment": "Floor / Apartment",
+    "apartment_hint": "Example: Floor 3, Apt 12",
+    "building": "Building name",
+    "building_hint": "Example: Palm Tower",
+    "notes": "Additional notes",
+    "notes_hint": "Information that helps us reach you",
+    "save_address": "Save address",
+    "label_required": "Please enter an address label"
+  },
+  "address_type": {
+    "title": "What kind of place is this?",
+    "home": "Home",
+    "work": "Work",
+    "gym": "Gym",
+    "school": "School",
+    "other": "Other"
+  },
+  "address_selection": {
+    "title": "Choose delivery address",
+    "error": "Failed to load addresses",
+    "manage": "Manage addresses",
+    "no_addresses": "No saved addresses",
+    "add_first": "Add your first address"
+  },
+  "saved_addresses": {
+    "title": "Saved addresses",
+    "error": "Failed to load addresses",
+    "add_new": "Add address",
+    "no_addresses": "No saved addresses",
+    "add_first": "Add your first address to make ordering easier",
+    "add_address": "Add address",
+    "select": "Select",
+    "delete": "Delete",
+    "delete_confirm": "Delete address?",
+    "delete_message": "Do you want to delete \"{label}\"?"
+  },
+  "location_permission": {
+    "gps_disabled": "GPS is disabled",
+    "gps_disabled_message": "To find your location, please enable GPS in device settings",
+    "ios_gps_hint": "Settings > Privacy > Location Services",
+    "android_gps_hint": "Settings > Location > On",
+    "open_settings": "Open settings",
+    "permission_denied": "Permission denied",
+    "permission_denied_message": "We need location access to deliver your orders",
+    "access_required": "Access required",
+    "repeated_denial_message": "You have denied permission several times. Please allow it manually in app settings",
+    "app_settings": "App settings",
+    "manual_enable": "Manual enable required",
+    "permanently_denied_message": "Location permission is permanently denied. Please enable it in app settings",
+    "open_app_settings": "Open settings",
+    "how_to_enable": "How to enable:",
+    "ios_step1": "Tap \"Open settings\" below",
+    "ios_step2": "Choose \"Location\"",
+    "ios_step3": "Select \"While Using the App\"",
+    "android_step1": "Tap \"Open settings\" below",
+    "android_step2": "Choose \"Permissions\"",
+    "android_step3": "Choose \"Location\"",
+    "android_step4": "Enable \"Allow only while using the app\""
+  },
+  "location_search": {
+    "hint": "Search for a location",
+    "no_results": "No results",
+    "no_history": "No search history",
+    "search_to_save": "Search for places to save them here",
+    "recent": "Recent searches",
+    "clear_history": "Clear history?",
+    "clear_confirm": "Do you want to clear search history?",
+    "clear": "Clear"
   },
     "register_page": {
       "name_invalid_characters": "Name contains invalid characters",
@@ -242,6 +370,7 @@
     "title": "Order Confirmation",
     "success_title": "Order Confirmed!",
     "success_message": "Your order has been successfully placed",
+    "summary": "Order Summary",
     "order_details": "Order Details",
     "order_id": "Order ID",
     "status": "Status",
@@ -252,6 +381,8 @@
     "delivery_partner": "Delivery Partner",
     "total_amount": "Total Amount",
     "items_count": "Items Count",
+    "estimated_time": "Estimated Time",
+    "estimated_time_fallback": "15-25 minutes",
     "order_items": "Order Items",
     "more_items": "+ {moreItems} more items",
     "extras": "Extras",
@@ -261,6 +392,24 @@
     "help_text": "You will receive an order confirmation email shortly. You can track your order in the 'My Orders' section.",
     "not_assigned": "Not assigned",
     "default_address": "User Address"
+  },
+  "verification_dialog": {
+    "title": "Account Verification Required",
+    "description": "Your account needs to be verified to place orders and access all features.",
+    "current_status": "Current Status: {status}",
+    "security_note": "Verification helps ensure the security of your account and enables:",
+    "feature_place_orders": "Place orders and make payments",
+    "feature_order_history": "Access order history",
+    "feature_contact_delivery": "Contact delivery partners",
+    "feature_all_features": "Use all app features",
+    "verify_later": "Verify Later",
+    "verify_now": "Verify Now",
+    "phone_verification_title": "Phone Verification",
+    "current_phone": "Current: {phone}",
+    "new_phone_label": "New Phone Number",
+    "phone_required": "Phone number is required",
+    "phone_invalid": "Please enter a valid phone number",
+    "send_code": "Send Code"
   },
   "api": {
     "error_store_closed_cannot_order": "Store is currently closed, cannot place order",
@@ -942,7 +1091,23 @@
   },
   "order": {
         "additional_notes": "Additional Notes",
-
+    "cancel_order": "Cancel Order",
+    "cancel_reason": "Why do you want to cancel?",
+    "cancel_reasons": {
+      "not_ready": "Not ready yet",
+      "wrong_address": "Wrong address",
+      "changed_mind": "Changed my mind",
+      "too_expensive": "Too expensive",
+      "duplicate": "Duplicate order"
+    },
+    "or_type_reason": "Or type another reason:",
+    "custom_reason_hint": "Please tell us why...",
+    "cancel_reason_help": "Select the reason that best reflects why you are cancelling your order, or enter a custom reason",
+    "cancel_confirm": "Are you sure you want to cancel this order?",
+    "cancel_not_pending": "Cannot cancel order. It has already been accepted.",
+    "cancelling": "Cancelling...",
+    "cancelled_success": "Order cancelled successfully",
+    "help": "Help",
     "order": "Order",
     "items": "Items",
     "address": "Address",
@@ -965,11 +1130,52 @@
     "order_time": "Order Time",
     "accepted_time": "Accepted Time",
     "delivery_driver": "Delivery Driver",
+    "track_driver": "Track Driver",
     "extras": "Extras",
-    "more": "More"
+    "more": "More",
+    "help_page": {
+      "title": "Order Help",
+      "header": "Need help with this order?",
+      "select_reason": "Please select a cancellation reason or write your own.",
+      "subtitle_pending": "Choose a reason and submit your cancellation request.",
+      "subtitle_not_pending": "Cancellation is available only while order is pending.",
+      "not_pending": "This order can no longer be cancelled.",
+      "not_pending_accepted": "This order is already accepted and can no longer be cancelled.",
+      "not_pending_delivered": "This order is already delivered and cannot be cancelled.",
+      "not_pending_cancelled": "This order is already cancelled.",
+      "cancel_failed": "Unable to cancel order now. Please try again.",
+      "cancel_error": "Something went wrong while cancelling the order.",
+      "tip": "Tip: Add a custom reason for faster support handling.",
+      "submit": "Submit Cancellation",
+      "submit_disabled": "Cancellation unavailable",
+      "why_disabled": "Cancel is disabled because only pending orders can be cancelled.",
+      "reasons": {
+        "delay": {
+          "title": "Changed my mind",
+          "subtitle": "I no longer want to continue with this order."
+        },
+        "change_location": {
+          "title": "Need to change location",
+          "subtitle": "Delivery address is incorrect or needs an update."
+        },
+        "items_not_suitable": {
+          "title": "Items not suitable",
+          "subtitle": "I need different products or quantities."
+        },
+        "by_mistake": {
+          "title": "Placed by mistake",
+          "subtitle": "This order was submitted unintentionally."
+        },
+        "cost_issue": {
+          "title": "Cost issue",
+          "subtitle": "The final price is higher than expected."
+        }
+      }
+    }
   },
   "currency": {
-    "mad": "MAD"
+    "mad": "MAD",
+    "dh": "DH"
   },
   "time": {
     "unknown": "Unknown time",
@@ -1054,17 +1260,35 @@
   },
   "cart": {
     "cart": "Shopping Cart",
+    "select_location": "Select location",
+    "deliver_to": "Deliver to",
+    "empty": "Your cart is empty",
+    "add_items": "Add items to place your order",
+    "browse_menu": "Browse Menu",
     "empty_cart": "Your cart is empty",
     "empty_cart_description": "Add some products to your cart",
     "total": "Total",
     "checkout": "Checkout",
     "remove": "Remove",
+  "location_options": {
+    "title": "Choose your location",
+    "saved_addresses": "Saved addresses",
+    "add_new": "Add new address"
+  },
     "quantity": "Quantity",
     "add_to_cart": "Add to Cart",
     "item_added": "Added to cart",
     "item_removed": "Removed from cart",
     "clear_cart": "Clear Cart",
     "clear_cart_confirmation": "Are you sure you want to clear your cart?"
+  },
+  "cart_summary": {
+    "your_order": "Your order",
+    "items_from_shops": "{items} items from {shops} shops",
+    "view": "View",
+    "items": "items",
+    "more_shops": "+ {count} more shops",
+    "subtotal": "Subtotal"
   },
   "products": {
     "products": "Products",
@@ -1107,6 +1331,10 @@
     "search_businesses": "Search Businesses"
   },
   "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet",
+    "empty_hint": "You're all caught up. New updates will appear here.",
+    "error": "Failed to load notifications",
     "settings_title": "Notification Settings",
     "enabled": "Notifications enabled",
     "disabled": "Notifications disabled",
@@ -1167,6 +1395,7 @@
     "now_online": "You are now online"
   },
   "now_offline": "You are now offline", 
+  "now": "Now",
   "session_expired_toggle_status": "Session expired while toggling status",
     "hand_it_to_me": "Hand it to me"
   },
@@ -1186,7 +1415,11 @@
     "no_saved_cards": "No saved cards"
   },
   "checkout": {
+    "title": "Checkout",
     "checkout": "Checkout",
+    "continue": "Continue",
+    "login_to_order": "Login to Order",
+    "review_order": "Review Order",
     "order_summary": "Order Summary",
     "delivery_address": "Delivery Address",
     "payment_method": "Payment Method",
@@ -1508,7 +1741,22 @@
     "status_pending": "Pending",
     "status_accepted": "Accepted",
     "status_delivered": "Delivered",
-    "status_cancelled": "Cancelled"
+    "status_cancelled": "Cancelled",
+    "get_directions": "Get Directions",
+    "direction_to_store": "Direction to Store",
+    "direction_to_client": "Direction to Client",
+    "location_permission_required": "Location permission is required to get directions",
+    "could_not_get_location": "Could not get your current location"
+  },
+  "order_map": {
+    "loading": "Loading map...",
+    "my_location": "My Location",
+    "no_location": "Location unavailable",
+    "location_unavailable": "Location unavailable",
+    "start_navigation": "Start Navigation",
+    "geocode_failed": "Could not locate this address on the map.",
+    "open_in_browser": "Open in Google Maps",
+    "route_failed_opening_maps": "In-app route failed. Opening Google Maps."
   },
   "unverified_phone_page": {
     "enter_phone": "Please enter phone number",
@@ -1649,6 +1897,12 @@
     "continue_browsing": "Continue Browsing",
     "login_now": "Login Now",
     "invalid_user_account_message": "Your account is not valid for placing orders. Please log in with a client account.",
+    "location_not_set": "Location not set",
+    "please_set_location": "Please set your location",
+    "location_expired": "Location expired",
+    "please_refresh_location": "Please refresh your location",
+    "service_unavailable": "Service unavailable",
+    "not_available_in_area": "Not available in your area",
     "please_select_a_delivery_driver": "Please select a delivery driver",
     "error_processing_order": "Error processing order: {}",
     "unknown_city": "Unknown City",
@@ -1812,5 +2066,28 @@
     "send_otp_failed": "Failed to send verification code. Please try again.",
     "resend_failed": "Failed to resend verification code. Please try again.",
     "verification_failed": "Failed to verify code. Please try again."
+  },
+  "driver_tracking_page": {
+    "title": "Track Driver",
+    "your_order": "Your order",
+    "driver": "Driver",
+    "client": "Client",
+    "store": "Store",
+    "tracking_unavailable": "Tracking unavailable right now. Please check database rules/connection.",
+    "driver_arrived": "Driver has arrived at your location.",
+    "waiting_updates": "Waiting for driver location updates...",
+    "your_driver": "Your driver",
+    "live_tracking_active": "Live tracking active",
+    "calculating_eta": "Calculating ETA...",
+    "destination_not_provided": "Destination not provided",
+    "delivery_time": "Delivery Time",
+    "arrived_now": "Arrived",
+    "eta_estimate": "{min} min (est.)",
+    "delivery_address": "Delivery Address",
+    "center_on_driver": "Center on driver",
+    "driver_phone_not_available": "Driver phone is not available.",
+    "could_not_open_phone": "Could not open phone dialer.",
+    "driver_chat_not_available": "Driver chat is not available.",
+    "could_not_open_messages": "Could not open messages."
   }
 }

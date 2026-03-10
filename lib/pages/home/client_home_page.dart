@@ -11,8 +11,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
-import 'package:food_app/pages/cart/checkout_page.dart';
-import 'package:food_app/pages/home/ClientOrdersPage.dart';
+import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/home/search_page.dart';
 import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
@@ -340,7 +339,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
     try {
       final shouldShow = await _shouldShowStoreSuggestion();
-      
+
       if (shouldShow && mounted) {
         _suggestionTimer = Timer(const Duration(seconds: 40), () {
           if (mounted) {
@@ -469,7 +468,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       MessageHandler.showMessage(context, 'store_suggestion.dismissed_message');
     }
   }
-
 
   int _getClientId() {
     if (!_mounted) return 0;
@@ -618,14 +616,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   void _navigateToCheckout() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CheckoutPage()),
-    );
-  }
-
-  void _navigateToAllOrders() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const ClientOrdersPage()),
+      MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
     );
   }
 
@@ -681,7 +672,11 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
               Text(
                 'common.connect_to_internet_message'.tr(),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, color: greyText, height: 1.5),
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: greyText,
+                  height: 1.5,
+                ),
               ),
             ],
           ),
@@ -744,7 +739,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                     ),
                     child: Column(
                       children: [
-                        const HomeAppBar(),
+                        const LocationAppBar(),
                         if (_hasInternet)
                           Column(
                             children: [
@@ -753,8 +748,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                                 selectedBusinessType: _selectedBusinessType,
                                 onBusinessTypeSelected: (businessType) {
                                   setState(
-                                    () =>
-                                        _selectedBusinessType = businessType,
+                                    () => _selectedBusinessType = businessType,
                                   );
                                 },
                               ),
@@ -783,9 +777,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                           if (_hasInternet) ...[
                             const RatingSection(),
                             const SizedBox(height: 24),
-                            OrdersSection(
-                              onViewAllOrders: _navigateToAllOrders,
-                            ),
+                            const OrdersSection(),
                             const SizedBox(height: 10),
                             const PromotionalBannersSection(),
                             const SizedBox(height: 10),
@@ -962,10 +954,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         items: [
           BottomNavigationBarItem(
             icon: Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 6,
-                horizontal: 12,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 0
                     ? secondaryRed.withOpacity(0.1)
@@ -982,10 +971,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           ),
           BottomNavigationBarItem(
             icon: Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 6,
-                horizontal: 12,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 1
                     ? secondaryRed.withOpacity(0.1)
@@ -1002,10 +988,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           ),
           BottomNavigationBarItem(
             icon: Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 6,
-                horizontal: 12,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 2
                     ? secondaryRed.withOpacity(0.1)
@@ -1022,10 +1005,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           ),
           BottomNavigationBarItem(
             icon: Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: 6,
-                horizontal: 12,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 3
                     ? secondaryRed.withOpacity(0.1)

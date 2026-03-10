@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/repositories/promotional_banners_repository/promotional_banners_repository.dart';
+import 'package:food_app/repositories/promotional_banners_repository.dart';
 
 /// Repository Provider
 final promotionalBannersRepositoryProvider = Provider((ref) => PromotionalBannersRepository());

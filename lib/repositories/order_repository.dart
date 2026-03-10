@@ -22,20 +22,11 @@ class OrderRepository {
         'message_key': res.data['message_key'] ?? 'order.success.created',
       };
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': ErrorMapper.handleGenericError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
 
@@ -69,7 +60,8 @@ class OrderRepository {
 
         final orders = <ClientOrder>[];
 
-        for (final orderJson in ordersData) {
+        for (int i = 0; i < ordersData.length; i++) {
+          final orderJson = ordersData[i];
           try {
             // Use the fromJson method to parse the order
             final order = ClientOrder.fromJson(orderJson);
@@ -112,20 +104,11 @@ class OrderRepository {
         'message_key': res.data['message_key'] ?? 'order.success.fetched',
       };
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': ErrorMapper.handleGenericError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
 
@@ -158,52 +141,42 @@ class OrderRepository {
       return {
         'success': true,
         'data': res.data,
-        'message_key': res.data['message_key'] ?? 'order.success.details_fetched',
+        'message_key':
+            res.data['message_key'] ?? 'order.success.details_fetched',
       };
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': ErrorMapper.handleGenericError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
 
-  /// ✅ Cancel order
-  Future<Map<String, dynamic>> cancelOrder(int orderId) async {
+  /// ✅ Cancel order with reason
+  Future<Map<String, dynamic>> cancelOrder(
+    int databaseId,
+    String reason,
+  ) async {
     try {
       await ApiClient.setAuthHeader();
-      final res = await ApiClient.dio.put('/orders/$orderId/cancel');
-      
+
+      final res = await ApiClient.dio.put(
+        '/client/orders/$databaseId',
+        data: {'reason': reason},
+      );
+
       return {
         'success': true,
         'data': res.data,
         'message_key': res.data['message_key'] ?? 'order.success.cancelled',
       };
     } on DioException catch (e) {
-      return {
-        'success': false,
-        'error_key': ErrorMapper.handleDioError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      return {
-        'success': false, 
-        'error_key': 'error.no_internet',
-      };
+      return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      return {
-        'success': false, 
-        'error_key': ErrorMapper.handleGenericError(e),
-      };
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
 }

@@ -4,11 +4,34 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../models/order_model.dart';
+import 'order_map_page.dart';
 
-class OrderDetailsPage extends StatelessWidget {
+class OrderDetailsPage extends StatefulWidget {
   final Order order;
 
   const OrderDetailsPage({super.key, required this.order});
+
+  @override
+  State<OrderDetailsPage> createState() => _OrderDetailsPageState();
+}
+
+class _OrderDetailsPageState extends State<OrderDetailsPage> {
+  Order get order => widget.order;
+
+  String _tr(String key, String fallback) {
+    final value = key.tr();
+    return value == key ? fallback : value;
+  }
+
+  String? _readOrderStringField(String fieldName) {
+    try {
+      final value = (order as dynamic).toJson()[fieldName]?.toString().trim();
+      if (value == null || value.isEmpty) return null;
+      return value;
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _callCustomer(BuildContext context) async {
     final String phoneNumber = order.clientPhone;
@@ -28,31 +51,30 @@ class OrderDetailsPage extends StatelessWidget {
 
     final Uri phoneUri = Uri.parse('tel:$formattedPhoneNumber');
 
+    try {
+      final bool launched = await launchUrl(
+        phoneUri,
+        mode: LaunchMode.externalApplication,
+      );
 
-              try {
-                final bool launched = await launchUrl(
-                  phoneUri,
-                  mode: LaunchMode.externalApplication,
-                );
-
-                if (launched) {
-                } else {
-                  if (context.mounted) {
-                    MessageHandler.showMessage(
-                      context,
-                      'order_details_page.could_not_open_phone'
-                    );
-                  }
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  MessageHandler.showMessage(
-                    context,
-                    'order_details_page.error_opening_phone',
-                  );
-                }
-              }
-            }
+      if (launched) {
+      } else {
+        if (context.mounted) {
+          MessageHandler.showMessage(
+            context,
+            'order_details_page.could_not_open_phone',
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        MessageHandler.showMessage(
+          context,
+          'order_details_page.error_opening_phone',
+        );
+      }
+    }
+  }
 
   Future<void> _showCallDialog(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -96,24 +118,33 @@ class OrderDetailsPage extends StatelessWidget {
     }
   }
 
-  Future<void> _openMaps(String address) async {
-    final Uri mapsUri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}',
+  void _openMaps(
+    BuildContext context,
+    String address,
+    String title, {
+    double? latitude,
+    double? longitude,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderMapPage(
+          address: address,
+          title: title,
+          latitude: latitude,
+          longitude: longitude,
+        ),
+      ),
     );
+  }
 
-
-    try {
-      final bool launched = await launchUrl(
-        mapsUri,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (launched) {
-      } else {
+  // ✅ Get coordinates for a business from order items
+  ({double? lat, double? lng}) _getBusinessCoordinates(String businessName) {
+    for (final item in order.itemsList) {
+      if (item.businessName == businessName && item.hasBusinessCoordinates) {
+        return (lat: item.businessLatitude, lng: item.businessLongitude);
       }
-    // ignore: empty_catches
-    } catch (e) {
     }
+    return (lat: null, lng: null);
   }
 
   // ✅ Get unique businesses from order items
@@ -127,102 +158,82 @@ class OrderDetailsPage extends StatelessWidget {
     return businesses.toList();
   }
 
-// ✅ Show business selection dialog for multiple businesses
-Future<void> _showBusinessSelectionDialog(
-  BuildContext context,
-  String title,
-) async {
-  final businesses = _getUniqueBusinesses();
-
-  if (businesses.isEmpty) {
-    MessageHandler.showMessage(
-      context,
-      'order_details_page.no_business_addresses'
-    );
-    return;
-  }
-
-  if (businesses.length == 1) {
-    // If only one business, open directly
-    await _showMapsDialog(context, businesses.first, title);
-    return;
-  }
-
-  // If multiple businesses, show selection dialog
-  final selectedBusiness = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('order_details_page.select'.tr(namedArgs: {'item': title})),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: ListView.builder(
-          shrinkWrap: true,
-          itemCount: businesses.length,
-          itemBuilder: (context, index) {
-            final business = businesses[index];
-            return ListTile(
-              leading: const Icon(Icons.store),
-              title: Text(business),
-              onTap: () => Navigator.pop(context, business),
-            );
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('common.cancel'.tr()),
-        ),
-      ],
-    ),
-  );
-
-  if (selectedBusiness != null && context.mounted) {
-    await _showMapsDialog(context, selectedBusiness, title);
-  }
-}
-  Future<void> _showMapsDialog(
+  // Show business selection then open in-app map
+  Future<void> _showBusinessSelectionDialog(
     BuildContext context,
-    String address,
     String title,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final businesses = _getUniqueBusinesses();
+
+    if (businesses.isEmpty) {
+      MessageHandler.showMessage(
+        context,
+        'order_details_page.no_business_addresses',
+      );
+      return;
+    }
+
+    if (businesses.length == 1) {
+      final coords = _getBusinessCoordinates(businesses.first);
+      _openMaps(
+        context,
+        businesses.first,
+        title,
+        latitude: coords.lat,
+        longitude: coords.lng,
+      );
+      return;
+    }
+
+    // Multiple businesses — let driver pick one
+    final selectedBusiness = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          'order_details_page.open_location'.tr(namedArgs: {'title': title}),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('order_details_page.open_maps_for'.tr()),
-            const SizedBox(height: 8),
-            Text(
-              address,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.blue,
-              ),
-            ),
-          ],
+        title: Text('order_details_page.select'.tr(namedArgs: {'item': title})),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: businesses.length,
+            itemBuilder: (context, index) {
+              final business = businesses[index];
+              return ListTile(
+                leading: const Icon(Icons.store),
+                title: Text(business),
+                onTap: () => Navigator.pop(context, business),
+              );
+            },
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
             child: Text('common.cancel'.tr()),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('order_details_page.open_maps'.tr()),
           ),
         ],
       ),
     );
 
-    if (confirmed == true) {
-      await _openMaps(address);
+    if (selectedBusiness != null && context.mounted) {
+      final coords = _getBusinessCoordinates(selectedBusiness);
+      _openMaps(
+        context,
+        selectedBusiness,
+        title,
+        latitude: coords.lat,
+        longitude: coords.lng,
+      );
     }
+  }
+
+  void _showMapsDialog(BuildContext context, String address, String title) {
+    _openMaps(
+      context,
+      address,
+      title,
+      latitude: order.latitude,
+      longitude: order.longitude,
+    );
   }
 
   // ✅ UPDATED: Build order item with extras displayed in compact format
@@ -422,56 +433,22 @@ Future<void> _showBusinessSelectionDialog(
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'order_details_page.order'.tr(namedArgs: {'id': order.displayId.toString()}),
+          'order_details_page.order'.tr(
+            namedArgs: {'id': order.displayId.toString()},
+          ),
         ),
+        centerTitle: true,
+        elevation: 0,
         backgroundColor: Colors.deepOrange,
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Order Status Card
-            Card(
-              elevation: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Text(
-                      'order_details_page.order_status'.tr(),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _getStatusColor(order.status).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _getStatusColor(order.status),
-                        ),
-                      ),
-                      child: Text(
-                        _getStatusText(order.status),
-                        style: TextStyle(
-                          color: _getStatusColor(order.status),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+            _buildHeaderCard(),
+            const SizedBox(height: 14),
 
             // Order Summary
             _buildSection(
@@ -515,7 +492,7 @@ Future<void> _showBusinessSelectionDialog(
                     'order_details_page.created'.tr(),
                     _formatDate(order.createdAt!),
                   ),
-             
+
                 // ✅ ADDED: Additional Notes (if available)
                 if (order.hasNotes) ...[
                   const SizedBox(height: 12),
@@ -531,7 +508,11 @@ Future<void> _showBusinessSelectionDialog(
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.note, size: 16, color: Colors.orange.shade700),
+                            Icon(
+                              Icons.note,
+                              size: 16,
+                              color: Colors.orange.shade700,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               'order_details_page.additional_notes'.tr(),
@@ -556,33 +537,73 @@ Future<void> _showBusinessSelectionDialog(
                 ],
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Delivery Information
             _buildSection(
               title: 'order_details_page.delivery_information'.tr(),
               icon: Icons.location_on,
               children: [
-                _buildInfoRow(
-                  'order_details_page.delivery_address'.tr(),
-                  order.address,
-                ),
-              
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () =>
-                        _showMapsDialog(context, order.address, 'Delivery'),
-                    icon: const Icon(Icons.map, size: 18),
-                    label: Text(
-                      'order_details_page.open_delivery_location'.tr(),
+                ...() {
+                  final floor = _readOrderStringField('floor');
+                  final building = _readOrderStringField('building_name');
+                  final notes = _readOrderStringField('location_notes');
+
+                  return <Widget>[
+                    _buildInfoRow(
+                      'order_details_page.delivery_address'.tr(),
+                      order.address,
                     ),
-                  ),
-                ),
+                    if (floor != null)
+                      _buildInfoRow(
+                        _tr('order_details_page.floor', 'Floor'),
+                        floor,
+                      ),
+                    if (building != null)
+                      _buildInfoRow(
+                        _tr('order_details_page.building_name', 'Building'),
+                        building,
+                      ),
+                    if (notes != null)
+                      _buildInfoRow(
+                        _tr(
+                          'order_details_page.location_notes',
+                          'Location Notes',
+                        ),
+                        notes,
+                      ),
+
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _openMaps(
+                          context,
+                          order.address,
+                          'Delivery',
+                          latitude: order.latitude,
+                          longitude: order.longitude,
+                        ),
+                        icon: const Icon(Icons.map, size: 18),
+                        label: Text(
+                          'order_details_page.open_delivery_location'.tr(),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.deepOrange,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ];
+                }(),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Store Information
             _buildSection(
@@ -647,6 +668,16 @@ Future<void> _showBusinessSelectionDialog(
                             : 'order_details_page.select_store_for_directions'
                                   .tr(),
                       ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.deepOrange,
+                        elevation: 0,
+                        side: const BorderSide(color: Colors.deepOrange),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
                   ),
                 ] else ...[
@@ -660,7 +691,7 @@ Future<void> _showBusinessSelectionDialog(
                 ],
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Order Items with Extras
             _buildSection(
@@ -738,7 +769,7 @@ Future<void> _showBusinessSelectionDialog(
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Customer Information
             _buildSection(
@@ -764,6 +795,11 @@ Future<void> _showBusinessSelectionDialog(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
                           foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ),
@@ -781,59 +817,156 @@ Future<void> _showBusinessSelectionDialog(
     return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
+  Widget _buildHeaderCard() {
+    final statusColor = _getStatusColor(order.status);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF7A2F), Color(0xFFFF5A1F)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'order_details_page.order'.tr(
+              namedArgs: {'id': order.displayId.toString()},
+            ),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _getStatusText(order.status),
+                  style: TextStyle(
+                    color: statusColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${order.totalPrice.toStringAsFixed(2)} MAD',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSection({
     required String title,
     required IconData icon,
     required List<Widget> children,
   }) {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 20, color: Colors.deepOrange),
-                const SizedBox(width: 8),
-                Text(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFECECEC)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: const Color(0x1AFF5A1F),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 18, color: Colors.deepOrange),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
                   title,
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ...children,
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
       ),
     );
   }
 
   Widget _buildInfoRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 120,
+            width: 128,
             child: Text(
               '$label:',
-              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: Color(0xFF555555),
+              ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 14),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.35,
+                color: Color(0xFF1F1F1F),
+              ),
             ),
           ),
         ],

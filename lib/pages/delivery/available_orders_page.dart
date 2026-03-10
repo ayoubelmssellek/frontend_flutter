@@ -13,6 +13,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/tracking_provider.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../services/error_handler_service.dart';
@@ -54,30 +55,29 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     if (_currentUserId == null) {
       final adminState = ref.read(adminHomeStateProvider);
       if (adminState.userData != null) {
-        final userDataMap = adminState.userData!['data'] as Map<String, dynamic>?;
+        final userDataMap =
+            adminState.userData!['data'] as Map<String, dynamic>?;
         _currentUserId = userDataMap?['id'] as int?;
       }
     }
-    
+
     // If not found, try deliveryHomeStateProvider
     if (_currentUserId == null) {
       final deliveryState = ref.read(deliveryHomeStateProvider);
       if (deliveryState.userData != null) {
-        final userDataMap = deliveryState.userData!['data'] as Map<String, dynamic>?;
+        final userDataMap =
+            deliveryState.userData!['data'] as Map<String, dynamic>?;
         _currentUserId = userDataMap?['id'] as int?;
       }
     }
-
   }
 
   void _setupFirebaseMessaging() {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-     
       _handleFcmOrderMessage(message);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      
       _handleFcmOrderMessage(message);
     });
 
@@ -106,12 +106,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       } else if (type == 'new_order' || action == 'add_order') {
         _handleNewOrderNotification(message, orderId);
       }
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   void _handleOrderAcceptedByOtherDriver(int orderId) {
-
     if (mounted) {
       setState(() {
         _acceptedOrderIds.add(orderId);
@@ -123,57 +121,58 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     }
   }
 
-void _handleNewOrderNotification(RemoteMessage message, int orderId) {
-  try {
-    final data = message.data;
+  void _handleNewOrderNotification(RemoteMessage message, int orderId) {
+    try {
+      final data = message.data;
 
-    // ✅ Extract order_number from FCM, fallback to generating it
-    final orderNumber = int.tryParse(data['order_number']?.toString() ?? '') ?? 
-                       int.tryParse(data['order_id']?.toString() ?? '') ?? 
-                       orderId;
+      // ✅ Extract order_number from FCM, fallback to generating it
+      final orderNumber =
+          int.tryParse(data['order_number']?.toString() ?? '') ??
+          int.tryParse(data['order_id']?.toString() ?? '') ??
+          orderId;
 
-
-    // ✅ Parse createdAt from FCM if available, otherwise use current time
-    DateTime? createdAt;
-    if (data['created_at'] != null) {
-      try {
-        final timestamp = int.tryParse(data['created_at'].toString());
-        if (timestamp != null) {
-          createdAt = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
-        }
-      } catch (e) {
+      // ✅ Parse createdAt from FCM if available, otherwise use current time
+      DateTime? createdAt;
+      if (data['created_at'] != null) {
+        try {
+          final timestamp = int.tryParse(data['created_at'].toString());
+          if (timestamp != null) {
+            createdAt = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
+          }
+        } catch (e) {}
       }
-    }
-    
-    final order = Order.fromFcmData(
-      id: orderId,
-      orderNumber: orderNumber,
-      clientId: int.tryParse(data['client_id']?.toString() ?? '0') ?? 0,
-      clientName: data['client_name']?.toString() ?? 'Customer',
-      clientPhone: data['client_phone']?.toString() ?? '',
-      totalPrice: double.tryParse(data['total_price']?.toString() ?? '0') ?? 0.0,
-      address: data['address']?.toString() ?? 'Unknown Address',
-      items: _parseItemsFromFCM(data['items']),
-      deliveryDriverId: null,
-      notes: data['notes']?.toString(), // ✅ ADDED: Parse notes from FCM
-    ).copyWith(
-      createdAt: createdAt ?? DateTime.now(), // Set createdAt for Firebase orders
-    );
 
-    if (mounted) {
-      ref.read(availableOrdersProvider.notifier).update((state) {
-        final exists = state.any((o) => o.id == order.id);
-        if (!exists) {
-          return [order, ...state];
-        }
-        return state;
-      });
-    }
-  } catch (e) {
+      final order =
+          Order.fromFcmData(
+            id: orderId,
+            orderNumber: orderNumber,
+            clientId: int.tryParse(data['client_id']?.toString() ?? '0') ?? 0,
+            clientName: data['client_name']?.toString() ?? 'Customer',
+            clientPhone: data['client_phone']?.toString() ?? '',
+            totalPrice:
+                double.tryParse(data['total_price']?.toString() ?? '0') ?? 0.0,
+            address: data['address']?.toString() ?? 'Unknown Address',
+            items: _parseItemsFromFCM(data['items']),
+            deliveryDriverId: null,
+            notes: data['notes']?.toString(), // ✅ ADDED: Parse notes from FCM
+          ).copyWith(
+            createdAt:
+                createdAt ??
+                DateTime.now(), // Set createdAt for Firebase orders
+          );
 
+      if (mounted) {
+        ref.read(availableOrdersProvider.notifier).update((state) {
+          final exists = state.any((o) => o.id == order.id);
+          if (!exists) {
+            return [order, ...state];
+          }
+          return state;
+        });
+      }
+    } catch (e) {}
   }
-}
- 
+
   // ✅ FIXED: Helper methods for parsing
   int _parseInt(dynamic value) {
     if (value == null) return 0;
@@ -235,7 +234,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
       return items;
     } catch (e) {
-
       return {'0': OrderItem.empty()};
     }
   }
@@ -357,20 +355,17 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         }
       }
     } on DioException catch (e) {
-
       // ✅ Handle Dio errors
       if (mounted) {
         final errorKey = ErrorMapper.handleDioError(e);
         MessageHandler.showMessage(context, errorKey);
       }
     } on SocketException {
-
       // ✅ Handle network errors
       if (mounted) {
         MessageHandler.showMessage(context, 'error.no_internet');
       }
     } catch (e) {
-
       _handleTokenError(e);
 
       if (mounted && !ErrorHandlerService.isTokenError(e)) {
@@ -438,7 +433,7 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
 
       // IMPORTANT: Orders with deliveryDriverId == myId are assigned to me,
       // NOT accepted by others! So they should still be available for me to accept.
-      
+
       return true;
     } catch (e) {
       return true;
@@ -512,7 +507,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         }
       }
     } catch (e) {
-
       if (ErrorHandlerService.isTokenError(e)) {
         _navigateToTokenExpiredPage(
           'available_orders_page.session_expired_order_acceptance'.tr(),
@@ -531,7 +525,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
   }
 
   void _handleSuccessfulOrderAcceptance(Order order, int deliveryManId) {
-
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
@@ -553,6 +546,10 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
         .read(myOrdersProvider.notifier)
         .update((state) => [...state, updatedOrder]);
 
+    ref
+        .read(trackingControllerProvider.notifier)
+        .startTrackingForOrder(orderId: order.id, driverId: deliveryManId);
+
     MessageHandler.showMessage(
       context,
       'available_orders_page.success.order_accepted',
@@ -561,7 +558,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
   }
 
   Future<void> _handleAcceptOrderError(dynamic e, Order order) async {
-
     // Check if it's a DioException (API error)
     if (e is DioException) {
       final responseData = e.response?.data;
@@ -576,7 +572,6 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
       }
 
       if (errorMessage != null) {
-
         final lowerError = errorMessage.toLowerCase();
         if (lowerError.contains('already') ||
             lowerError.contains('taken') ||
@@ -623,32 +618,32 @@ void _handleNewOrderNotification(RemoteMessage message, int orderId) {
     }
   }
 
-Future<void> _showOrderTakenDialog() async {
-  await showDialog(
-    context: context,
-    barrierDismissible: true,
-    builder: (context) => AlertDialog(
-      title: Text('available_orders_page.order_already_taken'.tr()),
-      content: Text('available_orders_page.order_taken_by_driver_generic'.tr()),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('common.ok'.tr()),
+  Future<void> _showOrderTakenDialog() async {
+    await showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => AlertDialog(
+        title: Text('available_orders_page.order_already_taken'.tr()),
+        content: Text(
+          'available_orders_page.order_taken_by_driver_generic'.tr(),
         ),
-      ],
-    ),
-  ).then((_) {
-    _loadAvailableOrders();
-  });
-}
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('common.ok'.tr()),
+          ),
+        ],
+      ),
+    ).then((_) {
+      _loadAvailableOrders();
+    });
+  }
 
   void _removeOrderImmediately(int orderId) {
-
     final currentState = ref.read(availableOrdersProvider);
     final newState = currentState.where((o) => o.id != orderId).toList();
 
     ref.read(availableOrdersProvider.notifier).state = newState;
-
 
     if (mounted) {
       setState(() {});
@@ -698,8 +693,8 @@ Future<void> _showOrderTakenDialog() async {
   Widget _buildOrderDetailsSheet(Order order) {
     final businesses = _getUniqueBusinesses(order);
     final totalExtrasCount = _getTotalExtrasCount(order);
-    final isAssignedToMe = _currentUserId != null && 
-                         order.deliveryDriverId == _currentUserId;
+    final isAssignedToMe =
+        _currentUserId != null && order.deliveryDriverId == _currentUserId;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
@@ -736,24 +731,24 @@ Future<void> _showOrderTakenDialog() async {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                // In _buildOrderDetailsSheet method, update the price container:
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade100, // Same color for all
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${order.totalPrice.toStringAsFixed(2)} MAD',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.orange, // Same color for all
+                    // In _buildOrderDetailsSheet method, update the price container:
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade100, // Same color for all
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${order.totalPrice.toStringAsFixed(2)} MAD',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.orange, // Same color for all
+                        ),
+                      ),
                     ),
-                  ),
-                ),
                     if (totalExtrasCount > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -934,9 +929,11 @@ Future<void> _showOrderTakenDialog() async {
             ),
             child: _buildOrderButton(
               order,
-              _acceptedOrderIds.contains(order.id) || order.status == OrderStatus.accepted,
+              _acceptedOrderIds.contains(order.id) ||
+                  order.status == OrderStatus.accepted,
               _acceptingOrderIds.contains(order.id),
-              _currentUserId != null && order.deliveryDriverId == _currentUserId,
+              _currentUserId != null &&
+                  order.deliveryDriverId == _currentUserId,
             ),
           ),
         ],
@@ -1227,8 +1224,6 @@ Future<void> _showOrderTakenDialog() async {
   Widget build(BuildContext context) {
     final availableOrders = ref.watch(availableOrdersProvider);
 
-
-
     if (_isLoading && availableOrders.isEmpty) return _buildLoadingState();
     if (availableOrders.isEmpty) return _buildEmptyState();
 
@@ -1247,22 +1242,29 @@ Future<void> _showOrderTakenDialog() async {
           itemCount: availableOrders.length,
           itemBuilder: (context, index) {
             final order = availableOrders[index];
-            
+
             // Check if order is assigned to current user
-            final isAssignedToMe = _currentUserId != null && 
-                                 order.deliveryDriverId == _currentUserId;
-            
+            final isAssignedToMe =
+                _currentUserId != null &&
+                order.deliveryDriverId == _currentUserId;
+
             // Order is "accepted by other" only if:
             // 1. It's in our accepted list (from FCM), OR
             // 2. Status is accepted AND it's NOT assigned to me
-            final isAcceptedByOther = _acceptedOrderIds.contains(order.id) ||
-                                     (order.status == OrderStatus.accepted && !isAssignedToMe);
-            
+            final isAcceptedByOther =
+                _acceptedOrderIds.contains(order.id) ||
+                (order.status == OrderStatus.accepted && !isAssignedToMe);
+
             final isAccepting = _acceptingOrderIds.contains(order.id);
 
             return GestureDetector(
               onTap: () => _showOrderDetails(order),
-              child: _buildOrderCard(order, isAcceptedByOther, isAccepting, isAssignedToMe),
+              child: _buildOrderCard(
+                order,
+                isAcceptedByOther,
+                isAccepting,
+                isAssignedToMe,
+              ),
             );
           },
         ),
@@ -1270,406 +1272,450 @@ Future<void> _showOrderTakenDialog() async {
     );
   }
 
-Widget _buildOrderCard(Order order, bool isAcceptedByOther, bool isAccepting, bool isAssignedToMe) {
-  final businesses = _getUniqueBusinesses(order);
-  
-  // Check if order is recent (less than 5 minutes old)
-  final isLikelyNew = order.createdAt != null && 
-                     DateTime.now().difference(order.createdAt!).inMinutes < 5;
+  Widget _buildOrderCard(
+    Order order,
+    bool isAcceptedByOther,
+    bool isAccepting,
+    bool isAssignedToMe,
+  ) {
+    final businesses = _getUniqueBusinesses(order);
 
-  return Card(
-    margin: const EdgeInsets.only(bottom: 16),
-    elevation: 2, // Same elevation for all cards
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Colors.grey.shade200, width: 1), // Same border for all
-    ),
-    // Different background colors based on order status
-    color: () {
-      if (isAssignedToMe) {
-        return Color(0xFFFFF8E1); // Light yellow background for assigned orders
-      } else if (isLikelyNew) {
-        return Colors.lightGreen.shade50; // Light green background for new orders
-      } else {
-        return Colors.white; // White background for regular public orders
-      }
-    }(),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ✅ UPDATED: Status badges - Show both "assigned" and "new" when applicable
-          Row(
-            children: [
-              // Assigned badge - always show if order is assigned to me
-              if (isAssignedToMe) ...[
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Color(0xFFCFC000), // primaryYellow for assigned badge
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.star, size: 12, color: Colors.white),
-                      SizedBox(width: 6),
-                      Text(
-                        'available_orders_page.assigned_to_you'.tr(),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              
-              // Add spacing between badges if both are shown
-              if (isAssignedToMe && isLikelyNew) SizedBox(width: 8),
-              
-              // New badge - show if order is new
-              if (isLikelyNew) ...[
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade100,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.new_releases, size: 12, color: Colors.blue),
-                      SizedBox(width: 4),
-                      Text(
-                        'available_orders_page.new_badge'.tr(),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue.shade800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          
-          // Add spacing after badges if any badge is shown
-          if (isAssignedToMe || isLikelyNew) SizedBox(height: 10),
-          
-          // Order header - SAME STYLING FOR ALL ORDERS
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Order ${order.displayId}',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black, // Same as public orders
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade100, // Same as public orders
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${order.totalPrice.toStringAsFixed(2)} MAD',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.orange.shade800, // Same as public orders
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
+    // Check if order is recent (less than 5 minutes old)
+    final isLikelyNew =
+        order.createdAt != null &&
+        DateTime.now().difference(order.createdAt!).inMinutes < 5;
 
-          // Store Information - SAME STYLING FOR ALL ORDERS
-          Row(
-            children: [
-              Icon(Icons.store, size: 16, color: Colors.grey), // Same as public orders
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _getBusinessesText(order),
-                      style: TextStyle(
-                        color: Colors.grey, // Same as public orders
-                        fontWeight: FontWeight.normal, // Same as public orders
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    // Show business badges for multiple stores - SAME AS PUBLIC ORDERS
-                    if (businesses.length > 1) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 2,
-                        children: businesses.take(2).map((business) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.shade50, // Same as public orders
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: Colors.blue.shade100, // Same as public orders
-                                width: 0.5,
-                              ),
-                            ),
-                            child: Text(
-                              business,
-                              style: TextStyle(
-                                fontSize: 8,
-                                color: Colors.blue, // Same as public orders
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      if (businesses.length > 2)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            'available_orders_page.more_stores'.tr(
-                              namedArgs: {
-                                'count': (businesses.length - 2).toString(),
-                              },
-                            ),
-                            style: TextStyle(
-                              fontSize: 8,
-                              color: Colors.grey, // Same as public orders
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 4),
-
-          // Customer Info - SAME STYLING FOR ALL ORDERS
-          Row(
-            children: [
-              Icon(Icons.person, size: 16, color: Colors.grey), // Same as public orders
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  order.customerName,
-                  style: TextStyle(
-                    color: Colors.grey, // Same as public orders
-                    fontWeight: FontWeight.normal, // Same as public orders
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 4),
-
-          // ✅ ADDED: Additional Notes preview in card (if available)
-          if (order.hasNotes) ...[
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 2, // Same elevation for all cards
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: Colors.grey.shade200,
+          width: 1,
+        ), // Same border for all
+      ),
+      // Different background colors based on order status
+      color: () {
+        if (isAssignedToMe) {
+          return Color(
+            0xFFFFF8E1,
+          ); // Light yellow background for assigned orders
+        } else if (isLikelyNew) {
+          return Colors
+              .lightGreen
+              .shade50; // Light green background for new orders
+        } else {
+          return Colors.white; // White background for regular public orders
+        }
+      }(),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ✅ UPDATED: Status badges - Show both "assigned" and "new" when applicable
             Row(
               children: [
-                Icon(Icons.note, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    order.notes!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.orange.shade700, // Highlight color for notes
-                      fontStyle: FontStyle.italic,
+                // Assigned badge - always show if order is assigned to me
+                if (isAssignedToMe) ...[
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Color(
+                        0xFFCFC000,
+                      ), // primaryYellow for assigned badge
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-          ],
-
-          Row(
-            children: [
-              Icon(Icons.location_on, size: 16, color: Colors.grey), // Same as public orders
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  order.address,
-                  style: TextStyle(
-                    color: Colors.grey, // Same as public orders
-                    fontWeight: FontWeight.normal, // Same as public orders
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
-
-          // Order Items - SAME STYLING FOR ALL ORDERS
-          if (order.items.isNotEmpty) ...[
-            ...order.itemsList
-                .take(2)
-                .map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
+                        Icon(Icons.star, size: 12, color: Colors.white),
+                        SizedBox(width: 6),
                         Text(
-                          '${item.quantity}x ',
+                          'available_orders_page.assigned_to_you'.tr(),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black, // Same as public orders
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.productName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.black, // Same as public orders
-                                  fontWeight: FontWeight.normal, // Same as public orders
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (item.businessName.isNotEmpty &&
-                                  businesses.length > 1)
-                                Text(
-                                  'available_orders_page.from_store'.tr(
-                                    namedArgs: {'store': item.businessName},
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.grey, // Same as public orders
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '${item.totalPrice.toStringAsFixed(2)} MAD',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black, // Same as public orders
+                            color: Colors.white,
                           ),
                         ),
                       ],
                     ),
                   ),
-                )
-                .toList(),
-            if (order.items.length > 2)
-              Text(
-                'available_orders_page.more_items'.tr(
-                  namedArgs: {'count': (order.items.length - 2).toString()},
+                ],
+
+                // Add spacing between badges if both are shown
+                if (isAssignedToMe && isLikelyNew) SizedBox(width: 8),
+
+                // New badge - show if order is new
+                if (isLikelyNew) ...[
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade100,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.new_releases, size: 12, color: Colors.blue),
+                        SizedBox(width: 4),
+                        Text(
+                          'available_orders_page.new_badge'.tr(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue.shade800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+            // Add spacing after badges if any badge is shown
+            if (isAssignedToMe || isLikelyNew) SizedBox(height: 10),
+
+            // Order header - SAME STYLING FOR ALL ORDERS
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Order ${order.displayId}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black, // Same as public orders
+                  ),
                 ),
-                style: TextStyle(
-                  fontSize: 12, 
-                  color: Colors.grey, // Same as public orders
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade100, // Same as public orders
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${order.totalPrice.toStringAsFixed(2)} MAD',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.orange.shade800, // Same as public orders
+                    ),
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Store Information - SAME STYLING FOR ALL ORDERS
+            Row(
+              children: [
+                Icon(
+                  Icons.store,
+                  size: 16,
+                  color: Colors.grey,
+                ), // Same as public orders
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _getBusinessesText(order),
+                        style: TextStyle(
+                          color: Colors.grey, // Same as public orders
+                          fontWeight:
+                              FontWeight.normal, // Same as public orders
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      // Show business badges for multiple stores - SAME AS PUBLIC ORDERS
+                      if (businesses.length > 1) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: businesses.take(2).map((business) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors
+                                    .blue
+                                    .shade50, // Same as public orders
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: Colors
+                                      .blue
+                                      .shade100, // Same as public orders
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Text(
+                                business,
+                                style: TextStyle(
+                                  fontSize: 8,
+                                  color: Colors.blue, // Same as public orders
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        if (businesses.length > 2)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              'available_orders_page.more_stores'.tr(
+                                namedArgs: {
+                                  'count': (businesses.length - 2).toString(),
+                                },
+                              ),
+                              style: TextStyle(
+                                fontSize: 8,
+                                color: Colors.grey, // Same as public orders
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 4),
+
+            // Customer Info - SAME STYLING FOR ALL ORDERS
+            Row(
+              children: [
+                Icon(
+                  Icons.person,
+                  size: 16,
+                  color: Colors.grey,
+                ), // Same as public orders
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    order.customerName,
+                    style: TextStyle(
+                      color: Colors.grey, // Same as public orders
+                      fontWeight: FontWeight.normal, // Same as public orders
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 4),
+
+            // ✅ ADDED: Additional Notes preview in card (if available)
+            if (order.hasNotes) ...[
+              Row(
+                children: [
+                  Icon(Icons.note, size: 14, color: Colors.grey),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      order.notes!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color:
+                            Colors.orange.shade700, // Highlight color for notes
+                        fontStyle: FontStyle.italic,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 4),
+            ],
+
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on,
+                  size: 16,
+                  color: Colors.grey,
+                ), // Same as public orders
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    order.address,
+                    style: TextStyle(
+                      color: Colors.grey, // Same as public orders
+                      fontWeight: FontWeight.normal, // Same as public orders
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
+            // Order Items - SAME STYLING FOR ALL ORDERS
+            if (order.items.isNotEmpty) ...[
+              ...order.itemsList
+                  .take(2)
+                  .map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${item.quantity}x ',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black, // Same as public orders
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.productName,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color:
+                                        Colors.black, // Same as public orders
+                                    fontWeight: FontWeight
+                                        .normal, // Same as public orders
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (item.businessName.isNotEmpty &&
+                                    businesses.length > 1)
+                                  Text(
+                                    'available_orders_page.from_store'.tr(
+                                      namedArgs: {'store': item.businessName},
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color:
+                                          Colors.grey, // Same as public orders
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${item.totalPrice.toStringAsFixed(2)} MAD',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black, // Same as public orders
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
+              if (order.items.length > 2)
+                Text(
+                  'available_orders_page.more_items'.tr(
+                    namedArgs: {'count': (order.items.length - 2).toString()},
+                  ),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey, // Same as public orders
+                  ),
+                ),
+              const SizedBox(height: 12),
+            ],
+
+            SizedBox(
+              width: double.infinity,
+              child: _buildOrderButton(
+                order,
+                isAcceptedByOther,
+                isAccepting,
+                isAssignedToMe,
+              ),
+            ),
           ],
-
-          SizedBox(
-            width: double.infinity,
-            child: _buildOrderButton(order, isAcceptedByOther, isAccepting, isAssignedToMe),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
-}
-
-Widget _buildOrderButton(Order order, bool isAcceptedByOther, bool isAccepting, bool isAssignedToMe) {
-  if (isAcceptedByOther) {
-    return ElevatedButton(
-      onPressed: null,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.grey.shade300,
-        foregroundColor: Colors.grey.shade600,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.check_circle, size: 18),
-          const SizedBox(width: 8),
-          Text('available_orders_page.accepted_by_other_driver'.tr()),
-        ],
-      ),
-    );
-  } else if (isAccepting) {
-    return ElevatedButton(
-      onPressed: null,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: const SizedBox(
-        width: 20,
-        height: 20,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-      ),
-    );
-  } else {
-    // Available order (both assigned and public) - ORANGE BUTTON
-    return ElevatedButton(
-      onPressed: () => _showAcceptOrderConfirmation(order),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Text('available_orders_page.accept_order'.tr()),
     );
   }
-}
- 
- 
+
+  Widget _buildOrderButton(
+    Order order,
+    bool isAcceptedByOther,
+    bool isAccepting,
+    bool isAssignedToMe,
+  ) {
+    if (isAcceptedByOther) {
+      return ElevatedButton(
+        onPressed: null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.grey.shade300,
+          foregroundColor: Colors.grey.shade600,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.check_circle, size: 18),
+            const SizedBox(width: 8),
+            Text('available_orders_page.accepted_by_other_driver'.tr()),
+          ],
+        ),
+      );
+    } else if (isAccepting) {
+      return ElevatedButton(
+        onPressed: null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.deepOrange,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        child: const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+        ),
+      );
+    } else {
+      // Available order (both assigned and public) - ORANGE BUTTON
+      return ElevatedButton(
+        onPressed: () => _showAcceptOrderConfirmation(order),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.deepOrange,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        child: Text('available_orders_page.accept_order'.tr()),
+      );
+    }
+  }
 
   Future<void> _showAcceptOrderConfirmation(Order order) async {
-    final isAssignedToMe = _currentUserId != null && 
-                         order.deliveryDriverId == _currentUserId;
-    
-    final title = isAssignedToMe 
+    final isAssignedToMe =
+        _currentUserId != null && order.deliveryDriverId == _currentUserId;
+
+    final title = isAssignedToMe
         ? 'available_orders_page.confirm_assigned_acceptance'.tr()
         : 'available_orders_page.confirm_acceptance'.tr();
-        
+
     final content = isAssignedToMe
         ? 'available_orders_page.confirm_assigned_acceptance_msg'.tr(
             namedArgs: {'id': order.displayId.toString()},
@@ -1688,15 +1734,15 @@ Widget _buildOrderButton(Order order, bool isAcceptedByOther, bool isAccepting, 
             onPressed: () => Navigator.pop(context, false),
             child: Text('common.cancel'.tr()),
           ),
-     // In _showAcceptOrderConfirmation method:
-        ElevatedButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.deepOrange, // Same orange for all orders
-            foregroundColor: Colors.white,
+          // In _showAcceptOrderConfirmation method:
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.deepOrange, // Same orange for all orders
+              foregroundColor: Colors.white,
+            ),
+            child: Text('available_orders_page.accept_order'.tr()),
           ),
-          child: Text('available_orders_page.accept_order'.tr()),
-        ),
         ],
       ),
     );

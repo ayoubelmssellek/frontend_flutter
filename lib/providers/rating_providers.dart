@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/providers/rating_repository.dart';
+import 'package:food_app/repositories/rating_repository.dart';
 
 /// Repository Provider
 final ratingRepositoryProvider = Provider((ref) => RatingRepository());

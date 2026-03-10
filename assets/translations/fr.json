@@ -26,6 +26,7 @@
     "confirm_password": "Confirmer le mot de passe",
     "cancel": "Annuler",
     "ok": "OK",
+    "later": "Plus tard",
     "not_available": "Non disponible",
     "retry": "Réessayer",
     "yes": "Oui",
@@ -66,7 +67,8 @@
     "update": "Mettre à jour",
     "remove": "Supprimer",
     "tap_to_add_more": "Appuyez pour ajouter plus",
-    "connect_to_internet_message": "Veuillez vous connecter à Internet pour effectuer cette action."
+    "connect_to_internet_message": "Veuillez vous connecter à Internet pour effectuer cette action.",
+    "selected": "Sélectionné"
   },
   "user_info_widget": {
       "enter_address_manually": "Entrez l'adresse manuellement",
@@ -77,6 +79,11 @@
   "save_address": "Enregistrer l'adresse",
     "user_information": "Informations utilisateur",
     "delivery_address": "Adresse de livraison",
+    "delivery_to": "Livrer à",
+    "select_address": "Choisir l'adresse de livraison",
+    "outside_service_area": "Hors zone de service - commande impossible",
+    "change": "Modifier",
+    "saved": "Enregistrées",
     "user": "Utilisateur",
     "phone_not_available": "Téléphone non disponible",
     "not_available": "Non disponible",
@@ -84,6 +91,36 @@
     "pending": "En attente",
     "unverified": "Non vérifié",
     "getting_location": "Obtention de la localisation..."
+  },
+  "order_notes": {
+    "title": "Notes supplémentaires",
+    "add_delivery_note": "Ajouter une note de livraison",
+    "optional": "Facultatif",
+    "hint": "Exemple : code de porte, allergie alimentaire, demandes spéciales...",
+    "info": "Vos notes seront partagées avec le magasin et le livreur"
+  },
+  "price_breakdown": {
+    "title": "Détail des prix",
+    "subtotal": "Sous-total",
+    "delivery": "Frais de livraison",
+    "service_fee": "Frais de service",
+    "total": "Total",
+    "delivery_preference": "Préférence de livraison",
+    "all_partners": "Tous les partenaires",
+    "fastest": "Le plus rapide",
+    "choose": "Choisir",
+    "preferred": "Préféré",
+    "selected": "Sélectionné",
+    "change": "Modifier",
+    "select_driver": "Choisir un livreur"
+  },
+  "service_fee": {
+    "title": "Frais de service",
+    "description": "Les frais de service couvrent :",
+    "maintenance": "• Maintenance de la plateforme",
+    "support": "• Support client",
+    "development": "• Développement de l’application",
+    "management": "• Gestion des commandes"
   },
   "cart_bottom_bar": {
     "view_cart": "Voir le panier ({count} articles) - {total} MAD"
@@ -145,6 +182,97 @@
       "permission_permanently_denied": "Permissions de localisation définitivement refusées",
       "unknown": "Erreur de localisation inconnue"
     }
+  },
+  "maps": {
+    "getting_location": "Localisation en cours...",
+    "select_location": "Choisir un emplacement",
+    "deliver_to": "Livrer à",
+    "unknown_location": "Emplacement inconnu",
+    "service_unavailable": "Service indisponible",
+    "not_available_in_area": "Désolé, nous ne sommes pas disponibles dans cette zone pour le moment.",
+    "outside_service_area": "Hors zone de service",
+    "where_to_deliver": "Où souhaitez-vous être livré ?",
+    "selected_location": "Emplacement sélectionné",
+    "confirm_location": "Confirmer l'emplacement",
+    "location_error": "Erreur de localisation"
+  },
+  "location_options": {
+    "title": "Choisissez votre emplacement",
+    "saved_addresses": "Adresses enregistrées",
+    "add_new": "Ajouter une nouvelle adresse"
+  },
+  "address_details": {
+    "title": "Détails de l'adresse",
+    "label": "Nom de l'adresse",
+    "label_hint": "Exemple : Maison, Bureau",
+    "apartment": "Étage / Appartement",
+    "apartment_hint": "Exemple : Étage 3, App. 12",
+    "building": "Nom de l'immeuble",
+    "building_hint": "Exemple : Tour Palm",
+    "notes": "Notes supplémentaires",
+    "notes_hint": "Informations pour vous localiser",
+    "save_address": "Enregistrer l'adresse",
+    "label_required": "Veuillez saisir un nom d'adresse"
+  },
+  "address_type": {
+    "title": "Quel type d'endroit est-ce ?",
+    "home": "Maison",
+    "work": "Travail",
+    "gym": "Salle de sport",
+    "school": "École",
+    "other": "Autre"
+  },
+  "address_selection": {
+    "title": "Choisir l'adresse de livraison",
+    "error": "Échec du chargement des adresses",
+    "manage": "Gérer les adresses",
+    "no_addresses": "Aucune adresse enregistrée",
+    "add_first": "Ajoutez votre première adresse"
+  },
+  "saved_addresses": {
+    "title": "Adresses enregistrées",
+    "error": "Échec du chargement des adresses",
+    "add_new": "Ajouter une adresse",
+    "no_addresses": "Aucune adresse enregistrée",
+    "add_first": "Ajoutez votre première adresse pour faciliter les commandes",
+    "add_address": "Ajouter une adresse",
+    "select": "Sélectionner",
+    "delete": "Supprimer",
+    "delete_confirm": "Supprimer l'adresse ?",
+    "delete_message": "Voulez-vous supprimer \"{label}\" ?"
+  },
+  "location_permission": {
+    "gps_disabled": "GPS désactivé",
+    "gps_disabled_message": "Pour vous localiser, veuillez activer le GPS dans les paramètres de l'appareil",
+    "ios_gps_hint": "Réglages > Confidentialité > Services de localisation",
+    "android_gps_hint": "Paramètres > Localisation > Activé",
+    "open_settings": "Ouvrir les paramètres",
+    "permission_denied": "Permission refusée",
+    "permission_denied_message": "Nous avons besoin d'accéder à votre localisation pour livrer vos commandes",
+    "access_required": "Accès requis",
+    "repeated_denial_message": "Vous avez refusé l'autorisation à plusieurs reprises. Veuillez l'autoriser manuellement dans les paramètres de l'application",
+    "app_settings": "Paramètres de l'application",
+    "manual_enable": "Activation manuelle requise",
+    "permanently_denied_message": "L'autorisation de localisation est définitivement refusée. Veuillez l'activer dans les paramètres de l'application",
+    "open_app_settings": "Ouvrir les paramètres",
+    "how_to_enable": "Comment activer :",
+    "ios_step1": "Appuyez sur \"Ouvrir les paramètres\" ci-dessous",
+    "ios_step2": "Choisissez \"Localisation\"",
+    "ios_step3": "Sélectionnez \"Lorsque l'app est active\"",
+    "android_step1": "Appuyez sur \"Ouvrir les paramètres\" ci-dessous",
+    "android_step2": "Choisissez \"Autorisations\"",
+    "android_step3": "Choisissez \"Localisation\"",
+    "android_step4": "Activez \"Autoriser uniquement lorsque l'app est utilisée\""
+  },
+  "location_search": {
+    "hint": "Rechercher un lieu",
+    "no_results": "Aucun résultat",
+    "no_history": "Aucun historique de recherche",
+    "search_to_save": "Recherchez des lieux pour les enregistrer ici",
+    "recent": "Recherches récentes",
+    "clear_history": "Effacer l'historique ?",
+    "clear_confirm": "Voulez-vous effacer l'historique de recherche ?",
+    "clear": "Effacer"
   },
   "advanced_settings": {
     "title": "Paramètres avancés",
@@ -221,6 +349,7 @@
     "title": "Confirmation de Commande",
     "success_title": "Commande Confirmée !",
     "success_message": "Votre commande a été passée avec succès",
+    "summary": "Résumé de la commande",
     "order_details": "Détails de la Commande",
     "order_id": "Numéro de Commande",
     "status": "Statut",
@@ -231,6 +360,8 @@
     "delivery_partner": "Partenaire de Livraison",
     "total_amount": "Montant Total",
     "items_count": "Nombre d'Articles",
+    "estimated_time": "Temps estimé",
+    "estimated_time_fallback": "15-25 minutes",
     "order_items": "Articles de la Commande",
     "more_items": "+ {moreItems} articles supplémentaires",
     "extras": "Suppléments",
@@ -240,6 +371,24 @@
     "help_text": "Vous recevrez bientôt un e-mail de confirmation de commande. Vous pouvez suivre votre commande dans la section 'Mes Commandes'.",
     "not_assigned": "Non attribué",
     "default_address": "Adresse Utilisateur"
+  },
+  "verification_dialog": {
+    "title": "Vérification de compte requise",
+    "description": "Votre compte doit être vérifié pour passer des commandes et accéder à toutes les fonctionnalités.",
+    "current_status": "Statut actuel : {status}",
+    "security_note": "La vérification renforce la sécurité de votre compte et permet :",
+    "feature_place_orders": "Passer des commandes et effectuer des paiements",
+    "feature_order_history": "Accéder à l’historique des commandes",
+    "feature_contact_delivery": "Contacter les partenaires de livraison",
+    "feature_all_features": "Utiliser toutes les fonctionnalités",
+    "verify_later": "Vérifier plus tard",
+    "verify_now": "Vérifier maintenant",
+    "phone_verification_title": "Vérification du téléphone",
+    "current_phone": "Actuel : {phone}",
+    "new_phone_label": "Nouveau numéro de téléphone",
+    "phone_required": "Le numéro de téléphone est requis",
+    "phone_invalid": "Veuillez entrer un numéro de téléphone valide",
+    "send_code": "Envoyer le code"
   },
   "api": {
     "error_store_closed_cannot_order":"Le magasin est actuellement fermé, impossible de passer la commande",
@@ -939,7 +1088,23 @@
   },
   "order": {
         "additional_notes": "Notes supplémentaires",
-
+    "cancel_order": "Annuler la commande",
+    "cancel_reason": "Pourquoi voulez-vous annuler ?",
+    "cancel_reasons": {
+      "not_ready": "Pas encore prêt",
+      "wrong_address": "Mauvaise adresse",
+      "changed_mind": "J'ai changé d'avis",
+      "too_expensive": "Trop cher",
+      "duplicate": "Commande en double"
+    },
+    "or_type_reason": "Ou tapez une autre raison :",
+    "custom_reason_hint": "Veuillez nous dire pourquoi...",
+    "cancel_reason_help": "Sélectionnez la raison qui reflète le mieux pourquoi vous annulez votre commande, ou entrez une raison personnalisée",
+    "cancel_confirm": "Êtes-vous sûr de vouloir annuler cette commande ?",
+    "cancel_not_pending": "Impossible d'annuler la commande. Elle a déjà été acceptée.",
+    "cancelling": "Annulation...",
+    "cancelled_success": "Commande annulée avec succès",
+    "help": "Aide",
     "order": "Commande",
     "items": "Articles",
     "address": "Adresse",
@@ -962,11 +1127,52 @@
     "order_time": "Heure de commande",
     "accepted_time": "Heure d'acceptation",
     "delivery_driver": "Livreur",
+    "track_driver": "Suivre le livreur",
     "extras": "Extras",
-    "more": "Plus"
+    "more": "Plus",
+    "help_page": {
+      "title": "Aide commande",
+      "header": "Besoin d'aide pour cette commande ?",
+      "select_reason": "Veuillez sélectionner une raison d'annulation ou saisir la vôtre.",
+      "subtitle_pending": "Choisissez une raison et envoyez votre demande d'annulation.",
+      "subtitle_not_pending": "L'annulation est disponible uniquement quand la commande est en attente.",
+      "not_pending": "Cette commande ne peut plus être annulée.",
+      "not_pending_accepted": "Cette commande est déjà acceptée et ne peut plus être annulée.",
+      "not_pending_delivered": "Cette commande est déjà livrée et ne peut pas être annulée.",
+      "not_pending_cancelled": "Cette commande est déjà annulée.",
+      "cancel_failed": "Impossible d'annuler la commande maintenant. Veuillez réessayer.",
+      "cancel_error": "Une erreur s'est produite lors de l'annulation.",
+      "tip": "Astuce : ajoutez une raison personnalisée pour un traitement plus rapide.",
+      "submit": "Envoyer l'annulation",
+      "submit_disabled": "Annulation indisponible",
+      "why_disabled": "Le bouton est désactivé car seules les commandes en attente peuvent être annulées.",
+      "reasons": {
+        "delay": {
+          "title": "J'ai changé d'avis",
+          "subtitle": "Je ne souhaite plus continuer avec cette commande."
+        },
+        "change_location": {
+          "title": "Changer l'adresse",
+          "subtitle": "L'adresse de livraison est incorrecte ou doit être mise à jour."
+        },
+        "items_not_suitable": {
+          "title": "Articles non adaptés",
+          "subtitle": "J'ai besoin d'autres produits ou quantités."
+        },
+        "by_mistake": {
+          "title": "Commande par erreur",
+          "subtitle": "Cette commande a été passée involontairement."
+        },
+        "cost_issue": {
+          "title": "Problème de coût",
+          "subtitle": "Le prix final est plus élevé que prévu."
+        }
+      }
+    }
   },
   "currency": {
-    "mad": "MAD"
+    "mad": "MAD",
+    "dh": "DH"
   },
   "time": {
     "unknown": "Heure inconnue",
@@ -1051,6 +1257,9 @@
   },
   "cart": {
     "cart": "Panier",
+    "empty": "Votre panier est vide",
+    "add_items": "Ajoutez des articles pour passer votre commande",
+    "browse_menu": "Parcourir le menu",
     "empty_cart": "Votre panier est vide",
     "empty_cart_description": "Ajoutez quelques produits à votre panier",
     "total": "Total",
@@ -1062,6 +1271,14 @@
     "item_removed": "Supprimé du panier",
     "clear_cart": "Vider le panier",
     "clear_cart_confirmation": "Êtes-vous sûr de vouloir vider votre panier ?"
+  },
+  "cart_summary": {
+    "your_order": "Votre commande",
+    "items_from_shops": "{items} articles de {shops} boutiques",
+    "view": "Voir",
+    "items": "articles",
+    "more_shops": "+ {count} autres boutiques",
+    "subtotal": "Sous-total"
   },
   "products": {
     "products": "Produits",
@@ -1104,6 +1321,10 @@
     "search_businesses": "Rechercher des entreprises"
   },
   "notifications": {
+    "title": "Notifications",
+    "empty": "Aucune notification pour le moment",
+    "empty_hint": "Vous êtes à jour. Les nouvelles notifications apparaîtront ici.",
+    "error": "Échec du chargement des notifications",
     "settings_title": "Paramètres des notifications",
     "enabled": "Notifications activées",
     "disabled": "Notifications désactivées",
@@ -1165,6 +1386,7 @@
     "now_online": "Vous êtes maintenant en ligne"
   },
   "now_offline": "Vous êtes maintenant hors ligne",  
+  "now": "Maintenant",
   "session_expired_toggle_status": "La session a expiré pendant la bascule de statut"
   },
   "payment": {
@@ -1183,7 +1405,11 @@
     "no_saved_cards": "Aucune carte enregistrée"
   },
   "checkout": {
+    "title": "Commander",
     "checkout": "Commander",
+    "continue": "Continuer",
+    "login_to_order": "Se connecter pour commander",
+    "review_order": "Revoir la commande",
     "order_summary": "Résumé de la commande",
     "delivery_address": "Adresse de livraison",
     "payment_method": "Méthode de paiement",
@@ -1503,7 +1729,12 @@
     "status_pending": "En attente",
     "status_accepted": "Acceptée",
     "status_delivered": "Livrée",
-    "status_cancelled": "Annulée"
+    "status_cancelled": "Annulée",
+    "get_directions": "Obtenir l'itinéraire",
+    "direction_to_store": "Itinéraire magasin",
+    "direction_to_client": "Itinéraire client",
+    "location_permission_required": "L'autorisation de localisation est requise pour obtenir l'itinéraire",
+    "could_not_get_location": "Impossible d'obtenir votre position actuelle"
   },
   "unverified_phone_page": {
     "enter_phone": "Veuillez entrer le numéro de téléphone",
@@ -1518,6 +1749,16 @@
     "enter_phone_hint": "Entrez votre numéro de téléphone",
     "verification_code_message": "Un code de vérification sera envoyé pour confirmer votre numéro de téléphone. Si WhatsApp échoue, vous pouvez continuer sans vérification.",
     "verify_phone_button": "Vérifier le numéro de téléphone"
+  },
+  "order_map": {
+    "loading": "Chargement de la carte...",
+    "my_location": "Ma position",
+    "no_location": "Position indisponible",
+    "location_unavailable": "Position indisponible",
+    "start_navigation": "Démarrer la navigation",
+    "geocode_failed": "Impossible de localiser cette adresse sur la carte.",
+    "open_in_browser": "Ouvrir dans Google Maps",
+    "route_failed_opening_maps": "Itinéraire interne indisponible. Ouverture de Google Maps."
   },
   "not_approved_page": {
     "enter_phone": "Veuillez entrer le numéro de téléphone",
@@ -1556,9 +1797,8 @@
     "support_reapply": "Veuillez contacter notre équipe de support pour comprendre pourquoi votre demande a été rejetée et discuter du processus de réapplication.",
     "support_banned": "Votre compte a été banni. Veuillez contacter notre équipe de support pour plus d'informations.",
     "refreshing_status": "Actualisation du statut du compte..."
-  },
+    },
   "admin_home_page": {
- 
   "offline_title": "Administrateur - Hors ligne",  
   "you_are_offline": "Vous êtes hors ligne",
   "offline_description": "Connectez-vous à l'application pour commencer à gérer les opérations et les commandes",
@@ -1645,6 +1885,12 @@
     "continue_browsing": "Continuer à naviguer",
     "login_now": "Se connecter maintenant",
     "invalid_user_account_message": "Votre compte n'est pas valide pour passer des commandes. Veuillez vous connecter avec un compte client.",
+    "location_not_set": "Emplacement non défini",
+    "please_set_location": "Veuillez définir votre emplacement",
+    "location_expired": "Emplacement expiré",
+    "please_refresh_location": "Veuillez actualiser votre emplacement",
+    "service_unavailable": "Service indisponible",
+    "not_available_in_area": "Non disponible dans votre région",
     "please_select_a_delivery_driver": "Veuillez sélectionner un livreur",
     "error_processing_order": "Erreur de traitement de la commande : {}",
     "unknown_city": "Ville inconnue",
@@ -1808,5 +2054,28 @@
     "send_otp_failed": "Échec de l'envoi du code de vérification. Veuillez réessayer.",
     "resend_failed": "Échec du renvoi du code de vérification. Veuillez réessayer.",
     "verification_failed": "Échec de la vérification du code. Veuillez réessayer."
+  },
+  "driver_tracking_page": {
+    "title": "Suivi du livreur",
+    "your_order": "Votre commande",
+    "driver": "Livreur",
+    "client": "Client",
+    "store": "Magasin",
+    "tracking_unavailable": "Le suivi est indisponible pour le moment. Verifiez la connexion et les regles de base de donnees.",
+    "driver_arrived": "Le livreur est arrive a votre emplacement.",
+    "waiting_updates": "En attente des mises a jour de localisation du livreur...",
+    "your_driver": "Votre livreur",
+    "live_tracking_active": "Suivi en direct actif",
+    "calculating_eta": "Calcul de l'heure d'arrivee...",
+    "destination_not_provided": "Destination non fournie",
+    "delivery_time": "Heure de livraison",
+    "arrived_now": "Arrive",
+    "eta_estimate": "{min} min (est.)",
+    "delivery_address": "Adresse de livraison",
+    "center_on_driver": "Centrer sur le livreur",
+    "driver_phone_not_available": "Le numero du livreur n'est pas disponible.",
+    "could_not_open_phone": "Impossible d'ouvrir l'appel telephonique.",
+    "driver_chat_not_available": "Le chat du livreur n'est pas disponible.",
+    "could_not_open_messages": "Impossible d'ouvrir les messages."
   }
 }

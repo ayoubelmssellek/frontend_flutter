@@ -3,16 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/order_repository.dart';
+import 'package:food_app/repositories/order_repository.dart';
 
 /// Repository Providers
 final orderRepositoryProvider = Provider((ref) => OrderRepository());
 
 /// Create Order Provider
-final createOrderProvider = FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((ref, orderData) async {
-  final orderRepo = ref.read(orderRepositoryProvider);
-  return await orderRepo.createOrder(orderData);
-});
+final createOrderProvider =
+    FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((
+      ref,
+      orderData,
+    ) async {
+      final orderRepo = ref.read(orderRepositoryProvider);
+      return await orderRepo.createOrder(orderData);
+    });
 
 /// Client ID Provider - Uses both currentUserProvider and clientHomeStateProvider
 final clientIdProvider = Provider<int>((ref) {
@@ -23,11 +27,11 @@ final clientIdProvider = Provider<int>((ref) {
   // Try currentUserProvider first
   if (currentUserAsync.hasValue && currentUserAsync.value != null) {
     final userData = currentUserAsync.value!;
-    
+
     if (userData['success'] == true && userData['data'] != null) {
       final userDataMap = userData['data'] as Map<String, dynamic>;
       final clientId = userDataMap['client_id'];
-      
+
       if (clientId != null && clientId is int && clientId != 0) {
         return clientId;
       }
@@ -36,9 +40,10 @@ final clientIdProvider = Provider<int>((ref) {
 
   // Fallback to clientHomeStateProvider - FIXED: Extract client ID directly from state
   if (clientHomeState.isLoggedIn && clientHomeState.userData != null) {
-    final userDataMap = clientHomeState.userData!['data'] as Map<String, dynamic>?;
+    final userDataMap =
+        clientHomeState.userData!['data'] as Map<String, dynamic>?;
     final clientId = userDataMap?['client_id'];
-    
+
     if (clientId != null && clientId is int && clientId != 0) {
       return clientId;
     }
@@ -60,24 +65,30 @@ final clientIdProvider = Provider<int>((ref) {
 });
 
 /// Client Orders Provider
-final clientOrdersProvider = StateNotifierProvider<ClientOrdersNotifier, AsyncValue<List<ClientOrder>>>((ref) {
-  final notifier = ClientOrdersNotifier(ref);
-  // Auto-load orders when provider is first used - BUT ONLY IF LOGGED IN
-  final isLoggedIn = ref.read(authStateProvider); // ADDED: Check login status
-  if (isLoggedIn) {
-    final clientId = ref.read(clientIdProvider);
-    if (clientId != 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        notifier.loadClientOrders(clientId);
-      });
-    }
-  }
-  return notifier;
-});
+final clientOrdersProvider =
+    StateNotifierProvider<ClientOrdersNotifier, AsyncValue<List<ClientOrder>>>((
+      ref,
+    ) {
+      final notifier = ClientOrdersNotifier(ref);
+      // Auto-load orders when provider is first used - BUT ONLY IF LOGGED IN
+      final isLoggedIn = ref.read(
+        authStateProvider,
+      ); // ADDED: Check login status
+      if (isLoggedIn) {
+        final clientId = ref.read(clientIdProvider);
+        if (clientId != 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            notifier.loadClientOrders(clientId);
+          });
+        }
+      }
+      return notifier;
+    });
 
-class ClientOrdersNotifier extends StateNotifier<AsyncValue<List<ClientOrder>>> {
+class ClientOrdersNotifier
+    extends StateNotifier<AsyncValue<List<ClientOrder>>> {
   final Ref ref;
-  
+
   ClientOrdersNotifier(this.ref) : super(const AsyncValue.loading());
 
   Future<void> loadClientOrders(int clientId) async {
@@ -87,7 +98,7 @@ class ClientOrdersNotifier extends StateNotifier<AsyncValue<List<ClientOrder>>> 
       state = const AsyncValue.data([]);
       return;
     }
-    
+
     state = const AsyncValue.loading();
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
@@ -104,7 +115,7 @@ class ClientOrdersNotifier extends StateNotifier<AsyncValue<List<ClientOrder>>> 
     if (!isLoggedIn) {
       return;
     }
-    
+
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
       final orders = await orderRepo.getClientOrders(clientId);
@@ -120,7 +131,10 @@ class ClientOrdersNotifier extends StateNotifier<AsyncValue<List<ClientOrder>>> 
 }
 
 // Other order-related providers...
-final orderDetailsProvider = FutureProvider.family<ClientOrder, int>((ref, orderId) async {
+final orderDetailsProvider = FutureProvider.family<ClientOrder, int>((
+  ref,
+  orderId,
+) async {
   final orderRepo = ref.read(orderRepositoryProvider);
   return await orderRepo.getOrderDetails(orderId);
 });
@@ -130,7 +144,8 @@ final userOrdersProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   return await orderRepo.getClientOrdersLegacy();
 });
 
-final orderDetailsByIdProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, orderId) async {
-  final orderRepo = ref.read(orderRepositoryProvider);
-  return await orderRepo.getOrderDetailsById(orderId);
-});
+final orderDetailsByIdProvider =
+    FutureProvider.family<Map<String, dynamic>, String>((ref, orderId) async {
+      final orderRepo = ref.read(orderRepositoryProvider);
+      return await orderRepo.getOrderDetailsById(orderId);
+    });

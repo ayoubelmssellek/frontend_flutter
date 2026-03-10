@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
-import 'package:food_app/pages/cart/checkout_page.dart';
+import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 
 class CartBottomBar extends ConsumerWidget {
@@ -35,7 +35,7 @@ class CartBottomBar extends ConsumerWidget {
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const CheckoutPage()),
+            MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
           );
         },
         style: ElevatedButton.styleFrom(

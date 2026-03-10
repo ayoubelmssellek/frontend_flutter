@@ -1,12 +1,7 @@
 // models/order_model.dart
 import 'package:flutter/foundation.dart';
 
-enum OrderStatus {
-  pending,
-  accepted,
-  delivered,
-  cancelled
-}
+enum OrderStatus { pending, accepted, delivered, cancelled }
 
 class Order {
   final int id; // Database ID (from 'id' field)
@@ -18,6 +13,13 @@ class Order {
   final OrderStatus status;
   final double totalPrice;
   final String address;
+  final String? locationName;
+  final String? floor;
+  final String? buildingName;
+  final String? locationNotes;
+  final double? latitude; // ✅ GPS coordinates from customer's order
+  final double? longitude; // ✅ GPS coordinates from customer's order
+  final bool enableDriverTracking;
   final Map<String, OrderItem> items;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -35,6 +37,13 @@ class Order {
     required this.status,
     required this.totalPrice,
     required this.address,
+    this.locationName,
+    this.floor,
+    this.buildingName,
+    this.locationNotes,
+    this.latitude,
+    this.longitude,
+    this.enableDriverTracking = false,
     required this.items,
     this.createdAt,
     this.updatedAt,
@@ -49,10 +58,17 @@ class Order {
     required int clientId,
     required double totalPrice,
     required String address,
+    String? locationName,
+    String? floor,
+    String? buildingName,
+    String? locationNotes,
     required Map<String, OrderItem> items,
     String? clientName,
     String? clientPhone,
     int? deliveryDriverId,
+    double? latitude,
+    double? longitude,
+    bool enableDriverTracking = false,
     String? notes, // ✅ NEW: Optional notes parameter
   }) {
     return Order(
@@ -63,8 +79,16 @@ class Order {
       clientPhone: clientPhone ?? '',
       status: OrderStatus.pending,
       totalPrice: totalPrice,
-      createdAt: DateTime.now(), // ADD THIS - sets current time for Firebase orders
+      createdAt:
+          DateTime.now(), // ADD THIS - sets current time for Firebase orders
       address: address,
+      locationName: locationName,
+      floor: floor,
+      buildingName: buildingName,
+      locationNotes: locationNotes,
+      latitude: latitude,
+      longitude: longitude,
+      enableDriverTracking: enableDriverTracking,
       items: items,
       itemCount: items.length,
       deliveryDriverId: deliveryDriverId,
@@ -82,6 +106,13 @@ class Order {
       status: OrderStatus.pending,
       totalPrice: 0.0,
       address: '',
+      locationName: null,
+      floor: null,
+      buildingName: null,
+      locationNotes: null,
+      latitude: null,
+      longitude: null,
+      enableDriverTracking: false,
       items: {},
       itemCount: 0,
       notes: null, // ✅ NEW: null for empty order
@@ -90,84 +121,129 @@ class Order {
 
   factory Order.fromJson(Map<String, dynamic> json) {
     try {
-     
-      
       // ✅ Handle the items array from API response
       Map<String, OrderItem> items = {};
       if (json['items'] != null && json['items'] is List) {
         final itemsList = json['items'] as List;
-        
+
         for (int i = 0; i < itemsList.length; i++) {
           final itemData = itemsList[i];
           if (itemData is Map<String, dynamic>) {
             try {
               final item = OrderItem.fromJson(itemData);
               items[i.toString()] = item;
-            } catch (e) {
-            }
+            } catch (e) {}
           }
         }
       } else {
         items = _parseOrderItems(json['items']);
       }
-      
+
       // ✅ Store both IDs
       final dbId = _parseInt(json['id']); // Database ID
-      final displayOrderNumber = _parseInt(json['order_id'] ?? json['id']); // Display order number
-      
-      
+      final displayOrderNumber = _parseInt(
+        json['order_id'] ?? json['id'],
+      ); // Display order number
+
       return Order(
         id: dbId, // Database ID for internal operations
         orderNumber: displayOrderNumber, // Display order number for UI
         deliveryDriverId: _parseNullableInt(json['delivery_driver_id']),
         clientId: _parseInt(json['client_id']),
         clientName: _parseString(json['client_name'] ?? json['Client_name']),
-        clientPhone: _parseString(json['number_phone'] ?? json['client_phone'] ?? json['Client_phone']),
+        clientPhone: _parseString(
+          json['number_phone'] ?? json['client_phone'] ?? json['Client_phone'],
+        ),
         status: _parseOrderStatus(json['status']),
         totalPrice: _parseDouble(json['total_price']),
         address: _parseString(json['address']),
+        locationName: _parseNullableString(
+          json['location_name'] ?? json['locationName'],
+        ),
+        floor: _parseNullableString(json['floor']),
+        buildingName: _parseNullableString(
+          json['building_name'] ?? json['buildingName'],
+        ),
+        locationNotes: _parseNullableString(
+          json['location_notes'] ?? json['locationNotes'],
+        ),
+        latitude: _parseNullableDouble(json['latitude'] ?? json['lat']),
+        longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
+        enableDriverTracking: _parseBool(json['enable_driver_tracking']),
         items: items,
-        createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
-        updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
-        acceptedDate: json['accepted_date'] != null ? DateTime.parse(json['accepted_date']) : null,
+        createdAt: json['created_at'] != null
+            ? DateTime.parse(json['created_at'])
+            : null,
+        updatedAt: json['updated_at'] != null
+            ? DateTime.parse(json['updated_at'])
+            : null,
+        acceptedDate: json['accepted_date'] != null
+            ? DateTime.parse(json['accepted_date'])
+            : null,
         itemCount: _parseInt(json['item_count'] ?? items.length),
-        notes: _parseString(json['notes']).trim().isNotEmpty ? json['notes']?.toString() : null, // ✅ NEW: Parse notes
+        notes: _parseString(json['notes']).trim().isNotEmpty
+            ? json['notes']?.toString()
+            : null, // ✅ NEW: Parse notes
       );
     } catch (e) {
-     
       rethrow;
     }
   }
 
   factory Order.fromApiJson(Map<String, dynamic> json) {
     try {
-    
-      
       // ✅ Store both IDs
       final dbId = _parseInt(json['id']);
       final displayOrderNumber = _parseInt(json['order_id'] ?? json['id']);
-      
-      
+
       return Order(
         id: dbId, // Database ID
         orderNumber: displayOrderNumber, // Display order number
         deliveryDriverId: _parseNullableInt(json['delivery_driver_id']),
         clientId: _parseInt(json['client_id']),
         clientName: _parseString(json['client_name'] ?? json['Client_name']),
-        clientPhone: _parseString(json['number_phone'] ?? json['client_phone'] ?? json['Client_phone']),
+        clientPhone: _parseString(
+          json['number_phone'] ?? json['client_phone'] ?? json['Client_phone'],
+        ),
         status: _parseOrderStatus(json['status']),
         totalPrice: _parseDouble(json['total_price']),
         address: _parseString(json['address']),
+        locationName: _parseNullableString(
+          json['location_name'] ?? json['locationName'],
+        ),
+        floor: _parseNullableString(json['floor']),
+        buildingName: _parseNullableString(
+          json['building_name'] ?? json['buildingName'],
+        ),
+        locationNotes: _parseNullableString(
+          json['location_notes'] ?? json['locationNotes'],
+        ),
+        latitude: _parseNullableDouble(json['latitude'] ?? json['lat']),
+        longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
+        enableDriverTracking: _parseBool(json['enable_driver_tracking']),
         items: _parseOrderItems(json['items']),
-        createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
-        updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
-        acceptedDate: json['accepted_date'] != null ? DateTime.parse(json['accepted_date']) : null,
-        itemCount: _parseInt(json['item_count'] ?? (json['items'] != null ? (json['items'] is List ? (json['items'] as List).length : (json['items'] as Map).length) : 0)),
-        notes: _parseString(json['notes']).trim().isNotEmpty ? json['notes']?.toString() : null, // ✅ NEW: Parse notes
+        createdAt: json['created_at'] != null
+            ? DateTime.parse(json['created_at'])
+            : null,
+        updatedAt: json['updated_at'] != null
+            ? DateTime.parse(json['updated_at'])
+            : null,
+        acceptedDate: json['accepted_date'] != null
+            ? DateTime.parse(json['accepted_date'])
+            : null,
+        itemCount: _parseInt(
+          json['item_count'] ??
+              (json['items'] != null
+                  ? (json['items'] is List
+                        ? (json['items'] as List).length
+                        : (json['items'] as Map).length)
+                  : 0),
+        ),
+        notes: _parseString(json['notes']).trim().isNotEmpty
+            ? json['notes']?.toString()
+            : null, // ✅ NEW: Parse notes
       );
     } catch (e) {
-
-      
       rethrow;
     }
   }
@@ -183,6 +259,13 @@ class Order {
       'status': _orderStatusToString(status),
       'total_price': totalPrice.toStringAsFixed(2),
       'address': address,
+      'location_name': locationName,
+      'floor': floor,
+      'building_name': buildingName,
+      'location_notes': locationNotes,
+      'latitude': latitude,
+      'longitude': longitude,
+      'enable_driver_tracking': enableDriverTracking,
       'items': items.map((key, item) => MapEntry(key, item.toJson())),
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
@@ -202,6 +285,13 @@ class Order {
     OrderStatus? status,
     double? totalPrice,
     String? address,
+    String? locationName,
+    String? floor,
+    String? buildingName,
+    String? locationNotes,
+    double? latitude,
+    double? longitude,
+    bool? enableDriverTracking,
     Map<String, OrderItem>? items,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -219,6 +309,13 @@ class Order {
       status: status ?? this.status,
       totalPrice: totalPrice ?? this.totalPrice,
       address: address ?? this.address,
+      locationName: locationName ?? this.locationName,
+      floor: floor ?? this.floor,
+      buildingName: buildingName ?? this.buildingName,
+      locationNotes: locationNotes ?? this.locationNotes,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      enableDriverTracking: enableDriverTracking ?? this.enableDriverTracking,
       items: items ?? this.items,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -237,7 +334,8 @@ class Order {
     return items.values.first.businessName;
   }
 
-  String get customerName => clientName.isNotEmpty ? clientName : 'Customer #$clientId';
+  String get customerName =>
+      clientName.isNotEmpty ? clientName : 'Customer #$clientId';
   String get customerPhone => clientPhone.isNotEmpty ? clientPhone : 'Unknown';
   String? get restaurantAddress => 'Unknown';
   bool get isEmpty => id == 0;
@@ -245,6 +343,9 @@ class Order {
 
   // ✅ NEW: Check if order has notes
   bool get hasNotes => notes != null && notes!.trim().isNotEmpty;
+
+  // ✅ Check if order has GPS coordinates (sent from customer's device)
+  bool get hasCoordinates => latitude != null && longitude != null;
 
   int get totalItemsQuantity {
     int total = 0;
@@ -264,13 +365,16 @@ class Order {
 
   String get itemsPreview {
     if (items.isEmpty) return 'No items';
-    final itemNames = items.values.take(2).map((item) => item.productName).toList();
+    final itemNames = items.values
+        .take(2)
+        .map((item) => item.productName)
+        .toList();
     final preview = itemNames.join(', ');
-    
+
     if (items.length > 2) {
       return '$preview, +${items.length - 2} more';
     }
-    
+
     return preview;
   }
 
@@ -295,20 +399,20 @@ class Order {
 
   static int _parseInt(dynamic value) {
     if (value == null) return 0;
-    
+
     // If it's already an integer
     if (value is int) return value;
-    
+
     // If it's a string, handle potential # prefix
     if (value is String) {
       // Remove # prefix if present
       final cleanValue = value.replaceFirst('#', '');
       return int.tryParse(cleanValue) ?? 0;
     }
-    
+
     // If it's a double
     if (value is double) return value.toInt();
-    
+
     return 0;
   }
 
@@ -325,9 +429,33 @@ class Order {
     return 0.0;
   }
 
+  static String? _parseNullableString(dynamic value) {
+    if (value == null) return null;
+    final parsed = value.toString().trim();
+    return parsed.isEmpty ? null : parsed;
+  }
+
+  static double? _parseNullableDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+
   static String _parseString(dynamic value) {
     if (value == null) return '';
     return value.toString();
+  }
+
+  static bool _parseBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is int) return value == 1;
+    if (value is String) {
+      final v = value.toLowerCase().trim();
+      return v == '1' || v == 'true' || v == 'yes';
+    }
+    return false;
   }
 
   static OrderStatus _parseOrderStatus(dynamic value) {
@@ -342,7 +470,6 @@ class Order {
       case 'cancelled':
         return OrderStatus.cancelled;
       default:
-      
         return OrderStatus.pending;
     }
   }
@@ -365,26 +492,22 @@ class Order {
     if (value == null) {
       return {};
     }
-    
+
     final items = <String, OrderItem>{};
-    
+
     try {
       if (value is Map) {
         final itemsMap = value as Map<String, dynamic>;
-        
+
         itemsMap.forEach((key, itemData) {
           try {
             if (itemData is Map<String, dynamic>) {
               final item = OrderItem.fromJson(itemData);
               items[key] = item;
-            } else {
-            }
-          } catch (e) {
-          }
+            } else {}
+          } catch (e) {}
         });
-      } 
-      else if (value is List) {
-        
+      } else if (value is List) {
         for (int i = 0; i < value.length; i++) {
           try {
             final itemData = value[i];
@@ -397,21 +520,30 @@ class Order {
                 productImage: _parseString(itemData['product_image']),
                 businessOwnerId: _parseInt(itemData['business_owner_id'] ?? 0),
                 businessName: _parseString(itemData['business_name']),
+                businessLatitude: _parseNullableDouble(
+                  itemData['business_latitude'] ?? itemData['business_lat'],
+                ),
+                businessLongitude: _parseNullableDouble(
+                  itemData['business_longitude'] ?? itemData['business_lng'],
+                ),
                 quantity: _parseInt(itemData['quantity'] ?? 1),
-                unitPrice: _parseDouble(itemData['unit_price'] ?? itemData['price'] ?? 0.0),
+                unitPrice: _parseDouble(
+                  itemData['unit_price'] ?? itemData['price'] ?? 0.0,
+                ),
                 price: _parseDouble(itemData['price'] ?? 0.0),
-                totalPrice: _parseDouble(itemData['total_price'] ?? (_parseDouble(itemData['price'] ?? 0.0) * _parseInt(itemData['quantity'] ?? 1))),
+                totalPrice: _parseDouble(
+                  itemData['total_price'] ??
+                      (_parseDouble(itemData['price'] ?? 0.0) *
+                          _parseInt(itemData['quantity'] ?? 1)),
+                ),
                 extras: null, // Flat list items don't have nested extras
               );
               items[i.toString()] = item;
             }
-          } catch (e) {
-          }
+          } catch (e) {}
         }
-      }
-      else {
-      }
-      
+      } else {}
+
       return items;
     } catch (e) {
       return {};
@@ -426,6 +558,8 @@ class OrderItem {
   final String productImage;
   final int businessOwnerId;
   final String businessName;
+  final double? businessLatitude;
+  final double? businessLongitude;
   final int quantity;
   final double unitPrice;
   final double price;
@@ -439,12 +573,17 @@ class OrderItem {
     required this.productImage,
     required this.businessOwnerId,
     required this.businessName,
+    this.businessLatitude,
+    this.businessLongitude,
     required this.quantity,
     required this.unitPrice,
     required this.price,
     this.extras,
     required this.totalPrice,
   });
+
+  bool get hasBusinessCoordinates =>
+      businessLatitude != null && businessLongitude != null;
 
   factory OrderItem.empty() {
     return OrderItem(
@@ -454,6 +593,8 @@ class OrderItem {
       productImage: '',
       businessOwnerId: 0,
       businessName: '',
+      businessLatitude: null,
+      businessLongitude: null,
       quantity: 0,
       unitPrice: 0.0,
       price: 0.0,
@@ -464,11 +605,9 @@ class OrderItem {
 
   factory OrderItem.fromJson(Map<String, dynamic> json) {
     try {
-      
       // Parse extras as Map if they exist
       Map<String, OrderExtra>? extras;
       if (json['extras'] != null) {
-        
         if (json['extras'] is Map) {
           final extrasMap = json['extras'] as Map<String, dynamic>;
           if (extrasMap.isNotEmpty) {
@@ -478,8 +617,7 @@ class OrderItem {
                 if (value is Map<String, dynamic>) {
                   extras![key] = OrderExtra.fromJson(value);
                 }
-              } catch (e) {
-              }
+              } catch (e) {}
             });
           }
         }
@@ -492,19 +630,27 @@ class OrderItem {
         productImage: json['product_image']?.toString() ?? '',
         businessOwnerId: Order._parseInt(json['business_owner_id'] ?? 0),
         businessName: json['business_name']?.toString() ?? 'Unknown Store',
+        businessLatitude: Order._parseNullableDouble(
+          json['business_latitude'] ?? json['business_lat'],
+        ),
+        businessLongitude: Order._parseNullableDouble(
+          json['business_longitude'] ?? json['business_lng'],
+        ),
         quantity: Order._parseInt(json['quantity'] ?? 1),
-        unitPrice: Order._parseDouble(json['unit_price'] ?? json['price'] ?? 0.0),
+        unitPrice: Order._parseDouble(
+          json['unit_price'] ?? json['price'] ?? 0.0,
+        ),
         price: Order._parseDouble(json['price'] ?? 0.0),
         extras: extras,
-        totalPrice: Order._parseDouble(json['total_price'] ?? (Order._parseDouble(json['price'] ?? 0.0) * Order._parseInt(json['quantity'] ?? 1))),
+        totalPrice: Order._parseDouble(
+          json['total_price'] ??
+              (Order._parseDouble(json['price'] ?? 0.0) *
+                  Order._parseInt(json['quantity'] ?? 1)),
+        ),
       );
 
-  
-      
       return item;
     } catch (e) {
-     
-      
       rethrow;
     }
   }
@@ -517,6 +663,8 @@ class OrderItem {
       'product_image': productImage,
       'business_owner_id': businessOwnerId,
       'business_name': businessName,
+      'business_latitude': businessLatitude,
+      'business_longitude': businessLongitude,
       'quantity': quantity,
       'unit_price': unitPrice.toStringAsFixed(2),
       'price': price.toStringAsFixed(2),
@@ -582,11 +730,12 @@ class OrderExtra {
         productName: json['product_name']?.toString() ?? 'Unknown Extra',
         productImage: json['product_image']?.toString() ?? '',
         quantity: Order._parseInt(json['quantity'] ?? 1),
-        unitPrice: Order._parseDouble(json['unit_price'] ?? json['price'] ?? 0.0),
+        unitPrice: Order._parseDouble(
+          json['unit_price'] ?? json['price'] ?? 0.0,
+        ),
         price: Order._parseDouble(json['price'] ?? 0.0),
       );
     } catch (e) {
-    
       rethrow;
     }
   }

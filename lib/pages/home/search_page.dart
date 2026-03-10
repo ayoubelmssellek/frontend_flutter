@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/models/shop_model.dart';
-import 'package:food_app/pages/cart/checkout_page.dart';
+import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
@@ -686,7 +686,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           } else if (index == 2) {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const CheckoutPage()),
+              MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
             );
           } else if (index == 3) {
             Navigator.push(

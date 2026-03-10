@@ -8,9 +8,21 @@ import 'package:food_app/pages/auth/verify_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 
 class VerificationDialog {
-  static void showVerificationRequiredDialog(BuildContext context, Map<String, dynamic> userData, WidgetRef ref) {
+  static void showVerificationRequiredDialog(
+    BuildContext context,
+    Map<String, dynamic> userData,
+    WidgetRef ref,
+  ) {
     final status = userData['status']?.toString() ?? 'unverified';
-    
+    final normalizedStatus = status.toLowerCase();
+    final localizedStatus = normalizedStatus == 'verified'
+        ? 'user_info_widget.verified'.tr()
+        : normalizedStatus == 'pending'
+        ? 'user_info_widget.pending'.tr()
+        : normalizedStatus == 'unverified'
+        ? 'user_info_widget.unverified'.tr()
+        : status.toUpperCase();
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -22,7 +34,9 @@ class VerificationDialog {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFD600).withOpacity(0.1), // accentYellow with opacity
+                color: const Color(
+                  0xFFFFD600,
+                ).withOpacity(0.1), // accentYellow with opacity
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -33,7 +47,7 @@ class VerificationDialog {
             ),
             const SizedBox(width: 12),
             Text(
-              'Account Verification Required',
+              'verification_dialog.title'.tr(),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -47,7 +61,7 @@ class VerificationDialog {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your account needs to be verified to place orders and access all features.',
+              'verification_dialog.description'.tr(),
               style: TextStyle(
                 fontSize: 14,
                 color: const Color(0xFF666666), // greyText
@@ -58,9 +72,13 @@ class VerificationDialog {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFD600).withOpacity(0.1), // accentYellow with opacity
+                color: const Color(
+                  0xFFFFD600,
+                ).withOpacity(0.1), // accentYellow with opacity
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFCFC000).withOpacity(0.2)), // primaryYellow with opacity
+                border: Border.all(
+                  color: const Color(0xFFCFC000).withOpacity(0.2),
+                ), // primaryYellow with opacity
               ),
               child: Row(
                 children: [
@@ -72,7 +90,9 @@ class VerificationDialog {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Current Status: ${status.toUpperCase()}',
+                      'verification_dialog.current_status'.tr(
+                        namedArgs: {'status': localizedStatus},
+                      ),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -85,17 +105,19 @@ class VerificationDialog {
             ),
             const SizedBox(height: 12),
             Text(
-              'Verification helps ensure the security of your account and enables:',
+              'verification_dialog.security_note'.tr(),
               style: TextStyle(
                 fontSize: 12,
                 color: const Color(0xFF666666), // greyText
               ),
             ),
             const SizedBox(height: 8),
-            _buildFeatureItem('Place orders and make payments'),
-            _buildFeatureItem('Access order history'),
-            _buildFeatureItem('Contact delivery partners'),
-            _buildFeatureItem('Use all app features'),
+            _buildFeatureItem('verification_dialog.feature_place_orders'.tr()),
+            _buildFeatureItem('verification_dialog.feature_order_history'.tr()),
+            _buildFeatureItem(
+              'verification_dialog.feature_contact_delivery'.tr(),
+            ),
+            _buildFeatureItem('verification_dialog.feature_all_features'.tr()),
           ],
         ),
         actions: [
@@ -104,7 +126,7 @@ class VerificationDialog {
               Navigator.pop(context);
             },
             child: Text(
-              'Verify Later',
+              'verification_dialog.verify_later'.tr(),
               style: TextStyle(color: const Color(0xFF666666)), // greyText
             ),
           ),
@@ -120,66 +142,71 @@ class VerificationDialog {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text('Verify Now'),
+            child: Text('verification_dialog.verify_now'.tr()),
           ),
         ],
       ),
     );
   }
 
-  static void _showPhoneVerificationDialog(BuildContext context, Map<String, dynamic> userData, WidgetRef ref) {
+  static void _showPhoneVerificationDialog(
+    BuildContext context,
+    Map<String, dynamic> userData,
+    WidgetRef ref,
+  ) {
     final currentPhone = userData['number_phone'] ?? '';
     final userId = userData['id'];
-    
-showDialog(
-  context: context,
-  builder: (context) => _PhoneVerificationDialog(
-    currentPhone: currentPhone,
-    onVerify: (newPhone) async {
-      if (newPhone.isEmpty) {
-        MessageHandler.showMessage(
-          context,
-          'profile_page.phone_required'
-        );
-        return false;
-      }
 
-      try {
-        // ✅ FIXED: Always use the provider to send verification code
-        final result = await ref.read(verifyFirebaseTokenProvider(newPhone as Map<String, dynamic>).future);
-        
-        if (result['success'] == true) {
-          Navigator.pop(context);
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => VerifyPage(
-                flowType: 'phone_change',
-                phoneNumber: newPhone,
-                userId: userId,
-              ),
-            ),
-          );
-          return true;
-        } else {
-          // ✅ Use MessageHandler for error message
-          MessageHandler.showMessageFromResponse(context, result);
-          return false;
-        }
-      } catch (e) {
-        // ✅ Handle exceptions with ErrorMapper
-        if (e is DioException) {
-          final errorKey = ErrorMapper.handleDioError(e);
-          MessageHandler.showMessage(context, errorKey);
-        } else {
-          final errorKey = ErrorMapper.handleGenericError(e);
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return false;
-      }
-    },
-  ),
-);
+    showDialog(
+      context: context,
+      builder: (context) => _PhoneVerificationDialog(
+        currentPhone: currentPhone,
+        onVerify: (newPhone) async {
+          if (newPhone.isEmpty) {
+            MessageHandler.showMessage(context, 'profile_page.phone_required');
+            return false;
+          }
+
+          try {
+            // ✅ FIXED: Always use the provider to send verification code
+            final result = await ref.read(
+              verifyFirebaseTokenProvider(
+                newPhone as Map<String, dynamic>,
+              ).future,
+            );
+
+            if (result['success'] == true) {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => VerifyPage(
+                    flowType: 'phone_change',
+                    phoneNumber: newPhone,
+                    userId: userId,
+                  ),
+                ),
+              );
+              return true;
+            } else {
+              // ✅ Use MessageHandler for error message
+              MessageHandler.showMessageFromResponse(context, result);
+              return false;
+            }
+          } catch (e) {
+            // ✅ Handle exceptions with ErrorMapper
+            if (e is DioException) {
+              final errorKey = ErrorMapper.handleDioError(e);
+              MessageHandler.showMessage(context, errorKey);
+            } else {
+              final errorKey = ErrorMapper.handleGenericError(e);
+              MessageHandler.showMessage(context, errorKey);
+            }
+            return false;
+          }
+        },
+      ),
+    );
   }
 
   static Widget _buildFeatureItem(String text) {
@@ -219,7 +246,8 @@ class _PhoneVerificationDialog extends StatefulWidget {
   });
 
   @override
-  State<_PhoneVerificationDialog> createState() => _PhoneVerificationDialogState();
+  State<_PhoneVerificationDialog> createState() =>
+      _PhoneVerificationDialogState();
 }
 
 class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
@@ -270,7 +298,7 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Phone Verification',
+                'verification_dialog.phone_verification_title'.tr(),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -279,7 +307,9 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${'Current'}: ${widget.currentPhone}',
+                'verification_dialog.current_phone'.tr(
+                  namedArgs: {'phone': widget.currentPhone},
+                ),
                 style: TextStyle(
                   color: const Color(0xFF666666), // greyText
                 ),
@@ -291,19 +321,26 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
-                  labelText: 'New Phone Number',
-                  labelStyle: TextStyle(color: const Color(0xFF666666)), // greyText
+                  labelText: 'verification_dialog.new_phone_label'.tr(),
+                  labelStyle: TextStyle(
+                    color: const Color(0xFF666666),
+                  ), // greyText
                   border: OutlineInputBorder(
-                    borderSide: BorderSide(color: const Color(0xFFF0F0F0)), // lightGrey
+                    borderSide: BorderSide(
+                      color: const Color(0xFFF0F0F0),
+                    ), // lightGrey
                   ),
-                  prefixIcon: Icon(Icons.phone, color: const Color(0xFF666666)), // greyText
+                  prefixIcon: Icon(
+                    Icons.phone,
+                    color: const Color(0xFF666666),
+                  ), // greyText
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return 'Phone number is required';
+                    return 'verification_dialog.phone_required'.tr();
                   }
                   if (value.length < 10) {
-                    return 'Please enter a valid phone number';
+                    return 'verification_dialog.phone_invalid'.tr();
                   }
                   return null;
                 },
@@ -315,10 +352,14 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text(
-                        'Cancel',
-                        style: TextStyle(color: const Color(0xFF666666)), // greyText
+                        'common.cancel'.tr(),
+                        style: TextStyle(
+                          color: const Color(0xFF666666),
+                        ), // greyText
                       ),
                     ),
                   ),
@@ -327,7 +368,9 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _verifyPhone,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFC63232), // secondaryRed
+                        backgroundColor: const Color(
+                          0xFFC63232,
+                        ), // secondaryRed
                         foregroundColor: const Color(0xFFFFFFFF), // white
                       ),
                       child: _isLoading
@@ -339,7 +382,7 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
                                 color: Color(0xFFFFFFFF), // white
                               ),
                             )
-                          : const Text('Send Code'),
+                          : Text('verification_dialog.send_code'.tr()),
                     ),
                   ),
                 ],

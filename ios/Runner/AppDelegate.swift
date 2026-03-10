@@ -5,6 +5,7 @@ import FirebaseCore
 import FirebaseMessaging
 import FirebaseAuth  // ← ADD THIS
 import UserNotifications
+import GoogleMaps
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, MessagingDelegate {
@@ -12,6 +13,8 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    GMSServices.provideAPIKey("AIzaSyDHTlEekWqNUpRNhevLfLNAqlQJ6JxUrW4")
+
     // Firebase init
     FirebaseApp.configure()
     

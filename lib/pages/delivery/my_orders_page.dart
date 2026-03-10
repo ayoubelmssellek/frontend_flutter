@@ -7,6 +7,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
+import '../../providers/tracking_provider.dart';
 import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
 import 'order_details_page.dart';
@@ -54,100 +55,104 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
       );
     }
   }
-Future<void> _loadMyOrders() async {
-  if (_isLoading) return;
 
-  setState(() => _isLoading = true);
+  Future<void> _loadMyOrders() async {
+    if (_isLoading) return;
 
-  try {
-    final deliveryRepo = ref.read(deliveryRepositoryProvider);
+    setState(() => _isLoading = true);
 
-    // ✅ FIX: Now returns Map, need to extract data
-    final result = await deliveryRepo.getMyOrders();
-    
+    try {
+      final deliveryRepo = ref.read(deliveryRepositoryProvider);
 
-    // ✅ Check if successful
-    if (result['success'] == true) {
-      // Extract the orders list from data field
-      final dynamic data = result['data'];
-      
-      if (data is List<Order>) {
-        // Data is already List<Order> - use it directly
-        final List<Order> orders = data;
-        
-        ref.read(myOrdersProvider.notifier).state = orders;
-        
-        if (orders.isEmpty) {
-          MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
-        }
-      } 
-      else if (data is List) {
-        // Data is List<dynamic> - check what's inside
-        
-        if (data.isNotEmpty) {
-          
-          // Check if items are already Order objects
-          if (data.first is Order) {
-            final orders = data.cast<Order>().toList();
-            ref.read(myOrdersProvider.notifier).state = orders;
-          } 
-          else if (data.first is Map<String, dynamic>) {
-            // Convert Map to Order
-            final List<Order> orders = data
-                .whereType<Map<String, dynamic>>()
-                .map((json) => Order.fromJson(json))
-                .toList();
-            
-            
-            ref.read(myOrdersProvider.notifier).state = orders;
+      // ✅ FIX: Now returns Map, need to extract data
+      final result = await deliveryRepo.getMyOrders();
+
+      // ✅ Check if successful
+      if (result['success'] == true) {
+        // Extract the orders list from data field
+        final dynamic data = result['data'];
+
+        if (data is List<Order>) {
+          // Data is already List<Order> - use it directly
+          final List<Order> orders = data;
+
+          ref.read(myOrdersProvider.notifier).state = orders;
+          _syncTrackingForAcceptedOrders(orders);
+
+          if (orders.isEmpty) {
+            MessageHandler.showMessage(
+              context,
+              'my_orders_page.no_orders_found',
+            );
+          }
+        } else if (data is List) {
+          // Data is List<dynamic> - check what's inside
+
+          if (data.isNotEmpty) {
+            // Check if items are already Order objects
+            if (data.first is Order) {
+              final orders = data.cast<Order>().toList();
+              ref.read(myOrdersProvider.notifier).state = orders;
+              _syncTrackingForAcceptedOrders(orders);
+            } else if (data.first is Map<String, dynamic>) {
+              // Convert Map to Order
+              final List<Order> orders = data
+                  .whereType<Map<String, dynamic>>()
+                  .map((json) => Order.fromJson(json))
+                  .toList();
+
+              ref.read(myOrdersProvider.notifier).state = orders;
+              _syncTrackingForAcceptedOrders(orders);
+            } else {
+              ref.read(myOrdersProvider.notifier).state = [];
+              MessageHandler.showMessage(
+                context,
+                'my_orders_page.no_orders_found',
+              );
+            }
           } else {
             ref.read(myOrdersProvider.notifier).state = [];
-            MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
+            MessageHandler.showMessage(
+              context,
+              'my_orders_page.no_orders_found',
+            );
           }
         } else {
           ref.read(myOrdersProvider.notifier).state = [];
           MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
         }
       } else {
-       
-        ref.read(myOrdersProvider.notifier).state = [];
-        MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
-      }
-    } else {
-      // ✅ Show error from backend
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      MessageHandler.showMessage(
-        context, 
-        errorKey ?? 'my_orders_page.failed_load_orders'
-      );
-      
-      ref.read(myOrdersProvider.notifier).state = [];
-    }
-  } catch (e) {
-   
-    _handleTokenError(e);
-
-    if (mounted && !ErrorHandlerService.isTokenError(e)) {
-      // ✅ Use MessageHandler for errors
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
+        // ✅ Show error from backend
+        final errorKey = ErrorMapper.extractMessageKey(result);
         MessageHandler.showMessage(
-          context, 
-          errorKey
+          context,
+          errorKey ?? 'my_orders_page.failed_load_orders',
         );
+
+        ref.read(myOrdersProvider.notifier).state = [];
       }
-    }
-    
-    ref.read(myOrdersProvider.notifier).state = [];
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
+    } catch (e) {
+      _handleTokenError(e);
+
+      if (mounted && !ErrorHandlerService.isTokenError(e)) {
+        // ✅ Use MessageHandler for errors
+        if (e is DioException) {
+          final errorKey = ErrorMapper.handleDioError(e);
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          final errorKey = ErrorMapper.handleGenericError(e);
+          MessageHandler.showMessage(context, errorKey);
+        }
+      }
+
+      ref.read(myOrdersProvider.notifier).state = [];
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
-}
+
   Color _getStatusColor(OrderStatus status) {
     switch (status) {
       case OrderStatus.pending:
@@ -217,71 +222,90 @@ Future<void> _loadMyOrders() async {
     return totalExtras;
   }
 
-Future<void> _updateOrderStatus(Order order, OrderStatus newStatus) async {
-  setState(() => _updatingOrderIds.add(order.id));
+  Future<void> _updateOrderStatus(Order order, OrderStatus newStatus) async {
+    setState(() => _updatingOrderIds.add(order.id));
 
-  try {
-    final deliveryRepo = ref.read(deliveryRepositoryProvider);
-    final result = await deliveryRepo.updateOrderStatus(order.id, newStatus);
+    try {
+      final deliveryRepo = ref.read(deliveryRepositoryProvider);
+      final result = await deliveryRepo.updateOrderStatus(order.id, newStatus);
 
-    // ✅ FIX: Check result['success'] instead of result
-    if (result['success'] == true && mounted) {
-      // Update local orders list
-      final myOrders = ref.read(myOrdersProvider);
-      final updatedOrders = myOrders.map((o) {
-        if (o.id == order.id) {
-          return o.copyWith(status: newStatus);
+      // ✅ FIX: Check result['success'] instead of result
+      if (result['success'] == true && mounted) {
+        // Update local orders list
+        final myOrders = ref.read(myOrdersProvider);
+        final updatedOrders = myOrders.map((o) {
+          if (o.id == order.id) {
+            return o.copyWith(status: newStatus);
+          }
+          return o;
+        }).toList();
+
+        ref.read(myOrdersProvider.notifier).state = updatedOrders;
+
+        // ✅ Use MessageHandler instead of ScaffoldMessenger
+        //"تم تحديث الطلب #{id} إلى {status}
+        MessageHandler.showMessage(
+          context,
+          'my_orders_page.success.order_marked',
+          namedArgs: {
+            'id': order.displayId.toString(),
+            'status': _getStatusText(newStatus),
+          },
+        );
+
+        if (newStatus == OrderStatus.delivered) {
+          await ref
+              .read(trackingControllerProvider.notifier)
+              .stopTrackingForOrder(order.id, clearRemote: true);
         }
-        return o;
-      }).toList();
-
-      ref.read(myOrdersProvider.notifier).state = updatedOrders;
-
-      // ✅ Use MessageHandler instead of ScaffoldMessenger
-      //"تم تحديث الطلب #{id} إلى {status}
-      MessageHandler.showMessage(
-        context,
-        'my_orders_page.success.order_marked',
-        namedArgs: {
-          'id': order.displayId.toString(),
-          'status': _getStatusText(newStatus),
-        },
-        
-     
-      );
-    } else {
-      // ✅ Show error from backend
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      MessageHandler.showMessage(
-        context,
-        errorKey ?? 'my_orders_page.failed_update_status',
-      );
-    }
-  } catch (e) {
-
-    if (ErrorHandlerService.isTokenError(e)) {
-      _navigateToTokenExpiredPage(
-        'my_orders_page.session_expired_status_update',
-      );
-      return;
-    }
-
-    if (mounted) {
-      // ✅ Handle other errors using ErrorMapper
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
       } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
-        MessageHandler.showMessage(context, errorKey);
+        // ✅ Show error from backend
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        MessageHandler.showMessage(
+          context,
+          errorKey ?? 'my_orders_page.failed_update_status',
+        );
+      }
+    } catch (e) {
+      if (ErrorHandlerService.isTokenError(e)) {
+        _navigateToTokenExpiredPage(
+          'my_orders_page.session_expired_status_update',
+        );
+        return;
+      }
+
+      if (mounted) {
+        // ✅ Handle other errors using ErrorMapper
+        if (e is DioException) {
+          final errorKey = ErrorMapper.handleDioError(e);
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          final errorKey = ErrorMapper.handleGenericError(e);
+          MessageHandler.showMessage(context, errorKey);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _updatingOrderIds.remove(order.id));
       }
     }
-  } finally {
-    if (mounted) {
-      setState(() => _updatingOrderIds.remove(order.id));
+  }
+
+  void _syncTrackingForAcceptedOrders(List<Order> orders) {
+    final tracker = ref.read(trackingControllerProvider.notifier);
+
+    for (final o in orders) {
+      if (o.status == OrderStatus.accepted && o.deliveryDriverId != null) {
+        tracker.startTrackingForOrder(
+          orderId: o.id,
+          driverId: o.deliveryDriverId!,
+        );
+      } else if (o.status == OrderStatus.delivered) {
+        tracker.stopTrackingForOrder(o.id, clearRemote: true);
+      }
     }
   }
-}
+
   void _showOrderDetails(Order order) {
     Navigator.push(
       context,
