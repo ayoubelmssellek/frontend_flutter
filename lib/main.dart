@@ -33,11 +33,9 @@ void main() async {
   
   // 3. Initialize Service Areas
   await ServiceAreasConfig.initialize();
-  print('📍 [Main] Loaded ${ServiceAreasConfig.availableAreas.length} service areas');
   
   // 4. Initialize Location Service
   await LocationService().initialize();
-  print('🌍 [Main] Location service initialized');
   
   // 5. Initialize EasyLocalization
   await EasyLocalization.ensureInitialized();
@@ -51,7 +49,6 @@ void main() async {
   try {
     await Firebase.initializeApp();
   } catch (e) {
-    print('⚠️ Firebase initialization failed: $e');
   }
 
   // 8. Initialize API Client
@@ -133,7 +130,6 @@ class _MyAppState extends ConsumerState<MyApp> {
       }
 
     } catch (e) {
-      print('❌ [Main] App initialization error: $e');
       setState(() {
         _isInitializing = false;
         _appInitResult = AppInitializationResult(

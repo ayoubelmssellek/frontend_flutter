@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/models/app_feature_flags_model.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/core/image_helper.dart'; // ADDED: Import ImageHelper
@@ -1064,6 +1066,50 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                 _tr('order.address', 'Address'),
                                 order.address,
                               ),
+                              if (order.locationName?.trim().isNotEmpty ??
+                                  false) ...[
+                                const SizedBox(height: 12),
+                                _buildModernOrderDetailRow(
+                                  Icons.label_outline_rounded,
+                                  _tr('address_details.label', 'Address Label'),
+                                  order.locationName!.trim(),
+                                ),
+                              ],
+                              if (order.floor?.trim().isNotEmpty ?? false) ...[
+                                const SizedBox(height: 12),
+                                _buildModernOrderDetailRow(
+                                  Icons.stairs_rounded,
+                                  _tr(
+                                    'address_details.apartment',
+                                    'Floor / Apartment',
+                                  ),
+                                  order.floor!.trim(),
+                                ),
+                              ],
+                              if (order.buildingName?.trim().isNotEmpty ??
+                                  false) ...[
+                                const SizedBox(height: 12),
+                                _buildModernOrderDetailRow(
+                                  Icons.apartment_rounded,
+                                  _tr(
+                                    'address_details.building',
+                                    'Building Name',
+                                  ),
+                                  order.buildingName!.trim(),
+                                ),
+                              ],
+                              if (order.locationNotes?.trim().isNotEmpty ??
+                                  false) ...[
+                                const SizedBox(height: 12),
+                                _buildModernOrderDetailRow(
+                                  Icons.note_alt_outlined,
+                                  _tr(
+                                    'address_details.notes',
+                                    'Additional Notes',
+                                  ),
+                                  order.locationNotes!.trim(),
+                                ),
+                              ],
                               if (order.hasNotes) ...[
                                 const SizedBox(height: 12),
                                 _buildModernOrderDetailRow(
@@ -1165,40 +1211,48 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
             ),
           ),
           if (canTrackDriver)
-            Positioned(
-              left: 16,
-              bottom: 16,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => DriverTrackingMapPage(
-                        orderId: order.id,
-                        orderLabel: '#${order.displayOrderId}',
-                        driverName: order.deliveryDriver?.name,
-                        driverPhone: order.deliveryDriver?.phone,
-                        destinationLabel: order.locationName,
-                        destinationAddress: order.address,
-                        destinationLat: order.latitude,
-                        destinationLng: order.longitude,
+            Builder(
+              builder: (context) {
+                final flags =
+                    ref.watch(featureFlagsProvider).valueOrNull ??
+                    AppFeatureFlags.defaults();
+                if (!flags.showTrackOrder) return const SizedBox.shrink();
+                return Positioned(
+                  left: 16,
+                  bottom: 16,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => DriverTrackingMapPage(
+                            orderId: order.id,
+                            orderLabel: '#${order.displayOrderId}',
+                            driverName: order.deliveryDriver?.name,
+                            driverPhone: order.deliveryDriver?.phone,
+                            destinationLabel: order.locationName,
+                            destinationAddress: order.address,
+                            destinationLat: order.latitude,
+                            destinationLng: order.longitude,
+                          ),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E88E5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E88E5),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+                    icon: const Icon(Icons.near_me_rounded, size: 18),
+                    label: Text(_tr('order.track_driver', 'Track Driver')),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.near_me_rounded, size: 18),
-                label: Text(_tr('order.track_driver', 'Track Driver')),
-              ),
+                );
+              },
             ),
         ],
       ),

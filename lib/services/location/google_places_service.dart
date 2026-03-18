@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/place_prediction_model.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart';
 
 import '../../config/google_maps_config.dart';
 
@@ -32,7 +31,6 @@ class GooglePlacesService {
       }
       return [];
     } catch (e) {
-      if (kDebugMode) print('❌ Places search error: $e');
       return [];
     }
   }
@@ -86,7 +84,6 @@ class GooglePlacesService {
       }
       return null;
     } catch (e) {
-      if (kDebugMode) print('❌ Place details error: $e');
       return null;
     }
   }
@@ -100,7 +97,6 @@ class GooglePlacesService {
 
       final response = await http.get(url);
           // ✅ Add this to see exact API response
-    if (kDebugMode) print('🌍 Geocoding response: ${response.body}');
 
 
       if (response.statusCode == 200) {
@@ -140,7 +136,6 @@ class GooglePlacesService {
       }
       return null;
     } catch (e) {
-      if (kDebugMode) print('❌ Reverse geocode error: $e');
       return null;
     }
   }

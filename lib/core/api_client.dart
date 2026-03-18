@@ -14,46 +14,46 @@ class ApiClient {
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
-          'XAppSecret':'uniqque@20257afozli9'
+          'XAppSecret': 'uniqque@20257afozli9',
         },
       ),
     );
 
-    dio.interceptors.add(InterceptorsWrapper(
-      onRequest: (options, handler) async {
-        final publicEndpoints = [
-          '/business-types',
-          '/login',
-          '/client-register',
-          '/delivery-driver-register',
-          '/business-owners', 
-          '/check-phone',
-          '/verify-firebase-token',
-      
-        ];
-        
-        final needsAuth = !publicEndpoints.any((endpoint) => 
-            options.path.contains(endpoint));
-        
-        if (needsAuth) {
-          final token = await SecureStorage.getToken();
-          if (token != null) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-        }
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final publicEndpoints = [
+            '/business-types',
+            '/login',
+            '/client-register',
+            '/delivery-driver-register',
+            '/business-owners',
+            '/check-phone',
+            '/verify-firebase-token',
+            '/app-feature-flags',
+          ];
 
-   
-        return handler.next(options);
-      },
-      onResponse: (response, handler) {
-       
-        return handler.next(response);
-      },
-      onError: (DioException e, handler) {
-       
-        return handler.next(e);
-      },
-    ));
+          final needsAuth = !publicEndpoints.any(
+            (endpoint) => options.path.contains(endpoint),
+          );
+
+          if (needsAuth) {
+            final token = await SecureStorage.getToken();
+            if (token != null) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
+          }
+
+          return handler.next(options);
+        },
+        onResponse: (response, handler) {
+          return handler.next(response);
+        },
+        onError: (DioException e, handler) {
+          return handler.next(e);
+        },
+      ),
+    );
   }
 
   static Future<void> setAuthHeader() async {

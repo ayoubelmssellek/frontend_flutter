@@ -4,6 +4,8 @@
     "products": "products",
     "unknown_product": "Unknown Product",
     "unknown_store": "Unknown Store",
+    "opening_store": "Opening store...",
+    "could_not_open_store": "Could not open store.",
     "from": "From",
      "password_invalid_sql_pattern": "Password contains invalid pattern",
       "password_invalid_pattern": "Password contains invalid pattern",
@@ -22,7 +24,7 @@
     "delivery_app": "Delivery App",
     "refresh": "Refresh",
     "refresh_failed": "Failed to refresh data",
-        "all_categories": "All Categories",
+    "all_categories": "All",
     "cancel": "Cancel",
     "ok": "OK",
     "later": "Later",
@@ -1745,6 +1747,7 @@
     "get_directions": "Get Directions",
     "direction_to_store": "Direction to Store",
     "direction_to_client": "Direction to Client",
+    "cancelled_no_directions": "Order is cancelled, no need to open directions.",
     "location_permission_required": "Location permission is required to get directions",
     "could_not_get_location": "Could not get your current location"
   },
@@ -1753,7 +1756,7 @@
     "my_location": "My Location",
     "no_location": "Location unavailable",
     "location_unavailable": "Location unavailable",
-    "start_navigation": "Start Navigation",
+    "start_navigation": "Open Navigation in Google Maps",
     "geocode_failed": "Could not locate this address on the map.",
     "open_in_browser": "Open in Google Maps",
     "route_failed_opening_maps": "In-app route failed. Opening Google Maps."
@@ -2089,5 +2092,26 @@
     "could_not_open_phone": "Could not open phone dialer.",
     "driver_chat_not_available": "Driver chat is not available.",
     "could_not_open_messages": "Could not open messages."
+  },
+  "driver_cancel_page": {
+    "title": "Cancel Order",
+    "header": "Cancel this delivery order",
+    "order_label": "Order #{id}",
+    "reason_title": "Cancellation reason",
+    "reason_subtitle": "Choose a reason and submit to cancel this order.",
+    "only_accepted": "Only accepted orders can be cancelled by the driver.",
+    "select_reason": "Please select a reason or write your own.",
+    "custom_reason_hint": "Or type custom reason...",
+    "submit": "Submit Cancellation",
+    "cancel_button": "Cancel",
+    "success": "Order cancelled successfully",
+    "failed": "Unable to cancel order now. Please try again.",
+    "reasons": {
+      "customer_unreachable": "Customer not reachable",
+      "vehicle_issue": "Vehicle issue",
+      "unsafe_route": "Route blocked or unsafe",
+      "pickup_failed": "Unable to complete pickup",
+      "emergency": "Emergency"
+    }
   }
 }

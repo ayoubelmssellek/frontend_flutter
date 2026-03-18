@@ -5,6 +5,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/models/notification_item.dart';
 
 class NotificationsRepository {
+  /// GET /client/notifications
   Future<List<NotificationItem>> fetchNotifications() async {
     try {
       await ApiClient.setAuthHeader();
@@ -29,7 +30,7 @@ class NotificationsRepository {
             try {
               items.add(NotificationItem.fromJson(item));
             } catch (e) {
-              // Skip invalid items
+              // skip malformed items
             }
           }
         }
@@ -45,6 +46,19 @@ class NotificationsRepository {
       return [];
     } catch (_) {
       return [];
+    }
+  }
+
+  /// POST /client/notifications/{id}/mark-as-read
+  /// Adjust the path to match your Laravel routes file if different.
+  Future<void> markAsRead(int notificationId) async {
+    try {
+      await ApiClient.setAuthHeader();
+      await ApiClient.dio.post(
+        '/client/notifications/$notificationId/mark-as-read',
+      );
+    } catch (_) {
+      // Silently ignored — optimistic UI update already applied
     }
   }
 }

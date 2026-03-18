@@ -425,6 +425,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final uniqueBusinesses = _getUniqueBusinesses();
+    final isCancelled = order.status == OrderStatus.cancelled;
     final totalExtrasCount = order.itemsList.fold(
       0,
       (sum, item) => sum + (item.extras?.length ?? 0),
@@ -545,31 +546,34 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
               icon: Icons.location_on,
               children: [
                 ...() {
-                  final floor = _readOrderStringField('floor');
-                  final building = _readOrderStringField('building_name');
-                  final notes = _readOrderStringField('location_notes');
+                  final label = order.locationName?.trim();
+                  final floor = order.floor?.trim();
+                  final building = order.buildingName?.trim();
+                  final notes = order.locationNotes?.trim();
 
                   return <Widget>[
                     _buildInfoRow(
                       'order_details_page.delivery_address'.tr(),
                       order.address,
                     ),
+                    if (label != null && label.isNotEmpty)
+                      _buildInfoRow(
+                        _tr('address_details.label', 'Address Label'),
+                        label,
+                      ),
                     if (floor != null)
                       _buildInfoRow(
-                        _tr('order_details_page.floor', 'Floor'),
+                        _tr('address_details.apartment', 'Floor / Apartment'),
                         floor,
                       ),
                     if (building != null)
                       _buildInfoRow(
-                        _tr('order_details_page.building_name', 'Building'),
+                        _tr('address_details.building', 'Building Name'),
                         building,
                       ),
                     if (notes != null)
                       _buildInfoRow(
-                        _tr(
-                          'order_details_page.location_notes',
-                          'Location Notes',
-                        ),
+                        _tr('address_details.notes', 'Additional Notes'),
                         notes,
                       ),
 
@@ -577,13 +581,22 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () => _openMaps(
-                          context,
-                          order.address,
-                          'Delivery',
-                          latitude: order.latitude,
-                          longitude: order.longitude,
-                        ),
+                        onPressed: () {
+                          if (isCancelled) {
+                            MessageHandler.showMessage(
+                              context,
+                              'order_details_page.cancelled_no_directions',
+                            );
+                            return;
+                          }
+                          _openMaps(
+                            context,
+                            order.address,
+                            'Delivery',
+                            latitude: order.latitude,
+                            longitude: order.longitude,
+                          );
+                        },
                         icon: const Icon(Icons.map, size: 18),
                         label: Text(
                           'order_details_page.open_delivery_location'.tr(),
@@ -659,8 +672,16 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: () =>
-                          _showBusinessSelectionDialog(context, 'Store'),
+                      onPressed: () {
+                        if (isCancelled) {
+                          MessageHandler.showMessage(
+                            context,
+                            'order_details_page.cancelled_no_directions',
+                          );
+                          return;
+                        }
+                        _showBusinessSelectionDialog(context, 'Store');
+                      },
                       icon: const Icon(Icons.directions, size: 18),
                       label: Text(
                         uniqueBusinesses.length == 1

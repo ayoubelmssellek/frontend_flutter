@@ -320,7 +320,10 @@ class PriceBreakdownCard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: secondaryRed,
                 foregroundColor: white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),

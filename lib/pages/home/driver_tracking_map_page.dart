@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:food_app/models/app_feature_flags_model.dart';
+import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/repositories/tracking_repository.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -86,12 +88,16 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   static const double _directionsRefreshMeters = 250;
   static const int _roadsSnapRefreshSeconds = 8;
   static const double _roadsSnapRefreshMeters = 12;
+  static const double _maxSnapDriftMeters = 35;
   static const double _arrivedHideRouteMeters = 18;
   static const double _arrivedBannerMeters = 35;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.invalidate(featureFlagsProvider);
+    });
     _initMarkerIcons();
     _resolveClientPosition();
     _bootstrapInitialCenter();
@@ -309,22 +315,24 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           final rawDriverPos = hasDriverLocation
               ? LatLng(tracking!.lat, tracking.lng)
               : null;
-          final driverPos = rawDriverPos == null
-              ? null
-              : (_snappedDriverPosition ?? rawDriverPos);
+          // Render marker using raw live stream so it always moves in real-time.
+          final driverPos = rawDriverPos;
+          // Keep snapped points for route quality only.
+          final routeDriverPos = _effectiveRouteDriverPosition(rawDriverPos);
           final clientPos = _clientPosition;
           final routeClientPos = _snappedClientRoutePosition ?? clientPos;
           final storePos = (widget.storeLat != null && widget.storeLng != null)
               ? LatLng(widget.storeLat!, widget.storeLng!)
               : null;
+          final arrivalClientPos = clientPos ?? routeClientPos;
           final isArrivedForRoute =
               driverPos != null &&
-              routeClientPos != null &&
+              arrivalClientPos != null &&
               Geolocator.distanceBetween(
                     driverPos.latitude,
                     driverPos.longitude,
-                    routeClientPos.latitude,
-                    routeClientPos.longitude,
+                    arrivalClientPos.latitude,
+                    arrivalClientPos.longitude,
                   ) <=
                   _arrivedHideRouteMeters;
 
@@ -397,7 +405,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           }
 
           // Road-only route rendering: no straight lines.
-          if (driverPos != null && routeClientPos != null) {
+          if (routeDriverPos != null && routeClientPos != null) {
             if (isArrivedForRoute) {
               if (_polylines.isNotEmpty) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -406,20 +414,20 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
               }
             } else {
               final pairKey =
-                  '${driverPos.latitude.toStringAsFixed(5)},${driverPos.longitude.toStringAsFixed(5)}|'
+                  '${routeDriverPos.latitude.toStringAsFixed(5)},${routeDriverPos.longitude.toStringAsFixed(5)}|'
                   '${routeClientPos.latitude.toStringAsFixed(5)},${routeClientPos.longitude.toStringAsFixed(5)}';
 
               if (_controller != null && _lastFittedPair != pairKey) {
                 _lastFittedPair = pairKey;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _fitBothMarkers(driverPos, routeClientPos);
+                  _fitBothMarkers(routeDriverPos, routeClientPos);
                 });
               }
 
-              if (_shouldRefreshDirections(rawDriverPos ?? driverPos)) {
+              if (_shouldRefreshDirections(rawDriverPos ?? routeDriverPos)) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   _fetchDirectionsIfNeeded(
-                    rawDriverPos ?? driverPos,
+                    rawDriverPos ?? routeDriverPos,
                     clientPos ?? routeClientPos,
                   );
                 });
@@ -431,12 +439,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           Color bannerColor = const Color(0xFF1E88E5);
           final hasArrived =
               driverPos != null &&
-              routeClientPos != null &&
+              arrivalClientPos != null &&
               Geolocator.distanceBetween(
                     driverPos.latitude,
                     driverPos.longitude,
-                    routeClientPos.latitude,
-                    routeClientPos.longitude,
+                    arrivalClientPos.latitude,
+                    arrivalClientPos.longitude,
                   ) <=
                   _arrivedBannerMeters;
 
@@ -522,10 +530,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             'Live tracking active',
           );
     final etaText = _computeEtaText(driverPos, _clientPosition);
-    final addressText = widget.destinationLabel?.trim().isNotEmpty == true
-        ? widget.destinationLabel!.trim()
-        : (widget.destinationAddress?.trim().isNotEmpty == true
-              ? widget.destinationAddress!.trim()
+    final addressText = widget.destinationAddress?.trim().isNotEmpty == true
+        ? widget.destinationAddress!.trim()
+        : (widget.destinationLabel?.trim().isNotEmpty == true
+              ? widget.destinationLabel!.trim()
               : _tr(
                   'driver_tracking_page.destination_not_provided',
                   'Destination not provided',
@@ -597,14 +605,29 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                       ],
                     ),
                   ),
-                  _buildActionIcon(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    onTap: _openDriverChat,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildActionIcon(
-                    icon: Icons.call_outlined,
-                    onTap: _callDriver,
+                  Builder(
+                    builder: (context) {
+                      final flags =
+                          ref.watch(featureFlagsProvider).valueOrNull ??
+                          AppFeatureFlags.defaults();
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (flags.showSmsDriver) ...[
+                            _buildActionIcon(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              onTap: _openDriverChat,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (flags.showCallDriver)
+                            _buildActionIcon(
+                              icon: Icons.call_outlined,
+                              onTap: _callDriver,
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
@@ -955,6 +978,19 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     } finally {
       _isFetchingDirections = false;
     }
+  }
+
+  LatLng? _effectiveRouteDriverPosition(LatLng? rawDriverPos) {
+    final snapped = _snappedDriverPosition;
+    if (rawDriverPos == null) return snapped;
+    if (snapped == null) return rawDriverPos;
+
+    final driftMeters = _metersBetween(rawDriverPos, snapped);
+    if (driftMeters > _maxSnapDriftMeters) {
+      return rawDriverPos;
+    }
+
+    return snapped;
   }
 
   List<LatLng> _decodePolyline(String encoded) {

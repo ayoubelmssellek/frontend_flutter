@@ -111,9 +111,7 @@ class ServiceAreasConfig {
       //   print('✅ [ServiceAreas] Loaded ${areas.length} areas from API');
       // }
       
-      print('📍 [ServiceAreas] Using ${_availableAreas.length} service areas');
     } catch (e) {
-      print('⚠️ [ServiceAreas] Failed to load from API, using defaults: $e');
       // Keep using default fallback areas
     }
   }

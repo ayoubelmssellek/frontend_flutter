@@ -4,6 +4,8 @@
     "products": "produits",
     "unknown_product": "Produit Inconnu",
     "unknown_store": "Magasin Inconnu",
+    "opening_store": "Ouverture du magasin...",
+    "could_not_open_store": "Impossible d'ouvrir le magasin.",
     "from": "De",
     "invalid_characters_patterns":"The text contains invalid patterns",
     "extra": "Supplément",
@@ -18,7 +20,7 @@
     "language_changed_to": "Langue changée en {language}",
     "error_changing_language": "Erreur lors du changement de langue",
     "language": "Langue",
-    "all_categories": "Toutes les catégories",
+    "all_categories": "Tout",
     "delivery_app": "Application de livraison",
     "refresh": "Actualiser",
     "refresh_failed": "Échec de l'actualisation des données",
@@ -1733,6 +1735,7 @@
     "get_directions": "Obtenir l'itinéraire",
     "direction_to_store": "Itinéraire magasin",
     "direction_to_client": "Itinéraire client",
+    "cancelled_no_directions": "La commande est annulee, inutile d'ouvrir l'itineraire.",
     "location_permission_required": "L'autorisation de localisation est requise pour obtenir l'itinéraire",
     "could_not_get_location": "Impossible d'obtenir votre position actuelle"
   },
@@ -1755,7 +1758,7 @@
     "my_location": "Ma position",
     "no_location": "Position indisponible",
     "location_unavailable": "Position indisponible",
-    "start_navigation": "Démarrer la navigation",
+    "start_navigation": "Ouvrir la navigation dans Google Maps",
     "geocode_failed": "Impossible de localiser cette adresse sur la carte.",
     "open_in_browser": "Ouvrir dans Google Maps",
     "route_failed_opening_maps": "Itinéraire interne indisponible. Ouverture de Google Maps."
@@ -2077,5 +2080,26 @@
     "could_not_open_phone": "Impossible d'ouvrir l'appel telephonique.",
     "driver_chat_not_available": "Le chat du livreur n'est pas disponible.",
     "could_not_open_messages": "Impossible d'ouvrir les messages."
+  },
+  "driver_cancel_page": {
+    "title": "Annuler la commande",
+    "header": "Annuler cette commande de livraison",
+    "order_label": "Commande #{id}",
+    "reason_title": "Motif d'annulation",
+    "reason_subtitle": "Choisissez un motif puis envoyez la demande d'annulation.",
+    "only_accepted": "Seules les commandes acceptees peuvent etre annulees par le livreur.",
+    "select_reason": "Veuillez choisir un motif ou en ecrire un.",
+    "custom_reason_hint": "Ou ecrivez un motif personnalise...",
+    "submit": "Envoyer l'annulation",
+    "cancel_button": "Annuler",
+    "success": "Commande annulee avec succes",
+    "failed": "Impossible d'annuler la commande maintenant. Veuillez reessayer.",
+    "reasons": {
+      "customer_unreachable": "Client injoignable",
+      "vehicle_issue": "Probleme de vehicule",
+      "unsafe_route": "Route bloquee ou dangereuse",
+      "pickup_failed": "Impossible de terminer la recuperation",
+      "emergency": "Urgence"
+    }
   }
 }

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -32,6 +34,7 @@ class OrderMapPage extends StatefulWidget {
 class _OrderMapPageState extends State<OrderMapPage>
     with WidgetsBindingObserver {
   GoogleMapController? _mapController;
+  StreamSubscription<Position>? _liveLocationSub;
 
   LatLng? _destination;
   LatLng? _myLocation;
@@ -45,10 +48,15 @@ class _OrderMapPageState extends State<OrderMapPage>
   String? _routeDistance;
   String? _routeDuration;
   bool _hasRoute = false;
+  DateTime? _lastRouteRefreshAt;
+  LatLng? _lastRouteOrigin;
 
   final Set<Marker> _markers = {};
   final LocationPermissionHandler _permissionHandler =
       LocationPermissionHandler();
+
+  static const int _routeRefreshSeconds = 25;
+  static const double _routeRefreshMeters = 60;
 
   // ─── App Colors ──────────────────────────────────────────────────────────────
   static const Color _yellow = Color(0xFFCFC000);
@@ -69,6 +77,7 @@ class _OrderMapPageState extends State<OrderMapPage>
 
   @override
   void dispose() {
+    _liveLocationSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mapController?.dispose();
     super.dispose();
@@ -97,6 +106,7 @@ class _OrderMapPageState extends State<OrderMapPage>
       if (pos != null && mounted) {
         _myLocation = pos;
         _updateDriverMarker(pos);
+        _startLiveLocationUpdates();
 
         // Draw the route now that we have both points
         if (_destination != null) {
@@ -133,6 +143,7 @@ class _OrderMapPageState extends State<OrderMapPage>
       // ✅ Permission granted — fetch GPS
       _isWaitingForGPS = false;
       driverPos = await _fetchGPS();
+      _startLiveLocationUpdates();
     }
 
     if (!mounted) return;
@@ -233,6 +244,7 @@ class _OrderMapPageState extends State<OrderMapPage>
     if (pos != null && mounted) {
       _myLocation = pos;
       _updateDriverMarker(pos);
+      _startLiveLocationUpdates();
 
       // Fetch / refresh the directions route
       if (_destination != null) {
@@ -247,6 +259,74 @@ class _OrderMapPageState extends State<OrderMapPage>
       // Animate to driver location (same as picker)
       _mapController?.animateCamera(CameraUpdate.newLatLngZoom(pos, 16));
     }
+  }
+
+  void _startLiveLocationUpdates() {
+    _liveLocationSub?.cancel();
+
+    _liveLocationSub =
+        Geolocator.getPositionStream(
+          locationSettings: _buildLiveMapSettings(),
+        ).listen((pos) async {
+          if (!mounted) return;
+
+          final current = LatLng(pos.latitude, pos.longitude);
+          _myLocation = current;
+          _updateDriverMarker(current);
+
+          if (_destination != null && _shouldRefreshRoute(current)) {
+            final routeOk = await _fetchRoute(current, _destination!);
+            if (routeOk) {
+              _lastRouteRefreshAt = DateTime.now();
+              _lastRouteOrigin = current;
+            }
+          }
+
+          if (mounted) setState(() {});
+        });
+  }
+
+  LocationSettings _buildLiveMapSettings() {
+    if (Platform.isIOS) {
+      return AppleSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 3,
+        activityType: ActivityType.automotiveNavigation,
+        pauseLocationUpdatesAutomatically: false,
+        showBackgroundLocationIndicator: true,
+      );
+    }
+
+    return AndroidSettings(
+      accuracy: LocationAccuracy.bestForNavigation,
+      distanceFilter: 3,
+      intervalDuration: const Duration(seconds: 5),
+      foregroundNotificationConfig: const ForegroundNotificationConfig(
+        notificationTitle: 'Driver map is active',
+        notificationText: 'Updating your location for navigation',
+        enableWakeLock: true,
+      ),
+    );
+  }
+
+  bool _shouldRefreshRoute(LatLng origin) {
+    if (_lastRouteRefreshAt == null || _lastRouteOrigin == null) {
+      return true;
+    }
+
+    final seconds = DateTime.now().difference(_lastRouteRefreshAt!).inSeconds;
+    if (seconds >= _routeRefreshSeconds) {
+      return true;
+    }
+
+    final movedMeters = Geolocator.distanceBetween(
+      _lastRouteOrigin!.latitude,
+      _lastRouteOrigin!.longitude,
+      origin.latitude,
+      origin.longitude,
+    );
+
+    return movedMeters >= _routeRefreshMeters;
   }
 
   // ─── Driver GPS ────────────────────────────────────────────────────────────

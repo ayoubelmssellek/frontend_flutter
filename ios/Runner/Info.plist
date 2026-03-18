@@ -40,18 +40,25 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
-		<!-- ✅ LOCATION PERMISSIONS - With Required Example -->
+
+		<!-- LOCATION PERMISSIONS -->
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>We need your location to set your delivery address when you order. For example, when placing an order, we use your current location to automatically fill in your delivery address, which you can review before submitting.</string>
+		<string>We use your location to show nearby restaurants and set your delivery address automatically.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-		<string>We need your location to set your delivery address when you order. For example, when placing an order, we use your current location to automatically fill in your delivery address, which you can review before submitting.</string>
+		<string>We use your location in the background to track your delivery in real-time so you can see where your order is even when the app is minimized.</string>
+		<key>NSLocationAlwaysUsageDescription</key>
+		<string>We use your location in the background to track your delivery in real-time so you can see where your order is even when the app is minimized.</string>
+
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+
 		<!-- BACKGROUND MODES -->
 		<key>UIBackgroundModes</key>
 		<array>
+			<string>location</string>
 			<string>remote-notification</string>
 		</array>
+
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>

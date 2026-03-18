@@ -10,17 +10,14 @@ class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
   final Shop shop;
 
-  const ProductModal({
-    super.key,
-    required this.product,
-    required this.shop,
-  });
+  const ProductModal({super.key, required this.product, required this.shop});
 
   @override
   ConsumerState<ProductModal> createState() => _ProductModalState();
 }
 
-class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerProviderStateMixin {
+class _ProductModalState extends ConsumerState<ProductModal>
+    with SingleTickerProviderStateMixin {
   int _quantity = 1;
   bool _isBusinessOpen = true;
   final Map<String, int> _selectedExtras = {};
@@ -37,24 +34,24 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
     super.initState();
     _checkBusinessHours();
     _initializeExtras();
-    
+
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
     );
-    
+
     _headerAnimation = CurvedAnimation(
       parent: _animationController,
       curve: Curves.easeInOut,
     );
-    
+
     _scrollController.addListener(() {
       final shouldShowHeader = _scrollController.offset > 30;
       if (shouldShowHeader != _showHeader) {
         setState(() {
           _showHeader = shouldShowHeader;
         });
-        
+
         if (_showHeader) {
           _animationController.forward();
         } else {
@@ -92,19 +89,25 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
     final cartService = ref.read(cartServiceProvider);
     final productId = widget.product['id'].toString();
     final businessOwnerId = widget.shop.id.toString();
-    
+
     setState(() {
-      _isProductInCart = cartService.isProductInCart(productId, businessOwnerId);
+      _isProductInCart = cartService.isProductInCart(
+        productId,
+        businessOwnerId,
+      );
     });
-    
-    final existingItem = cartService.getItemWithExtras(productId, businessOwnerId);
-    
+
+    final existingItem = cartService.getItemWithExtras(
+      productId,
+      businessOwnerId,
+    );
+
     if (existingItem != null) {
       final existingQuantity = existingItem['quantity'] ?? 1;
       setState(() {
         _quantity = existingQuantity;
       });
-      
+
       final selectedExtras = existingItem['selected_extras'] as List<dynamic>?;
       if (selectedExtras != null && selectedExtras.isNotEmpty) {
         for (final extra in selectedExtras) {
@@ -122,7 +125,9 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
 
   bool _hasExtras() {
     final childProducts = widget.product['child_products'];
-    return childProducts != null && childProducts is List && childProducts.isNotEmpty;
+    return childProducts != null &&
+        childProducts is List &&
+        childProducts.isNotEmpty;
   }
 
   List<dynamic> _getExtras() {
@@ -144,13 +149,13 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
 
   double _getTotalPrice() {
     double total = _getBasePrice();
-    
+
     _selectedExtras.forEach((extraId, quantity) {
       if (quantity > 0) {
         total += _getExtraPrice(extraId) * quantity;
       }
     });
-    
+
     return total * _quantity;
   }
 
@@ -173,9 +178,9 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
 
   void _toggleExtra(String extraId) {
     if (!_selectedExtras.containsKey(extraId)) return;
-    
+
     final currentQuantity = _selectedExtras[extraId] ?? 0;
-    
+
     if (currentQuantity > 0) {
       setState(() {
         _selectedExtras[extraId] = 0;
@@ -208,90 +213,96 @@ class _ProductModalState extends ConsumerState<ProductModal> with SingleTickerPr
     }
   }
 
-Future<void> _updateCart() async {
-  if (!_isBusinessOpen || _isUpdatingCart) return;
-  
-  setState(() {
-    _isUpdatingCart = true;
-  });
-  
-  try {
-    final cartService = ref.read(cartServiceProvider);
-    final productId = widget.product['id'].toString();
-    final businessOwnerId = widget.shop.id.toString();
-    final uniqueKey = '${productId}_$businessOwnerId';
-    
-    if (_quantity == 0) {
-      await cartService.removeItem(uniqueKey);
+  Future<void> _updateCart() async {
+    if (!_isBusinessOpen || _isUpdatingCart) return;
+
+    setState(() {
+      _isUpdatingCart = true;
+    });
+
+    try {
+      final cartService = ref.read(cartServiceProvider);
+      final productId = widget.product['id'].toString();
+      final businessOwnerId = widget.shop.id.toString();
+      final uniqueKey = '${productId}_$businessOwnerId';
+
+      if (_quantity == 0) {
+        await cartService.removeItem(uniqueKey);
+        if (mounted) {
+          Navigator.pop(context);
+        }
+        return;
+      }
+
+      final selectedExtrasList = [];
+      _selectedExtras.forEach((extraId, quantity) {
+        if (quantity > 0) {
+          final extra = _getExtras().firstWhere(
+            (e) => e['id'].toString() == extraId,
+            orElse: () => {},
+          );
+          if (extra.isNotEmpty) {
+            final extraWithQuantity = Map<String, dynamic>.from(extra);
+            extraWithQuantity['quantity'] = quantity;
+            selectedExtrasList.add(extraWithQuantity);
+          }
+        }
+      });
+
+      final itemData = {
+        'id': productId,
+        'product_name':
+            widget.product['product_name'] ??
+            widget.product['name'] ??
+            tr('product_modal.unknown_product'),
+        'price': _getBasePrice(),
+        'quantity': _quantity,
+        'image':
+            widget.product['product_image']?.toString() ??
+            widget.product['image']?.toString() ??
+            '',
+        'restaurantName': widget.shop.name,
+        'business_owner_id': businessOwnerId,
+        'selected_extras': selectedExtrasList,
+        // ✅ ADD THESE SHOP FIELDS:
+        'shop_avatar': widget.shop.avatarImage,
+        'shop_cover': widget.shop.coverImage,
+        'shop_rating': widget.shop.rating,
+        'shop_description': widget.shop.description,
+        'shop_location': widget.shop.location,
+        'shop_phone': widget.shop.phone,
+        'business_type': widget.shop.businessType,
+        'opening_time': widget.shop.openingTime,
+        'closing_time': widget.shop.closingTime,
+      };
+
+      if (cartService.cartItems.containsKey(uniqueKey)) {
+        await cartService.updateItemWithData(uniqueKey, itemData);
+      } else {
+        await cartService.addItem(itemData, quantity: _quantity);
+        setState(() {
+          _isProductInCart = true;
+        });
+      }
+
       if (mounted) {
         Navigator.pop(context);
       }
-      return;
-    }
-    
-    final selectedExtrasList = [];
-    _selectedExtras.forEach((extraId, quantity) {
-      if (quantity > 0) {
-        final extra = _getExtras().firstWhere(
-          (e) => e['id'].toString() == extraId,
-          orElse: () => {},
-        );
-        if (extra.isNotEmpty) {
-          final extraWithQuantity = Map<String, dynamic>.from(extra);
-          extraWithQuantity['quantity'] = quantity;
-          selectedExtrasList.add(extraWithQuantity);
-        }
+    } catch (e) {
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdatingCart = false;
+        });
       }
-    });
-    
-    final itemData = {
-      'id': productId,
-      'product_name': widget.product['product_name'] ?? widget.product['name'] ?? tr('product_modal.unknown_product'),
-      'price': _getBasePrice(),
-      'quantity': _quantity,
-      'image': widget.product['product_image']?.toString() ?? widget.product['image']?.toString() ?? '',
-      'restaurantName': widget.shop.name,
-      'business_owner_id': businessOwnerId,
-      'selected_extras': selectedExtrasList,
-      // ✅ ADD THESE SHOP FIELDS:
-      'shop_avatar': widget.shop.avatarImage,
-      'shop_cover': widget.shop.coverImage,
-      'shop_rating': widget.shop.rating,
-      'shop_description': widget.shop.description,
-      'shop_location': widget.shop.location,
-      'shop_phone': widget.shop.phone,
-      'business_type': widget.shop.businessType,
-      'opening_time': widget.shop.openingTime,
-      'closing_time': widget.shop.closingTime,
-    };
-
-    if (cartService.cartItems.containsKey(uniqueKey)) {
-      await cartService.updateItemWithData(uniqueKey, itemData);
-    } else {
-      await cartService.addItem(itemData, quantity: _quantity);
-      setState(() {
-        _isProductInCart = true;
-      });
-    }
-    
-    if (mounted) {
-      Navigator.pop(context);
-    }
-  } catch (e) {
-  } finally {
-    if (mounted) {
-      setState(() {
-        _isUpdatingCart = false;
-      });
     }
   }
-}
-  
+
   String _getButtonText() {
     if (_quantity == 0) {
       return tr('common.remove');
     }
-    
+
     if (_isProductInCart) {
       return tr('common.update');
     } else {
@@ -302,7 +313,10 @@ Future<void> _updateCart() async {
   @override
   Widget build(BuildContext context) {
     final hasExtras = _hasExtras();
-    final productName = widget.product['product_name'] ?? widget.product['name'] ?? tr('product_modal.product');
+    final productName =
+        widget.product['product_name'] ??
+        widget.product['name'] ??
+        tr('product_modal.product');
     final buttonText = _getButtonText();
 
     return Scaffold(
@@ -328,10 +342,15 @@ Future<void> _updateCart() async {
                   children: [
                     // Fixed Header with close button
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
                         boxShadow: _showHeader
                             ? [
                                 BoxShadow(
@@ -371,7 +390,7 @@ Future<void> _updateCart() async {
                         ],
                       ),
                     ),
-                    
+
                     // Scrollable Content
                     Flexible(
                       child: SingleChildScrollView(
@@ -382,18 +401,18 @@ Future<void> _updateCart() async {
                           children: [
                             _buildImageSection(),
                             _buildTitleSection(),
-                            
+
                             if (hasExtras) ...[
                               _buildExtrasHeader(),
                               _buildExtrasList(),
                             ],
-                            
+
                             const SizedBox(height: 16),
                           ],
                         ),
                       ),
                     ),
-                    
+
                     // Fixed Bottom Section
                     _buildBottomSection(buttonText),
                   ],
@@ -407,7 +426,10 @@ Future<void> _updateCart() async {
   }
 
   Widget _buildImageSection() {
-    final imageUrl = widget.product['product_image']?.toString() ?? widget.product['image']?.toString() ?? '';
+    final imageUrl =
+        widget.product['product_image']?.toString() ??
+        widget.product['image']?.toString() ??
+        '';
     final categoryName = widget.product['category_name'] ?? '';
 
     return Stack(
@@ -415,9 +437,7 @@ Future<void> _updateCart() async {
         Container(
           height: 200,
           width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-          ),
+          decoration: BoxDecoration(color: Colors.grey.shade100),
           child: CustomNetworkImage(
             imageUrl: imageUrl,
             width: double.infinity,
@@ -426,7 +446,7 @@ Future<void> _updateCart() async {
             placeholder: 'restaurant',
           ),
         ),
-        
+
         if (categoryName.isNotEmpty)
           Positioned(
             top: 16,
@@ -453,7 +473,10 @@ Future<void> _updateCart() async {
   }
 
   Widget _buildTitleSection() {
-    final productName = widget.product['product_name'] ?? widget.product['name'] ?? tr('product_modal.product');
+    final productName =
+        widget.product['product_name'] ??
+        widget.product['name'] ??
+        tr('product_modal.product');
     final description = widget.product['description'] ?? '';
     final basePrice = _getBasePrice();
 
@@ -478,7 +501,10 @@ Future<void> _updateCart() async {
               ),
               const SizedBox(width: 12),
               Text(
-                tr('product_modal.price_dh', namedArgs: {'price': basePrice.toStringAsFixed(2)}),
+                tr(
+                  'product_modal.price_dh',
+                  namedArgs: {'price': basePrice.toStringAsFixed(2)},
+                ),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
@@ -487,7 +513,7 @@ Future<void> _updateCart() async {
               ),
             ],
           ),
-          
+
           if (description.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
@@ -506,7 +532,7 @@ Future<void> _updateCart() async {
 
   Widget _buildExtrasHeader() {
     final currentTotalExtras = _getTotalExtrasQuantity();
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Column(
@@ -522,13 +548,11 @@ Future<void> _updateCart() async {
           ),
           const SizedBox(height: 4),
           Text(
-            tr('product_modal.extras_answer', namedArgs: {
-              'currentTotalExtras': currentTotalExtras.toString()
-            }),           
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.grey.shade600,
+            tr(
+              'product_modal.extras_answer',
+              namedArgs: {'currentTotalExtras': currentTotalExtras.toString()},
             ),
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
           ),
         ],
       ),
@@ -537,23 +561,27 @@ Future<void> _updateCart() async {
 
   Widget _buildExtrasList() {
     final extras = _getExtras();
-    
+
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       itemCount: extras.length,
-      separatorBuilder: (context, index) => Divider(
-        height: 1,
-        indent: 76,
-        color: Colors.grey.shade200,
-      ),
+      separatorBuilder: (context, index) =>
+          Divider(height: 1, indent: 76, color: Colors.grey.shade200),
       itemBuilder: (context, index) {
         final extra = extras[index];
         final extraId = extra['id'].toString();
-        final extraName = extra['variant_name'] ?? extra['product_name'] ?? tr('product_modal.extra');
-        final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
-        final extraImage = extra['product_image']?.toString() ?? extra['image']?.toString() ?? '';
+        final extraName =
+            extra['variant_name'] ??
+            extra['product_name'] ??
+            tr('product_modal.extra');
+        final extraPrice =
+            double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+        final extraImage =
+            extra['product_image']?.toString() ??
+            extra['image']?.toString() ??
+            '';
         final extraQuantity = _selectedExtras[extraId] ?? 0;
         final isSelected = extraQuantity > 0;
         final canIncrease = _canIncreaseExtra(extraId);
@@ -584,9 +612,9 @@ Future<void> _updateCart() async {
                       ),
                     ),
                   ),
-                  
+
                   const SizedBox(width: 12),
-                  
+
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,26 +624,33 @@ Future<void> _updateCart() async {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: _isBusinessOpen ? Colors.black87 : Colors.grey.shade400,
+                            color: _isBusinessOpen
+                                ? Colors.black87
+                                : Colors.grey.shade400,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          tr('product_modal.extra_price', namedArgs: {'price': extraPrice.toStringAsFixed(2)}),
+                          tr(
+                            'product_modal.extra_price',
+                            namedArgs: {'price': extraPrice.toStringAsFixed(2)},
+                          ),
                           style: TextStyle(
                             fontSize: 13,
-                            color: _isBusinessOpen ? const Color(0xFFC63232) : Colors.grey.shade400,
+                            color: _isBusinessOpen
+                                ? const Color(0xFFC63232)
+                                : Colors.grey.shade400,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(width: 8),
-                  
+
                   if (isSelected)
                     Container(
                       decoration: BoxDecoration(
@@ -630,16 +665,20 @@ Future<void> _updateCart() async {
                             icon: Icon(
                               Icons.remove,
                               size: 16,
-                              color: _isBusinessOpen ? Colors.black87 : Colors.grey.shade400,
+                              color: _isBusinessOpen
+                                  ? Colors.black87
+                                  : Colors.grey.shade400,
                             ),
-                            onPressed: _isBusinessOpen ? () => _decreaseExtraQuantity(extraId) : null,
+                            onPressed: _isBusinessOpen
+                                ? () => _decreaseExtraQuantity(extraId)
+                                : null,
                             padding: const EdgeInsets.all(4),
                             constraints: const BoxConstraints(
                               minWidth: 32,
                               minHeight: 32,
                             ),
                           ),
-                          
+
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Text(
@@ -647,18 +686,24 @@ Future<void> _updateCart() async {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: _isBusinessOpen ? Colors.black87 : Colors.grey.shade400,
+                                color: _isBusinessOpen
+                                    ? Colors.black87
+                                    : Colors.grey.shade400,
                               ),
                             ),
                           ),
-                          
+
                           IconButton(
                             icon: Icon(
                               Icons.add,
                               size: 16,
-                              color: _isBusinessOpen && canIncrease ? Colors.black87 : Colors.grey.shade400,
+                              color: _isBusinessOpen && canIncrease
+                                  ? Colors.black87
+                                  : Colors.grey.shade400,
                             ),
-                            onPressed: _isBusinessOpen && canIncrease ? () => _increaseExtraQuantity(extraId) : null,
+                            onPressed: _isBusinessOpen && canIncrease
+                                ? () => _increaseExtraQuantity(extraId)
+                                : null,
                             padding: const EdgeInsets.all(4),
                             constraints: const BoxConstraints(
                               minWidth: 32,
@@ -675,7 +720,9 @@ Future<void> _updateCart() async {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _isBusinessOpen ? Colors.grey.shade400 : Colors.grey.shade300,
+                          color: _isBusinessOpen
+                              ? Colors.grey.shade400
+                              : Colors.grey.shade300,
                           width: 2,
                         ),
                       ),
@@ -717,7 +764,7 @@ Future<void> _updateCart() async {
                     color: Colors.black87,
                   ),
                 ),
-                
+
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.grey.shade50,
@@ -731,14 +778,16 @@ Future<void> _updateCart() async {
                         onPressed: _isBusinessOpen && _quantity > 1
                             ? () => setState(() => _quantity--)
                             : null,
-                        color: _isBusinessOpen && _quantity > 1 ? Colors.black87 : Colors.grey.shade400,
+                        color: _isBusinessOpen && _quantity > 1
+                            ? Colors.black87
+                            : Colors.grey.shade400,
                         padding: const EdgeInsets.all(8),
                         constraints: const BoxConstraints(
                           minWidth: 40,
                           minHeight: 40,
                         ),
                       ),
-                      
+
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Text(
@@ -750,11 +799,15 @@ Future<void> _updateCart() async {
                           ),
                         ),
                       ),
-                      
+
                       IconButton(
                         icon: const Icon(Icons.add, size: 20),
-                        onPressed: _isBusinessOpen ? () => setState(() => _quantity++) : null,
-                        color: _isBusinessOpen ? Colors.black87 : Colors.grey.shade400,
+                        onPressed: _isBusinessOpen
+                            ? () => setState(() => _quantity++)
+                            : null,
+                        color: _isBusinessOpen
+                            ? Colors.black87
+                            : Colors.grey.shade400,
                         padding: const EdgeInsets.all(8),
                         constraints: const BoxConstraints(
                           minWidth: 40,
@@ -766,9 +819,9 @@ Future<void> _updateCart() async {
                 ),
               ],
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             SizedBox(
               width: double.infinity,
               height: 54,
@@ -789,17 +842,23 @@ Future<void> _updateCart() async {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
                               ),
                             )
                           : Text(
-                              _quantity == 0 
-                                ? buttonText
-                                : tr('product_modal.button_with_total', namedArgs: {
-                                    'action': buttonText,
-                                    'quantity': _quantity.toString(),
-                                    'total': _getTotalPrice().toStringAsFixed(2),
-                                  }),
+                              _quantity == 0
+                                  ? buttonText
+                                  : tr(
+                                      'product_modal.button_with_total',
+                                      namedArgs: {
+                                        'action': buttonText,
+                                        'quantity': _quantity.toString(),
+                                        'total': _getTotalPrice()
+                                            .toStringAsFixed(2),
+                                      },
+                                    ),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,

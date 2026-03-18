@@ -4,6 +4,8 @@
     "products": "منتجات",
     "unknown_product": "منتج غير معروف",
     "unknown_store": "متجر غير معروف",
+    "opening_store": "جاري فتح المتجر...",
+    "could_not_open_store": "تعذر فتح المتجر.",
     "from": "من",
     "extra": "إضافة",
     "hello": "مرحبا",
@@ -26,7 +28,7 @@
     "later": "لاحقاً",
     "not_available": "غير متوفر",
     "retry": "إعادة المحاولة",
-    "all_categories": "جميع الفئات",
+    "all_categories": "الكل",
     "new_password": "كلمة مرور جديدة",
     "confirm_password": "تأكيد كلمة المرور",
     "yes": "نعم",
@@ -1762,6 +1764,7 @@
     "get_directions": "الحصول على الاتجاهات",
     "direction_to_store": "اتجاهات المتجر",
     "direction_to_client": "اتجاهات العميل",
+    "cancelled_no_directions": "الطلب ملغي، لا حاجة لفتح الاتجاهات.",
     "location_permission_required": "إذن الموقع مطلوب للحصول على الاتجاهات",
     "could_not_get_location": "تعذر الحصول على موقعك الحالي"
   },
@@ -1770,7 +1773,7 @@
     "my_location": "موقعي",
     "no_location": "الموقع غير متاح",
     "location_unavailable": "الموقع غير متاح",
-    "start_navigation": "بدء الملاحة",
+    "start_navigation": "فتح التنقل في خرائط Google",
     "geocode_failed": "تعذر تحديد موقع هذا العنوان على الخريطة.",
     "open_in_browser": "فتح في خرائط Google",
     "route_failed_opening_maps": "تعذر عرض المسار داخل التطبيق. سيتم فتح خرائط Google."
@@ -2108,5 +2111,26 @@
     "could_not_open_phone": "تعذر فتح الاتصال.",
     "driver_chat_not_available": "دردشة السائق غير متوفرة.",
     "could_not_open_messages": "تعذر فتح الرسائل."
+  },
+  "driver_cancel_page": {
+    "title": "إلغاء الطلب",
+    "header": "إلغاء طلب التوصيل هذا",
+    "order_label": "الطلب #{id}",
+    "reason_title": "سبب الإلغاء",
+    "reason_subtitle": "اختر سبباً ثم أرسل طلب الإلغاء.",
+    "only_accepted": "يمكن للسائق إلغاء الطلبات المقبولة فقط.",
+    "select_reason": "يرجى اختيار سبب أو كتابة سبب مخصص.",
+    "custom_reason_hint": "أو اكتب سبباً مخصصاً...",
+    "submit": "إرسال الإلغاء",
+    "cancel_button": "إلغاء",
+    "success": "تم إلغاء الطلب بنجاح",
+    "failed": "تعذر إلغاء الطلب الآن. حاول مرة أخرى.",
+    "reasons": {
+      "customer_unreachable": "تعذر الوصول إلى العميل",
+      "vehicle_issue": "مشكلة في المركبة",
+      "unsafe_route": "الطريق مغلق أو غير آمن",
+      "pickup_failed": "تعذر إتمام الاستلام",
+      "emergency": "حالة طارئة"
+    }
   }
 }

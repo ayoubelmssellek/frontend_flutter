@@ -8,8 +8,10 @@ import 'package:food_app/core/message_handler.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/tracking_provider.dart';
+import '../../providers/feature_flags_provider.dart';
 import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
+import 'driver_cancel_order_page.dart';
 import 'order_details_page.dart';
 
 class MyOrdersPage extends ConsumerStatefulWidget {
@@ -225,6 +227,14 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   Future<void> _updateOrderStatus(Order order, OrderStatus newStatus) async {
     setState(() => _updatingOrderIds.add(order.id));
 
+    // Stop tracking immediately when driver marks delivered to avoid any
+    // extra updates while the API request is in-flight.
+    if (newStatus == OrderStatus.delivered) {
+      await ref
+          .read(trackingControllerProvider.notifier)
+          .stopTrackingForOrder(order.id, clearRemote: false);
+    }
+
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
       final result = await deliveryRepo.updateOrderStatus(order.id, newStatus);
@@ -291,16 +301,47 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     }
   }
 
+  Future<void> _openDriverCancelPage(Order order) async {
+    if (order.status != OrderStatus.accepted) {
+      MessageHandler.showMessage(context, 'driver_cancel_page.only_accepted');
+      return;
+    }
+
+    final cancelled = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => DriverCancelOrderPage(order: order)),
+    );
+
+    if (cancelled == true && mounted) {
+      final myOrders = ref.read(myOrdersProvider);
+      final updatedOrders = myOrders.map((o) {
+        if (o.id == order.id) {
+          return o.copyWith(status: OrderStatus.cancelled);
+        }
+        return o;
+      }).toList();
+      ref.read(myOrdersProvider.notifier).state = updatedOrders;
+
+      await ref
+          .read(trackingControllerProvider.notifier)
+          .stopTrackingForOrder(order.id, clearRemote: true);
+    }
+  }
+
   void _syncTrackingForAcceptedOrders(List<Order> orders) {
+    final flags = ref.read(featureFlagsProvider).valueOrNull;
+    final trackingEnabled = flags?.showTrackOrder ?? true;
     final tracker = ref.read(trackingControllerProvider.notifier);
 
     for (final o in orders) {
-      if (o.status == OrderStatus.accepted && o.deliveryDriverId != null) {
+      if (trackingEnabled &&
+          o.status == OrderStatus.accepted &&
+          o.deliveryDriverId != null) {
         tracker.startTrackingForOrder(
           orderId: o.id,
           driverId: o.deliveryDriverId!,
         );
-      } else if (o.status == OrderStatus.delivered) {
+      } else {
         tracker.stopTrackingForOrder(o.id, clearRemote: true);
       }
     }
@@ -810,19 +851,40 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
     switch (order.status) {
       case OrderStatus.accepted:
-        return ElevatedButton(
-          onPressed: () => _showMarkAsDeliveredConfirmation(order),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.green,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedButton(
+              onPressed: () => _openDriverCancelPage(order),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.red),
+                foregroundColor: Colors.red,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Text(
+                'driver_cancel_page.cancel_button'.tr(),
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
-          ),
-          child: Text(
-            'my_orders_page.mark_delivered'.tr(),
-            style: const TextStyle(fontSize: 12),
-          ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () => _showMarkAsDeliveredConfirmation(order),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Text(
+                'my_orders_page.mark_delivered'.tr(),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
         );
 
       default:

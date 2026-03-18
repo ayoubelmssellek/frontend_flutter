@@ -4,6 +4,10 @@ class NotificationItem {
   final String body;
   final DateTime createdAt;
   final bool isRead;
+  // nullable — only present when the admin attached an image
+  final String? image;
+  final DateTime? readAt;
+  final int? storeId;
 
   const NotificationItem({
     required this.id,
@@ -11,6 +15,9 @@ class NotificationItem {
     required this.body,
     required this.createdAt,
     required this.isRead,
+    this.image,
+    this.readAt,
+    this.storeId,
   });
 
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
@@ -57,6 +64,35 @@ class NotificationItem {
             json['sent_at'],
       ),
       isRead: parseBool(json['is_read'] ?? json['isRead'] ?? json['read']),
+      image: json['image']?.toString(),
+      readAt: json['read_at'] != null ? parseDate(json['read_at']) : null,
+      storeId: int.tryParse(
+        (json['store_id'] ?? json['storeId'] ?? json['business_owner_id'])
+                ?.toString() ??
+            '',
+      ),
+    );
+  }
+
+  NotificationItem copyWith({
+    String? id,
+    String? title,
+    String? body,
+    DateTime? createdAt,
+    bool? isRead,
+    String? image,
+    DateTime? readAt,
+    int? storeId,
+  }) {
+    return NotificationItem(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      createdAt: createdAt ?? this.createdAt,
+      isRead: isRead ?? this.isRead,
+      image: image ?? this.image,
+      readAt: readAt ?? this.readAt,
+      storeId: storeId ?? this.storeId,
     );
   }
 }

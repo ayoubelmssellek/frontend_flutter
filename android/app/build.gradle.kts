@@ -1,4 +1,3 @@
-
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -6,7 +5,7 @@ plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services") // Firebase plugin
+    id("com.google.gms.google-services")
 }
 
 val keystoreProperties = Properties()
@@ -34,8 +33,8 @@ android {
         applicationId = "com.oramadev.uniqque"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = 44
-        versionName = "1.0.9" 
+        versionCode = 46
+        versionName = "1.0.10"
         multiDexEnabled = true
     }
 
@@ -57,9 +56,25 @@ android {
 
     buildTypes {
         release {
-        signingConfig = signingConfigs.getByName("release")
-     
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            isMinifyEnabled = false
+        }
     }
+
+    // ✅ CORRECT PLACE for configurations
+    configurations.all {
+        exclude(group = "com.google.android.play", module = "core")
+        resolutionStrategy {
+            force("com.google.android.play:core-common:2.0.3")
+        }
     }
 }
 
@@ -68,14 +83,14 @@ flutter {
 }
 
 dependencies {
-    // Desugaring for Java 8+ features
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.multidex:multidex:2.0.1")
 
-    // Firebase BOM + dependencies
     implementation(platform("com.google.firebase:firebase-bom:33.2.0"))
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-messaging") {
         exclude(group = "com.google.firebase", module = "firebase-analytics")
     }
+
+
 }

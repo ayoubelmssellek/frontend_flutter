@@ -1,6 +1,7 @@
 // lib/repositories/order_repository.dart
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -160,18 +161,16 @@ class OrderRepository {
   ) async {
     try {
       await ApiClient.setAuthHeader();
-
-      final res = await ApiClient.dio.put(
-        '/client/orders/$databaseId',
-        data: {'reason': reason},
-      );
-
+      final path = '/orders/$databaseId';
+      final payload = {'reason': reason};
+      final res = await ApiClient.dio.put(path, data: payload);
       return {
         'success': true,
         'data': res.data,
         'message_key': res.data['message_key'] ?? 'order.success.cancelled',
       };
     } on DioException catch (e) {
+   
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};

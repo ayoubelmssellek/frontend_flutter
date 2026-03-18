@@ -29,3 +29,15 @@
 
 # Platform Views
 -keep class io.flutter.plugin.platform.** { *; }
+
+# Play Core
+-keep class com.google.android.play.core.** { *; }
+-dontwarn com.google.android.play.core.**
+
+# Flutter embedding
+-keep class io.flutter.embedding.** { *; }
+-dontwarn io.flutter.embedding.**
+
+# Firebase
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**

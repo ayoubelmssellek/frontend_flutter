@@ -10,30 +10,26 @@ class ProductCard extends ConsumerWidget {
   final Map<String, dynamic> product;
   final Shop shop;
 
-  const ProductCard({
-    super.key,
-    required this.product,
-    required this.shop,
-  });
+  const ProductCard({super.key, required this.product, required this.shop});
 
   bool _hasChildProducts(Map<String, dynamic> product) {
     final childProducts = product['child_products'];
-    return childProducts != null && 
-           childProducts is List && 
-           childProducts.isNotEmpty;
+    return childProducts != null &&
+        childProducts is List &&
+        childProducts.isNotEmpty;
   }
 
   void _showProductModal(BuildContext context) {
-   
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => ProductModal(
-        product: product,
-        shop: shop,
-      ),
+      builder: (context) => ProductModal(product: product, shop: shop),
     );
+  }
+
+  double _price(Map<String, dynamic> product) {
+    return double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0;
   }
 
   @override
@@ -42,13 +38,19 @@ class ProductCard extends ConsumerWidget {
     final cartService = ref.watch(cartServiceProvider);
     final String productId = product['id'].toString();
     final String businessOwnerId = shop.id.toString();
-    final int quantity = cartService.getItemQuantity(productId, businessOwnerId);
+    final int quantity = cartService.getItemQuantity(
+      productId,
+      businessOwnerId,
+    );
 
-    final price = double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0;
-    final productName = product['product_name'] ?? product['name'] ?? 'Unknown Product';
+    final basePrice = _price(product);
+    final productName =
+        product['product_name'] ?? product['name'] ?? 'Unknown Product';
     final categoryName = product['category_name'] ?? 'General';
-    final imageUrl = product['product_image']?.toString() ?? product['image']?.toString() ?? '';
-    final hasChildren = _hasChildProducts(product);
+    final imageUrl =
+        product['product_image']?.toString() ??
+        product['image']?.toString() ??
+        '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -94,11 +96,10 @@ class ProductCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                   
                   ],
                 ),
                 const SizedBox(width: 16),
-                
+
                 // Product Details
                 Expanded(
                   child: Column(
@@ -116,7 +117,7 @@ class ProductCard extends ConsumerWidget {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 16,
-                                    color:  Colors.black ,
+                                    color: Colors.black,
                                     height: 1.3,
                                   ),
                                   maxLines: 2,
@@ -135,20 +136,21 @@ class ProductCard extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${price.toStringAsFixed(2)} DH',
-                            style: TextStyle(
+                            '${basePrice.toStringAsFixed(2)} DH',
+                            style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
-                              color:   Color(0xFFC63232) ,
+                              color: Color(0xFFC63232),
                             ),
                           ),
                         ],
                       ),
-                      
+
                       const SizedBox(height: 12),
-                      
+
                       // Description (if available)
-                      if (product['description'] != null && product['description'].toString().isNotEmpty)
+                      if (product['description'] != null &&
+                          product['description'].toString().isNotEmpty)
                         Column(
                           children: [
                             Text(
@@ -164,7 +166,7 @@ class ProductCard extends ConsumerWidget {
                             const SizedBox(height: 12),
                           ],
                         ),
-                      
+
                       // Plus Icon or Quantity Selector
                       _buildQuickAction(
                         productId,
@@ -209,17 +211,14 @@ class ProductCard extends ConsumerWidget {
           children: [
             IconButton(
               icon: const Icon(Icons.remove, size: 16, color: Colors.white),
-              onPressed: isBusinessOpen 
+              onPressed: isBusinessOpen
                   ? () async {
                       final uniqueKey = '${productId}_$businessOwnerId';
                       await cartService.decreaseQuantity(uniqueKey);
                     }
                   : null,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                minWidth: 32,
-                maxWidth: 32,
-              ),
+              constraints: const BoxConstraints(minWidth: 32, maxWidth: 32),
             ),
             Text(
               quantity.toString(),
@@ -231,17 +230,14 @@ class ProductCard extends ConsumerWidget {
             ),
             IconButton(
               icon: const Icon(Icons.add, size: 16, color: Colors.white),
-              onPressed: isBusinessOpen 
+              onPressed: isBusinessOpen
                   ? () async {
                       final uniqueKey = '${productId}_$businessOwnerId';
                       await cartService.increaseQuantity(uniqueKey);
                     }
                   : null,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(
-                minWidth: 32,
-                maxWidth: 32,
-              ),
+              constraints: const BoxConstraints(minWidth: 32, maxWidth: 32),
             ),
           ],
         ),
@@ -261,9 +257,7 @@ class ProductCard extends ConsumerWidget {
             size: 18,
             color: isBusinessOpen ? Colors.white : Colors.grey.shade500,
           ),
-          onPressed: isBusinessOpen 
-              ? () => _showProductModal(context)
-              : null,
+          onPressed: isBusinessOpen ? () => _showProductModal(context) : null,
           padding: EdgeInsets.zero,
         ),
       );

@@ -8,6 +8,7 @@ import 'package:carousel_slider/carousel_slider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
 import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/utils/store_navigation_helper.dart';
 
 const Color primaryYellow = Color(0xFFCFC000);
 const Color secondaryRed = Color(0xFFC63232);
@@ -15,15 +16,19 @@ const Color black = Color(0xFF000000);
 const Color white = Color(0xFFFFFFFF);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
+const int _defaultBannerSeconds = 5;
+const int _storeBannerSeconds = 8;
 
 class BannerItem {
   final int? id;
+  final int? storeId;
   final String imageUrl;
   final int duration;
   final int displayOrder;
 
   BannerItem({
     this.id,
+    this.storeId,
     required this.imageUrl,
     required this.duration,
     required this.displayOrder,
@@ -41,7 +46,8 @@ class PromotionalBannersSection extends ConsumerStatefulWidget {
 class _PromotionalBannersSectionState
     extends ConsumerState<PromotionalBannersSection> {
   int _currentIndex = 0;
-  final CarouselSliderController _carouselController = CarouselSliderController();
+  final CarouselSliderController _carouselController =
+      CarouselSliderController();
   List<BannerItem> _banners = [];
   Timer? _autoPlayTimer;
 
@@ -103,12 +109,24 @@ class _PromotionalBannersSectionState
       final imageUrl = item['image_url'] ?? item['image'] ?? item['url'];
       if (imageUrl == null || imageUrl.toString().isEmpty) continue;
 
-      banners.add(BannerItem(
-        id: item['id'],
-        imageUrl: imageUrl.toString(),
-        duration: 5,
-        displayOrder: item['display_order'] ?? 0,
-      ));
+      final parsedStoreId = int.tryParse(
+        (item['store_id'] ?? item['storeId'] ?? item['business_owner_id'])
+                ?.toString() ??
+            '',
+      );
+
+      banners.add(
+        BannerItem(
+          id: item['id'],
+          storeId: parsedStoreId,
+          imageUrl: imageUrl.toString(),
+          // Store-linked banners stay longer so users can notice/click them.
+          duration: parsedStoreId != null
+              ? _storeBannerSeconds
+              : _defaultBannerSeconds,
+          displayOrder: item['display_order'] ?? 0,
+        ),
+      );
     }
 
     banners.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
@@ -171,14 +189,23 @@ class _PromotionalBannersSectionState
                   ),
                   itemBuilder: (context, index, _) {
                     final banner = _banners[index];
-                    return ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: CustomNetworkImage(
-                        imageUrl: banner.imageUrl,
-                        fit: BoxFit.cover,
-                        width: MediaQuery.of(context).size.width,
-                        height: 180,
-                        placeholder: 'default',
+                    return GestureDetector(
+                      onTap: banner.storeId == null
+                          ? null
+                          : () => openStoreProfileById(
+                              context: context,
+                              ref: ref,
+                              storeId: banner.storeId!,
+                            ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: CustomNetworkImage(
+                          imageUrl: banner.imageUrl,
+                          fit: BoxFit.cover,
+                          width: MediaQuery.of(context).size.width,
+                          height: 180,
+                          placeholder: 'default',
+                        ),
                       ),
                     );
                   },
