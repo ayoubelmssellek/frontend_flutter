@@ -1759,9 +1759,12 @@
     "no_location": "Position indisponible",
     "location_unavailable": "Position indisponible",
     "start_navigation": "Ouvrir la navigation dans Google Maps",
+    "start_navigation_apple_maps": "Ouvrir la navigation dans Apple Plans",
     "geocode_failed": "Impossible de localiser cette adresse sur la carte.",
     "open_in_browser": "Ouvrir dans Google Maps",
-    "route_failed_opening_maps": "Itinéraire interne indisponible. Ouverture de Google Maps."
+    "open_in_apple_maps": "Ouvrir dans Apple Plans",
+    "route_failed_opening_maps": "Itinéraire interne indisponible. Ouverture de Google Maps.",
+    "route_failed_opening_apple_maps": "Impossible d'afficher l'itinéraire dans l'app. Appuyez sur Démarrer la navigation pour ouvrir Apple Plans."
   },
   "not_approved_page": {
     "enter_phone": "Veuillez entrer le numéro de téléphone",

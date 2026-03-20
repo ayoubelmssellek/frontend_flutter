@@ -3,6 +3,7 @@
 import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -22,8 +23,13 @@ import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // 1. Load environment variables FIRST
+
+  // Force dark status bar icons (black) on iOS and Android globally
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark, // Android
+    statusBarBrightness: Brightness.light,    // iOS
+  ));
   await dotenv.load(fileName: ".env");
   
   // 2. Validate Google Maps is configured
@@ -227,6 +233,13 @@ class _MyAppState extends ConsumerState<MyApp> {
         primarySwatch: Colors.deepOrange,
         visualDensity: VisualDensity.adaptivePlatformDensity,
         useMaterial3: true,
+        appBarTheme: const AppBarTheme(
+          systemOverlayStyle: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark, // Android
+            statusBarBrightness: Brightness.light,    // iOS
+          ),
+        ),
       ),
       locale: context.locale,
       supportedLocales: context.supportedLocales,

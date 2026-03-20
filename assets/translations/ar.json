@@ -1774,9 +1774,12 @@
     "no_location": "الموقع غير متاح",
     "location_unavailable": "الموقع غير متاح",
     "start_navigation": "فتح التنقل في خرائط Google",
+    "start_navigation_apple_maps": "فتح التنقل في خرائط Apple",
     "geocode_failed": "تعذر تحديد موقع هذا العنوان على الخريطة.",
     "open_in_browser": "فتح في خرائط Google",
-    "route_failed_opening_maps": "تعذر عرض المسار داخل التطبيق. سيتم فتح خرائط Google."
+    "open_in_apple_maps": "فتح في خرائط Apple",
+    "route_failed_opening_maps": "تعذر عرض المسار داخل التطبيق. سيتم فتح خرائط Google.",
+    "route_failed_opening_apple_maps": "تعذر عرض الاتجاهات داخل التطبيق. اضغط بدء التنقل لفتح خرائط Apple."
   },
   "unverified_phone_page": {
     "enter_phone": "يرجى إدخال رقم الهاتف",

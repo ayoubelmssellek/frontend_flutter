@@ -1757,9 +1757,12 @@
     "no_location": "Location unavailable",
     "location_unavailable": "Location unavailable",
     "start_navigation": "Open Navigation in Google Maps",
+    "start_navigation_apple_maps": "Open Navigation in Apple Maps",
     "geocode_failed": "Could not locate this address on the map.",
     "open_in_browser": "Open in Google Maps",
-    "route_failed_opening_maps": "In-app route failed. Opening Google Maps."
+    "open_in_apple_maps": "Open in Apple Maps",
+    "route_failed_opening_maps": "In-app route failed. Opening Google Maps.",
+    "route_failed_opening_apple_maps": "Cannot show directions in app. Tap Start Navigation to open Apple Maps."
   },
   "unverified_phone_page": {
     "enter_phone": "Please enter phone number",

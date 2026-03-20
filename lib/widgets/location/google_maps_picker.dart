@@ -54,6 +54,17 @@ class _GoogleMapsLocationPickerState
   final LocationPermissionHandler _permissionHandler =
       LocationPermissionHandler();
 
+  bool _isValidCoordinate(double value) => value.isFinite;
+
+  bool _isValidMapPoint(LatLng point) {
+    return _isValidCoordinate(point.latitude) &&
+        _isValidCoordinate(point.longitude) &&
+        point.latitude >= -90 &&
+        point.latitude <= 90 &&
+        point.longitude >= -180 &&
+        point.longitude <= 180;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -61,16 +72,30 @@ class _GoogleMapsLocationPickerState
 
     // Set initial position
     if (widget.initialLocation != null) {
-      _currentPosition = LatLng(
+      final candidate = LatLng(
         widget.initialLocation!.latitude,
         widget.initialLocation!.longitude,
       );
-      _currentAddress = widget.initialLocation!.fullAddress;
+      if (_isValidMapPoint(candidate)) {
+        _currentPosition = candidate;
+        _currentAddress = widget.initialLocation!.fullAddress;
+      } else {
+        final defaultArea = ServiceAreasConfig.getDefaultArea();
+        _currentPosition = defaultArea.centerPoint;
+        _currentAddress = defaultArea.cityName;
+      }
     } else {
       final lastKnown = ref.read(lastKnownLocationProvider);
       if (lastKnown != null) {
-        _currentPosition = LatLng(lastKnown.latitude, lastKnown.longitude);
-        _currentAddress = lastKnown.fullAddress;
+        final candidate = LatLng(lastKnown.latitude, lastKnown.longitude);
+        if (_isValidMapPoint(candidate)) {
+          _currentPosition = candidate;
+          _currentAddress = lastKnown.fullAddress;
+        } else {
+          final defaultArea = ServiceAreasConfig.getDefaultArea();
+          _currentPosition = defaultArea.centerPoint;
+          _currentAddress = defaultArea.cityName;
+        }
       } else {
         final defaultArea = ServiceAreasConfig.getDefaultArea();
         _currentPosition = defaultArea.centerPoint;
@@ -110,6 +135,7 @@ class _GoogleMapsLocationPickerState
 
       if (location != null && mounted) {
         final newPosition = LatLng(location.latitude, location.longitude);
+        if (!_isValidMapPoint(newPosition)) return;
 
         // Animate map to user location
         _mapController?.animateCamera(
@@ -127,14 +153,27 @@ class _GoogleMapsLocationPickerState
   }
 
   void _onCameraMove(CameraPosition position) {
-    _currentPosition = position.target;
+    if (_isValidMapPoint(position.target)) {
+      _currentPosition = position.target;
+    }
   }
 
   Future<void> _onCameraIdle() async {
+    if (!_isValidMapPoint(_currentPosition)) return;
     await _getAddressFromLatLng(_currentPosition);
   }
 
   Future<void> _getAddressFromLatLng(LatLng position) async {
+    if (!_isValidMapPoint(position)) {
+      if (mounted) {
+        setState(() {
+          _currentAddress = _tr('maps.unknown_location', 'موقع غير معروف');
+          _isLoadingAddress = false;
+        });
+      }
+      return;
+    }
+
     setState(() => _isLoadingAddress = true);
 
     try {
@@ -183,6 +222,7 @@ class _GoogleMapsLocationPickerState
 
     if (location != null && mounted) {
       final newPosition = LatLng(location.latitude, location.longitude);
+      if (!_isValidMapPoint(newPosition)) return;
 
       _mapController?.animateCamera(
         CameraUpdate.newLatLngZoom(newPosition, 16),
@@ -429,6 +469,7 @@ class _GoogleMapsLocationPickerState
                             selectedLocation.latitude,
                             selectedLocation.longitude,
                           );
+                          if (!_isValidMapPoint(newPosition)) return;
 
                           _mapController?.animateCamera(
                             CameraUpdate.newLatLngZoom(newPosition, 16),
