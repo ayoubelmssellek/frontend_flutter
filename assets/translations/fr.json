@@ -173,7 +173,7 @@
     "driver": "Livreur",
     "unknown_driver": "Livreur inconnu",
     "reviews_count": "({count} avis)",
-    "deliveries_this_month": "{count} livraisons ce mois-ci"
+    "deliveries_this_month": "{count} livraisons cette semaine"
   },
   "location": {
     "unknown_city": "Ville inconnue",
@@ -307,7 +307,7 @@
     "delivery_stats": "Statistiques de livraison",
     "no_reviews_yet": "Aucun avis pour le moment",
     "be_the_first_to_review": "Soyez le premier à donner votre avis",
-    "deliveries_this_month": "Total des livraisons ce mois-ci",
+    "deliveries_this_month": "Total des livraisons cette semaine",
     "customer_reviews": "Avis des clients",
     "average_rating": "Note moyenne",
     "delivery_time_estimate": "Temps de livraison estimé",
@@ -322,7 +322,7 @@
     "unknown_driver": "Livreur inconnu",
     "select": "Sélectionner",
     "reviews": "({count} avis)",
-    "deliveries_this_month": "{count} livraisons ce mois-ci",
+    "deliveries_this_month": "{count} livraisons cette semaine",
     "error_title": "Échec du chargement des partenaires de livraison",
     "error_message": "Veuillez réessayer plus tard",
     "empty_title": "Aucun partenaire de livraison disponible",
@@ -393,6 +393,7 @@
     "send_code": "Envoyer le code"
   },
   "api": {
+    "order_creation_failed": "Échec de la création de la commande. Veuillez réessayer",
     "error_store_closed_cannot_order":"Le magasin est actuellement fermé, impossible de passer la commande",
     "error_store_unavailable_cannot_order": "Le magasin est actuellement indisponible, impossible de passer la commande",
     "success_phone_verified_successfully": "Téléphone vérifié avec succès",
@@ -1736,6 +1737,7 @@
     "direction_to_store": "Itinéraire magasin",
     "direction_to_client": "Itinéraire client",
     "cancelled_no_directions": "La commande est annulee, inutile d'ouvrir l'itineraire.",
+    "delivered_no_directions": "La commande est livree, inutile d'ouvrir l'itineraire.",
     "location_permission_required": "L'autorisation de localisation est requise pour obtenir l'itinéraire",
     "could_not_get_location": "Impossible d'obtenir votre position actuelle"
   },
@@ -2070,8 +2072,12 @@
     "tracking_unavailable": "Le suivi est indisponible pour le moment. Verifiez la connexion et les regles de base de donnees.",
     "driver_arrived": "Le livreur est arrive a votre emplacement.",
     "waiting_updates": "En attente des mises a jour de localisation du livreur...",
+    "driver_on_another_delivery": "Votre livreur est actuellement sur une autre livraison. Veuillez revenir dans un instant.",
+    "driver_location_paused": "La localisation en direct est temporairement interrompue (GPS desactive ou signal faible). Veuillez reessayer bientot.",
+    "last_update_ago": "Derniere mise a jour : il y a {ago}. Le livreur est peut-etre dans une zone de faible reseau.",
     "your_driver": "Votre livreur",
     "live_tracking_active": "Suivi en direct actif",
+    "eta_temporarily_unavailable": "Heure d'arrivee temporairement indisponible",
     "calculating_eta": "Calcul de l'heure d'arrivee...",
     "destination_not_provided": "Destination non fournie",
     "delivery_time": "Heure de livraison",

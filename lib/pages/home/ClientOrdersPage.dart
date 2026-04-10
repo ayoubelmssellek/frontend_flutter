@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:food_app/models/app_feature_flags_model.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
@@ -883,7 +882,6 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
   void _showModernOrderDetails(ClientOrder order) {
     final allStores = _getAllStoresInOrder(order);
     final hasMultipleStores = allStores.length > 1;
-    // Temporary override: show tracking button without backend flag.
     final canTrackDriver = order.status == OrderStatus.accepted;
 
     showModalBottomSheet(
@@ -1213,44 +1211,52 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
           if (canTrackDriver)
             Builder(
               builder: (context) {
-                final flags =
-                    ref.watch(featureFlagsProvider).valueOrNull ??
-                    AppFeatureFlags.defaults();
-                if (!flags.showTrackOrder) return const SizedBox.shrink();
-                return Positioned(
-                  left: 16,
-                  bottom: 16,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => DriverTrackingMapPage(
-                            orderId: order.id,
-                            orderLabel: '#${order.displayOrderId}',
-                            driverName: order.deliveryDriver?.name,
-                            driverPhone: order.deliveryDriver?.phone,
-                            destinationLabel: order.locationName,
-                            destinationAddress: order.address,
-                            destinationLat: order.latitude,
-                            destinationLng: order.longitude,
+                final featureFlagsAsync = ref.watch(featureFlagsProvider);
+
+                return featureFlagsAsync.when(
+                  data: (flags) {
+                    if (!flags.showTrackOrder) {
+                      return const SizedBox.shrink();
+                    }
+
+                    return Positioned(
+                      left: 16,
+                      bottom: 16,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => DriverTrackingMapPage(
+                                orderId: order.id,
+                                orderLabel: '#${order.displayOrderId}',
+                                driverName: order.deliveryDriver?.name,
+                                driverPhone: order.deliveryDriver?.phone,
+                                destinationLabel: order.locationName,
+                                destinationAddress: order.address,
+                                destinationLat: order.latitude,
+                                destinationLng: order.longitude,
+                              ),
+                            ),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1E88E5),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E88E5),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+                        icon: const Icon(Icons.near_me_rounded, size: 18),
+                        label: Text(_tr('order.track_driver', 'Track Driver')),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.near_me_rounded, size: 18),
-                    label: Text(_tr('order.track_driver', 'Track Driver')),
-                  ),
+                    );
+                  },
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
                 );
               },
             ),

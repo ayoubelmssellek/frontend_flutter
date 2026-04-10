@@ -446,14 +446,7 @@ class _Step2PaymentReviewPageState
         // Navigate to confirmation (reuse existing widget)
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (_) => Step3OrderConfirmationPage(
-              orderData: apiResponse,
-              deliveryOption: _selectedDeliveryOption,
-              selectedDeliveryMan: _selectedDeliveryDriver?.name,
-              total: cartService.subtotal,
-              itemCount: totalItems,
-              notes: widget.notes.isNotEmpty ? widget.notes : null,
-            ),
+            builder: (_) => Step3OrderConfirmationPage(orderData: apiResponse),
           ),
         );
       } else {

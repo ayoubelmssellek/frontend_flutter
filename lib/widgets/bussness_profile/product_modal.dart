@@ -148,7 +148,8 @@ class _ProductModalState extends ConsumerState<ProductModal>
   }
 
   double _getTotalPrice() {
-    double total = _getBasePrice();
+    // Main product price scales with main quantity.
+    double total = _getBasePrice() * _quantity;
 
     _selectedExtras.forEach((extraId, quantity) {
       if (quantity > 0) {
@@ -156,7 +157,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
       }
     });
 
-    return total * _quantity;
+    return total;
   }
 
   int _getSelectedExtrasCount() {

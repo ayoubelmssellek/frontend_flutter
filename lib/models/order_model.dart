@@ -148,7 +148,11 @@ class Order {
       return Order(
         id: dbId, // Database ID for internal operations
         orderNumber: displayOrderNumber, // Display order number for UI
-        deliveryDriverId: _parseNullableInt(json['delivery_driver_id']),
+        deliveryDriverId: _parseNullableInt(
+          json['delivery_driver_id'] ??
+              json['delivery_man_id'] ??
+              json['delivery_id'],
+        ),
         clientId: _parseInt(json['client_id']),
         clientName: _parseString(json['client_name'] ?? json['Client_name']),
         clientPhone: _parseString(
@@ -199,7 +203,11 @@ class Order {
       return Order(
         id: dbId, // Database ID
         orderNumber: displayOrderNumber, // Display order number
-        deliveryDriverId: _parseNullableInt(json['delivery_driver_id']),
+        deliveryDriverId: _parseNullableInt(
+          json['delivery_driver_id'] ??
+              json['delivery_man_id'] ??
+              json['delivery_id'],
+        ),
         clientId: _parseInt(json['client_id']),
         clientName: _parseString(json['client_name'] ?? json['Client_name']),
         clientPhone: _parseString(
@@ -631,10 +639,12 @@ class OrderItem {
         businessOwnerId: Order._parseInt(json['business_owner_id'] ?? 0),
         businessName: json['business_name']?.toString() ?? 'Unknown Store',
         businessLatitude: Order._parseNullableDouble(
-          json['business_latitude'] ?? json['business_lat'],
+          json['business_latitude'] ?? json['business_lat'] ?? json['latitude'],
         ),
         businessLongitude: Order._parseNullableDouble(
-          json['business_longitude'] ?? json['business_lng'],
+          json['business_longitude'] ??
+              json['business_lng'] ??
+              json['longitude'],
         ),
         quantity: Order._parseInt(json['quantity'] ?? 1),
         unitPrice: Order._parseDouble(

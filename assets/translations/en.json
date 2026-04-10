@@ -192,7 +192,7 @@
     "driver": "Driver",
     "unknown_driver": "Unknown Driver",
     "reviews_count": "({count} reviews)",
-    "deliveries_this_month": "{count} deliveries this month"
+    "deliveries_this_month": "{count} deliveries this week"
   },
   "location": {
     "unknown_city": "Unknown City",
@@ -326,7 +326,7 @@
     "delivery_stats": "Delivery Statistics",
     "no_reviews_yet": "No reviews yet",
     "be_the_first_to_review": "Be the first to review this driver!",
-    "deliveries_this_month": "Total Deliveries This Month",
+    "deliveries_this_month": "Total Deliveries This Week",
     "customer_reviews": "Customer Reviews",
     "average_rating": "Average Rating",
     "delivery_time_estimate": "Delivery Time Estimate",
@@ -341,7 +341,7 @@
     "unknown_driver": "Unknown Driver",
     "select": "Select",
     "reviews": "({count} reviews)",
-    "deliveries_this_month": "{count} deliveries this month",
+    "deliveries_this_month": "{count} deliveries this week",
     "error_title": "Failed to load delivery partners",
     "error_message": "Please try again later",
     "empty_title": "No delivery partners available",
@@ -414,6 +414,7 @@
     "send_code": "Send Code"
   },
   "api": {
+    "order_creation_failed": "Failed to create order. Please try again",
     "error_store_closed_cannot_order": "Store is currently closed, cannot place order",
     "error_store_unavailable_cannot_order": "Store is currently unavailable, cannot place order",
     "success_phone_verified_successfully": "Phone verified successfully",
@@ -1748,6 +1749,7 @@
     "direction_to_store": "Direction to Store",
     "direction_to_client": "Direction to Client",
     "cancelled_no_directions": "Order is cancelled, no need to open directions.",
+    "delivered_no_directions": "Order is delivered, no need to open directions.",
     "location_permission_required": "Location permission is required to get directions",
     "could_not_get_location": "Could not get your current location"
   },
@@ -2082,8 +2084,12 @@
     "tracking_unavailable": "Tracking unavailable right now. Please check database rules/connection.",
     "driver_arrived": "Driver has arrived at your location.",
     "waiting_updates": "Waiting for driver location updates...",
+    "driver_on_another_delivery": "Your driver is currently handling another delivery. Please check back in a moment.",
+    "driver_location_paused": "Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.",
+    "last_update_ago": "Last update: {ago} ago. Driver may be in low signal area.",
     "your_driver": "Your driver",
     "live_tracking_active": "Live tracking active",
+    "eta_temporarily_unavailable": "ETA temporarily unavailable",
     "calculating_eta": "Calculating ETA...",
     "destination_not_provided": "Destination not provided",
     "delivery_time": "Delivery Time",

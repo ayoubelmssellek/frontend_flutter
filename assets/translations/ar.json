@@ -250,7 +250,7 @@
     "driver": "سائق",
     "unknown_driver": "سائق غير معروف",
     "reviews_count": "(تقييمات {count} )",
-    "deliveries_this_month":   "{count} توصيلة هذا الشهر"
+    "deliveries_this_month":   "{count} توصيلة هذا الأسبوع"
   },
   "location": {
     "unknown_city": "مدينة غير معروفة",
@@ -365,7 +365,7 @@
     "delivery_stats": "إحصائيات التوصيل",
     "no_reviews_yet": "لا توجد مراجعات بعد",
     "be_the_first_to_review": "كن أول من يقيم",
-    "deliveries_this_month": "إجمالي التوصيلات هذا الشهر",
+    "deliveries_this_month": "إجمالي التوصيلات هذا الأسبوع",
     "customer_reviews": "مراجعات العملاء",
     "average_rating": "متوسط التقييم",
     "delivery_time_estimate": "وقت التوصيل المتوقع",
@@ -399,7 +399,7 @@
     "unknown_driver": "سائق غير معروف",
     "select": "اختيار",
     "reviews": "({count} تقييم)",
-    "deliveries_this_month": "{count}  توصيلة هذا الشهر",
+    "deliveries_this_month": "{count}  توصيلة هذا الأسبوع",
     "error_title": "فشل تحميل شركاء التوصيل",
     "error_message": "يرجى المحاولة مرة أخرى لاحقاً",
     "empty_title": "لا يوجد شركاء توصيل متاحين",
@@ -430,7 +430,7 @@
     "success_phone_verified_driver_pending": "تم التحقق من الهاتف بنجاح. حساب السائق قيد المراجعة",
     "success_phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",
     "success_phone_verified_for_password_reset": "تم التحقق من الهاتف. يمكنك الآن إعادة تعيين كلمة المرور",
-
+       "order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
     "error_firebase_uid_required": "معرف Firebase مطلوب",
     "error_purpose_required": "الغرض مطلوب",
     "error_phone_required": "رقم الهاتف مطلوب",
@@ -1765,6 +1765,7 @@
     "direction_to_store": "اتجاهات المتجر",
     "direction_to_client": "اتجاهات العميل",
     "cancelled_no_directions": "الطلب ملغي، لا حاجة لفتح الاتجاهات.",
+    "delivered_no_directions": "تم تسليم الطلب، لا حاجة لفتح الاتجاهات.",
     "location_permission_required": "إذن الموقع مطلوب للحصول على الاتجاهات",
     "could_not_get_location": "تعذر الحصول على موقعك الحالي"
   },
@@ -2101,8 +2102,12 @@
     "tracking_unavailable": "التتبع غير متاح حاليا. يرجى التحقق من الاتصال وقواعد قاعدة البيانات.",
     "driver_arrived": "وصل السائق إلى موقعك.",
     "waiting_updates": "بانتظار تحديثات موقع السائق...",
+    "driver_on_another_delivery": "السائق ينفذ حاليا طلبا آخر. يرجى المحاولة بعد قليل.",
+    "driver_location_paused": "تم إيقاف التتبع المباشر مؤقتا (قد يكون GPS مغلقا أو الإشارة ضعيفة). حاول مرة أخرى بعد قليل.",
+    "last_update_ago": "آخر تحديث: منذ {ago}. قد يكون السائق في منطقة ذات تغطية ضعيفة.",
     "your_driver": "سائقك",
     "live_tracking_active": "التتبع المباشر نشط",
+    "eta_temporarily_unavailable": "وقت الوصول غير متاح مؤقتا",
     "calculating_eta": "جار حساب وقت الوصول...",
     "destination_not_provided": "لم يتم توفير الوجهة",
     "delivery_time": "وقت التوصيل",

@@ -14,7 +14,7 @@ import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/home/search_page.dart';
-import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
+// import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
@@ -25,6 +25,7 @@ import 'package:food_app/widgets/home_page/custom_app_bar.dart';
 import 'package:food_app/widgets/home_page/delivery_men_section.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
 import 'package:food_app/widgets/home_page/rating_section.dart';
+// import 'package:food_app/reel_system/widgets/reels_home_section.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 // Color Palette from Logo
@@ -55,15 +56,15 @@ class NetworkService {
   }
 }
 
-final storeSuggestionDismissedProvider = FutureProvider<bool>((ref) async {
-  final prefs = await SharedPreferences.getInstance();
-  return prefs.getBool('store_suggestion_dismissed') ?? false;
-});
+// final storeSuggestionDismissedProvider = FutureProvider<bool>((ref) async {
+//   final prefs = await SharedPreferences.getInstance();
+//   return prefs.getBool('store_suggestion_dismissed') ?? false;
+// });
 
-Future<void> saveStoreSuggestionDismissed(bool dismissed) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool('store_suggestion_dismissed', dismissed);
-}
+// Future<void> saveStoreSuggestionDismissed(bool dismissed) async {
+//   final prefs = await SharedPreferences.getInstance();
+//   await prefs.setBool('store_suggestion_dismissed', dismissed);
+// }
 
 final clientHomeStateProvider =
     StateNotifierProvider<ClientHomeStateNotifier, ClientHomeState>((ref) {
@@ -273,9 +274,9 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   bool _isRefreshing = false;
   bool _hasHandledTokenNavigation = false;
   bool _mounted = true;
-  bool _showSuggestionBar = false;
-  bool _isCheckingStorage = true;
-  Timer? _suggestionTimer;
+  // bool _showSuggestionBar = false;
+  // bool _isCheckingStorage = true;
+  // Timer? _suggestionTimer;
 
   final NetworkService _networkService = NetworkService();
   StreamSubscription<bool>? _connectionSubscription;
@@ -296,7 +297,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         _handleTabNavigation(widget.initialTab);
       }
 
-      _initializeStoreSuggestion();
+      // _initializeStoreSuggestion();
     });
   }
 
@@ -304,7 +305,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   void dispose() {
     _mounted = false;
     _hasHandledTokenNavigation = false;
-    _suggestionTimer?.cancel();
+    // _suggestionTimer?.cancel();
     _connectionSubscription?.cancel();
     super.dispose();
   }
@@ -330,49 +331,49 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     );
   }
 
-  Future<void> _initializeStoreSuggestion() async {
-    if (!_mounted) return;
+  // Future<void> _initializeStoreSuggestion() async {
+  //   if (!_mounted) return;
 
-    setState(() {
-      _isCheckingStorage = true;
-    });
+  //   setState(() {
+  //     _isCheckingStorage = true;
+  //   });
 
-    try {
-      final shouldShow = await _shouldShowStoreSuggestion();
+  //   try {
+  //     final shouldShow = await _shouldShowStoreSuggestion();
 
-      if (shouldShow && mounted) {
-        _suggestionTimer = Timer(const Duration(seconds: 40), () {
-          if (mounted) {
-            setState(() {
-              _showSuggestionBar = true;
-            });
-          }
-        });
-      }
-    } catch (e) {
-      // Handle error silently
-    } finally {
-      if (_mounted) {
-        setState(() {
-          _isCheckingStorage = false;
-        });
-      }
-    }
-  }
+  //     if (shouldShow && mounted) {
+  //       _suggestionTimer = Timer(const Duration(seconds: 40), () {
+  //         if (mounted) {
+  //           setState(() {
+  //             _showSuggestionBar = true;
+  //           });
+  //         }
+  //       });
+  //     }
+  //   } catch (e) {
+  //     // Handle error silently
+  //   } finally {
+  //     if (_mounted) {
+  //       setState(() {
+  //         _isCheckingStorage = false;
+  //       });
+  //     }
+  //   }
+  // }
 
-  Future<bool> _shouldShowStoreSuggestion() async {
-    final prefs = await SharedPreferences.getInstance();
-    final lastShownDate = prefs.getString('store_suggestion_last_shown');
+  // Future<bool> _shouldShowStoreSuggestion() async {
+  //   final prefs = await SharedPreferences.getInstance();
+  //   final lastShownDate = prefs.getString('store_suggestion_last_shown');
 
-    if (lastShownDate == null) {
-      return true;
-    }
+  //   if (lastShownDate == null) {
+  //     return true;
+  //   }
 
-    final lastDate = DateTime.parse(lastShownDate);
-    final now = DateTime.now();
+  //   final lastDate = DateTime.parse(lastShownDate);
+  //   final now = DateTime.now();
 
-    return now.difference(lastDate).inDays >= 1;
-  }
+  //   return now.difference(lastDate).inDays >= 1;
+  // }
 
   void _loadOrdersOnStartup() {
     if (!_mounted) return;
@@ -407,67 +408,67 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     }
   }
 
-  void _showStoreSuggestionSheet() async {
-    if (!_mounted) return;
+  // void _showStoreSuggestionSheet() async {
+  //   if (!_mounted) return;
 
-    final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now();
-    await prefs.setString('store_suggestion_last_shown', now.toIso8601String());
+  //   final prefs = await SharedPreferences.getInstance();
+  //   final now = DateTime.now();
+  //   await prefs.setString('store_suggestion_last_shown', now.toIso8601String());
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => StoreSuggestionBottomSheet(
-        onSuggestStore: _handleStoreSuggestion,
-        onDismiss: _handleDismissStoreSuggestion,
-      ),
-    );
-  }
+  //   showModalBottomSheet(
+  //     context: context,
+  //     isScrollControlled: true,
+  //     backgroundColor: Colors.transparent,
+  //     builder: (context) => StoreSuggestionBottomSheet(
+  //       onSuggestStore: _handleStoreSuggestion,
+  //       onDismiss: _handleDismissStoreSuggestion,
+  //     ),
+  //   );
+  // }
 
-  Future<void> _handleStoreSuggestion(String storeName) async {
-    try {
-      final result = await ref.read(
-        storeClientSubmissionProvider(storeName).future,
-      );
+  // Future<void> _handleStoreSuggestion(String storeName) async {
+  //   try {
+  //     final result = await ref.read(
+  //       storeClientSubmissionProvider(storeName).future,
+  //     );
 
-      if (result['success'] == true) {
-        await saveStoreSuggestionDismissed(true);
+  //     if (result['success'] == true) {
+  //       await saveStoreSuggestionDismissed(true);
 
-        if (_mounted) {
-          setState(() {
-            _showSuggestionBar = false;
-          });
-        }
+  //       if (_mounted) {
+  //         setState(() {
+  //           _showSuggestionBar = false;
+  //         });
+  //       }
 
-        MessageHandler.showMessageFromResponse(context, result);
-      } else {
-        MessageHandler.showMessageFromResponse(context, result);
-      }
-    } catch (e) {
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
-        MessageHandler.showMessage(context, errorKey);
-      }
-    }
-  }
+  //       MessageHandler.showMessageFromResponse(context, result);
+  //     } else {
+  //       MessageHandler.showMessageFromResponse(context, result);
+  //     }
+  //   } catch (e) {
+  //     if (e is DioException) {
+  //       final errorKey = ErrorMapper.handleDioError(e);
+  //       MessageHandler.showMessage(context, errorKey);
+  //     } else {
+  //       final errorKey = ErrorMapper.handleGenericError(e);
+  //       MessageHandler.showMessage(context, errorKey);
+  //     }
+  //   }
+  // }
 
-  Future<void> _handleDismissStoreSuggestion() async {
-    await saveStoreSuggestionDismissed(true);
+  // Future<void> _handleDismissStoreSuggestion() async {
+  //   await saveStoreSuggestionDismissed(true);
 
-    if (_mounted) {
-      setState(() {
-        _showSuggestionBar = false;
-      });
-    }
+  //   if (_mounted) {
+  //     setState(() {
+  //       _showSuggestionBar = false;
+  //     });
+  //   }
 
-    if (_mounted) {
-      MessageHandler.showMessage(context, 'store_suggestion.dismissed_message');
-    }
-  }
+  //   if (_mounted) {
+  //     MessageHandler.showMessage(context, 'store_suggestion.dismissed_message');
+  //   }
+  // }
 
   int _getClientId() {
     if (!_mounted) return 0;
@@ -688,9 +689,9 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   @override
   Widget build(BuildContext context) {
     final clientHomeState = ref.watch(clientHomeStateProvider);
-    final storeSuggestionDismissedAsync = ref.watch(
-      storeSuggestionDismissedProvider,
-    );
+    // final storeSuggestionDismissedAsync = ref.watch(
+    //   storeSuggestionDismissedProvider,
+    // );
 
     _handleTokenErrors(clientHomeState, context);
 
@@ -780,6 +781,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                             const OrdersSection(),
                             const SizedBox(height: 10),
                             const PromotionalBannersSection(),
+                            // const ReelsHomeSection(),
                             const SizedBox(height: 10),
                             const DeliveryMenSection(),
                             const SizedBox(height: 32),
@@ -812,112 +814,112 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
             ),
           ),
 
-          if (_hasInternet &&
-              !_isCheckingStorage &&
-              storeSuggestionDismissedAsync.value == false &&
-              _showSuggestionBar)
-            Positioned(
-              bottom: 4,
-              left: 0,
-              right: 0,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: black.withOpacity(0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                    border: Border.all(color: primaryYellow.withOpacity(0.2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [primaryYellow, accentYellow],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.add_business_rounded,
-                          color: white,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('store_suggestion.title'),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: black,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              tr('store_suggestion.subtitle'),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: greyText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      ElevatedButton(
-                        onPressed: _showStoreSuggestionSheet,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: secondaryRed,
-                          foregroundColor: white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: Text(
-                          tr('common.suggest'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        onPressed: _handleDismissStoreSuggestion,
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: greyText,
-                          size: 20,
-                        ),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          // if (_hasInternet &&
+          //     !_isCheckingStorage &&
+          //     storeSuggestionDismissedAsync.value == false &&
+          //     _showSuggestionBar)
+          //   Positioned(
+          //     bottom: 4,
+          //     left: 0,
+          //     right: 0,
+          //     child: Padding(
+          //       padding: const EdgeInsets.symmetric(horizontal: 16),
+          //       child: Container(
+          //         padding: const EdgeInsets.all(16),
+          //         decoration: BoxDecoration(
+          //           color: white,
+          //           borderRadius: BorderRadius.circular(20),
+          //           boxShadow: [
+          //             BoxShadow(
+          //               color: black.withOpacity(0.1),
+          //               blurRadius: 20,
+          //               offset: const Offset(0, 4),
+          //             ),
+          //           ],
+          //           border: Border.all(color: primaryYellow.withOpacity(0.2)),
+          //         ),
+          //         child: Row(
+          //           children: [
+          //             Container(
+          //               width: 48,
+          //               height: 48,
+          //               decoration: BoxDecoration(
+          //                 gradient: LinearGradient(
+          //                   colors: [primaryYellow, accentYellow],
+          //                   begin: Alignment.topLeft,
+          //                   end: Alignment.bottomRight,
+          //                 ),
+          //                 borderRadius: BorderRadius.circular(14),
+          //               ),
+          //               child: const Icon(
+          //                 Icons.add_business_rounded,
+          //                 color: white,
+          //                 size: 24,
+          //               ),
+          //             ),
+          //             const SizedBox(width: 16),
+          //             Expanded(
+          //               child: Column(
+          //                 crossAxisAlignment: CrossAxisAlignment.start,
+          //                 children: [
+          //                   Text(
+          //                     tr('store_suggestion.title'),
+          //                     style: const TextStyle(
+          //                       fontSize: 15,
+          //                       fontWeight: FontWeight.w800,
+          //                       color: black,
+          //                     ),
+          //                   ),
+          //                   const SizedBox(height: 4),
+          //                   Text(
+          //                     tr('store_suggestion.subtitle'),
+          //                     style: const TextStyle(
+          //                       fontSize: 12,
+          //                       color: greyText,
+          //                     ),
+          //                   ),
+          //                 ],
+          //               ),
+          //             ),
+          //             const SizedBox(width: 12),
+          //             ElevatedButton(
+          //               onPressed: _showStoreSuggestionSheet,
+          //               style: ElevatedButton.styleFrom(
+          //                 backgroundColor: secondaryRed,
+          //                 foregroundColor: white,
+          //                 padding: const EdgeInsets.symmetric(
+          //                   horizontal: 16,
+          //                   vertical: 10,
+          //                 ),
+          //                 shape: RoundedRectangleBorder(
+          //                   borderRadius: BorderRadius.circular(12),
+          //                 ),
+          //                 elevation: 0,
+          //               ),
+          //               child: Text(
+          //                 tr('common.suggest'),
+          //                 style: const TextStyle(
+          //                   fontSize: 13,
+          //                   fontWeight: FontWeight.w700,
+          //                 ),
+          //               ),
+          //             ),
+          //             const SizedBox(width: 8),
+          //             IconButton(
+          //               onPressed: _handleDismissStoreSuggestion,
+          //               icon: const Icon(
+          //                 Icons.close_rounded,
+          //                 color: greyText,
+          //                 size: 20,
+          //               ),
+          //               padding: EdgeInsets.zero,
+          //               constraints: const BoxConstraints(),
+          //             ),
+          //           ],
+          //         ),
+          //       ),
+          //     ),
+          //   ),
         ],
       ),
       bottomNavigationBar: _buildBottomNavBar(),

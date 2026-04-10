@@ -332,15 +332,42 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     final flags = ref.read(featureFlagsProvider).valueOrNull;
     final trackingEnabled = flags?.showTrackOrder ?? true;
     final tracker = ref.read(trackingControllerProvider.notifier);
+    final currentDriverId = ref.read(currentDeliveryManIdProvider);
+
+    final acceptedOrders =
+        orders.where((o) => o.status == OrderStatus.accepted).toList()
+          ..sort((a, b) {
+            final aTime =
+                a.acceptedDate ??
+                a.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime =
+                b.acceptedDate ??
+                b.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
+    final int? activeAcceptedOrderId = acceptedOrders.isNotEmpty
+        ? acceptedOrders.first.id
+        : null;
 
     for (final o in orders) {
-      if (trackingEnabled &&
-          o.status == OrderStatus.accepted &&
-          o.deliveryDriverId != null) {
-        tracker.startTrackingForOrder(
-          orderId: o.id,
-          driverId: o.deliveryDriverId!,
-        );
+      if (trackingEnabled && o.status == OrderStatus.accepted) {
+        if (o.id != activeAcceptedOrderId) {
+          // Keep only one active accepted order tracked and clear stale nodes.
+          tracker.stopTrackingForOrder(o.id, clearRemote: true);
+          continue;
+        }
+        final effectiveDriverId = o.deliveryDriverId ?? currentDriverId;
+        if (effectiveDriverId != null) {
+          tracker.startTrackingForOrder(
+            orderId: o.id,
+            driverId: effectiveDriverId,
+          );
+        } else {
+          // If accepted but missing driver id, avoid stale location visibility.
+          tracker.stopTrackingForOrder(o.id, clearRemote: true);
+        }
       } else {
         tracker.stopTrackingForOrder(o.id, clearRemote: true);
       }
@@ -859,7 +886,10 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Colors.red),
                 foregroundColor: Colors.red,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -874,7 +904,10 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
               onPressed: () => _showMarkAsDeliveredConfirmation(order),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),

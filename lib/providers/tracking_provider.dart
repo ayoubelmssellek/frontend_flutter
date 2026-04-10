@@ -23,9 +23,18 @@ class TrackingController extends StateNotifier<Set<int>> {
   final Map<int, _TrackedPoint> _lastSentPointByOrder = {};
   final Map<int, DateTime> _lastSentAtByOrder = {};
   final Map<int, DateTime> _lastStreamEventAtByOrder = {};
+  final Set<int> _writeDeniedOrders = <int>{};
 
-  static const Duration _minWriteInterval = Duration(seconds: 5);
-  static const double _minWriteDistanceMeters = 12;
+  // Adaptive write policy similar to large delivery apps:
+  // fast driving -> tighter updates, slow/idle -> relaxed updates.
+  static const Duration _fastWriteInterval = Duration(seconds: 5);
+  static const double _fastWriteDistanceMeters = 12;
+  static const Duration _normalWriteInterval = Duration(seconds: 8);
+  static const double _normalWriteDistanceMeters = 20;
+  static const Duration _idleWriteInterval = Duration(seconds: 15);
+  static const double _idleWriteDistanceMeters = 35;
+  static const double _idleSpeedMps = 1.0;
+  static const double _normalSpeedMps = 6.0;
   static const Duration _streamStaleThreshold = Duration(seconds: 12);
 
   TrackingController(this._repository) : super(<int>{});
@@ -40,6 +49,10 @@ class TrackingController extends StateNotifier<Set<int>> {
   }) async {
     if (_subscriptions.containsKey(orderId)) {
       return true;
+    }
+
+    if (_writeDeniedOrders.contains(orderId)) {
+      return false;
     }
 
     final hasAccess = await _ensureLocationAccess();
@@ -57,11 +70,21 @@ class TrackingController extends StateNotifier<Set<int>> {
         lng: initial.longitude,
       );
       _markSent(orderId, initial.latitude, initial.longitude, now);
-      debugPrint(
-        '[Tracking] Initial update sent for order $orderId: ${initial.latitude}, ${initial.longitude}',
-      );
-    } catch (_) {
-      debugPrint('[Tracking] Failed initial update for order $orderId');
+      if (kDebugMode) {
+        debugPrint(
+          '[Tracking] Initial update sent for order $orderId: ${initial.latitude}, ${initial.longitude}',
+        );
+      }
+    } on TrackingPermissionDeniedException catch (e) {
+      _writeDeniedOrders.add(orderId);
+      if (kDebugMode) {
+        debugPrint('[Tracking] $e');
+      }
+      return false;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[Tracking] Failed initial update for order $orderId: $e');
+      }
       return false;
     }
 
@@ -73,7 +96,7 @@ class TrackingController extends StateNotifier<Set<int>> {
       final now = DateTime.now();
       _lastStreamEventAtByOrder[orderId] = now;
 
-      if (!_shouldSendUpdate(orderId, pos.latitude, pos.longitude, now)) {
+      if (!_shouldSendUpdate(orderId, pos, now)) {
         return;
       }
 
@@ -85,10 +108,22 @@ class TrackingController extends StateNotifier<Set<int>> {
           lng: pos.longitude,
         );
         _markSent(orderId, pos.latitude, pos.longitude, now);
-        debugPrint(
-          '[Tracking] Stream update order $orderId: ${pos.latitude}, ${pos.longitude}',
-        );
-      } catch (_) {}
+        if (kDebugMode) {
+          debugPrint(
+            '[Tracking] Stream update order $orderId: ${pos.latitude}, ${pos.longitude}',
+          );
+        }
+      } on TrackingPermissionDeniedException catch (e) {
+        _writeDeniedOrders.add(orderId);
+        if (kDebugMode) {
+          debugPrint('[Tracking] $e');
+        }
+        unawaited(stopTrackingForOrder(orderId, clearRemote: false));
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('[Tracking] Stream update failed for order $orderId: $e');
+        }
+      }
     });
 
     _subscriptions[orderId] = sub;
@@ -118,7 +153,7 @@ class TrackingController extends StateNotifier<Set<int>> {
           );
 
           final now = DateTime.now();
-          if (!_shouldSendUpdate(orderId, pos.latitude, pos.longitude, now)) {
+          if (!_shouldSendUpdate(orderId, pos, now)) {
             return;
           }
 
@@ -129,15 +164,46 @@ class TrackingController extends StateNotifier<Set<int>> {
             lng: pos.longitude,
           );
           _markSent(orderId, pos.latitude, pos.longitude, now);
-          debugPrint(
-            '[Tracking] Poller update order $orderId: ${pos.latitude}, ${pos.longitude}',
-          );
-        } catch (_) {}
+          if (kDebugMode) {
+            debugPrint(
+              '[Tracking] Poller update order $orderId: ${pos.latitude}, ${pos.longitude}',
+            );
+          }
+        } on TrackingPermissionDeniedException catch (e) {
+          _writeDeniedOrders.add(orderId);
+          if (kDebugMode) {
+            debugPrint('[Tracking] $e');
+          }
+          unawaited(stopTrackingForOrder(orderId, clearRemote: false));
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint(
+              '[Tracking] Poller update failed for order $orderId: $e',
+            );
+          }
+        }
       });
     }
 
     state = {...state, orderId};
     return true;
+  }
+
+  Future<bool> switchActiveTrackingToOrder({
+    required int orderId,
+    required int driverId,
+    bool clearRemoteForOthers = true,
+  }) async {
+    final trackedOrderIds = state.toList(growable: false);
+    for (final trackedOrderId in trackedOrderIds) {
+      if (trackedOrderId == orderId) continue;
+      await stopTrackingForOrder(
+        trackedOrderId,
+        clearRemote: clearRemoteForOthers,
+      );
+    }
+
+    return startTrackingForOrder(orderId: orderId, driverId: driverId);
   }
 
   LocationSettings _buildLiveTrackingSettings() {
@@ -180,17 +246,27 @@ class TrackingController extends StateNotifier<Set<int>> {
     if (clearRemote) {
       try {
         await _repository.clearTracking(orderId);
-      } catch (_) {}
+      } on TrackingPermissionDeniedException {
+        _writeDeniedOrders.add(orderId);
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Tracking] Failed to clear remote tracking for $orderId: $e',
+          );
+        }
+      }
     }
 
     final next = {...state};
     next.remove(orderId);
     state = next;
 
-    debugPrint('[Tracking] Stopped tracking for order $orderId');
+    if (kDebugMode) {
+      debugPrint('[Tracking] Stopped tracking for order $orderId');
+    }
   }
 
-  bool _shouldSendUpdate(int orderId, double lat, double lng, DateTime now) {
+  bool _shouldSendUpdate(int orderId, Position pos, DateTime now) {
     final lastSentAt = _lastSentAtByOrder[orderId];
     final lastPoint = _lastSentPointByOrder[orderId];
 
@@ -198,17 +274,41 @@ class TrackingController extends StateNotifier<Set<int>> {
       return true;
     }
 
+    final policy = _resolvePolicy(pos);
+
     final elapsed = now.difference(lastSentAt);
     final movedMeters = Geolocator.distanceBetween(
       lastPoint.lat,
       lastPoint.lng,
-      lat,
-      lng,
+      pos.latitude,
+      pos.longitude,
     );
 
     // Send when enough time has passed or enough movement happened.
-    return elapsed >= _minWriteInterval ||
-        movedMeters >= _minWriteDistanceMeters;
+    return elapsed >= policy.minInterval || movedMeters >= policy.minDistance;
+  }
+
+  _TrackingPolicy _resolvePolicy(Position pos) {
+    final speed = pos.speed.isNaN ? 0.0 : pos.speed;
+
+    if (speed <= _idleSpeedMps) {
+      return const _TrackingPolicy(
+        minInterval: _idleWriteInterval,
+        minDistance: _idleWriteDistanceMeters,
+      );
+    }
+
+    if (speed <= _normalSpeedMps) {
+      return const _TrackingPolicy(
+        minInterval: _normalWriteInterval,
+        minDistance: _normalWriteDistanceMeters,
+      );
+    }
+
+    return const _TrackingPolicy(
+      minInterval: _fastWriteInterval,
+      minDistance: _fastWriteDistanceMeters,
+    );
   }
 
   void _markSent(int orderId, double lat, double lng, DateTime at) {
@@ -248,6 +348,7 @@ class TrackingController extends StateNotifier<Set<int>> {
     _lastSentPointByOrder.clear();
     _lastSentAtByOrder.clear();
     _lastStreamEventAtByOrder.clear();
+    _writeDeniedOrders.clear();
     super.dispose();
   }
 }
@@ -257,4 +358,11 @@ class _TrackedPoint {
   final double lng;
 
   const _TrackedPoint({required this.lat, required this.lng});
+}
+
+class _TrackingPolicy {
+  final Duration minInterval;
+  final double minDistance;
+
+  const _TrackingPolicy({required this.minInterval, required this.minDistance});
 }

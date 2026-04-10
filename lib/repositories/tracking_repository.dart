@@ -1,6 +1,25 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:food_app/config/firebase_database_config.dart';
+
+class TrackingPermissionDeniedException implements Exception {
+  final int orderId;
+  final String operation;
+  final String? message;
+
+  const TrackingPermissionDeniedException({
+    required this.orderId,
+    required this.operation,
+    this.message,
+  });
+
+  @override
+  String toString() {
+    return '[TrackingRepository] $operation denied for tracking/$orderId: '
+        '${message ?? 'Permission denied'}';
+  }
+}
 
 class DriverTrackingPoint {
   final int driverId;
@@ -53,6 +72,27 @@ class TrackingRepository {
   DatabaseReference _trackingRef(int orderId) =>
       _database.ref('tracking/$orderId');
 
+  Never _logAndRethrowFirebaseError(
+    String operation,
+    int orderId,
+    FirebaseException e,
+  ) {
+    if (kDebugMode) {
+      debugPrint(
+        '[TrackingRepository] $operation failed for tracking/$orderId '
+        '(code=${e.code}, message=${e.message})',
+      );
+    }
+    if (e.code == 'permission-denied') {
+      throw TrackingPermissionDeniedException(
+        orderId: orderId,
+        operation: operation,
+        message: e.message,
+      );
+    }
+    throw e;
+  }
+
   Future<void> updateTracking({
     required int orderId,
     required int driverId,
@@ -60,25 +100,37 @@ class TrackingRepository {
     required double lng,
     int? timestamp,
   }) async {
-    await _trackingRef(orderId).set({
-      'driverId': driverId,
-      'lat': lat,
-      'lng': lng,
-      'timestamp': timestamp ?? DateTime.now().millisecondsSinceEpoch,
-    });
+    try {
+      await _trackingRef(orderId).set({
+        'driverId': driverId,
+        'lat': lat,
+        'lng': lng,
+        'timestamp': timestamp ?? DateTime.now().millisecondsSinceEpoch,
+      });
+    } on FirebaseException catch (e) {
+      _logAndRethrowFirebaseError('updateTracking', orderId, e);
+    }
   }
 
   Future<void> clearTracking(int orderId) async {
-    await _trackingRef(orderId).remove();
+    try {
+      await _trackingRef(orderId).remove();
+    } on FirebaseException catch (e) {
+      _logAndRethrowFirebaseError('clearTracking', orderId, e);
+    }
   }
 
   Future<DriverTrackingPoint?> getLatestTracking(int orderId) async {
-    final snapshot = await _trackingRef(orderId).get();
-    final data = snapshot.value;
-    if (data is Map) {
-      return DriverTrackingPoint.fromJson(data);
+    try {
+      final snapshot = await _trackingRef(orderId).get();
+      final data = snapshot.value;
+      if (data is Map) {
+        return DriverTrackingPoint.fromJson(data);
+      }
+      return null;
+    } on FirebaseException catch (e) {
+      _logAndRethrowFirebaseError('getLatestTracking', orderId, e);
     }
-    return null;
   }
 
   Stream<DriverTrackingPoint?> listenTracking(int orderId) {

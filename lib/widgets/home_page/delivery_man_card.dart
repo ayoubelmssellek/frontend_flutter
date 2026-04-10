@@ -26,19 +26,12 @@ class DeliveryManCard extends StatelessWidget {
   final Map<String, dynamic> deliveryMan;
   final VoidCallback? onTap;
 
-  const DeliveryManCard({
-    super.key,
-    required this.deliveryMan,
-    this.onTap,
-  });
+  const DeliveryManCard({super.key, required this.deliveryMan, this.onTap});
 
   void _showFullImage(BuildContext context, String imageUrl, String name) {
     showDialog(
       context: context,
-      builder: (context) => ImageViewerDialog(
-        imageUrl: imageUrl,
-        title: name,
-      ),
+      builder: (context) => ImageViewerDialog(imageUrl: imageUrl, title: name),
     );
   }
 
@@ -68,7 +61,8 @@ class DeliveryManCard extends StatelessWidget {
                 _showFullImage(
                   context,
                   deliveryMan['image'] ?? '',
-                  deliveryMan['name'] ?? _tr('delivery_man_card.driver', 'سائق'),
+                  deliveryMan['name'] ??
+                      _tr('delivery_man_card.driver', 'سائق'),
                 );
               },
               child: Container(
@@ -76,7 +70,10 @@ class DeliveryManCard extends StatelessWidget {
                 height: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: primaryYellow.withOpacity(0.2), width: 2),
+                  border: Border.all(
+                    color: primaryYellow.withOpacity(0.2),
+                    width: 2,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: black.withOpacity(0.05),
@@ -126,7 +123,11 @@ class DeliveryManCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    deliveryMan['name'] ?? _tr('delivery_man_card.unknown_driver', 'سائق غير معروف'),
+                    deliveryMan['name'] ??
+                        _tr(
+                          'delivery_man_card.unknown_driver',
+                          'سائق غير معروف',
+                        ),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
@@ -151,7 +152,7 @@ class DeliveryManCard extends StatelessWidget {
   Widget _buildRatingSection() {
     final rating = deliveryMan['rating'] ?? 0.0;
     final reviews = deliveryMan['reviews'] ?? 0;
-    
+
     return Row(
       children: [
         Container(
@@ -174,11 +175,11 @@ class DeliveryManCard extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            _tr('delivery_man_card.reviews_count', '(${reviews} تقييم)').replaceAll('{count}', reviews.toString()),
-            style: const TextStyle(
-              fontSize: 12,
-              color: greyText,
-            ),
+            _tr(
+              'delivery_man_card.reviews_count',
+              '(${reviews} تقييم)',
+            ).replaceAll('{count}', reviews.toString()),
+            style: const TextStyle(fontSize: 12, color: greyText),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -188,14 +189,17 @@ class DeliveryManCard extends StatelessWidget {
 
   Widget _buildDeliveriesInfo() {
     final deliveries = deliveryMan['deliveries'] ?? 0;
-    
+
     return Row(
       children: [
         Icon(Icons.local_shipping, size: 12, color: primaryYellow),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            _tr('delivery_man_card.deliveries_this_month', '${deliveries} توصيلة هذا الشهر').replaceAll('{count}', deliveries.toString()),
+            _tr(
+              'delivery_man_card.deliveries_this_month',
+              '${deliveries} توصيلة هذا الأسبوع',
+            ).replaceAll('{count}', deliveries.toString()),
             style: const TextStyle(
               fontSize: 12,
               color: greyText,
@@ -210,7 +214,7 @@ class DeliveryManCard extends StatelessWidget {
 
   Widget _buildDeliveryTime() {
     final deliveryTime = _tr('common.15_25_min', '15-25 دقيقة');
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(

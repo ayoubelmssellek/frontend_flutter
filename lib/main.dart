@@ -20,42 +20,62 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Reduce platform-view crashes on some Android devices by forcing
+  // hybrid composition for Google Maps.
+  if (Platform.isAndroid) {
+    final mapsImplementation = GoogleMapsFlutterPlatform.instance;
+    if (mapsImplementation is GoogleMapsFlutterAndroid) {
+      mapsImplementation.useAndroidViewSurface = true;
+    }
+  }
+
   // Force dark status bar icons (black) on iOS and Android globally
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark, // Android
-    statusBarBrightness: Brightness.light,    // iOS
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark, // Android
+      statusBarBrightness: Brightness.light, // iOS
+    ),
+  );
   await dotenv.load(fileName: ".env");
-  
+
   // 2. Validate Google Maps is configured
   if (!GoogleMapsConfig.isConfigured) {
     throw Exception('❌ Google Maps API key not configured!');
   }
-  
+
   // 3. Initialize Service Areas
   await ServiceAreasConfig.initialize();
-  
+
   // 4. Initialize Location Service
   await LocationService().initialize();
-  
+
   // 5. Initialize EasyLocalization
   await EasyLocalization.ensureInitialized();
 
   // 6. Load saved locale
   final prefs = await SharedPreferences.getInstance();
   final String? savedLangCode = prefs.getString('locale');
-  final Locale startLocale = savedLangCode != null ? Locale(savedLangCode) : const Locale('ar');
+  final Locale startLocale = savedLangCode != null
+      ? Locale(savedLangCode)
+      : const Locale('ar');
 
   // 7. Initialize Firebase
   try {
     await Firebase.initializeApp();
-  } catch (e) {
-  }
+    // Sign in anonymously so Firebase Realtime Database rules (auth != null) allow
+    // tracking writes. This creates a silent ghost user — the app user sees nothing.
+    if (FirebaseAuth.instance.currentUser == null) {
+      await FirebaseAuth.instance.signInAnonymously();
+    }
+  } catch (e) {}
 
   // 8. Initialize API Client
   ApiClient.init();
@@ -111,7 +131,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       // 4. Initialize App Service
       final appInitService = AppInitializationService(ref);
       final result = await appInitService.initializeApp(navKey: _navigatorKey);
-      
+
       setState(() {
         _appInitResult = result;
         _isInitializing = false;
@@ -134,7 +154,6 @@ class _MyAppState extends ConsumerState<MyApp> {
           _sendFcmTokenToServer(token, result.userData!);
         }
       }
-
     } catch (e) {
       setState(() {
         _isInitializing = false;
@@ -151,10 +170,13 @@ class _MyAppState extends ConsumerState<MyApp> {
   Future<void> _checkNotificationPermissionStatus(FCMManager fcmManager) async {
     try {
       _notificationsEnabled = await fcmManager.areNotificationsEnabled();
-      
+
       if (Platform.isIOS) {
-        final settings = await FirebaseMessaging.instance.getNotificationSettings();
-        _permissionStatus = _getIOSPermissionStatus(settings.authorizationStatus);
+        final settings = await FirebaseMessaging.instance
+            .getNotificationSettings();
+        _permissionStatus = _getIOSPermissionStatus(
+          settings.authorizationStatus,
+        );
       } else if (Platform.isAndroid) {
         final status = await Permission.notification.status;
         _permissionStatus = _getAndroidPermissionStatus(status);
@@ -196,15 +218,17 @@ class _MyAppState extends ConsumerState<MyApp> {
     }
   }
 
-  Future<void> _sendFcmTokenToServer(String fcmToken, Map<String, dynamic> userData) async {
+  Future<void> _sendFcmTokenToServer(
+    String fcmToken,
+    Map<String, dynamic> userData,
+  ) async {
     try {
       final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
-      
+
       if (result['success'] == true) {
         final role = userData['role_name']?.toString().toLowerCase();
       }
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   @override
@@ -237,7 +261,7 @@ class _MyAppState extends ConsumerState<MyApp> {
           systemOverlayStyle: SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.dark, // Android
-            statusBarBrightness: Brightness.light,    // iOS
+            statusBarBrightness: Brightness.light, // iOS
           ),
         ),
       ),

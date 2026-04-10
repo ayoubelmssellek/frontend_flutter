@@ -1,0 +1,39 @@
+Laravel Reels Backend Plan
+
+Stack:
+- Laravel 11
+- Redis (cache + queues)
+- Cloudinary
+- Horizon
+
+Core tables:
+1) reels
+2) reel_likes
+3) reel_views
+
+API routes target:
+- GET /api/reels
+- POST /api/reels/{reel}/view
+- GET /api/reels/{reel}/status
+- POST /api/reels
+- POST /api/reels/{reel}/like
+- DELETE /api/reels/{reel}
+
+Main classes to implement:
+- app/Models/Reel.php
+- app/Services/CloudinaryReelService.php
+- app/Jobs/ProcessReelUpload.php
+- app/Http/Requests/UploadReelRequest.php
+- app/Http/Controllers/ReelController.php
+
+Ops:
+- php artisan horizon
+- scheduler tasks for reels:flush-counters and reels:clean-temp
+
+Environment:
+- CACHE_DRIVER=redis
+- QUEUE_CONNECTION=redis
+- CLOUDINARY_URL=...
+- HORIZON_SLACK_WEBHOOK=...
+
+Frontend module in this folder is already mock-ready for the above API shape.

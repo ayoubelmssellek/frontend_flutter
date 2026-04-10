@@ -1,36 +1,36 @@
 // pages/delivery/order_details_page.dart (Updated - Handles extras display)
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/providers/tracking_provider.dart';
 import '../../models/order_model.dart';
 import 'order_map_page.dart';
 
-class OrderDetailsPage extends StatefulWidget {
+class OrderDetailsPage extends ConsumerStatefulWidget {
   final Order order;
 
   const OrderDetailsPage({super.key, required this.order});
 
   @override
-  State<OrderDetailsPage> createState() => _OrderDetailsPageState();
+  ConsumerState<OrderDetailsPage> createState() => _OrderDetailsPageState();
 }
 
-class _OrderDetailsPageState extends State<OrderDetailsPage> {
+class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   Order get order => widget.order;
+
+  String _directionsBlockedMessageKey() {
+    if (order.status == OrderStatus.delivered) {
+      return 'order_details_page.delivered_no_directions';
+    }
+    return 'order_details_page.cancelled_no_directions';
+  }
 
   String _tr(String key, String fallback) {
     final value = key.tr();
     return value == key ? fallback : value;
-  }
-
-  String? _readOrderStringField(String fieldName) {
-    try {
-      final value = (order as dynamic).toJson()[fieldName]?.toString().trim();
-      if (value == null || value.isEmpty) return null;
-      return value;
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<void> _callCustomer(BuildContext context) async {
@@ -57,8 +57,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
         mode: LaunchMode.externalApplication,
       );
 
-      if (launched) {
-      } else {
+      if (!launched) {
         if (context.mounted) {
           MessageHandler.showMessage(
             context,
@@ -137,7 +136,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     );
   }
 
-  // ✅ Get coordinates for a business from order items
+  // Get coordinates for a business from order items
   ({double? lat, double? lng}) _getBusinessCoordinates(String businessName) {
     for (final item in order.itemsList) {
       if (item.businessName == businessName && item.hasBusinessCoordinates) {
@@ -147,7 +146,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     return (lat: null, lng: null);
   }
 
-  // ✅ Get unique businesses from order items
+  // Get unique businesses from order items
   List<String> _getUniqueBusinesses() {
     final businesses = <String>{};
     for (final item in order.itemsList) {
@@ -236,7 +235,27 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     );
   }
 
-  // ✅ UPDATED: Build order item with extras displayed in compact format
+  Future<void> _activateTrackingForCurrentOrder() async {
+    if (order.status != OrderStatus.accepted) {
+      return;
+    }
+
+    final currentDriverId = ref.read(currentDeliveryManIdProvider);
+    final effectiveDriverId = order.deliveryDriverId ?? currentDriverId;
+    if (effectiveDriverId == null) {
+      return;
+    }
+
+    await ref
+        .read(trackingControllerProvider.notifier)
+        .switchActiveTrackingToOrder(
+          orderId: order.id,
+          driverId: effectiveDriverId,
+          clearRemoteForOthers: true,
+        );
+  }
+
+  // Build order item with extras displayed in compact format
   Widget _buildOrderItem(OrderItem item) {
     final hasExtras = item.extras != null && item.extras!.isNotEmpty;
 
@@ -327,7 +346,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
             ],
           ),
 
-          // ✅ UPDATED: Extras displayed in compact format (like OrdersSection)
+          // Extras displayed in compact format (like OrdersSection)
           if (hasExtras) ...[
             const SizedBox(height: 8),
             Padding(
@@ -413,7 +432,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     );
   }
 
-  // ✅ NEW: Calculate order subtotal (items + extras)
+  // Calculate order subtotal (items + extras)
   double get _orderSubtotal {
     double subtotal = 0.0;
     for (final item in order.itemsList) {
@@ -425,7 +444,9 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final uniqueBusinesses = _getUniqueBusinesses();
-    final isCancelled = order.status == OrderStatus.cancelled;
+    final isDirectionsBlocked =
+        order.status == OrderStatus.cancelled ||
+        order.status == OrderStatus.delivered;
     final totalExtrasCount = order.itemsList.fold(
       0,
       (sum, item) => sum + (item.extras?.length ?? 0),
@@ -494,7 +515,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                     _formatDate(order.createdAt!),
                   ),
 
-                // ✅ ADDED: Additional Notes (if available)
+                // Additional Notes (if available)
                 if (order.hasNotes) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -581,14 +602,16 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          if (isCancelled) {
+                        onPressed: () async {
+                          if (isDirectionsBlocked) {
                             MessageHandler.showMessage(
                               context,
-                              'order_details_page.cancelled_no_directions',
+                              _directionsBlockedMessageKey(),
                             );
                             return;
                           }
+                          await _activateTrackingForCurrentOrder();
+                          if (!mounted) return;
                           _openMaps(
                             context,
                             order.address,
@@ -673,10 +696,10 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        if (isCancelled) {
+                        if (isDirectionsBlocked) {
                           MessageHandler.showMessage(
                             context,
-                            'order_details_page.cancelled_no_directions',
+                            _directionsBlockedMessageKey(),
                           );
                           return;
                         }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/models/app_feature_flags_model.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
@@ -69,6 +68,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final stores = widget.getUniqueStores(_currentOrder);
+    final featureFlagsAsync = ref.watch(featureFlagsProvider);
 
     return Scaffold(
       backgroundColor: greyBg,
@@ -122,14 +122,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             _buildDriverCard(),
             if (_currentOrder.status == OrderStatus.accepted) ...[
               const SizedBox(height: 10),
-              Builder(
-                builder: (context) {
-                  final flags =
-                      ref.watch(featureFlagsProvider).valueOrNull ??
-                      AppFeatureFlags.defaults();
+              featureFlagsAsync.when(
+                data: (flags) {
                   if (!flags.showTrackOrder) return const SizedBox.shrink();
                   return _buildTrackDriverButton();
                 },
+                loading: () => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
               ),
             ],
             const SizedBox(height: 12),

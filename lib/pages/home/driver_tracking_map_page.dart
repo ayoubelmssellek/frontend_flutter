@@ -74,6 +74,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   LatLng? _lastRoadSnapFrom;
   bool _initialCenterResolved = false;
   String? _routeDuration;
+  int? _lastKnownTrackingTimestamp;
   BitmapDescriptor _driverMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
     BitmapDescriptor.hueAzure,
   );
@@ -91,6 +92,8 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   static const double _maxSnapDriftMeters = 35;
   static const double _arrivedHideRouteMeters = 18;
   static const double _arrivedBannerMeters = 35;
+  static const int _staleUpdateSeconds = 90;
+  static const int _veryStaleUpdateSeconds = 240;
 
   @override
   void initState() {
@@ -244,6 +247,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           _initialCenter = LatLng(latest.lat, latest.lng);
           _initialCenterResolved = true;
         });
+        _lastKnownTrackingTimestamp = latest.timestamp;
         if (_controller != null) {
           _controller!.animateCamera(
             CameraUpdate.newLatLngZoom(_initialCenter!, 16),
@@ -311,6 +315,9 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             .trackingStreamForOrder(widget.orderId),
         builder: (context, snapshot) {
           final tracking = snapshot.data;
+          if (tracking != null) {
+            _lastKnownTrackingTimestamp = tracking.timestamp;
+          }
           final hasDriverLocation = tracking != null;
           final rawDriverPos = hasDriverLocation
               ? LatLng(tracking!.lat, tracking.lng)
@@ -437,6 +444,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
           String? bannerMessage;
           Color bannerColor = const Color(0xFF1E88E5);
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          final lastUpdateMs =
+              tracking?.timestamp ?? _lastKnownTrackingTimestamp;
+          final ageSeconds = lastUpdateMs != null
+              ? ((nowMs - lastUpdateMs) / 1000).floor()
+              : null;
           final hasArrived =
               driverPos != null &&
               arrivalClientPos != null &&
@@ -461,10 +474,39 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             );
             bannerColor = const Color(0xFF25A565);
           } else if (!hasDriverLocation) {
+            if (ageSeconds != null && ageSeconds >= _veryStaleUpdateSeconds) {
+              bannerMessage = _tr(
+                'driver_tracking_page.driver_location_paused',
+                'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
+              );
+              bannerColor = const Color(0xFFD32F2F);
+            } else if (ageSeconds != null &&
+                ageSeconds >= _staleUpdateSeconds) {
+              bannerMessage = _tr(
+                'driver_tracking_page.last_update_ago',
+                'Last update: {ago} ago. Driver may be in low signal area.',
+              ).replaceAll('{ago}', _formatElapsedAge(ageSeconds));
+              bannerColor = const Color(0xFFFF8F00);
+            } else {
+              bannerMessage = _tr(
+                'driver_tracking_page.driver_on_another_delivery',
+                'Your driver is currently handling another delivery. Please check back in a moment.',
+              );
+              bannerColor = const Color(0xFFFF8F00);
+            }
+          } else if (ageSeconds != null &&
+              ageSeconds >= _veryStaleUpdateSeconds) {
             bannerMessage = _tr(
-              'driver_tracking_page.waiting_updates',
-              'Waiting for driver location updates...',
+              'driver_tracking_page.driver_location_paused',
+              'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
             );
+            bannerColor = const Color(0xFFD32F2F);
+          } else if (ageSeconds != null && ageSeconds >= _staleUpdateSeconds) {
+            bannerMessage = _tr(
+              'driver_tracking_page.last_update_ago',
+              'Last update: {ago} ago. Driver may be in low signal area.',
+            ).replaceAll('{ago}', _formatElapsedAge(ageSeconds));
+            bannerColor = const Color(0xFFFF8F00);
           }
 
           return Stack(
@@ -511,7 +553,13 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                     ),
                   ),
                 ),
-              _buildTrackingSummarySection(driverPos),
+              _buildTrackingSummarySection(
+                driverPos,
+                shouldHideEta:
+                    snapshot.hasError ||
+                    !hasDriverLocation ||
+                    (ageSeconds != null && ageSeconds >= _staleUpdateSeconds),
+              ),
             ],
           );
         },
@@ -519,7 +567,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     );
   }
 
-  Widget _buildTrackingSummarySection(LatLng? driverPos) {
+  Widget _buildTrackingSummarySection(
+    LatLng? driverPos, {
+    required bool shouldHideEta,
+  }) {
     final title = widget.driverName?.trim().isNotEmpty == true
         ? widget.driverName!.trim()
         : _tr('driver_tracking_page.your_driver', 'Your driver');
@@ -529,7 +580,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             'driver_tracking_page.live_tracking_active',
             'Live tracking active',
           );
-    final etaText = _computeEtaText(driverPos, _clientPosition);
+    final etaText = shouldHideEta
+        ? _tr(
+            'driver_tracking_page.eta_temporarily_unavailable',
+            'ETA temporarily unavailable',
+          )
+        : _computeEtaText(driverPos, _clientPosition);
     final addressText = widget.destinationAddress?.trim().isNotEmpty == true
         ? widget.destinationAddress!.trim()
         : (widget.destinationLabel?.trim().isNotEmpty == true
@@ -1084,5 +1140,21 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
 
     return _tr('driver_tracking_page.calculating_eta', 'Calculating ETA...');
+  }
+
+  String _formatElapsedAge(int ageSeconds) {
+    if (ageSeconds < 60) {
+      return '$ageSeconds s';
+    }
+    final minutes = (ageSeconds / 60).floor();
+    if (minutes < 60) {
+      return '$minutes min';
+    }
+    final hours = (minutes / 60).floor();
+    final remMin = minutes % 60;
+    if (remMin == 0) {
+      return '$hours h';
+    }
+    return '$hours h $remMin min';
   }
 }
