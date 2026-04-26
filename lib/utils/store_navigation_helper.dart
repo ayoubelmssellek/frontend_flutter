@@ -5,27 +5,6 @@ import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/auth_providers.dart';
 
-List<dynamic> _extractBusinesses(dynamic rawData) {
-  if (rawData is List) return rawData;
-  if (rawData is Map && rawData['data'] is List) {
-    return rawData['data'] as List<dynamic>;
-  }
-  if (rawData is Map && rawData['businesses'] is List) {
-    return rawData['businesses'] as List<dynamic>;
-  }
-  return <dynamic>[];
-}
-
-Shop? _findShopById(List<dynamic> businesses, int storeId) {
-  for (final entry in businesses) {
-    if (entry is Map<String, dynamic> &&
-        entry['id']?.toString() == storeId.toString()) {
-      return Shop.fromJson(entry);
-    }
-  }
-  return null;
-}
-
 Future<void> openStoreProfileById({
   required BuildContext context,
   required WidgetRef ref,
@@ -52,41 +31,20 @@ Future<void> openStoreProfileById({
   );
 
   try {
-    // Fast path: use already-fetched businesses from provider cache.
-    final cached = ref.read(businessOwnersProvider).valueOrNull;
-    if (cached != null && cached['success'] == true) {
-      final cachedShop = _findShopById(
-        _extractBusinesses(cached['data']),
-        storeId,
-      );
-      if (cachedShop != null) {
-        messenger?.hideCurrentSnackBar();
-        if (!context.mounted) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => RestaurantProfile(shop: cachedShop, business: null),
-          ),
-        );
-        return;
-      }
-    }
-
-    // Fallback: fetch from network if cache doesn't have the store.
     final repo = ref.read(authRepositoryProvider);
-    final result = await repo.getBusinessOwners();
+    final result = await repo.getBusinessById(storeId);
 
-    if (result['success'] == true) {
-      final shop = _findShopById(_extractBusinesses(result['data']), storeId);
-      if (shop != null) {
-        messenger?.hideCurrentSnackBar();
-        if (!context.mounted) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => RestaurantProfile(shop: shop, business: null),
-          ),
-        );
-        return;
-      }
+    if (result['success'] == true && result['data'] is Map<String, dynamic>) {
+      final shop = Shop.fromJson(result['data'] as Map<String, dynamic>);
+
+      messenger?.hideCurrentSnackBar();
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => RestaurantProfile(shop: shop, business: null),
+        ),
+      );
+      return;
     }
 
     messenger?.hideCurrentSnackBar();

@@ -1,0 +1,231 @@
+================================================================
+  MOBILE APP - NEW ENDPOINTS DOCUMENTATION
+  Last Updated: April 22, 2026
+================================================================
+
+All endpoints are prefixed with: /api
+Public endpoints (no auth required) are marked [PUBLIC]
+Client auth endpoints are marked [CLIENT - jwt]
+
+================================================================
+1. GET /api/businesses  [PUBLIC]
+================================================================
+Fetch one or multiple businesses by ID.
+
+Query Params:
+  ?id=5                   → single business
+  ?ids=1,2,3              → multiple businesses (comma-separated)
+
+Success Response (200):
+{
+  "success": true,
+  "count": 2,
+  "data": [
+    {
+      "id": 1,
+      "business_name": "Burger House",
+      "business_type": "Restaurant",
+      "description": "...",
+      "avatar": "url_or_null",
+      "cover_image": "url_or_null",
+      "location": "Some address",
+      "opening_time": "08:00",
+      "closing_time": "22:00",
+      "is_active": 1,
+      "is_available": 1,
+      "number_phone": "0555000000",
+      "categories": ["Burgers", "Fast Food"],
+      "rating": 4.5
+    }
+  ]
+}
+
+Notes:
+- Only returns is_active = 1 businesses
+- If no valid IDs provided → returns empty data array
+- Deduplicates IDs automatically
+
+
+================================================================
+2. GET /api/search  [PUBLIC]
+================================================================
+Unified search — returns products, restaurants, categories, and trending.
+
+Query Params:
+  ?q=burger               → search keyword (optional, empty returns trending)
+  ?limit=8                → max results per section (1–20, default 8)
+  ?trend_days=14          → days window for trending calculation (1–90, default 14)
+
+Success Response (200):
+{
+  "success": true,
+  "query": "burger",
+  "results": {
+    "restaurants": [
+      {
+        "id": 1,
+        "business_name": "Burger House",
+        "business_type": "Restaurant",
+        "business_type_id": 2,
+        "description": "...",
+        "avatar": "url_or_null",
+        "cover_image": "url_or_null",
+        "location": "Some address",
+        "opening_time": "08:00",
+        "closing_time": "22:00",
+        "is_active": 1,
+        "is_available": 1,
+        "categories": ["Burgers"],
+        "rating": 4.5
+      }
+    ],
+    "products": [
+      {
+        "id": 10,
+        "name": "Classic Burger",
+        "image": "url_or_null",
+        "price": 350.0,
+        "category": {
+          "id": 3,
+          "name": "Burgers",
+          "business_type_id": 2
+        },
+        "business_owner": {
+          "id": 1,
+          "business_name": "Burger House",
+          "avatar": "url_or_null",
+          "cover_image": "url_or_null",
+          "location": "Some address",
+          "opening_time": "08:00",
+          "closing_time": "22:00",
+          "is_active": 1,
+          "is_available": 1,
+          "rating": 4.5,
+          "business_type_id": 2
+        }
+      }
+    ],
+    "categories": [
+      {
+        "id": 3,
+        "name": "Burgers",
+        "image": "url_or_null",
+        "business_type_id": 2,
+        "business_owners_count": 5
+      }
+    ]
+  },
+  "trending": {
+    "searches": ["Classic Burger", "Burger House", "Burgers"],
+    "products": [ ... same structure as results.products ... ],
+    "restaurants": [ ... same structure as results.restaurants ... ],
+    "categories": [ ... same structure as results.categories ... ]
+  },
+  "counts": {
+    "products": 3,
+    "restaurants": 2,
+    "categories": 1
+  }
+}
+
+Notes:
+- trending.searches is a deduplicated list of up to 10 strings (product names, restaurant names, category names)
+- trending sections are subsets of results (top 6 products, 6 restaurants, 8 categories)
+- Only active businesses and active listings are returned
+
+
+================================================================
+3. GET /api/drivers  [PUBLIC]
+================================================================
+Returns list of all approved delivery drivers with rating summary.
+(Comments removed from this response — use endpoint #4 for comments)
+
+Success Response (200) — Array of drivers:
+[
+  {
+    "id": 3,
+    "name": "Ahmed Ali",
+    "avatar": "url_or_null",
+    "status": true,
+    "reviews_count": 12,
+    "avg_rating": 4.6,
+    "reviews_summary": {
+      "average_rating": 4.6,
+      "total_reviews": 12,
+      "rating_breakdown": [
+        { "stars": 5, "count": 8, "percentage": 66.7 },
+        { "stars": 4, "count": 2, "percentage": 16.7 },
+        { "stars": 3, "count": 1, "percentage": 8.3 },
+        { "stars": 2, "count": 1, "percentage": 8.3 },
+        { "stars": 1, "count": 0, "percentage": 0.0 }
+      ]
+    },
+    "total_deliveries": 47
+  }
+]
+
+Notes:
+- Sorted by avg_rating descending
+- Only approved drivers (user.status = 'approved')
+- rating_breakdown always has all 5 stars (count 0 if no reviews for that star)
+- If no valid reviews exist, avg_rating falls back to stored driver avg_rating field
+
+
+================================================================
+4. GET /api/drivers/{driverId}/comments  [PUBLIC]
+================================================================
+Returns only the comments (with text) for a specific driver.
+
+URL Params:
+  driverId  → integer, required
+
+Success Response (200):
+{
+  "success": true,
+  "driver_id": 3,
+  "count": 5,
+  "comments": [
+    {
+      "rating": 5,
+      "comment": "Very fast delivery!",
+      "reviewer_name": "Sara Mohamed",
+      "created_at": "2026-04-20T14:30:00.000000Z"
+    },
+    {
+      "rating": 4,
+      "comment": "Good service",
+      "reviewer_name": "Anonymous",
+      "created_at": "2026-04-18T09:10:00.000000Z"
+    }
+  ]
+}
+
+Error Response (404):
+{
+  "success": false,
+  "error_key": "api.not_found"
+}
+
+Error Response (500):
+{
+  "success": false,
+  "error_key": "api.fetch_comments_failed"
+}
+
+Notes:
+- Only reviews with rating > 0 AND non-empty comment are returned
+- Sorted newest first
+- reviewer_name comes from the client's user account name; falls back to "Anonymous"
+- Use this endpoint when user taps "See all reviews" on a driver profile
+
+
+================================================================
+SUMMARY TABLE
+================================================================
+METHOD  ENDPOINT                            AUTH     DESCRIPTION
+------  ----------------------------------  -------  ---------------------------
+GET     /api/businesses                     Public   Fetch business(es) by ID
+GET     /api/search                         Public   Unified search (all types)
+GET     /api/drivers                        Public   All drivers + rating summary
+GET     /api/drivers/{driverId}/comments    Public   Driver comments only
+================================================================

@@ -58,7 +58,7 @@ class NotificationsRepository {
         '/client/notifications/$notificationId/mark-as-read',
       );
     } catch (_) {
-      // Silently ignored — optimistic UI update already applied
+      // Silently ignored; optimistic UI update already applied
     }
   }
 }

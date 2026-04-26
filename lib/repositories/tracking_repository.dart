@@ -1,6 +1,5 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:food_app/config/firebase_database_config.dart';
 
 class TrackingPermissionDeniedException implements Exception {
@@ -77,12 +76,6 @@ class TrackingRepository {
     int orderId,
     FirebaseException e,
   ) {
-    if (kDebugMode) {
-      debugPrint(
-        '[TrackingRepository] $operation failed for tracking/$orderId '
-        '(code=${e.code}, message=${e.message})',
-      );
-    }
     if (e.code == 'permission-denied') {
       throw TrackingPermissionDeniedException(
         orderId: orderId,

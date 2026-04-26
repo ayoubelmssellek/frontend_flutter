@@ -19,10 +19,12 @@ class UpdateRatingBottomSheet extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<UpdateRatingBottomSheet> createState() => _UpdateRatingBottomSheetState();
+  ConsumerState<UpdateRatingBottomSheet> createState() =>
+      _UpdateRatingBottomSheetState();
 }
 
-class _UpdateRatingBottomSheetState extends ConsumerState<UpdateRatingBottomSheet> {
+class _UpdateRatingBottomSheetState
+    extends ConsumerState<UpdateRatingBottomSheet> {
   final TextEditingController _ratingController = TextEditingController();
   bool _isUpdating = false;
 
@@ -37,64 +39,69 @@ class _UpdateRatingBottomSheetState extends ConsumerState<UpdateRatingBottomShee
     _ratingController.dispose();
     super.dispose();
   }
-  
-Future<void> _updateRating() async {
-  if (_ratingController.text.isEmpty) return;
 
-  final newRating = double.tryParse(_ratingController.text);
-  if (newRating == null || newRating < 0 || newRating > 5) {
-    // Use MessageHandler for validation error
-    MessageHandler.showMessage(context, 'validation.invalid_rating');
-    return;
+  Future<void> _updateRating() async {
+    if (_ratingController.text.isEmpty) return;
+
+    final newRating = double.tryParse(_ratingController.text);
+    if (newRating == null || newRating < 0 || newRating > 5) {
+      // Use MessageHandler for validation error
+      MessageHandler.showMessage(context, 'validation.invalid_rating');
+      return;
+    }
+
+    setState(() {
+      _isUpdating = true;
+    });
+
+    try {
+      // Use the new provider that returns Map
+      final result = await ref.read(
+        updateDeliveryDriverAvgRatingProvider((
+          driverId: widget.driverId,
+          avgRating: newRating,
+        )).future,
+      );
+
+      if (result['success'] == true && mounted) {
+        // ✅ Success - extract message_key from backend response
+        final messageKey = ErrorMapper.extractMessageKey(result);
+        if (messageKey != null) {
+          MessageHandler.showMessage(context, messageKey);
+        } else {
+          // Fallback to hardcoded success message
+          MessageHandler.showMessage(context, 'admin.success.rating_updated');
+        }
+
+        widget.onRatingUpdated(newRating);
+        Navigator.pop(context);
+      } else if (mounted) {
+        // ✅ Error - extract error_key from backend response
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        if (errorKey != null) {
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          // Fallback to hardcoded error message
+          MessageHandler.showMessage(
+            context,
+            'admin.errors.rating_update_failed',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        // Handle any unexpected errors
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdating = false;
+        });
+      }
+    }
   }
 
-  setState(() {
-    _isUpdating = true;
-  });
-
-  try {
-    // Use the new provider that returns Map
-    final result = await ref.read(updateDeliveryDriverAvgRatingProvider((
-      driverId: widget.driverId,
-      avgRating: newRating,
-    )).future);
-
-    if (result['success'] == true && mounted) {
-      // ✅ Success - extract message_key from backend response
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null) {
-        MessageHandler.showMessage(context, messageKey);
-      } else {
-        // Fallback to hardcoded success message
-        MessageHandler.showMessage(context, 'admin.success.rating_updated');
-      }
-      
-      widget.onRatingUpdated(newRating);
-      Navigator.pop(context);
-      
-    } else if (mounted) {
-      // ✅ Error - extract error_key from backend response
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      if (errorKey != null) {
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        // Fallback to hardcoded error message
-        MessageHandler.showMessage(context, 'admin.errors.rating_update_failed');
-      }
-    }
-  } catch (e) {
-    if (mounted) {
-      // Handle any unexpected errors
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-  } finally {
-    if (mounted) {
-      setState(() {
-        _isUpdating = false;
-      });
-    }
-  }
-}
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -117,17 +124,20 @@ Future<void> _updateRating() async {
         children: [
           Row(
             children: [
-              Icon(Icons.star, color: Colors.amber, size: 28),
+              const Icon(Icons.star, color: Colors.amber, size: 28),
               const SizedBox(width: 12),
-              const Text(
-                'Update Driver Rating',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blueGrey,
+              Expanded(
+                child: Text(
+                  'update_rating_bottom_sheet.update_driver_rating'.tr(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blueGrey,
+                  ),
                 ),
               ),
-              const Spacer(),
               IconButton(
                 icon: const Icon(Icons.close, color: Colors.grey),
                 onPressed: () => Navigator.pop(context),
@@ -135,7 +145,7 @@ Future<void> _updateRating() async {
             ],
           ),
           const SizedBox(height: 20),
-          
+
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -149,7 +159,12 @@ Future<void> _updateRating() async {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Current Rating: ${widget.currentRating?.toStringAsFixed(1) ?? '0.0'}',
+                    'update_rating_bottom_sheet.current_rating'.tr(
+                      namedArgs: {
+                        'rating':
+                            widget.currentRating?.toStringAsFixed(1) ?? '0.0',
+                      },
+                    ),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
@@ -161,7 +176,7 @@ Future<void> _updateRating() async {
             ),
           ),
           const SizedBox(height: 24),
-          
+
           TextField(
             controller: _ratingController,
             decoration: InputDecoration(
@@ -181,14 +196,11 @@ Future<void> _updateRating() async {
           ),
           const SizedBox(height: 8),
           Text(
-            'Enter a value between 0.0 and 5.0',
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade600,
-            ),
+            'update_rating_bottom_sheet.rating_range_hint'.tr(),
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 32),
-          
+
           SizedBox(
             width: double.infinity,
             height: 56,
@@ -204,8 +216,8 @@ Future<void> _updateRating() async {
                       ),
                       elevation: 2,
                     ),
-                    child: const Text(
-                      'Update Rating',
+                    child: Text(
+                      'update_rating_bottom_sheet.update_rating'.tr(),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,

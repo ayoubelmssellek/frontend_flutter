@@ -1,7 +1,10 @@
 // ignore_for_file: empty_catches
 
+import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -25,7 +28,15 @@ import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 
 void main() async {
+  final startupWatch = Stopwatch()..start();
+  void logFlow(String message) {
+    if (kDebugMode) {
+      debugPrint('[FLOW +${startupWatch.elapsedMilliseconds}ms] $message');
+    }
+  }
+
   WidgetsFlutterBinding.ensureInitialized();
+  logFlow('main: bindings initialized');
 
   // Reduce platform-view crashes on some Android devices by forcing
   // hybrid composition for Google Maps.
@@ -35,6 +46,7 @@ void main() async {
       mapsImplementation.useAndroidViewSurface = true;
     }
   }
+  logFlow('main: android platform setup done');
 
   // Force dark status bar icons (black) on iOS and Android globally
   SystemChrome.setSystemUIOverlayStyle(
@@ -44,21 +56,27 @@ void main() async {
       statusBarBrightness: Brightness.light, // iOS
     ),
   );
+  logFlow('main: system overlay style set');
   await dotenv.load(fileName: ".env");
+  logFlow('main: dotenv loaded');
 
   // 2. Validate Google Maps is configured
   if (!GoogleMapsConfig.isConfigured) {
     throw Exception('❌ Google Maps API key not configured!');
   }
+  logFlow('main: maps config validated');
 
   // 3. Initialize Service Areas
   await ServiceAreasConfig.initialize();
+  logFlow('main: service areas initialized');
 
   // 4. Initialize Location Service
   await LocationService().initialize();
+  logFlow('main: location service initialized');
 
   // 5. Initialize EasyLocalization
   await EasyLocalization.ensureInitialized();
+  logFlow('main: localization initialized');
 
   // 6. Load saved locale
   final prefs = await SharedPreferences.getInstance();
@@ -66,19 +84,17 @@ void main() async {
   final Locale startLocale = savedLangCode != null
       ? Locale(savedLangCode)
       : const Locale('ar');
+  logFlow('main: start locale resolved = ${startLocale.languageCode}');
 
   // 7. Initialize Firebase
   try {
     await Firebase.initializeApp();
-    // Sign in anonymously so Firebase Realtime Database rules (auth != null) allow
-    // tracking writes. This creates a silent ghost user — the app user sees nothing.
-    if (FirebaseAuth.instance.currentUser == null) {
-      await FirebaseAuth.instance.signInAnonymously();
-    }
+    logFlow('main: firebase initialized');
   } catch (e) {}
 
   // 8. Initialize API Client
   ApiClient.init();
+  logFlow('main: api client initialized');
 
   // 9. Run app
   runApp(
@@ -91,6 +107,16 @@ void main() async {
       child: const ProviderScope(child: MyApp()),
     ),
   );
+  logFlow('main: runApp called');
+}
+
+Future<void> _ensureFirebaseAnonymousSignIn() async {
+  try {
+    // Firebase.initializeApp() is awaited in main before this runs.
+    if (FirebaseAuth.instance.currentUser == null) {
+      await FirebaseAuth.instance.signInAnonymously();
+    }
+  } catch (_) {}
 }
 
 class MyApp extends ConsumerStatefulWidget {
@@ -102,59 +128,49 @@ class MyApp extends ConsumerStatefulWidget {
 
 class _MyAppState extends ConsumerState<MyApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final Stopwatch _appWatch = Stopwatch()..start();
   AppInitializationResult? _appInitResult;
   bool _isInitializing = true;
   bool _notificationsEnabled = false;
   String _permissionStatus = 'Checking...';
 
+  void _logFlow(String message) {
+    if (kDebugMode) {
+      debugPrint('[FLOW +${_appWatch.elapsedMilliseconds}ms] $message');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _logFlow('MyApp: initState');
     _initializeApp();
   }
 
   Future<void> _initializeApp() async {
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      // 1. Initialize Notification Service
-      final notificationService = ref.read(notificationServiceProvider);
-      await notificationService.initialize();
-
-      // 2. Initialize FCM Manager
+      _logFlow('MyApp: initializeApp start');
       final fcmManager = ref.read(fcmManagerProvider);
-      await fcmManager.initialize();
+      _logFlow('MyApp: fcmManager resolved');
 
-      // 3. Check notification permission status
-      await _checkNotificationPermissionStatus(fcmManager);
-
-      // 4. Initialize App Service
-      final appInitService = AppInitializationService(ref);
-      final result = await appInitService.initializeApp(navKey: _navigatorKey);
+      // Route user as fast as possible; background tasks run after first page.
+      final result = await AppInitializationService(
+        ref,
+      ).initializeApp(navKey: _navigatorKey);
+      _logFlow(
+        'MyApp: route selected page=${result.initialPage.runtimeType}, role=${result.userData?['role_name'] ?? result.userData?['role'] ?? 'unknown/guest'}',
+      );
 
       setState(() {
         _appInitResult = result;
         _isInitializing = false;
       });
+      _logFlow('MyApp: splash unlocked');
 
-      // 5. Check for updates AFTER page is loaded
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_navigatorKey.currentContext != null) {
-          AppInitializationService.checkForUpdatesAfterNavigation(
-            _navigatorKey.currentContext!,
-            ref,
-          );
-        }
-      });
-
-      // 6. Send FCM token to server if user is logged in
-      if (result.userData != null) {
-        final token = await fcmManager.getToken();
-        if (token != null) {
-          _sendFcmTokenToServer(token, result.userData!);
-        }
-      }
+      // Fire-and-forget: FCM + permissions + update check after UI is shown
+      unawaited(_postInitTasks(fcmManager, result));
     } catch (e) {
+      _logFlow('MyApp: initializeApp failed, fallback to client: $e');
       setState(() {
         _isInitializing = false;
         _appInitResult = AppInitializationResult(
@@ -165,6 +181,42 @@ class _MyAppState extends ConsumerState<MyApp> {
         );
       });
     }
+  }
+
+  Future<void> _postInitTasks(
+    FCMManager fcmManager,
+    AppInitializationResult result,
+  ) async {
+    try {
+      _logFlow('MyApp: postInit start');
+      // Keep these network/IO operations fully off the splash path.
+      unawaited(_ensureFirebaseAnonymousSignIn());
+      final notificationService = ref.read(notificationServiceProvider);
+      await notificationService.initialize();
+      _logFlow('MyApp: notification service initialized');
+      await fcmManager.initialize();
+      _logFlow('MyApp: fcm manager initialized');
+      await _checkNotificationPermissionStatus(fcmManager);
+      _logFlow('MyApp: notification permission checked = $_permissionStatus');
+
+      if (result.userData != null) {
+        final token = await fcmManager.getToken();
+        _logFlow('MyApp: fcm token fetched = ${token != null}');
+        if (token != null) {
+          _sendFcmTokenToServer(token, result.userData!);
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_navigatorKey.currentContext != null) {
+          AppInitializationService.checkForUpdatesAfterNavigation(
+            _navigatorKey.currentContext!,
+            ref,
+          );
+        }
+      });
+      _logFlow('MyApp: postInit done');
+    } catch (_) {}
   }
 
   Future<void> _checkNotificationPermissionStatus(FCMManager fcmManager) async {
@@ -253,6 +305,15 @@ class _MyAppState extends ConsumerState<MyApp> {
       navigatorKey: _navigatorKey,
       title: 'Uniqque',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) {
+        final isArabic = context.locale.languageCode.toLowerCase().startsWith(
+          'ar',
+        );
+        return Directionality(
+          textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       theme: ThemeData(
         primarySwatch: Colors.deepOrange,
         visualDensity: VisualDensity.adaptivePlatformDensity,

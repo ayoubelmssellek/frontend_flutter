@@ -37,56 +37,42 @@ class BusinessTypesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final businessTypesAsync = ref.watch(businessTypesProvider);
-    final businessOwnersAsync = ref.watch(businessOwnersProvider);
 
     return businessTypesAsync.when(
       loading: () => _buildBusinessTypesSkeleton(),
       // ✅ Show skeleton on error (network/timeout)
       error: (error, stack) => _buildBusinessTypesSkeleton(),
       data: (businessTypesResult) {
-        return businessOwnersAsync.when(
-          loading: () => _buildBusinessTypesSkeleton(),
-          // ✅ Show skeleton on error (network/timeout)
-          error: (error, stack) => _buildBusinessTypesSkeleton(),
-          data: (businessOwnersResult) {
-            // Check if both requests were successful
-            if (businessTypesResult['success'] != true || businessOwnersResult['success'] != true) {
-              // ✅ Show skeleton instead of hiding section
-              return _buildBusinessTypesSkeleton();
-            }
+        if (businessTypesResult['success'] != true) {
+          return _buildBusinessTypesSkeleton();
+        }
 
-            // Safely extract data
-            final backendBusinessTypes = businessTypesResult['data'] as List<dynamic>?;
-            final backendBusinessOwners = businessOwnersResult['data'] as List<dynamic>?;
+        final backendBusinessTypes = businessTypesResult['data'] as List<dynamic>?;
+        if (backendBusinessTypes == null) {
+          return _buildBusinessTypesSkeleton();
+        }
 
-            if (backendBusinessTypes == null || backendBusinessOwners == null) {
-              // ✅ Show skeleton instead of hiding section
-              return _buildBusinessTypesSkeleton();
-            }
+        if (backendBusinessTypes.isEmpty) {
+          return const SizedBox.shrink();
+        }
 
-            if (backendBusinessTypes.isEmpty) {
-              return const SizedBox.shrink();
-            }
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  // First Row - 3 items
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: _buildRowItems(context, backendBusinessTypes, 0, 3),
-                  ),
-                  const SizedBox(height: 12),
-                  // Second Row - 3 items (or remaining items)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: _buildRowItems(context, backendBusinessTypes, 3, 6),
-                  ),
-                ],
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              // First Row - 3 items
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: _buildRowItems(context, backendBusinessTypes, 0, 3),
               ),
-            );
-          },
+              const SizedBox(height: 12),
+              // Second Row - 3 items (or remaining items)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: _buildRowItems(context, backendBusinessTypes, 3, 6),
+              ),
+            ],
+          ),
         );
       },
     );

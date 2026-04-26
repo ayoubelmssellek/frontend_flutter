@@ -17,6 +17,7 @@ import 'admin_profile_page.dart';
 import '../delivery/available_orders_page.dart';
 import '../delivery/my_orders_page.dart';
 import 'package:connectivity_plus/connectivity_plus.dart'; // ADD IMPORT
+import 'business_owners_operational_fields_page.dart';
 
 // ADD: Simple NetworkService for Admin Page
 class AdminNetworkService {
@@ -28,17 +29,19 @@ class AdminNetworkService {
   }
 
   Stream<bool> get connectionStream {
-    return _connectivity.onConnectivityChanged
-        .map((List<ConnectivityResult> results) {
+    return _connectivity.onConnectivityChanged.map((
+      List<ConnectivityResult> results,
+    ) {
       return results.any((result) => result != ConnectivityResult.none);
     });
   }
 }
 
 // ✅ ADDED: Admin Home State Provider - Same pattern as DeliveryHomePage
-final adminHomeStateProvider = StateNotifierProvider<AdminHomeStateNotifier, AdminHomeState>((ref) {
-  return AdminHomeStateNotifier(ref);
-});
+final adminHomeStateProvider =
+    StateNotifierProvider<AdminHomeStateNotifier, AdminHomeState>((ref) {
+      return AdminHomeStateNotifier(ref);
+    });
 
 class AdminHomeState {
   final bool isLoading;
@@ -104,7 +107,7 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
   Future<void> _checkAuthStatus() async {
     try {
       final isLogged = ref.read(authStateProvider);
-      
+
       state = state.copyWith(
         isLoading: true,
         isLoggedIn: isLogged,
@@ -127,13 +130,10 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
 
   Future<void> _loadUserData() async {
     try {
-      state = state.copyWith(
-        isLoading: true,
-        hasTokenError: false,
-      );
-      
+      state = state.copyWith(isLoading: true, hasTokenError: false);
+
       final result = await ref.read(authRepositoryProvider).getCurrentUser();
-      
+
       if (result['success'] == true && result['data'] != null) {
         state = state.copyWith(
           userData: result,
@@ -155,13 +155,14 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
           state = state.copyWith(
             isLoading: false,
             isLoggedIn: false,
-            errorMessage: result['message'] ?? 'admin_home_page.failed_load_user_data'.tr(),
+            errorMessage:
+                result['message'] ??
+                'admin_home_page.failed_load_user_data'.tr(),
             hasTokenError: false,
           );
         }
       }
     } catch (e) {
-      
       if (ErrorHandlerService.isTokenError(e)) {
         state = state.copyWith(
           isLoading: false,
@@ -189,10 +190,7 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
   }
 
   void clearError() {
-    state = state.copyWith(
-      errorMessage: null,
-      hasTokenError: false,
-    );
+    state = state.copyWith(errorMessage: null, hasTokenError: false);
   }
 
   void setInitialStatusCompleted() {
@@ -208,10 +206,10 @@ class AdminHomePage extends ConsumerStatefulWidget {
 }
 
 class _AdminHomePageState extends ConsumerState<AdminHomePage> {
-  int _currentIndex = 0;
+  int _currentIndex = 1;
   bool _isTogglingStatus = false;
   bool _hasHandledTokenNavigation = false;
-  
+
   // ADD: Network service and connectivity variables
   final AdminNetworkService _networkService = AdminNetworkService();
   StreamSubscription<bool>? _connectionSubscription;
@@ -222,17 +220,17 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   // `.tr()` to run too early and display raw keys like
   // "admin_home_page.pending" instead of the localized value.
   List<Widget> get _pages => [
-        // Admin Management Section
-        _AdminSectionWidget(),
-        // Delivery Operations Section
-        _DeliverySectionWidget(),
-        // Profile Section
-        const AdminProfilePage(),
-      ];
+    // Admin Management Section
+    _AdminSectionWidget(),
+    // Delivery Operations Section
+    _DeliverySectionWidget(),
+    // Profile Section
+    const AdminProfilePage(),
+  ];
 
   static Widget _AdminSectionWidget() {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         body: Column(
           children: [
@@ -251,6 +249,10 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
                     icon: const Icon(Icons.verified_user),
                     text: 'admin_home_page.approved'.tr(),
                   ),
+                  Tab(
+                    icon: const Icon(Icons.store),
+                    text: 'admin_home_page.businesses'.tr(),
+                  ),
                 ],
               ),
             ),
@@ -259,6 +261,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
                 children: [
                   PendingDeliveryMenPage(),
                   ApprovedDeliveryMenPage(),
+                  BusinessOwnersOperationalFieldsPage(),
                 ],
               ),
             ),
@@ -274,7 +277,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
       child: Scaffold(
         body: Column(
           children: [
-            Container( 
+            Container(
               color: Colors.deepOrange,
               child: TabBar(
                 labelColor: Colors.white,
@@ -294,10 +297,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
             ),
             const Expanded(
               child: TabBarView(
-                children: [
-                  AvailableOrdersPage(),
-                  MyOrdersPage(),
-                ],
+                children: [AvailableOrdersPage(), MyOrdersPage()],
               ),
             ),
           ],
@@ -310,19 +310,17 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   void initState() {
     super.initState();
 
-    
     // ADD: Initialize connectivity
     _initConnectivity();
   }
 
   @override
   void dispose() {
-
     _hasHandledTokenNavigation = false;
-    
+
     // ADD: Cancel connectivity subscription
     _connectionSubscription?.cancel();
-    
+
     super.dispose();
   }
 
@@ -330,12 +328,12 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   Future<void> _initConnectivity() async {
     // Check initial connection
     _hasInternet = await _networkService.isConnected();
-    
+
     // Listen for changes
     _connectionSubscription = _networkService.connectionStream.listen(
       (hasConnection) {
         if (!mounted) return;
-        
+
         setState(() {
           _hasInternet = hasConnection;
         });
@@ -366,9 +364,9 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
                 size: 80,
                 color: Colors.blue.shade700,
               ),
-              
+
               const SizedBox(height: 24),
-              
+
               // Simple Title
               Text(
                 'common.no_internet'.tr(),
@@ -378,18 +376,14 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
                   color: Colors.black,
                 ),
               ),
-              
+
               const SizedBox(height: 12),
-              
+
               // Simple Message
               Text(
-                      'common.check_internet_and_retry'.tr(),
+                'common.check_internet_and_retry'.tr(),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey,
-                  height: 1.5,
-                ),
+                style: TextStyle(fontSize: 16, color: Colors.grey, height: 1.5),
               ),
             ],
           ),
@@ -411,107 +405,111 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
           final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
           final isActive = deliveryDriver['is_active'] == 1;
 
-          
-          ref.read(deliveryManStatusProvider.notifier).state =
-              isActive ? DeliveryManStatus.online : DeliveryManStatus.offline;
+          ref.read(deliveryManStatusProvider.notifier).state = isActive
+              ? DeliveryManStatus.online
+              : DeliveryManStatus.offline;
 
           ref.read(adminHomeStateProvider.notifier).setInitialStatusCompleted();
-          
-          
         } catch (e) {
           // Set default status
-          ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.online;
+          ref.read(deliveryManStatusProvider.notifier).state =
+              DeliveryManStatus.online;
         }
       }
     });
   }
 
-Future<void> _toggleStatus() async {
-  if (_isTogglingStatus) return;
+  Future<void> _toggleStatus() async {
+    if (_isTogglingStatus) return;
 
-  // Check internet before toggling
-  if (!_hasInternet) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.no_internet');
-    }
-    return;
-  }
-
-  // ✅ FIXED: Try both data sources to get user ID
-  int? userId;
-  
-  // First try currentUserProvider
-  final userData = ref.read(currentUserProvider);
-  if (userData.hasValue && userData.value != null) {
-    final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-    userId = userDataMap?['id'] as int?;
-  }
-  
-  // If not found, try adminHomeStateProvider
-  if (userId == null) {
-    final adminState = ref.read(adminHomeStateProvider);
-    if (adminState.userData != null) {
-      final userDataMap = adminState.userData!['data'] as Map<String, dynamic>?;
-      userId = userDataMap?['id'] as int?;
-    }
-  }
-
-  if (userId == null) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'admin_home_page.user_profile_not_loaded');
-    }
-    return;
-  }
-
-  if (!mounted) return;
-  setState(() => _isTogglingStatus = true);
-
-  try {
-    final repo = ref.read(deliveryRepositoryProvider);
-    // ✅ FIX: Now returns Map, not bool
-    final result = await repo.toggleDeliveryManStatus(userId);
-
-    if (result['success'] == true) {
-      final isActive = result['data'] as bool? ?? false;
-      
-      ref.read(deliveryManStatusProvider.notifier).state =
-          isActive ? DeliveryManStatus.online : DeliveryManStatus.offline;
-
-      // ✅ Use MessageHandler for success message
-      MessageHandler.showMessage(
-        context,
-        isActive ? 'delivery.success.now_online' : 'delivery.now_offline'
-      );
-    } else {
-      // ✅ Use MessageHandler for error message from response
-      MessageHandler.showMessageFromResponse(context, result);
-    }
-  } catch (e) {
-    // Handle token errors
-    if (ErrorHandlerService.isTokenError(e)) {
-      _navigateToTokenExpiredPage('delivery.session_expired_toggle_status');
+    // Check internet before toggling
+    if (!_hasInternet) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.no_internet');
+      }
       return;
     }
 
-    // ✅ Use ErrorMapper for other errors
-    if (e is DioException) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    } else {
-      final errorKey = ErrorMapper.handleGenericError(e);
-      MessageHandler.showMessage(context, errorKey);
+    // ✅ FIXED: Try both data sources to get user ID
+    int? userId;
+
+    // First try currentUserProvider
+    final userData = ref.read(currentUserProvider);
+    if (userData.hasValue && userData.value != null) {
+      final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
+      userId = userDataMap?['id'] as int?;
     }
-  } finally {
-    if (mounted) {
-      setState(() => _isTogglingStatus = false);
+
+    // If not found, try adminHomeStateProvider
+    if (userId == null) {
+      final adminState = ref.read(adminHomeStateProvider);
+      if (adminState.userData != null) {
+        final userDataMap =
+            adminState.userData!['data'] as Map<String, dynamic>?;
+        userId = userDataMap?['id'] as int?;
+      }
+    }
+
+    if (userId == null) {
+      if (mounted) {
+        MessageHandler.showMessage(
+          context,
+          'admin_home_page.user_profile_not_loaded',
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _isTogglingStatus = true);
+
+    try {
+      final repo = ref.read(deliveryRepositoryProvider);
+      // ✅ FIX: Now returns Map, not bool
+      final result = await repo.toggleDeliveryManStatus(userId);
+
+      if (result['success'] == true) {
+        final isActive = result['data'] as bool? ?? false;
+
+        ref.read(deliveryManStatusProvider.notifier).state = isActive
+            ? DeliveryManStatus.online
+            : DeliveryManStatus.offline;
+
+        // ✅ Use MessageHandler for success message
+        MessageHandler.showMessage(
+          context,
+          isActive ? 'delivery.success.now_online' : 'delivery.now_offline',
+        );
+      } else {
+        // ✅ Use MessageHandler for error message from response
+        MessageHandler.showMessageFromResponse(context, result);
+      }
+    } catch (e) {
+      // Handle token errors
+      if (ErrorHandlerService.isTokenError(e)) {
+        _navigateToTokenExpiredPage('delivery.session_expired_toggle_status');
+        return;
+      }
+
+      // ✅ Use ErrorMapper for other errors
+      if (e is DioException) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      } else {
+        final errorKey = ErrorMapper.handleGenericError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingStatus = false);
+      }
     }
   }
-}
-  
+
   // ✅ USE EXISTING TOKEN EXPIRED PAGE
   void _navigateToTokenExpiredPage([String? customMessage]) {
     if (_hasHandledTokenNavigation || !mounted) return;
-    
+
     _hasHandledTokenNavigation = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Navigator.of(context).pushAndRemoveUntil(
@@ -542,7 +540,6 @@ Future<void> _toggleStatus() async {
 
   @override
   Widget build(BuildContext context) {
-    
     final adminState = ref.watch(adminHomeStateProvider);
     final deliveryStatus = ref.watch(deliveryManStatusProvider);
 
@@ -590,13 +587,17 @@ Future<void> _toggleStatus() async {
     return adminState.isLoading
         ? _buildLoadingState()
         : adminState.errorMessage != null
-            ? _buildErrorState(adminState, context)
-            : adminState.isLoggedIn && adminState.userData != null
-                ? _buildMainContent(adminState.userData!, adminState, deliveryStatus)
-                : _buildTokenExpiredState();
+        ? _buildErrorState(adminState, context)
+        : adminState.isLoggedIn && adminState.userData != null
+        ? _buildMainContent(adminState.userData!, adminState, deliveryStatus)
+        : _buildTokenExpiredState();
   }
 
-  Widget _buildMainContent(Map<String, dynamic> userData, AdminHomeState state, DeliveryManStatus deliveryStatus) {
+  Widget _buildMainContent(
+    Map<String, dynamic> userData,
+    AdminHomeState state,
+    DeliveryManStatus deliveryStatus,
+  ) {
     // Set initial status if not set yet - EXACTLY like DeliveryHomePage
     if (!state.hasSetInitialStatus) {
       _setInitialStatus(userData);
@@ -606,8 +607,6 @@ Future<void> _toggleStatus() async {
     final userDataMap = userData['data'] as Map<String, dynamic>?;
     final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
     final isActiveFromData = deliveryDriver['is_active'] == 1;
-
-   
 
     // Check if admin is offline and show offline page
     if (deliveryStatus == DeliveryManStatus.offline) {
@@ -635,7 +634,9 @@ Future<void> _toggleStatus() async {
               : Row(
                   children: [
                     Text(
-                      deliveryStatus == DeliveryManStatus.online ? 'admin_home_page.online'.tr() : 'admin_home_page.offline'.tr(),
+                      deliveryStatus == DeliveryManStatus.online
+                          ? 'admin_home_page.online'.tr()
+                          : 'admin_home_page.offline'.tr(),
                       style: const TextStyle(fontSize: 14),
                     ),
                     const SizedBox(width: 8),
@@ -649,10 +650,7 @@ Future<void> _toggleStatus() async {
           const SizedBox(width: 16),
         ],
       ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
@@ -700,7 +698,7 @@ Future<void> _toggleStatus() async {
 
   Widget _buildErrorState(AdminHomeState state, BuildContext context) {
     final adminNotifier = ref.read(adminHomeStateProvider.notifier);
-    
+
     return Scaffold(
       appBar: AppBar(
         title: Text('admin_home_page.admin_panel_error'.tr()),
@@ -717,11 +715,15 @@ Future<void> _toggleStatus() async {
               const SizedBox(height: 24),
               Text(
                 'admin_home_page.error_loading_profile'.tr(),
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
-                state.errorMessage ?? 'admin_home_page.error_loading_profile'.tr(),
+                state.errorMessage ??
+                    'admin_home_page.error_loading_profile'.tr(),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
@@ -750,7 +752,6 @@ Future<void> _toggleStatus() async {
 
   // ✅ ADDED: Build Global Offline State - Similar to DeliveryHomePage
   Widget _buildGlobalOfflineState() {
-
     return Scaffold(
       appBar: AppBar(
         title: Text('admin_home_page.offline_title'.tr()),

@@ -21,6 +21,11 @@ class Order {
   final double? longitude; // ✅ GPS coordinates from customer's order
   final bool enableDriverTracking;
   final Map<String, OrderItem> items;
+  final double subtotalPrice;
+  final double discountAmount;
+  final double deliveryFee;
+  final double serviceFee;
+  final String? promoCode;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? acceptedDate;
@@ -45,6 +50,11 @@ class Order {
     this.longitude,
     this.enableDriverTracking = false,
     required this.items,
+    this.subtotalPrice = 0.0,
+    this.discountAmount = 0.0,
+    this.deliveryFee = 0.0,
+    this.serviceFee = 0.0,
+    this.promoCode,
     this.createdAt,
     this.updatedAt,
     this.acceptedDate,
@@ -90,6 +100,11 @@ class Order {
       longitude: longitude,
       enableDriverTracking: enableDriverTracking,
       items: items,
+      subtotalPrice: 0.0,
+      discountAmount: 0.0,
+      deliveryFee: 0.0,
+      serviceFee: 0.0,
+      promoCode: null,
       itemCount: items.length,
       deliveryDriverId: deliveryDriverId,
       notes: notes, // ✅ NEW: Pass notes
@@ -114,6 +129,11 @@ class Order {
       longitude: null,
       enableDriverTracking: false,
       items: {},
+      subtotalPrice: 0.0,
+      discountAmount: 0.0,
+      deliveryFee: 0.0,
+      serviceFee: 0.0,
+      promoCode: null,
       itemCount: 0,
       notes: null, // ✅ NEW: null for empty order
     );
@@ -121,23 +141,10 @@ class Order {
 
   factory Order.fromJson(Map<String, dynamic> json) {
     try {
-      // ✅ Handle the items array from API response
-      Map<String, OrderItem> items = {};
-      if (json['items'] != null && json['items'] is List) {
-        final itemsList = json['items'] as List;
-
-        for (int i = 0; i < itemsList.length; i++) {
-          final itemData = itemsList[i];
-          if (itemData is Map<String, dynamic>) {
-            try {
-              final item = OrderItem.fromJson(itemData);
-              items[i.toString()] = item;
-            } catch (e) {}
-          }
-        }
-      } else {
-        items = _parseOrderItems(json['items']);
-      }
+      final pricing = json['pricing'] is Map<String, dynamic>
+          ? json['pricing'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final items = _parseOrderItems(json['items']);
 
       // ✅ Store both IDs
       final dbId = _parseInt(json['id']); // Database ID
@@ -159,7 +166,7 @@ class Order {
           json['number_phone'] ?? json['client_phone'] ?? json['Client_phone'],
         ),
         status: _parseOrderStatus(json['status']),
-        totalPrice: _parseDouble(json['total_price']),
+        totalPrice: _parseDouble(pricing['total_price'] ?? json['total_price']),
         address: _parseString(json['address']),
         locationName: _parseNullableString(
           json['location_name'] ?? json['locationName'],
@@ -175,6 +182,19 @@ class Order {
         longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
         enableDriverTracking: _parseBool(json['enable_driver_tracking']),
         items: items,
+        subtotalPrice: _parseDouble(
+          pricing['subtotal_price'] ?? json['subtotal_price'],
+        ),
+        discountAmount: _parseDouble(
+          pricing['discount_amount'] ?? json['discount_amount'],
+        ),
+        deliveryFee: _parseDouble(
+          pricing['delivery_fee'] ?? json['delivery_fee'],
+        ),
+        serviceFee: _parseDouble(pricing['service_fee'] ?? json['service_fee']),
+        promoCode: _parseNullableString(
+          pricing['promo_code'] ?? json['promo_code'],
+        ),
         createdAt: json['created_at'] != null
             ? DateTime.parse(json['created_at'])
             : null,
@@ -196,6 +216,9 @@ class Order {
 
   factory Order.fromApiJson(Map<String, dynamic> json) {
     try {
+      final pricing = json['pricing'] is Map<String, dynamic>
+          ? json['pricing'] as Map<String, dynamic>
+          : const <String, dynamic>{};
       // ✅ Store both IDs
       final dbId = _parseInt(json['id']);
       final displayOrderNumber = _parseInt(json['order_id'] ?? json['id']);
@@ -214,7 +237,7 @@ class Order {
           json['number_phone'] ?? json['client_phone'] ?? json['Client_phone'],
         ),
         status: _parseOrderStatus(json['status']),
-        totalPrice: _parseDouble(json['total_price']),
+        totalPrice: _parseDouble(pricing['total_price'] ?? json['total_price']),
         address: _parseString(json['address']),
         locationName: _parseNullableString(
           json['location_name'] ?? json['locationName'],
@@ -230,6 +253,19 @@ class Order {
         longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
         enableDriverTracking: _parseBool(json['enable_driver_tracking']),
         items: _parseOrderItems(json['items']),
+        subtotalPrice: _parseDouble(
+          pricing['subtotal_price'] ?? json['subtotal_price'],
+        ),
+        discountAmount: _parseDouble(
+          pricing['discount_amount'] ?? json['discount_amount'],
+        ),
+        deliveryFee: _parseDouble(
+          pricing['delivery_fee'] ?? json['delivery_fee'],
+        ),
+        serviceFee: _parseDouble(pricing['service_fee'] ?? json['service_fee']),
+        promoCode: _parseNullableString(
+          pricing['promo_code'] ?? json['promo_code'],
+        ),
         createdAt: json['created_at'] != null
             ? DateTime.parse(json['created_at'])
             : null,
@@ -275,6 +311,14 @@ class Order {
       'longitude': longitude,
       'enable_driver_tracking': enableDriverTracking,
       'items': items.map((key, item) => MapEntry(key, item.toJson())),
+      'pricing': {
+        'subtotal_price': subtotalPrice,
+        'discount_amount': discountAmount,
+        'delivery_fee': deliveryFee,
+        'service_fee': serviceFee,
+        'total_price': totalPrice,
+        'promo_code': promoCode,
+      },
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
       'accepted_date': acceptedDate?.toIso8601String(),
@@ -301,6 +345,11 @@ class Order {
     double? longitude,
     bool? enableDriverTracking,
     Map<String, OrderItem>? items,
+    double? subtotalPrice,
+    double? discountAmount,
+    double? deliveryFee,
+    double? serviceFee,
+    String? promoCode,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? acceptedDate,
@@ -325,6 +374,11 @@ class Order {
       longitude: longitude ?? this.longitude,
       enableDriverTracking: enableDriverTracking ?? this.enableDriverTracking,
       items: items ?? this.items,
+      subtotalPrice: subtotalPrice ?? this.subtotalPrice,
+      discountAmount: discountAmount ?? this.discountAmount,
+      deliveryFee: deliveryFee ?? this.deliveryFee,
+      serviceFee: serviceFee ?? this.serviceFee,
+      promoCode: promoCode ?? this.promoCode,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       acceptedDate: acceptedDate ?? this.acceptedDate,
@@ -495,7 +549,8 @@ class Order {
     }
   }
 
-  // ✅ UPDATED: Parse items to handle both List and Map formats
+  // ✅ UPDATED: Parse items to handle both List and Map formats, including
+  // nested pack payloads sent by delivery endpoints.
   static Map<String, OrderItem> _parseOrderItems(dynamic value) {
     if (value == null) {
       return {};
@@ -516,37 +571,70 @@ class Order {
           } catch (e) {}
         });
       } else if (value is List) {
+        int flattenedIndex = 0;
         for (int i = 0; i < value.length; i++) {
           try {
             final itemData = value[i];
             if (itemData is Map<String, dynamic>) {
-              // Convert the flat item to OrderItem
-              final item = OrderItem(
-                orderItemId: _parseInt(itemData['order_item_id'] ?? i),
-                productId: _parseInt(itemData['product_id'] ?? 0),
-                productName: _parseString(itemData['product_name']),
-                productImage: _parseString(itemData['product_image']),
-                businessOwnerId: _parseInt(itemData['business_owner_id'] ?? 0),
-                businessName: _parseString(itemData['business_name']),
-                businessLatitude: _parseNullableDouble(
-                  itemData['business_latitude'] ?? itemData['business_lat'],
-                ),
-                businessLongitude: _parseNullableDouble(
-                  itemData['business_longitude'] ?? itemData['business_lng'],
-                ),
-                quantity: _parseInt(itemData['quantity'] ?? 1),
-                unitPrice: _parseDouble(
-                  itemData['unit_price'] ?? itemData['price'] ?? 0.0,
-                ),
-                price: _parseDouble(itemData['price'] ?? 0.0),
-                totalPrice: _parseDouble(
-                  itemData['total_price'] ??
-                      (_parseDouble(itemData['price'] ?? 0.0) *
-                          _parseInt(itemData['quantity'] ?? 1)),
-                ),
-                extras: null, // Flat list items don't have nested extras
-              );
-              items[i.toString()] = item;
+              // Pack entries contain nested `items`; flatten them for UI lists.
+              if (itemData['source_type'] == 'pack' &&
+                  itemData['items'] is List) {
+                final normalizedPack = <String, dynamic>{
+                  'order_item_id': itemData['pack_id'] ?? 0,
+                  'pack_id': itemData['pack_id'],
+                  'pack_name': itemData['pack_name'],
+                  'source_type': 'pack',
+                  'product_id': itemData['pack_id'] ?? 0,
+                  'product_name': itemData['pack_name'] ?? 'Pack',
+                  'product_image': itemData['pack_image'] ?? '',
+                  'business_owner_id': itemData['business_owner_id'] ?? 0,
+                  'business_name':
+                      itemData['business_name'] ??
+                      itemData['pack_name'] ??
+                      'Pack',
+                  'quantity': 1,
+                  'base_unit_price': itemData['pack_price'] ?? 0,
+                  'final_unit_price': itemData['pack_price'] ?? 0,
+                  'unit_price': itemData['pack_price'] ?? 0,
+                  'price': itemData['pack_price'] ?? 0,
+                  'total_price': itemData['pack_price'] ?? 0,
+                };
+
+                final packItem = OrderItem.fromJson(normalizedPack);
+                items[flattenedIndex.toString()] = packItem;
+                flattenedIndex++;
+
+                final nestedItems = itemData['items'] as List;
+                for (final nested in nestedItems) {
+                  if (nested is! Map<String, dynamic>) {
+                    continue;
+                  }
+
+                  final normalizedNested = <String, dynamic>{
+                    ...nested,
+                    'pack_id': nested['pack_id'] ?? itemData['pack_id'],
+                    'pack_name': nested['pack_name'] ?? itemData['pack_name'],
+                    'source_type': 'pack_item',
+                    'business_owner_id':
+                        nested['business_owner_id'] ??
+                        itemData['business_owner_id'],
+                    'business_name':
+                        nested['business_name'] ??
+                        itemData['business_name'] ??
+                        itemData['pack_name'] ??
+                        'Pack',
+                  };
+
+                  final item = OrderItem.fromJson(normalizedNested);
+                  items[flattenedIndex.toString()] = item;
+                  flattenedIndex++;
+                }
+                continue;
+              }
+
+              final item = OrderItem.fromJson(itemData);
+              items[flattenedIndex.toString()] = item;
+              flattenedIndex++;
             }
           } catch (e) {}
         }
@@ -561,6 +649,9 @@ class Order {
 
 class OrderItem {
   final int orderItemId;
+  final int? packId;
+  final String? packName;
+  final String sourceType;
   final int productId;
   final String productName;
   final String productImage;
@@ -569,6 +660,9 @@ class OrderItem {
   final double? businessLatitude;
   final double? businessLongitude;
   final int quantity;
+  final double baseUnitPrice;
+  final double finalUnitPrice;
+  final double lineDiscountAmount;
   final double unitPrice;
   final double price;
   final Map<String, OrderExtra>? extras;
@@ -576,6 +670,9 @@ class OrderItem {
 
   const OrderItem({
     required this.orderItemId,
+    this.packId,
+    this.packName,
+    this.sourceType = 'product',
     required this.productId,
     required this.productName,
     required this.productImage,
@@ -584,6 +681,9 @@ class OrderItem {
     this.businessLatitude,
     this.businessLongitude,
     required this.quantity,
+    this.baseUnitPrice = 0.0,
+    this.finalUnitPrice = 0.0,
+    this.lineDiscountAmount = 0.0,
     required this.unitPrice,
     required this.price,
     this.extras,
@@ -596,6 +696,9 @@ class OrderItem {
   factory OrderItem.empty() {
     return OrderItem(
       orderItemId: 0,
+      packId: null,
+      packName: null,
+      sourceType: 'product',
       productId: 0,
       productName: '',
       productImage: '',
@@ -604,6 +707,9 @@ class OrderItem {
       businessLatitude: null,
       businessLongitude: null,
       quantity: 0,
+      baseUnitPrice: 0.0,
+      finalUnitPrice: 0.0,
+      lineDiscountAmount: 0.0,
       unitPrice: 0.0,
       price: 0.0,
       extras: null,
@@ -628,11 +734,35 @@ class OrderItem {
               } catch (e) {}
             });
           }
+        } else if (json['extras'] is List) {
+          final extrasList = json['extras'] as List;
+          if (extrasList.isNotEmpty) {
+            extras = {};
+            for (int i = 0; i < extrasList.length; i++) {
+              final value = extrasList[i];
+              if (value is Map<String, dynamic>) {
+                try {
+                  extras![i.toString()] = OrderExtra.fromJson(value);
+                } catch (e) {}
+              }
+            }
+          }
         }
       }
 
+      final unitPrice = Order._parseDouble(
+        json['final_unit_price'] ?? json['unit_price'] ?? json['price'] ?? 0.0,
+      );
+
+      final quantity = Order._parseInt(json['quantity'] ?? 1);
+
       final item = OrderItem(
         orderItemId: Order._parseInt(json['order_item_id'] ?? 0),
+        packId: Order._parseNullableInt(json['pack_id']),
+        packName: Order._parseNullableString(json['pack_name']),
+        sourceType: (json['source_type']?.toString().trim().isNotEmpty ?? false)
+            ? json['source_type'].toString().trim()
+            : 'product',
         productId: Order._parseInt(json['product_id'] ?? 0),
         productName: json['product_name']?.toString() ?? 'Unknown Product',
         productImage: json['product_image']?.toString() ?? '',
@@ -646,16 +776,30 @@ class OrderItem {
               json['business_lng'] ??
               json['longitude'],
         ),
-        quantity: Order._parseInt(json['quantity'] ?? 1),
-        unitPrice: Order._parseDouble(
-          json['unit_price'] ?? json['price'] ?? 0.0,
+        quantity: quantity,
+        baseUnitPrice: Order._parseDouble(
+          json['base_unit_price'] ??
+              json['final_unit_price'] ??
+              json['unit_price'] ??
+              json['price'] ??
+              0.0,
         ),
-        price: Order._parseDouble(json['price'] ?? 0.0),
+        finalUnitPrice: Order._parseDouble(
+          json['final_unit_price'] ??
+              json['unit_price'] ??
+              json['price'] ??
+              0.0,
+        ),
+        lineDiscountAmount: Order._parseDouble(
+          json['line_discount_amount'] ?? 0.0,
+        ),
+        unitPrice: unitPrice,
+        price: Order._parseDouble(
+          json['line_total'] ?? json['total_price'] ?? (unitPrice * quantity),
+        ),
         extras: extras,
         totalPrice: Order._parseDouble(
-          json['total_price'] ??
-              (Order._parseDouble(json['price'] ?? 0.0) *
-                  Order._parseInt(json['quantity'] ?? 1)),
+          json['total_price'] ?? json['line_total'] ?? (unitPrice * quantity),
         ),
       );
 
@@ -668,6 +812,9 @@ class OrderItem {
   Map<String, dynamic> toJson() {
     return {
       'order_item_id': orderItemId,
+      'pack_id': packId,
+      'pack_name': packName,
+      'source_type': sourceType,
       'product_id': productId,
       'product_name': productName,
       'product_image': productImage,
@@ -676,6 +823,9 @@ class OrderItem {
       'business_latitude': businessLatitude,
       'business_longitude': businessLongitude,
       'quantity': quantity,
+      'base_unit_price': baseUnitPrice.toStringAsFixed(2),
+      'final_unit_price': finalUnitPrice.toStringAsFixed(2),
+      'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
       'unit_price': unitPrice.toStringAsFixed(2),
       'price': price.toStringAsFixed(2),
       'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
@@ -686,6 +836,30 @@ class OrderItem {
   double get total => quantity * price;
   bool get isEmpty => productName.isEmpty && quantity == 0;
   List<OrderExtra> get extrasList => extras?.values.toList() ?? [];
+  bool get isPackItem =>
+      sourceType == 'pack' ||
+      sourceType == 'pack_item' ||
+      packId != null ||
+      (packName?.trim().isNotEmpty ?? false);
+  String get packDisplayName {
+    if (packName?.trim().isNotEmpty ?? false) {
+      return packName!.trim();
+    }
+    if (packId != null) {
+      return 'Pack #$packId';
+    }
+    return 'Pack';
+  }
+
+  String get packGroupKey {
+    if (packId != null) {
+      return 'pack:$packId';
+    }
+    if (packName?.trim().isNotEmpty ?? false) {
+      return 'pack-name:${packName!.trim().toLowerCase()}';
+    }
+    return 'pack-unknown';
+  }
 
   double get subtotal {
     double total = price;
@@ -719,6 +893,9 @@ class OrderExtra {
   final String productName;
   final String productImage;
   final int quantity;
+  final double baseUnitPrice;
+  final double finalUnitPrice;
+  final double lineDiscountAmount;
   final double unitPrice;
   final double price;
 
@@ -728,6 +905,9 @@ class OrderExtra {
     required this.productName,
     required this.productImage,
     required this.quantity,
+    this.baseUnitPrice = 0.0,
+    this.finalUnitPrice = 0.0,
+    this.lineDiscountAmount = 0.0,
     required this.unitPrice,
     required this.price,
   });
@@ -740,10 +920,20 @@ class OrderExtra {
         productName: json['product_name']?.toString() ?? 'Unknown Extra',
         productImage: json['product_image']?.toString() ?? '',
         quantity: Order._parseInt(json['quantity'] ?? 1),
-        unitPrice: Order._parseDouble(
-          json['unit_price'] ?? json['price'] ?? 0.0,
+        baseUnitPrice: Order._parseDouble(json['base_unit_price'] ?? 0.0),
+        finalUnitPrice: Order._parseDouble(json['final_unit_price'] ?? 0.0),
+        lineDiscountAmount: Order._parseDouble(
+          json['line_discount_amount'] ?? 0.0,
         ),
-        price: Order._parseDouble(json['price'] ?? 0.0),
+        unitPrice: Order._parseDouble(
+          json['final_unit_price'] ??
+              json['unit_price'] ??
+              json['price'] ??
+              0.0,
+        ),
+        price: Order._parseDouble(
+          json['total_price'] ?? json['line_total'] ?? json['price'] ?? 0.0,
+        ),
       );
     } catch (e) {
       rethrow;
@@ -757,6 +947,9 @@ class OrderExtra {
       'product_name': productName,
       'product_image': productImage,
       'quantity': quantity,
+      'base_unit_price': baseUnitPrice.toStringAsFixed(2),
+      'final_unit_price': finalUnitPrice.toStringAsFixed(2),
+      'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
       'unit_price': unitPrice.toStringAsFixed(2),
       'price': price.toStringAsFixed(2),
     };

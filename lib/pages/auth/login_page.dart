@@ -55,21 +55,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
 
-    _slideAnimation = Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero).animate(
+          CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+        );
 
     _animationController.forward();
-    
+
     _getFcmToken();
   }
 
   Future<void> _getFcmToken() async {
     try {
       _fcmToken = await FirebaseMessaging.instance.getToken();
-      if (_fcmToken != null && kDebugMode) {
-      }
-    } catch (e) {
-    }
+      if (_fcmToken != null && kDebugMode) {}
+    } catch (e) {}
   }
 
   @override
@@ -85,30 +85,28 @@ class _LoginPageState extends ConsumerState<LoginPage>
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('current_user');
       await SecureStorage.deleteToken();
-      
+
       ref.read(authStateProvider.notifier).state = false;
-      ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.offline;
+      ref.read(deliveryManStatusProvider.notifier).state =
+          DeliveryManStatus.offline;
       ref.read(currentDeliveryManIdProvider.notifier).state = 0;
-      
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   Future<void> _saveUserToLocalStorage(Map<String, dynamic> userData) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('current_user', json.encode(userData));
-      
+
       final userId = userData['client_id'] ?? userData['id'];
       if (userId != null) {
         await SecureStorage.setUserId(userId.toString());
       }
-   
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   Future<void> _login() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -116,7 +114,10 @@ class _LoginPageState extends ConsumerState<LoginPage>
     try {
       // ✅ SECURITY FIX: Clean phone number
       final creds = {
-        'number_phone': _whatsappController.text.trim().replaceAll(RegExp(r'[^0-9]'), ''),
+        'number_phone': _whatsappController.text.trim().replaceAll(
+          RegExp(r'[^0-9]'),
+          '',
+        ),
         'password': _passwordController.text.trim(),
       };
 
@@ -129,34 +130,31 @@ class _LoginPageState extends ConsumerState<LoginPage>
       // Step 1: If login failed
       if (result['success'] != true) {
         final errorKey = ErrorMapper.extractMessageKey(result);
-        
+
         // Exception: If token error during Login (Server Bug)
-        if (errorKey != null && 
+        if (errorKey != null &&
             ErrorMapper.getMessageType(errorKey) == 'token_error') {
           if (mounted) {
             MessageHandler.showMessage(context, 'error.server');
           }
-        } 
+        }
         // Show normal error
         else if (errorKey != null && mounted) {
           MessageHandler.showMessage(context, errorKey);
-        } 
+        }
         // Temporary compatibility (old system)
         else if (mounted) {
           final message = result['message']?.toString();
           if (message != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(message)));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(message)));
           }
         }
         return;
       }
 
-      // Step 2: If login succeeded - show success message
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null && mounted) {
-        MessageHandler.showMessage(context, messageKey);
-      }
+      // Step 2: If login succeeded, navigate directly without success popup
 
       // Set auth state
       ref.read(authStateProvider.notifier).state = true;
@@ -168,8 +166,10 @@ class _LoginPageState extends ConsumerState<LoginPage>
       await Future.delayed(const Duration(milliseconds: 500));
 
       // Get user data via separate API call
-      final userResponse = await ref.read(authRepositoryProvider).getCurrentUser();
-      
+      final userResponse = await ref
+          .read(authRepositoryProvider)
+          .getCurrentUser();
+
       // Step 3: Handle user response
       if (userResponse['success'] != true) {
         final errorKey = ErrorMapper.extractMessageKey(userResponse);
@@ -178,8 +178,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
         } else if (mounted) {
           final message = userResponse['message']?.toString();
           if (message != null) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(message)));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(message)));
           }
         }
         return;
@@ -202,7 +203,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       if (role == 'delivery_driver' || role == 'delivery_admin') {
         ref.invalidate(deliveryHomeStateProvider);
         ref.invalidate(adminHomeStateProvider);
-        
+
         // Initialize delivery status if needed
         await _initializeDeliveryStatus(userData);
       }
@@ -212,7 +213,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
       // CRITICAL: Force refresh providers again after user data is loaded
       ref.invalidate(currentUserProvider);
-      
+
       // Wait for providers to refresh with new user data
       await Future.delayed(const Duration(milliseconds: 200));
 
@@ -222,14 +223,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
       // Navigate
       _navigateBasedOnRole(role);
-
     } on DioException catch (e) {
       if (mounted) {
         final errorKey = ErrorMapper.handleDioError(e);
         MessageHandler.showMessage(context, errorKey);
       }
       ref.read(authStateProvider.notifier).state = false;
-      
     } catch (e) {
       if (mounted) {
         MessageHandler.showMessage(context, 'error.unknown');
@@ -247,35 +246,51 @@ class _LoginPageState extends ConsumerState<LoginPage>
       final deliveryDriver = userData['delivery_driver'];
       if (deliveryDriver != null && deliveryDriver is Map<String, dynamic>) {
         final isActive = deliveryDriver['is_active'] == 1;
-        ref.read(deliveryManStatusProvider.notifier).state =
-            isActive ? DeliveryManStatus.online : DeliveryManStatus.offline;
-        
+        ref.read(deliveryManStatusProvider.notifier).state = isActive
+            ? DeliveryManStatus.online
+            : DeliveryManStatus.offline;
+
         final deliveryDriverId = deliveryDriver['id'];
         if (deliveryDriverId != null) {
-          ref.read(currentDeliveryManIdProvider.notifier).state = deliveryDriverId;
+          ref.read(currentDeliveryManIdProvider.notifier).state =
+              deliveryDriverId;
         }
       }
     } catch (e) {
-      ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.offline;
+      ref.read(deliveryManStatusProvider.notifier).state =
+          DeliveryManStatus.offline;
     }
   }
 
   void _navigateBasedOnRole(String role) {
     if (!mounted) return;
-    
+
     switch (role) {
       case 'client':
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ClientHomePage()));
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const ClientHomePage()),
+        );
         break;
-     
+
       case 'delivery_driver':
-        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const DeliveryHomePage()), (route) => false);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
+          (route) => false,
+        );
         break;
       case 'delivery_admin':
-        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const AdminHomePage()), (route) => false);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminHomePage()),
+          (route) => false,
+        );
         break;
       default:
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unknown role')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Unknown role')));
     }
   }
 
@@ -288,19 +303,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
       final fcmToken = await FirebaseMessaging.instance.getToken();
 
       if (fcmToken != null) {
-        if (kDebugMode) {
-        }
+        if (kDebugMode) {}
 
         final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
 
         if (result['success'] == true) {
           final role = userData['role_name']?.toString().toLowerCase();
-        } else {
-        }
-      } else {
-      }
-    } catch (e) {
-    }
+        } else {}
+      } else {}
+    } catch (e) {}
   }
 
   @override
@@ -327,24 +338,33 @@ class _LoginPageState extends ConsumerState<LoginPage>
                             color: Colors.deepOrange.withOpacity(0.1),
                             shape: BoxShape.circle,
                             border: Border.all(
-                                color: Colors.deepOrange.withOpacity(0.3),
-                                width: 2),
+                              color: Colors.deepOrange.withOpacity(0.3),
+                              width: 2,
+                            ),
                           ),
-                          child: const Icon(Icons.lock,
-                              size: 40, color: Color(0xFFC63232)),
+                          child: const Icon(
+                            Icons.lock,
+                            size: 40,
+                            color: Color(0xFFC63232),
+                          ),
                         ),
                         const SizedBox(height: 24),
                         const Text(
                           "auth_page.welcome_back",
                           style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.black87),
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.black87,
+                          ),
                         ).tr(),
                         const SizedBox(height: 8),
-                        Text("auth_page.sign_in_to_account".tr(),
-                            style: TextStyle(
-                                fontSize: 16, color: Colors.grey.shade600)),
+                        Text(
+                          "auth_page.sign_in_to_account".tr(),
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 24),
@@ -358,21 +378,38 @@ class _LoginPageState extends ConsumerState<LoginPage>
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
                               labelText: 'auth_page.whatsapp_number'.tr(),
-                              labelStyle: TextStyle(color: Colors.grey.shade600),
-                              prefixIcon: Icon(Icons.phone, color: Colors.grey.shade500),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.deepOrange)),
+                              labelStyle: TextStyle(
+                                color: Colors.grey.shade600,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.phone,
+                                color: Colors.grey.shade500,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Colors.deepOrange,
+                                ),
+                              ),
                               filled: true,
                               fillColor: Colors.grey.shade50,
                               hintText: 'e.g. 0644567890',
                             ),
                             validator: (val) {
-                              if (val == null || val.isEmpty) return 'auth_page.whatsapp_required'.tr();
-                              
+                              if (val == null || val.isEmpty)
+                                return 'auth_page.whatsapp_required'.tr();
+
                               // ✅ FIX: Clean phone before validation
-                              final cleanPhone = val.trim().replaceAll(RegExp(r'[^0-9]'), '');
-                              
-                              if (cleanPhone.length < 10) return 'auth_page.invalid_phone'.tr();
+                              final cleanPhone = val.trim().replaceAll(
+                                RegExp(r'[^0-9]'),
+                                '',
+                              );
+
+                              if (cleanPhone.length < 10)
+                                return 'auth_page.invalid_phone'.tr();
                               return null;
                             },
                           ),
@@ -382,20 +419,41 @@ class _LoginPageState extends ConsumerState<LoginPage>
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               labelText: 'auth_page.password'.tr(),
-                              labelStyle: TextStyle(color: Colors.grey.shade600),
-                              prefixIcon: Icon(Icons.lock, color: Colors.grey.shade500),
-                              suffixIcon: IconButton(
-                                icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off, color: Colors.grey.shade500),
-                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                              labelStyle: TextStyle(
+                                color: Colors.grey.shade600,
                               ),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.deepOrange)),
+                              prefixIcon: Icon(
+                                Icons.lock,
+                                color: Colors.grey.shade500,
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                  color: Colors.grey.shade500,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Colors.deepOrange,
+                                ),
+                              ),
                               filled: true,
                               fillColor: Colors.grey.shade50,
                             ),
                             validator: (val) {
-                              if (val == null || val.isEmpty) return 'auth_page.password_required'.tr();
-                              if (val.length < 6) return 'auth_page.password_min_length'.tr();
+                              if (val == null || val.isEmpty)
+                                return 'auth_page.password_required'.tr();
+                              if (val.length < 6)
+                                return 'auth_page.password_min_length'.tr();
                               return null;
                             },
                           ),
@@ -404,7 +462,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           //   mainAxisAlignment: MainAxisAlignment.end,
                           //   children: [
                           //     TextButton(
-                          //       onPressed: () { 
+                          //       onPressed: () {
                           //         Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage()));
                           //       },
                           //       child: Text('auth_page.forgot_password_btn'.tr(), style: const TextStyle(color: Color(0xFFC63232), fontWeight: FontWeight.w600)),
@@ -420,35 +478,72 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFFC63232),
                                 foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                               child: _isLoading
                                   ? const SizedBox(
                                       width: 20,
                                       height: 20,
-                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
                                     )
-                                  : Text('auth_page.login'.tr(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                  : Text(
+                                      'auth_page.login'.tr(),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                             ),
                           ),
                           const SizedBox(height: 24),
                           Row(
                             children: [
-                              Expanded(child: Divider(color: Colors.grey.shade300)),
-                              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text("auth_page.or".tr(), style: const TextStyle(color: Colors.grey)) ),
-                              Expanded(child: Divider(color: Colors.grey.shade300)),
+                              Expanded(
+                                child: Divider(color: Colors.grey.shade300),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Text(
+                                  "auth_page.or".tr(),
+                                  style: const TextStyle(color: Colors.grey),
+                                ),
+                              ),
+                              Expanded(
+                                child: Divider(color: Colors.grey.shade300),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 24),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text("auth_page.no_account".tr(), style: TextStyle(color: Colors.grey.shade600)),
+                              Text(
+                                "auth_page.no_account".tr(),
+                                style: TextStyle(color: Colors.grey.shade600),
+                              ),
                               TextButton(
                                 onPressed: () {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage()));
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const RegisterPage(),
+                                    ),
+                                  );
                                 },
-                                child: Text("auth_page.sign_up".tr(), style: const TextStyle(color: Color(0xFFC63232), fontWeight: FontWeight.w600)),
+                                child: Text(
+                                  "auth_page.sign_up".tr(),
+                                  style: const TextStyle(
+                                    color: Color(0xFFC63232),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ],
                           ),

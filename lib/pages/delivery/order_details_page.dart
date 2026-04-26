@@ -256,16 +256,19 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 
   // Build order item with extras displayed in compact format
-  Widget _buildOrderItem(OrderItem item) {
+  Widget _buildOrderItem(OrderItem item, {bool isPackChild = false}) {
     final hasExtras = item.extras != null && item.extras!.isNotEmpty;
+    final showChildPricing = !isPackChild;
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
+      margin: EdgeInsets.symmetric(vertical: isPackChild ? 4 : 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: isPackChild ? Colors.white : Colors.grey[50],
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[200]!),
+        border: Border.all(
+          color: isPackChild ? Colors.amber.shade100 : Colors.grey[200]!,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,10 +292,22 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '${item.quantity}x ${item.unitPrice.toStringAsFixed(2)} MAD',
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
+                    if (showChildPricing)
+                      Text(
+                        '${item.quantity}x ${item.unitPrice.toStringAsFixed(2)} MAD',
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      )
+                    else
+                      Text(
+                        'order_details_page.included_in_pack'.tr(),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
                     if (item.businessName.isNotEmpty)
                       Container(
                         margin: const EdgeInsets.only(top: 4),
@@ -322,15 +337,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    '${item.price.toStringAsFixed(2)} MAD',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.deepOrange,
-                      fontSize: 14,
+                  if (showChildPricing)
+                    Text(
+                      '${item.price.toStringAsFixed(2)} MAD',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepOrange,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  if (hasExtras)
+                  if (showChildPricing && hasExtras)
                     Text(
                       'order_details_page.includes_extras'.tr(
                         namedArgs: {'count': item.extras!.length.toString()},
@@ -347,7 +363,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           ),
 
           // Extras displayed in compact format (like OrdersSection)
-          if (hasExtras) ...[
+          if (showChildPricing && hasExtras) ...[
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.only(left: 0), // No extra indentation
@@ -404,32 +420,134 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           ],
 
           // Item Subtotal (including extras)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'order_details_page.item_subtotal'.tr(),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+          if (showChildPricing)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'order_details_page.item_subtotal'.tr(),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-                Text(
-                  '${item.subtotal.toStringAsFixed(2)} MAD',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.deepOrange,
+                  Text(
+                    '${item.subtotal.toStringAsFixed(2)} MAD',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.deepOrange,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildOrderItemsWithPacks() {
+    final standalone = <OrderItem>[];
+    final groupedByPack = <String, List<OrderItem>>{};
+    final packParents = <String, OrderItem>{};
+    final packOrder = <String>[];
+
+    for (final item in order.itemsList) {
+      if (!item.isPackItem) {
+        standalone.add(item);
+        continue;
+      }
+
+      final key = item.packGroupKey;
+      if (!groupedByPack.containsKey(key)) {
+        groupedByPack[key] = <OrderItem>[];
+        packOrder.add(key);
+      }
+      if (item.sourceType == 'pack') {
+        packParents[key] = item;
+      } else {
+        groupedByPack[key]!.add(item);
+      }
+    }
+
+    final widgets = <Widget>[];
+
+    for (final key in packOrder) {
+      final packItems = groupedByPack[key] ?? const <OrderItem>[];
+      final packParent = packParents[key];
+      if (packParent == null) {
+        continue;
+      }
+
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.amber.shade50,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.amber.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.inventory_2,
+                    size: 16,
+                    color: Colors.amber.shade800,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${'order_details_page.pack_label'.tr()}: ${packParent.packDisplayName}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.amber.shade900,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'order_details_page.pack_items_count'.tr(
+                      namedArgs: {'count': packItems.length.toString()},
+                    ),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.amber.shade900,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _buildOrderItem(packParent),
+              if (packItems.isNotEmpty) const SizedBox(height: 6),
+              if (packItems.isNotEmpty)
+                Text(
+                  'order_details_page.included_products'.tr(),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              if (packItems.isNotEmpty) const SizedBox(height: 6),
+              ...packItems.map(
+                (item) => _buildOrderItem(item, isPackChild: true),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    widgets.addAll(standalone.map(_buildOrderItem));
+    return widgets;
   }
 
   // Calculate order subtotal (items + extras)
@@ -513,6 +631,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   _buildInfoRow(
                     'order_details_page.created'.tr(),
                     _formatDate(order.createdAt!),
+                  ),
+                if (order.acceptedDate != null)
+                  _buildInfoRow(
+                    'order_details_page.accepted_date'.tr(),
+                    _formatDate(order.acceptedDate!),
                   ),
 
                 // Additional Notes (if available)
@@ -750,9 +873,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               icon: Icons.shopping_bag,
               children: [
                 // Items List
-                ...order.itemsList
-                    .map((item) => _buildOrderItem(item))
-                    .toList(),
+                ..._buildOrderItemsWithPacks(),
 
                 const Divider(),
 
@@ -766,24 +887,95 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('order_details_page.subtotal'.tr()),
-                          Text('${_orderSubtotal.toStringAsFixed(2)} MAD'),
+                          Text('${order.subtotalPrice.toStringAsFixed(2)} MAD'),
                         ],
                       ),
                     ),
 
-                    // Delivery Fee (if applicable)
+                    // Discount (if any)
+                    if (order.discountAmount > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'order_details_page.discount'.tr(),
+                              style: const TextStyle(color: Colors.green),
+                            ),
+                            Text(
+                              '-${order.discountAmount.toStringAsFixed(2)} MAD',
+                              style: const TextStyle(color: Colors.green),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Promo Code (if used)
+                    if (order.promoCode != null && order.promoCode!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'order_details_page.promo_code'.tr(),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.green,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: Colors.green.shade200,
+                                ),
+                              ),
+                              child: Text(
+                                'order_details_page.promo_code_used'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Delivery Fee
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('order_details_page.delivery_fee'.tr()),
-                          Text(
-                            '${(order.totalPrice - _orderSubtotal).toStringAsFixed(2)} MAD',
-                          ),
+                          Text('${order.deliveryFee.toStringAsFixed(2)} MAD'),
                         ],
                       ),
                     ),
+
+                    // Service Fee (if any)
+                    if (order.serviceFee > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('order_details_page.service_fee'.tr()),
+                            Text('${order.serviceFee.toStringAsFixed(2)} MAD'),
+                          ],
+                        ),
+                      ),
+
+                    const Divider(height: 12),
 
                     // Total Amount
                     Padding(

@@ -1,6 +1,7 @@
-// lib/pages/restaurant_profile/restaurant_profile.dart
+﻿// lib/pages/restaurant_profile/restaurant_profile.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
@@ -47,6 +48,13 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   List<dynamic> _products = [];
   bool _showFixedHeader = false;
   bool _hasOpenedInitialModal = false;
+  int _activeSection = 0; // 0=Products/All, 1=Offers, 2=Packs
+
+  List<dynamic> _packs = [];
+  List<dynamic> _offers = [];
+
+  bool get _storeHasOffers => _offers.isNotEmpty;
+  bool get _storeHasPacks => _packs.isNotEmpty;
 
   // Animation for fixed header
   late AnimationController _headerAnimationController;
@@ -144,6 +152,28 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final productsAsync = ref.watch(
       businessProductsProvider(widget.shop.id.toString()),
     );
+    final packsAsync = ref.watch(
+      businessPacksProvider(widget.shop.id.toString()),
+    );
+    final offersAsync = ref.watch(
+      businessActiveOffersProvider(widget.shop.id.toString()),
+    );
+
+    final packsResult = packsAsync.asData?.value;
+    final List<dynamic> packs =
+        (packsResult != null &&
+            packsResult['success'] == true &&
+            packsResult['data'] is List)
+        ? (packsResult['data'] as List<dynamic>)
+        : <dynamic>[];
+
+    final offersResult = offersAsync.asData?.value;
+    final List<dynamic> offers =
+      (offersResult != null &&
+        offersResult['success'] == true &&
+        offersResult['data'] is List)
+      ? (offersResult['data'] as List<dynamic>)
+      : <dynamic>[];
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -163,6 +193,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               }
               final products = result['data'] as List<dynamic>;
               _products = products;
+              _packs = packs;
+              _offers = offers;
 
               // Open modal if initialProductId is provided - ONLY ONCE
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -177,7 +209,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
               return FadeTransition(
                 opacity: _fadeAnimation,
-                child: _buildContent(products),
+                child: _buildContent(products, packs, offers),
               );
             },
           ),
@@ -262,32 +294,32 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             ),
           ),
 
-          // Categories section as part of fixed header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                top: BorderSide(color: Colors.grey.shade200, width: 1),
+          if (_activeSection == 0 || (!_storeHasOffers && !_storeHasPacks))
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Colors.grey.shade200, width: 1),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _tr('common.categories', 'Categories'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.grey.shade800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildCategoryChips(categories),
+                ],
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _tr('common.categories', 'Categories'),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.grey.shade800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildCategoryChips(categories),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -453,6 +485,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     ref.invalidate(
                       businessProductsProvider(widget.shop.id.toString()),
                     );
+                    ref.invalidate(
+                      businessPacksProvider(widget.shop.id.toString()),
+                    );
+                    ref.invalidate(
+                      businessActiveOffersProvider(widget.shop.id.toString()),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Color(0xFFC63232), // secondaryRed
@@ -473,7 +511,21 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     );
   }
 
-  Widget _buildContent(List<dynamic> products) {
+  Widget _buildContent(List<dynamic> products, List<dynamic> packs, List<dynamic> offers) {
+    final hasOffers = offers.isNotEmpty;
+    final hasPacks = packs.isNotEmpty;
+
+    // Reset active section if its data is no longer available
+    if (_activeSection == 1 && !hasOffers) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _activeSection = 0);
+      });
+    } else if (_activeSection == 2 && !hasPacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _activeSection = 0);
+      });
+    }
+
     return CustomScrollView(
       controller: _scrollController,
       physics: const BouncingScrollPhysics(),
@@ -488,57 +540,283 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           ),
         ),
 
-        // Categories Section - Only show when fixed header is NOT visible with animation
-        SliverToBoxAdapter(
-          child: AnimatedCrossFade(
-            duration: const Duration(milliseconds: 300),
-            crossFadeState: _showFixedHeader
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            firstChild: _buildCategoriesContent(products),
-            secondChild: const SizedBox(
-              height: 0,
-            ), // Empty space when categories move to header
+        // Section tabs — only shown when there are offers or packs
+        if (hasOffers || hasPacks)
+          SliverToBoxAdapter(
+            child: _buildSectionsRow(hasOffers: hasOffers, hasPacks: hasPacks),
           ),
-        ),
 
-        // Products Section
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final filtered = _getFilteredProducts(products);
-              final grouped = _groupProductsByCategory(filtered);
-
-              if (_selectedCategory == 'All') {
-                if (index < grouped.length) {
-                  final category = grouped.keys.elementAt(index);
-                  final categoryProducts = grouped[category]!;
-                  return _buildProductCategorySection(
-                    category,
-                    categoryProducts,
-                  );
-                }
-                return null;
-              } else {
-                if (index == 0) {
-                  return _buildProductCategorySection(
-                    _selectedCategory,
-                    filtered,
-                  );
-                }
-                return null;
-              }
-            },
-            childCount: _selectedCategory == 'All'
-                ? _groupProductsByCategory(
-                    _getFilteredProducts(products),
-                  ).length
-                : 1,
+        // Section 1: Products with categories
+        if (_activeSection == 0)
+          SliverToBoxAdapter(
+            child: AnimatedCrossFade(
+              duration: const Duration(milliseconds: 300),
+              crossFadeState: _showFixedHeader
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              firstChild: _buildCategoriesContent(products),
+              secondChild: const SizedBox(height: 0),
+            ),
           ),
-        ),
+        if (_activeSection == 0)
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final filtered = _getFilteredProducts(products);
+                final grouped = _groupProductsByCategory(filtered);
+
+                if (_selectedCategory == 'All') {
+                  if (index < grouped.length) {
+                    final category = grouped.keys.elementAt(index);
+                    final categoryProducts = grouped[category]!;
+                    return _buildProductCategorySection(
+                      category,
+                      categoryProducts,
+                    );
+                  }
+                  return null;
+                } else {
+                  if (index == 0) {
+                    return _buildProductCategorySection(
+                      _selectedCategory,
+                      filtered,
+                    );
+                  }
+                  return null;
+                }
+              },
+              childCount: _selectedCategory == 'All'
+                  ? _groupProductsByCategory(
+                      _getFilteredProducts(products),
+                    ).length
+                  : 1,
+            ),
+          ),
+
+        // Section 2: Offer products only
+        if (_activeSection == 1)
+          SliverToBoxAdapter(
+            child: _buildOffersSection(offers),
+          ),
+
+        // Section 3: Packs only
+        if (_activeSection == 2)
+          SliverToBoxAdapter(
+            child: _buildPacksSection(packs),
+          ),
 
         const SliverToBoxAdapter(child: SizedBox(height: 14)),
       ],
+    );
+  }
+
+  Widget _buildSectionsRow({required bool hasOffers, required bool hasPacks}) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(
+        children: [
+          _buildSectionTab(
+            index: 0,
+            label: _tr('common.products', 'Products'),
+            icon: Icons.grid_view_rounded,
+          ),
+          if (hasOffers) ...[  
+            const SizedBox(width: 8),
+            _buildSectionTab(
+              index: 1,
+              label: _tr('common.offers', 'Offers'),
+              icon: Icons.local_offer_rounded,
+            ),
+          ],
+          if (hasPacks) ...[  
+            const SizedBox(width: 8),
+            _buildSectionTab(
+              index: 2,
+              label: _tr('common.packs', 'Packs'),
+              icon: Icons.inventory_2_rounded,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTab({
+    required int index,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _activeSection == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _activeSection = index;
+            if (_activeSection == 0) {
+              _selectedCategory = 'All';
+            }
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 42,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFC63232) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? const Color(0xFFC63232) : Colors.grey.shade300,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? Colors.white : Colors.grey.shade700,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : Colors.grey.shade700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOffersSection(List<dynamic> offers) {
+    final typedOffers = offers
+        .whereType<Map>()
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .toList();
+
+    if (typedOffers.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 36),
+        child: Center(
+          child: Text(
+            _tr('common.no_offers', 'No offers available right now'),
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        children: typedOffers
+            .map(
+              (offer) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildOfferCard(offer),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  Widget _buildOfferCard(Map<String, dynamic> offer) {
+    final offerName = (offer['name'] ?? _tr('common.offers', 'Offer')).toString();
+    final offerType = (offer['type'] ?? '').toString();
+    final offerValue = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
+    final targets = offer['targets'] is List ? offer['targets'] as List : const [];
+
+    String subtitle;
+    if (offerType == 'percent') {
+      subtitle = '${offerValue.toStringAsFixed(0)}% ${_tr('common.discount', 'discount')}';
+    } else if (offerType == 'fixed') {
+      subtitle = '${offerValue.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')} ${_tr('common.discount', 'discount')}';
+    } else {
+      subtitle = offerType.isNotEmpty ? offerType : _tr('common.special_offer', 'Special offer');
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFC63232).withOpacity(0.35), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFC63232).withOpacity(0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: const Color(0xFFC63232).withOpacity(0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.local_offer_rounded, color: Color(0xFFC63232)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    offerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: Color(0xFF1A1A1A),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade700,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (targets.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${targets.length} ${_tr('common.items', 'items')}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey.shade700,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -571,6 +849,505 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           const SizedBox(height: 12),
           _buildCategoryChips(categories),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPacksSection(List<dynamic> packs) {
+    final typedPacks = packs.whereType<Map>().map((p) => Map<String, dynamic>.from(p)).toList();
+
+    if (typedPacks.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC63232),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _tr('common.packs', 'Packs'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1A1A1A),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC63232).withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${typedPacks.length}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFC63232),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 168,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: typedPacks.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _buildPackCard(typedPacks[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPackCard(Map<String, dynamic> pack) {
+    final cartService = ref.watch(cartServiceProvider);
+
+    final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
+    if (packId.isEmpty) return const SizedBox.shrink();
+
+    final businessOwnerId =
+        (pack['business_owner_id'] ?? widget.shop.id).toString();
+    final uniqueKey = 'pack_${packId}_$businessOwnerId';
+    final qty = cartService.getPackQuantity(packId, businessOwnerId);
+    final effectiveQty = qty > 0 ? qty : 1;
+
+    final packName = (pack['pack_name'] ?? pack['name'] ?? 'Pack').toString();
+    final finalPrice =
+        double.tryParse((pack['pack_price'] ?? pack['final_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+    final basePrice =
+        double.tryParse((pack['base_price'] ?? pack['pack_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+    final hasOffer = basePrice > finalPrice;
+    final displayedFinalPrice = finalPrice * effectiveQty;
+    final displayedBasePrice = basePrice * effectiveQty;
+    final discountPct = hasOffer && basePrice > 0
+        ? (((basePrice - finalPrice) / basePrice) * 100).round()
+        : 0;
+    final rawItems = (pack['items'] ?? pack['products'] ?? pack['pack_items']);
+    final itemCount = rawItems is List ? rawItems.length : 0;
+    final offerImage = _resolvePackOfferImage(pack);
+
+    Future<void> addPack() async {
+      final payload = {
+        ...pack,
+        'business_owner_id': pack['business_owner_id'] ?? widget.shop.id,
+        'business_name': widget.shop.name,
+        'restaurantName': widget.shop.name,
+        'shop_avatar': widget.shop.avatarImage,
+        'shop_cover': widget.shop.coverImage,
+        'shop_rating': widget.shop.rating,
+        'shop_description': widget.shop.description,
+        'shop_location': widget.shop.location,
+        'shop_phone': widget.shop.phone,
+        'business_type': widget.shop.businessType,
+        'opening_time': widget.shop.openingTime,
+        'closing_time': widget.shop.closingTime,
+      };
+      await cartService.addPackItem(payload, quantity: 1);
+      if (mounted) setState(() {});
+    }
+
+    return GestureDetector(
+      onTap: () => _showPackDetails(pack),
+      child: Container(
+        width: 220,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFFF8F2E6),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: offerImage != null
+                  ? CustomNetworkImage(
+                      imageUrl: offerImage,
+                      fit: BoxFit.cover,
+                      placeholder: 'default',
+                      errorBuilder: (_, __, ___) => _buildPackImageFallback(),
+                    )
+                  : _buildPackImageFallback(),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF8A1E1E).withOpacity(0.16),
+                      const Color(0xFF8A1E1E).withOpacity(0.52),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          packName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      if (hasOffer)
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFC63232),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '-$discountPct%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.13),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '$itemCount ${_tr('common.items', 'items')}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFCFC000),
+                    ),
+                  ),
+                  if (hasOffer)
+                    Text(
+                      '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withOpacity(0.75),
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  qty > 0
+                      ? Row(
+                          children: [
+                            _qtyButton(Icons.remove, () async {
+                              await cartService.decreaseQuantity(uniqueKey);
+                              if (mounted) setState(() {});
+                            }),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              child: Text(
+                                '$qty',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            _qtyButton(Icons.add, () async {
+                              await cartService.increaseQuantity(uniqueKey);
+                              if (mounted) setState(() {});
+                            }),
+                          ],
+                        )
+                      : SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: addPack,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFC63232),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Text(_tr('common.add_to_cart', 'Add to cart')),
+                          ),
+                        ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showPackDetails(Map<String, dynamic> pack) {
+    final cartService = ref.read(cartServiceProvider);
+    final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
+    if (packId.isEmpty) return;
+
+    final businessOwnerId =
+        (pack['business_owner_id'] ?? widget.shop.id).toString();
+    final uniqueKey = 'pack_${packId}_$businessOwnerId';
+    final packName = (pack['pack_name'] ?? pack['name'] ?? 'Pack').toString();
+    final description = (pack['description'] ?? '').toString();
+    final finalPrice =
+        double.tryParse((pack['pack_price'] ?? pack['final_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+    final basePrice =
+        double.tryParse((pack['base_price'] ?? pack['pack_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+    final hasOffer = basePrice > finalPrice;
+    final discountPct = hasOffer && basePrice > 0
+        ? (((basePrice - finalPrice) / basePrice) * 100).round()
+        : 0;
+    final itemsRaw = (pack['items'] ?? pack['products'] ?? pack['pack_items']);
+    final items = itemsRaw is List ? itemsRaw : const [];
+    final offerImage = _resolvePackOfferImage(pack);
+
+    Future<void> addPack() async {
+      final payload = {
+        ...pack,
+        'business_owner_id': pack['business_owner_id'] ?? widget.shop.id,
+        'business_name': widget.shop.name,
+        'restaurantName': widget.shop.name,
+        'shop_avatar': widget.shop.avatarImage,
+        'shop_cover': widget.shop.coverImage,
+        'shop_rating': widget.shop.rating,
+        'shop_description': widget.shop.description,
+        'shop_location': widget.shop.location,
+        'shop_phone': widget.shop.phone,
+        'business_type': widget.shop.businessType,
+        'opening_time': widget.shop.openingTime,
+        'closing_time': widget.shop.closingTime,
+      };
+      await cartService.addPackItem(payload, quantity: 1);
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (context) => SingleChildScrollView(
+        child: StatefulBuilder(
+          builder: (context, setSheetState) {
+            final qty = cartService.getPackQuantity(packId, businessOwnerId);
+            final effectiveQty = qty > 0 ? qty : 1;
+            final displayedFinalPrice = finalPrice * effectiveQty;
+            final displayedBasePrice = basePrice * effectiveQty;
+            return Container(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Pack image
+                  if (offerImage != null && offerImage.isNotEmpty)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CustomNetworkImage(
+                        imageUrl: offerImage,
+                        height: 160,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        placeholder: 'default',
+                        errorBuilder: (_, __, ___) => Container(
+                          height: 160,
+                          color: const Color(0xFFF8F2E6),
+                          child: const Center(
+                            child: Icon(Icons.inventory_2_rounded, size: 40, color: Color(0xFFCFC000)),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      height: 160,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8F2E6),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.inventory_2_rounded, size: 40, color: Color(0xFFCFC000)),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  // Pack name
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(packName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                            Text('${items.length} ${_tr('common.items', 'items')}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                          ],
+                        ),
+                      ),
+                      if (hasOffer)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFC63232),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text('-$discountPct%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Text('${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFC63232))),
+                      const SizedBox(width: 8),
+                      if (hasOffer)
+                        Text('${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}', style: const TextStyle(fontSize: 11, color: Colors.grey, decoration: TextDecoration.lineThrough)),
+                    ],
+                  ),
+                  if (description.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(description, style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.5)),
+                  ],
+                  if (items.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(_tr('common.pack_contains', 'What this pack contains'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    ...items.map<Widget>((item) {
+                      if (item is! Map) return const SizedBox.shrink();
+                      final listing = item['listing'] is Map ? item['listing'] as Map : null;
+                      final product = listing?['product'] is Map ? listing!['product'] as Map : null;
+                      final name = (product?['name'] ?? item['product_name'] ?? item['name'] ?? _tr('common.item', 'Item')).toString();
+                      final image = (product?['image'] ?? item['product_image'] ?? item['image'])?.toString();
+                      final imageUrl = ImageHelper.getImageUrl(image);
+                      final qtyItem = (item['quantity'] ?? 1).toString();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(color: const Color(0xFFFFF5D3), borderRadius: BorderRadius.circular(8)),
+                                child: imageUrl.isNotEmpty
+                                  ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.fastfood_rounded, color: Color(0xFFCFC000), size: 18)))
+                                  : const Icon(Icons.fastfood_rounded, color: Color(0xFFCFC000), size: 18),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                            Text('x$qtyItem', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ],
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: qty > 0
+                        ? Row(
+                            children: [
+                              Expanded(child: Text('${finalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFFC63232)))),
+                              Container(
+                                decoration: BoxDecoration(color: const Color(0xFFC63232), borderRadius: BorderRadius.circular(6)),
+                                child: Row(
+                                  children: [
+                                    IconButton(icon: const Icon(Icons.remove, size: 14, color: Colors.white), onPressed: () { cartService.decreaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); }, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
+                                    Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                                    IconButton(icon: const Icon(Icons.add, size: 14, color: Colors.white), onPressed: () { cartService.increaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); }, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : ElevatedButton.icon(
+                            icon: const Icon(Icons.add_shopping_cart, size: 16),
+                            label: Text(_tr('common.add_to_cart', 'Add to cart'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFC63232), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+                            onPressed: () async {
+                              await addPack();
+                              setSheetState(() {});
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _qtyButton(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: const Color(0xFFC63232),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
+    );
+  }
+
+  Widget _buildPackImageFallback() {
+    return Container(
+      color: const Color(0xFFF8F2E6),
+      child: const Center(
+        child: Icon(
+          Icons.inventory_2_rounded,
+          size: 42,
+          color: Color(0xFFCFC000),
+        ),
       ),
     );
   }
@@ -610,7 +1387,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     color: sel ? const Color(0xFFC63232) : Colors.transparent,
                   ),
                   child: Text(
-                    cat,
+                    cat == 'All'
+                        ? _tr('common.all_categories', 'All')
+                        : cat,
                     style: TextStyle(
                       color: sel ? Colors.white : Colors.grey.shade700,
                       fontWeight: FontWeight.w600,
@@ -703,28 +1482,106 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               ),
               const Spacer(),
               Text(
-                '${products.length} ${_tr('common.items', 'عناصر')}',
+                '${products.length} ${_tr('common.items', 'items')}',
                 style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
               ),
             ],
           ),
         ),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: products
-              .map<Widget>(
-                (p) => Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  child: ProductCard(product: p, shop: widget.shop),
-                ),
-              )
-              .toList(),
+        ...products.map(
+          (p) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: ProductCard(product: p, shop: widget.shop),
+          ),
         ),
         const SizedBox(height: 16),
       ],
+    );
+  }
+
+  bool _hasOfferProduct(dynamic product) {
+    if (product is! Map) return false;
+    final dynamic flag = product['has_offer'];
+    if (flag is bool) return flag;
+    if (flag is num) return flag != 0;
+    if (flag is String) {
+      final normalized = flag.toLowerCase().trim();
+      return normalized == '1' || normalized == 'true' || normalized == 'yes';
+    }
+    final discount = double.tryParse(product['discount_amount']?.toString() ?? '0') ?? 0.0;
+    return discount > 0;
+  }
+
+  Widget _buildOfferProductCard(dynamic product) {
+    if (product is! Map<String, dynamic>) {
+      return ProductCard(product: product, shop: widget.shop);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFC63232).withOpacity(0.35), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFC63232).withOpacity(0.1),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: const BoxDecoration(
+              color: Color(0xFFC63232),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(12),
+                bottomRight: Radius.circular(12),
+              ),
+            ),
+            child: Text(
+              _tr('common.offers', 'Offer'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: ProductCard(product: product, shop: widget.shop),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _resolvePackOfferImage(Map<String, dynamic> pack) {
+    String? pick(dynamic value) {
+      final text = value?.toString().trim();
+      if (text == null || text.isEmpty) return null;
+      final resolved = ImageHelper.getImageUrl(text);
+      return ImageHelper.isValidUrl(resolved) ? resolved : null;
+    }
+
+    final offer = pack['offer'];
+    if (offer is Map) {
+      final nested = pick(
+        offer['image'] ?? offer['offer_image'] ?? offer['promo_image'],
+      );
+      if (nested != null) return nested;
+    }
+
+    return pick(
+      pack['image'] ??
+          pack['offer_image'] ??
+          pack['promo_image'] ??
+          pack['pack_offer_image'] ??
+          pack['pack_image'],
     );
   }
 }

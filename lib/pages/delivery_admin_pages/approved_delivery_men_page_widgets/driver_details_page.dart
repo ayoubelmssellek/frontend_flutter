@@ -24,6 +24,23 @@ class DriverDetailsPage extends ConsumerStatefulWidget {
 class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
   late DeliveryMan _deliveryMan;
 
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return 'approved_delivery_men_page.status_approved'.tr();
+      case 'pending':
+        return 'approved_delivery_men_page.status_pending'.tr();
+      case 'rejected':
+        return 'approved_delivery_men_page.status_rejected'.tr();
+      case 'unverified':
+        return 'approved_delivery_men_page.status_unverified'.tr();
+      case 'banned':
+        return 'approved_delivery_men_page.status_banned'.tr();
+      default:
+        return status;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -48,11 +65,31 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
 
   void _showUpdateStatusDialog() {
     final statuses = [
-      {'value': 'approved', 'label': 'Approved', 'color': Colors.green},
-      {'value': 'pending', 'label': 'Pending', 'color': Colors.orange},
-      {'value': 'rejected', 'label': 'Rejected', 'color': Colors.red},
-      {'value': 'unverified', 'label': 'Unverified', 'color': Colors.grey},
-      {'value': 'banned', 'label': 'Banned', 'color': Colors.black},
+      {
+        'value': 'approved',
+        'label': 'approved_delivery_men_page.status_approved'.tr(),
+        'color': Colors.green,
+      },
+      {
+        'value': 'pending',
+        'label': 'approved_delivery_men_page.status_pending'.tr(),
+        'color': Colors.orange,
+      },
+      {
+        'value': 'rejected',
+        'label': 'approved_delivery_men_page.status_rejected'.tr(),
+        'color': Colors.red,
+      },
+      {
+        'value': 'unverified',
+        'label': 'approved_delivery_men_page.status_unverified'.tr(),
+        'color': Colors.grey,
+      },
+      {
+        'value': 'banned',
+        'label': 'approved_delivery_men_page.status_banned'.tr(),
+        'color': Colors.black,
+      },
     ];
 
     showModalBottomSheet(
@@ -73,7 +110,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
                   const Icon(Icons.edit, color: Colors.blue, size: 24),
                   const SizedBox(width: 12),
                   Text(
-                    'Update Driver Status',
+                    'approved_delivery_men_page.update_driver_status'.tr(),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -88,11 +125,10 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
                 ],
               ),
               Text(
-                'Select new status for ${_deliveryMan.name}:',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey.shade600,
+                'approved_delivery_men_page.select_new_status_for'.tr(
+                  namedArgs: {'name': _deliveryMan.name},
                 ),
+                style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 10),
               ...statuses.map((status) {
@@ -118,7 +154,10 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
                       : null,
                   onTap: () async {
                     Navigator.pop(context);
-                    await _updateDriverStatus(_deliveryMan.id, status['value'] as String);
+                    await _updateDriverStatus(
+                      _deliveryMan.id,
+                      status['value'] as String,
+                    );
                   },
                 );
               }).toList(),
@@ -129,72 +168,80 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
       },
     );
   }
-Future<void> _updateDriverStatus(int driverId, String newStatus) async {
-  try {
-    final result = await ref.refresh(updateDriverStatusProvider((
-      driverId: driverId,
-      status: newStatus,
-    )).future);
 
-    if (result['success'] == true) {
-      // ✅ Extract message_key from backend
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null) {
-        MessageHandler.showMessage(ref.context, messageKey);
+  Future<void> _updateDriverStatus(int driverId, String newStatus) async {
+    try {
+      final result = await ref.refresh(
+        updateDriverStatusProvider((
+          driverId: driverId,
+          status: newStatus,
+        )).future,
+      );
+
+      if (result['success'] == true) {
+        // ✅ Extract message_key from backend
+        final messageKey = ErrorMapper.extractMessageKey(result);
+        if (messageKey != null) {
+          MessageHandler.showMessage(ref.context, messageKey);
+        } else {
+          MessageHandler.showMessage(
+            ref.context,
+            'admin.success.status_updated',
+          );
+        }
+
+        ref.invalidate(approvedDeliveryMenProvider);
+        setState(() {
+          _deliveryMan = _deliveryMan.copyWith(status: newStatus);
+        });
       } else {
-        MessageHandler.showMessage(ref.context, 'admin.success.status_updated');
-        
+        // ✅ Extract error_key from backend
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        if (errorKey != null) {
+          MessageHandler.showMessage(ref.context, errorKey);
+        } else {
+          MessageHandler.showMessage(
+            ref.context,
+            'admin.errors.status_update_failed',
+          );
+        }
       }
-      
-      ref.invalidate(approvedDeliveryMenProvider);
-      setState(() {
-        _deliveryMan = _deliveryMan.copyWith(status: newStatus);
-      });
-    } else {
-      // ✅ Extract error_key from backend
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      if (errorKey != null) {
-        MessageHandler.showMessage(ref.context, errorKey);
-      } else {
-        MessageHandler.showMessage(ref.context, 'admin.errors.status_update_failed');
-      }
+    } catch (e) {
+      // This shouldn't happen now because repository returns Map, not throws
+      MessageHandler.showMessage(ref.context, 'error.unknown');
     }
-  } catch (e) {
-    // This shouldn't happen now because repository returns Map, not throws
-    MessageHandler.showMessage(ref.context, 'error.unknown');
   }
-}
- 
+
   Widget _buildStatusBadge(String status) {
     Color color;
     String label;
-    
+
     switch (status) {
       case 'approved':
         color = Colors.green;
-        label = 'APPROVED';
+        label = 'approved_delivery_men_page.status_approved'.tr();
         break;
       case 'pending':
         color = Colors.orange;
-        label = 'PENDING';
+        label = 'approved_delivery_men_page.status_pending'.tr();
         break;
       case 'rejected':
         color = Colors.red;
-        label = 'REJECTED';
+        label = 'approved_delivery_men_page.status_rejected'.tr();
         break;
       case 'unverified':
         color = Colors.grey;
-        label = 'UNVERIFIED';
+        label = 'approved_delivery_men_page.status_unverified'.tr();
         break;
       case 'banned':
         color = Colors.black;
-        label = 'BANNED';
+        label = 'approved_delivery_men_page.status_banned'.tr();
         break;
       default:
         color = Colors.grey;
         label = status.toUpperCase();
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -215,7 +262,9 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
 
   @override
   Widget build(BuildContext context) {
-    final driverStatsAsync = ref.watch(deliveryDriverStatsByIdProvider(_deliveryMan.id));
+    final driverStatsAsync = ref.watch(
+      deliveryDriverStatsByIdProvider(_deliveryMan.id),
+    );
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -234,12 +283,12 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
           IconButton(
             icon: const Icon(Icons.edit, color: Colors.white),
             onPressed: _showUpdateStatusDialog,
-            tooltip: 'Update Status',
+            tooltip: 'driver_details_page.update_status'.tr(),
           ),
           IconButton(
             icon: const Icon(Icons.star, color: Colors.amber),
             onPressed: _showUpdateRatingDialog,
-            tooltip: 'Update Rating',
+            tooltip: 'driver_details_page.update_rating'.tr(),
           ),
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
@@ -269,10 +318,7 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Colors.green.shade50,
-            Colors.blue.shade50,
-          ],
+          colors: [Colors.green.shade50, Colors.blue.shade50],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
@@ -363,10 +409,7 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
                 const SizedBox(height: 4),
                 Text(
                   _deliveryMan.phone,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey.shade600,
-                  ),
+                  style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -374,7 +417,10 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
                   runSpacing: 8,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.amber.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
@@ -398,20 +444,31 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
                     ),
                     _buildStatusBadge(_deliveryMan.status),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: _deliveryMan.isActive ? Colors.green.shade50 : Colors.grey.shade200,
+                        color: _deliveryMan.isActive
+                            ? Colors.green.shade50
+                            : Colors.grey.shade200,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: _deliveryMan.isActive ? Colors.green : Colors.grey,
+                          color: _deliveryMan.isActive
+                              ? Colors.green
+                              : Colors.grey,
                         ),
                       ),
                       child: Text(
-                        _deliveryMan.isActive ? 'ONLINE' : 'OFFLINE',
+                        _deliveryMan.isActive
+                            ? 'driver_details_page.online'.tr()
+                            : 'driver_details_page.offline'.tr(),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: _deliveryMan.isActive ? Colors.green : Colors.grey,
+                          color: _deliveryMan.isActive
+                              ? Colors.green
+                              : Colors.grey,
                         ),
                       ),
                     ),
@@ -426,149 +483,137 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
   }
 
   Widget _buildStatisticsSection(AsyncValue<DeliveryDriverStats?> driverStatsAsync) {
+    final reviewsAsync = ref.watch(driverReviewsByIdProvider(_deliveryMan.id));
     return driverStatsAsync.when(
-      loading: () => Container(
-        padding: const EdgeInsets.all(40),
-        child: const Center(
-          child: Column(
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text(
-                'Loading statistics...',
-                style: TextStyle(color: Colors.grey),
-              ),
-            ],
-          ),
-        ),
+      loading: () => const Padding(
+        padding: EdgeInsets.all(40),
+        child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, stack) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 48),
-            const SizedBox(height: 16),
-            const Text(
-              'Failed to load statistics',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.red,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ElevatedButton(
-              onPressed: () => ref.invalidate(deliveryDriverStatsByIdProvider(_deliveryMan.id)),
-              child: Text('common.try_again'.tr()),
-            ),
-          ],
-        ),
+      error: (error, _) => _buildErrorCard(
+        'driver_details_page.failed_load_statistics',
+        () => ref.invalidate(deliveryDriverStatsByIdProvider(_deliveryMan.id)),
       ),
       data: (driverStats) {
         if (driverStats == null) {
           return Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Center(
-              child: Text(
-                'No statistics available for this driver',
-                style: TextStyle(color: Colors.grey),
-              ),
-            ),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            child: Center(child: Text('driver_details_page.no_statistics'.tr(), style: const TextStyle(color: Colors.grey))),
           );
         }
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Performance Statistics',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Colors.blueGrey,
-              ),
-            ),
+            Text('driver_details_page.performance_statistics'.tr(),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
             const SizedBox(height: 16),
-            _buildTimePeriodStats(
-              'Today',
-              Colors.blue,
-              driverStats.today.acceptedOrders,
-              driverStats.today.deliveredOrders,
-            ),
+            _buildPeriodCard('Totals', const Color(0xFF5C6BC0), driverStats.totals),
             const SizedBox(height: 16),
-            _buildTimePeriodStats(
-              'This Week',
-              Colors.green,
-              driverStats.thisWeek.acceptedOrders,
-              driverStats.thisWeek.deliveredOrders,
-            ),
+            _buildPeriodCard('driver_details_page.today'.tr(), Colors.blue, driverStats.today),
             const SizedBox(height: 16),
-            _buildTimePeriodStats(
-              'This Month',
-              Colors.orange,
-              driverStats.thisMonth.acceptedOrders,
-              driverStats.thisMonth.deliveredOrders,
-            ),
+            _buildPeriodCard('driver_details_page.this_week'.tr(), Colors.green, driverStats.thisWeek),
             const SizedBox(height: 16),
-            if (driverStats.reviews.isNotEmpty) _buildReviewsSection(driverStats.reviews),
+            _buildPeriodCard('driver_details_page.this_month'.tr(), Colors.orange, driverStats.thisMonth),
+            const SizedBox(height: 16),
+            _buildPeriodCard('This Year', Colors.purple, driverStats.thisYear),
+            const SizedBox(height: 24),
+            _buildReviewsFromProvider(reviewsAsync),
           ],
         );
       },
     );
   }
 
-  Widget _buildTimePeriodStats(String periodName, Color color, int acceptedOrders, int deliveredOrders) {
+  Widget _buildErrorCard(String labelKey, VoidCallback onRetry) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        children: [
+          const Icon(Icons.error_outline, color: Colors.red, size: 48),
+          const SizedBox(height: 16),
+          Text(labelKey.tr(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
+          const SizedBox(height: 8),
+          ElevatedButton(onPressed: onRetry, child: Text('common.try_again'.tr())),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodCard(String periodName, Color color, PeriodStats stats) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 4,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                periodName,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
+          Row(children: [
+            Container(width: 4, height: 20, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 12),
+            Text(periodName, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+          ]),
           const SizedBox(height: 16),
-          _buildStatRow('Accepted Orders', acceptedOrders.toString(), Icons.check_circle, Colors.green),
-          const SizedBox(height: 12),
-          _buildStatRow('Delivered Orders', deliveredOrders.toString(), Icons.local_shipping, Colors.blue),
+          _buildStatRow('driver_details_page.accepted_orders'.tr(), stats.acceptedOrders.toString(), Icons.check_circle, Colors.green),
+          const SizedBox(height: 10),
+          _buildStatRow('driver_details_page.delivered_orders'.tr(), stats.deliveredOrders.toString(), Icons.local_shipping, Colors.blue),
+          const SizedBox(height: 10),
+          _buildStatRow('Cancelled', stats.cancelledOrders.toString(), Icons.cancel_outlined, Colors.red),
+          const SizedBox(height: 10),
+          _buildStatRow('Earnings', '${stats.earnings.toStringAsFixed(2)} MAD', Icons.attach_money, Colors.teal),
+          if (stats.cancelledByDriver.count > 0) ...[
+            const SizedBox(height: 10),
+            _buildCancelledByDriverSection(stats.cancelledByDriver, color),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildCancelledByDriverSection(CancelledByDriver cbd, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.red.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 16),
+            const SizedBox(width: 6),
+            Text('Cancelled by driver: ${cbd.count}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.red)),
+          ]),
+          if (cbd.reasons.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...cbd.reasons.map((r) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text('• ${r.reason} (${r.count}×)',
+                  style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+            )),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewsFromProvider(AsyncValue<List<DriverReview>> reviewsAsync) {
+    return reviewsAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (reviews) {
+        if (reviews.isEmpty) return const SizedBox.shrink();
+        return _buildReviewsSection(reviews);
+      },
     );
   }
 
@@ -585,31 +630,15 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: Colors.blueGrey,
-              ),
-            ),
+            child: Text(label,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.blueGrey)),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
+          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
     );
@@ -621,27 +650,15 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Recent Reviews',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.blueGrey,
-            ),
-          ),
+          Text('driver_details_page.recent_reviews'.tr(),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
           const SizedBox(height: 16),
-          ...reviews.take(5).map((review) => _buildReviewItem(review)),
+          ...reviews.take(10).map(_buildReviewItem),
         ],
       ),
     );
@@ -661,8 +678,13 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
         children: [
           Row(
             children: [
+              const Icon(Icons.person_outline, size: 14, color: Colors.blueGrey),
+              const SizedBox(width: 4),
+              Text(review.reviewerName,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey)),
+              const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.amber.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
@@ -670,46 +692,24 @@ Future<void> _updateDriverStatus(int driverId, String newStatus) async {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.star, color: Colors.amber, size: 14),
-                    const SizedBox(width: 4),
-                    Text(
-                      review.rating.toStringAsFixed(1),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber,
-                      ),
-                    ),
+                    const Icon(Icons.star, color: Colors.amber, size: 13),
+                    const SizedBox(width: 3),
+                    Text(review.rating.toStringAsFixed(1),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.amber)),
                   ],
                 ),
               ),
-              const Spacer(),
-              Text(
-                _formatReviewDate(review.createdAt),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey.shade600,
-                ),
-              ),
+              const SizedBox(width: 8),
+              Text('${review.createdAt.day}/${review.createdAt.month}/${review.createdAt.year}',
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
             ],
           ),
-          if (review.comment.isNotEmpty) ...[
+          if (review.comment != null && review.comment!.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              review.comment,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.blueGrey,
-              ),
-            ),
+            Text(review.comment!, style: const TextStyle(fontSize: 14, color: Colors.blueGrey)),
           ],
         ],
       ),
     );
   }
-
-  String _formatReviewDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
-  }
 }
-

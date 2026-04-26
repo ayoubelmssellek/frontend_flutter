@@ -37,7 +37,6 @@ class FCMManager {
 
 
       // Request permissions
-      await Future.delayed(const Duration(seconds: 1));
       await requestPermissions();
 
     } catch (e) {

@@ -2,7 +2,6 @@
 // ignore_for_file: empty_catches
 
 import 'package:dio/dio.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,18 +80,24 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     if (password == null || password.isEmpty) {
       return 'register_page.password_required'.tr();
     }
-    
+
     if (password.length < 8) {
       return 'register_page.password_min_length'.tr();
     }
-    
+
     // ✅ Block obvious malicious patterns (without modifying password)
     final maliciousPatterns = [
       RegExp(r'<script\b[^>]*>', caseSensitive: false),
       RegExp(r'javascript:', caseSensitive: false),
       RegExp(r'data:', caseSensitive: false),
-      RegExp(r'''<img\s+[^>]*src\s*=\s*["']javascript:''', caseSensitive: false), // img with javascript
-      RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML event handlers
+      RegExp(
+        r'''<img\s+[^>]*src\s*=\s*["']javascript:''',
+        caseSensitive: false,
+      ), // img with javascript
+      RegExp(
+        r'''on\w+\s*=\s*["'][^"']*["']''',
+        caseSensitive: false,
+      ), // HTML event handlers
     ];
 
     for (final pattern in maliciousPatterns) {
@@ -100,7 +105,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         return 'common.password_invalid_pattern'.tr();
       }
     }
-    
+
     // ✅ Smart SQL pattern detection
     final sqlPatterns = [
       RegExp(r'\bSELECT\s+\*', caseSensitive: false),
@@ -114,13 +119,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       RegExp(r';.*--'),
       RegExp(r';.*SELECT', caseSensitive: false),
     ];
-    
+
     for (final pattern in sqlPatterns) {
       if (pattern.hasMatch(password)) {
         return 'common.password_invalid_sql_pattern'.tr();
       }
     }
-    
+
     return null;
   }
 
@@ -136,180 +141,188 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     } catch (e) {}
   }
 
-Future<void> _register() async {
-  if (!_formKey.currentState!.validate()) return;
+  Future<void> _register() async {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return;
 
-  setState(() => _isLoading = true);
+    setState(() => _isLoading = true);
 
-  final name = _sanitizeName(_nameController.text);
-  final phone = _sanitizePhone(_phoneController.text);
-  final password = _passwordController.text;
-  final confirmPassword = _confirmPasswordController.text;
+    final name = _sanitizeName(_nameController.text);
+    final phone = _sanitizePhone(_phoneController.text);
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
-  try {
-    await _clearOldUserData();
-
-    // Check if phone number already exists
     try {
-      final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
-      
-      if (checkResult['exists'] == true) {
-        if (mounted) {
-          MessageHandler.showMessage(context, 'validation.phone_exists');
+      await _clearOldUserData();
+
+      // Check if phone number already exists
+      try {
+        final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
+
+        if (checkResult['exists'] == true) {
+          if (mounted) {
+            MessageHandler.showMessage(context, 'validation.phone_exists');
+          }
+          return;
+        }
+      } catch (e) {}
+
+      // ✅ EMERGENCY FIX: Skip OTP for clients only
+      // Create temporary Firebase UID
+      final tempFirebaseUid =
+          'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
+
+      // Call the same registration logic that was in verify page
+      await _completeClientRegistration(
+        tempFirebaseUid,
+        name,
+        phone,
+        password,
+        confirmPassword,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(
+          context,
+          FirebaseAuthService.getFirebaseErrorKey(e).tr(),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  // ✅ Copy EXACT logic from verify page _completeClientRegistration
+  Future<void> _completeClientRegistration(
+    String firebaseUid,
+    String name,
+    String phone,
+    String password,
+    String confirmPassword,
+  ) async {
+    try {
+      final Map<String, dynamic> requestData = {
+        'name': name,
+        'phone': phone,
+        'password': password,
+        'password_confirmation': confirmPassword,
+        'firebase_uid': firebaseUid,
+      };
+
+      // 🔥 Step 1: Register client
+      final result = await ref.read(registerClientProvider(requestData).future);
+
+      // 🔥 Step 2: Handle ERROR response (NO token error check)
+      if (result['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(result);
+
+        if (errorKey != null && mounted) {
+          MessageHandler.showMessage(context, errorKey);
         }
         return;
       }
-    } catch (e) {}
 
-    // ✅ EMERGENCY FIX: Skip OTP for clients only
-    // Create temporary Firebase UID
-    final tempFirebaseUid = 'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
-    
-    // Call the same registration logic that was in verify page
-    await _completeClientRegistration(tempFirebaseUid, name, phone, password, confirmPassword);
-      
-  } on FirebaseAuthException catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e).tr());
-    }
-    
-  } catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
-  }
-}
+      // 🔥 Step 3: Clear old data and set NEW token
+      await _clearOldUserData();
 
-// ✅ Copy EXACT logic from verify page _completeClientRegistration
-Future<void> _completeClientRegistration(
-  String firebaseUid,
-  String name,
-  String phone,
-  String password,
-  String confirmPassword,
-) async {
-  try {
-    final Map<String, dynamic> requestData = {
-      'name': name,
-      'phone': phone,
-      'password': password,
-      'password_confirmation': confirmPassword,
-      'firebase_uid': firebaseUid,
-    };
+      final token = result['token'];
+      if (token != null) {
+        await SecureStorage.setToken(token.toString());
+        await ApiClient.setAuthHeader();
+      }
 
-    // 🔥 Step 1: Register client
-    final result = await ref.read(registerClientProvider(requestData).future);
-    
-    // 🔥 Step 2: Handle ERROR response (NO token error check)
-    if (result['success'] != true) {
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      
-      if (errorKey != null && mounted) {
+      // 🔥 Step 4: Set auth state
+      ref.read(authStateProvider.notifier).state = true;
+      ref.invalidate(currentUserProvider);
+
+      // 🔥 Step 5: Get user data
+      final userData = result['user'];
+
+      if (userData == null) {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'error.user_data_missing');
+        }
+        return;
+      }
+
+      // 🔥 Step 6: Send FCM token
+      await _sendFcmTokenForUser(userData);
+
+      // 🔥 Step 7: Navigate directly without success popup
+
+      ref.invalidate(currentUserProvider);
+
+      if (!mounted) return;
+
+      // 🔥 Step 8: Navigate to ClientHomePage ONLY
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const ClientHomePage()),
+        (route) => false,
+      );
+    } on DioException catch (e) {
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
         MessageHandler.showMessage(context, errorKey);
       }
-      return;
-    }
-
-    // 🔥 Step 3: Clear old data and set NEW token
-    await _clearOldUserData();
-    
-    final token = result['token'];
-    if (token != null) {
-      await SecureStorage.setToken(token.toString());
-      await ApiClient.setAuthHeader();
-    }
-    
-    // 🔥 Step 4: Set auth state
-    ref.read(authStateProvider.notifier).state = true;
-    ref.invalidate(currentUserProvider);
-
-    // 🔥 Step 5: Get user data
-    final userData = result['user'];
-    
-    if (userData == null) {
+      ref.read(authStateProvider.notifier).state = false;
+    } catch (e) {
       if (mounted) {
-        MessageHandler.showMessage(context, 'error.user_data_missing');
+        MessageHandler.showMessage(context, 'error.unknown');
       }
-      return;
-    }
-    
-    // 🔥 Step 6: Send FCM token
-    await _sendFcmTokenForUser(userData);
-    
-    // 🔥 Step 7: Show success message
-    final messageKey = ErrorMapper.extractMessageKey(result);
-    if (messageKey != null && mounted) {
-      MessageHandler.showMessage(context, messageKey);
-    }
-    
-    ref.invalidate(currentUserProvider);
-    
-    if (!mounted) return;
-    
-    // 🔥 Step 8: Navigate to ClientHomePage ONLY
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const ClientHomePage()),
-      (route) => false,
-    );
-    
-  } on DioException catch (e) {
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-    ref.read(authStateProvider.notifier).state = false;
-    
-  } catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-    ref.read(authStateProvider.notifier).state = false;
-    
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
-  }
-}
-
-// ✅ Copy from verify page
-Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
-  try {
-    if (userData == null) return;
-    
-    await FirebaseMessaging.instance.deleteToken();
-    final fcmToken = await FirebaseMessaging.instance.getToken();
-
-    if (fcmToken != null) {
-      final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
-      
-      if (result['success'] == true) {
-        final role = userData['role_name']?.toString().toLowerCase();
-      } else {
+      ref.read(authStateProvider.notifier).state = false;
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
-  } catch (e) {
   }
-}
-  InputDecoration _inputDecoration(String label, IconData icon, {bool isPassword = false, VoidCallback? onToggleVisibility}) {
+
+  // ✅ Copy from verify page
+  Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
+    try {
+      if (userData == null) return;
+
+      await FirebaseMessaging.instance.deleteToken();
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+
+      if (fcmToken != null) {
+        final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
+
+        if (result['success'] == true) {
+          final role = userData['role_name']?.toString().toLowerCase();
+        } else {}
+      }
+    } catch (e) {}
+  }
+
+  InputDecoration _inputDecoration(
+    String label,
+    IconData icon, {
+    bool isPassword = false,
+    VoidCallback? onToggleVisibility,
+  }) {
     return InputDecoration(
       labelText: label,
       labelStyle: const TextStyle(color: greyText),
       filled: true,
       fillColor: greyBg,
       prefixIcon: Icon(icon, color: greyText),
-      suffixIcon: isPassword ? IconButton(
-        icon: Icon(
-          _obscurePassword ? Icons.visibility : Icons.visibility_off,
-          color: greyText,
-        ),
-        onPressed: onToggleVisibility,
-      ) : null,
+      suffixIcon: isPassword
+          ? IconButton(
+              icon: Icon(
+                _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                color: greyText,
+              ),
+              onPressed: onToggleVisibility,
+            )
+          : null,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: lightGrey, width: 1.5),
@@ -370,12 +383,9 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
                   const SizedBox(height: 8),
                   Text(
                     'register_page.welcome_subtitle'.tr(),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: greyText,
-                    ),
+                    style: const TextStyle(fontSize: 16, color: greyText),
                   ),
-                  
+
                   const SizedBox(height: 20),
 
                   // Full Name
@@ -383,19 +393,19 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
                     controller: _nameController,
                     decoration: _inputDecoration(
                       'register_page.full_name_label'.tr(),
-                      Icons.person
+                      Icons.person,
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {
                         return 'register_page.full_name_required'.tr();
                       }
-                      
+
                       // ✅ Check for dangerous patterns in name
                       final sanitized = _sanitizeName(val);
                       if (sanitized.isEmpty) {
                         return 'register_page.name_invalid_characters'.tr();
                       }
-                      
+
                       return null;
                     },
                   ),
@@ -407,23 +417,24 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
                     keyboardType: TextInputType.phone,
                     decoration: _inputDecoration(
                       'register_page.phone_label'.tr(),
-                      Icons.phone
+                      Icons.phone,
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {
                         return 'register_page.phone_required'.tr();
                       }
-                      
+
                       final cleanPhone = _sanitizePhone(val);
-                      
+
                       if (cleanPhone.length != 10) {
                         return 'register_page.phone_length_error'.tr();
                       }
-                      
-                      if (!cleanPhone.startsWith('06') && !cleanPhone.startsWith('07')) {
+
+                      if (!cleanPhone.startsWith('06') &&
+                          !cleanPhone.startsWith('07')) {
                         return 'register_page.phone_format_error'.tr();
                       }
-                      
+
                       return null;
                     },
                   ),
@@ -437,11 +448,12 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
                       'register_page.password_label'.tr(),
                       Icons.lock,
                       isPassword: true,
-                      onToggleVisibility: () => setState(() => _obscurePassword = !_obscurePassword),
+                      onToggleVisibility: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                     validator: _validatePassword, // ✅ Use the proper validator
                   ),
-             
+
                   const SizedBox(height: 20),
 
                   // Confirm Password
@@ -452,7 +464,10 @@ Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
                       'register_page.confirm_password_label'.tr(),
                       Icons.lock_outline,
                       isPassword: true,
-                      onToggleVisibility: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                      onToggleVisibility: () => setState(
+                        () =>
+                            _obscureConfirmPassword = !_obscureConfirmPassword,
+                      ),
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {

@@ -65,11 +65,13 @@ class ProfileState {
 class ProfileStateNotifier extends StateNotifier<ProfileState> {
   final Ref ref;
 
+  bool _loadingInProgress = false;
+
   ProfileStateNotifier(this.ref) : super(const ProfileState()) {
     ref.listen<bool>(authStateProvider, (previous, next) {
-      if (next == true) {
+      if (next == true && !_loadingInProgress) {
         _loadUserData();
-      } else {
+      } else if (next == false) {
         state = state.copyWith(
           isLoggedIn: false,
           userData: null,
@@ -108,7 +110,7 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
       );
 
       if (isLogged) {
-        await _loadUserData();
+        await _loadUserData(skipTokenCheck: true);
       } else {
         // User is not logged in - treat as guest mode
         state = state.copyWith(
@@ -146,25 +148,28 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
     }
   }
 
-  Future<void> _loadUserData() async {
+  Future<void> _loadUserData({bool skipTokenCheck = false}) async {
+    _loadingInProgress = true;
     try {
       state = state.copyWith(isLoading: true, hasTokenError: false);
 
-      // ✅ CHECK: Verify token still exists before making API call
-      final token = await SecureStorage.getToken();
-      final isLoggedInStorage = await SecureStorage.isLoggedIn();
+      if (!skipTokenCheck) {
+        // Verify token still exists before making API call
+        final token = await SecureStorage.getToken();
+        final isLoggedInStorage = await SecureStorage.isLoggedIn();
 
-      if (token == null || token.isEmpty || !isLoggedInStorage) {
-        // Token is missing or user is not logged in - treat as guest
-        state = state.copyWith(
-          isLoading: false,
-          isLoggedIn: false,
-          userData: null,
-          errorMessage: null,
-          hasTokenError: false,
-        );
-        ref.read(authStateProvider.notifier).state = false;
-        return;
+        if (token == null || token.isEmpty || !isLoggedInStorage) {
+          state = state.copyWith(
+            isLoading: false,
+            isLoggedIn: false,
+            userData: null,
+            errorMessage: null,
+            hasTokenError: false,
+          );
+          ref.read(authStateProvider.notifier).state = false;
+          _loadingInProgress = false;
+          return;
+        }
       }
 
       final result = await ref.read(authRepositoryProvider).getCurrentUser();
@@ -178,6 +183,7 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
           isLoggedIn: true,
           hasTokenError: false,
         );
+        _loadingInProgress = false;
       } else {
         final message = result['message'] ?? '';
         final isTokenError = ErrorHandlerService.isTokenError(message);
@@ -187,6 +193,7 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
             message.toLowerCase().contains('token not provided') ||
             message.toLowerCase().contains('token absent');
 
+        _loadingInProgress = false;
         if (isTokenError && !isGuestModeError) {
           // Real token error (expired, invalid, etc.)
           state = state.copyWith(
@@ -209,6 +216,7 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
         }
       }
     } catch (e) {
+      _loadingInProgress = false;
       final isTokenError = ErrorHandlerService.isTokenError(e);
       final isGuestModeError =
           e.toString().toLowerCase().contains('token not provided') ||

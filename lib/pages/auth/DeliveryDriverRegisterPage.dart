@@ -24,10 +24,12 @@ class DeliveryDriverRegisterPage extends ConsumerStatefulWidget {
   const DeliveryDriverRegisterPage({super.key});
 
   @override
-  ConsumerState<DeliveryDriverRegisterPage> createState() => _DeliveryDriverRegisterPageState();
+  ConsumerState<DeliveryDriverRegisterPage> createState() =>
+      _DeliveryDriverRegisterPageState();
 }
 
-class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegisterPage>
+class _DeliveryDriverRegisterPageState
+    extends ConsumerState<DeliveryDriverRegisterPage>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -57,9 +59,10 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
 
-    _slideAnimation = Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
-    );
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero).animate(
+          CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+        );
 
     _animationController.forward();
   }
@@ -100,26 +103,32 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     if (password == null || password.isEmpty) {
       return 'auth_page.password_required'.tr();
     }
-    
+
     if (password.length < 8) {
       return 'auth_page.password_too_short'.tr();
     }
-    
+
     // ✅ Block obvious malicious patterns (without modifying password)
     final maliciousPatterns = [
       RegExp(r'<script\b[^>]*>', caseSensitive: false),
       RegExp(r'javascript:', caseSensitive: false),
       RegExp(r'data:', caseSensitive: false),
-      RegExp(r'''<img\s+[^>]*src\s*=\s*["']javascript:''', caseSensitive: false), // img with javascript
-      RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML event handlers
+      RegExp(
+        r'''<img\s+[^>]*src\s*=\s*["']javascript:''',
+        caseSensitive: false,
+      ), // img with javascript
+      RegExp(
+        r'''on\w+\s*=\s*["'][^"']*["']''',
+        caseSensitive: false,
+      ), // HTML event handlers
     ];
-    
+
     for (final pattern in maliciousPatterns) {
       if (pattern.hasMatch(password)) {
         return 'common.password_invalid_pattern'.tr();
       }
     }
-    
+
     // ✅ Smart SQL pattern detection
     final sqlPatterns = [
       RegExp(r'\bSELECT\s+\*', caseSensitive: false),
@@ -133,31 +142,29 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
       RegExp(r';.*--'),
       RegExp(r';.*SELECT', caseSensitive: false),
     ];
-    
+
     for (final pattern in sqlPatterns) {
       if (pattern.hasMatch(password)) {
         return 'common.password_invalid_sql_pattern'.tr();
       }
     }
-    
+
     return null;
   }
 
   Future<void> _clearOldUserData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      
+
       await prefs.remove('current_user');
       await prefs.remove('firebase_blocked_until');
-      
+
       await SecureStorage.deleteToken();
-      
+
       ref.read(authStateProvider.notifier).state = false;
-      
+
       ref.invalidate(currentUserProvider);
-      
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   Future<void> _pickImage() async {
@@ -168,8 +175,14 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
           child: Wrap(
             children: [
               ListTile(
-                leading: const Icon(Icons.photo_library, color: Color(0xFF666666)),
-                title: Text('auth_page.pick_from_gallery'.tr(), style: TextStyle(color: Colors.grey.shade800)),
+                leading: const Icon(
+                  Icons.photo_library,
+                  color: Color(0xFF666666),
+                ),
+                title: Text(
+                  'auth_page.pick_from_gallery'.tr(),
+                  style: TextStyle(color: Colors.grey.shade800),
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageFromGallery();
@@ -177,7 +190,10 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
               ),
               ListTile(
                 leading: const Icon(Icons.camera_alt, color: Color(0xFF666666)),
-                title: Text('auth_page.take_photo'.tr(), style: TextStyle(color: Colors.grey.shade800)),
+                title: Text(
+                  'auth_page.take_photo'.tr(),
+                  style: TextStyle(color: Colors.grey.shade800),
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImageFromCamera();
@@ -192,7 +208,10 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
 
   Future<void> _pickImageFromGallery() async {
     final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
     if (image != null) {
       setState(() {
         _avatarImage = File(image.path);
@@ -203,7 +222,10 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
 
   Future<void> _pickImageFromCamera() async {
     final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.camera, imageQuality: 80);
+    final image = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 80,
+    );
     if (image != null) {
       setState(() {
         _avatarImage = File(image.path);
@@ -212,254 +234,271 @@ class _DeliveryDriverRegisterPageState extends ConsumerState<DeliveryDriverRegis
     }
   }
 
- Future<void> _register() async {
-  if (!_formKey.currentState!.validate()) return;
+  Future<void> _register() async {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return;
 
-  // Validate image is selected (REQUIRED)
-  if (_avatarImage == null) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'validation.image_required');
+    // Validate image is selected (REQUIRED)
+    if (_avatarImage == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'validation.image_required');
+      }
+      return;
     }
-    return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    final name = _sanitizeName(_nameController.text);
+    final phone = _sanitizePhone(_whatsappController.text);
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
+    final avatar = _avatarImage;
+
+    try {
+      // STEP 1: Clear old user data before register
+      await _clearOldUserData();
+
+      // Check if phone number already exists
+      try {
+        final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
+
+        if (checkResult['exists'] == true) {
+          if (mounted) {
+            MessageHandler.showMessage(context, 'validation.phone_exists');
+          }
+          return;
+        }
+      } catch (e) {
+        // Continue with registration even if check fails
+      }
+
+      // ✅ EMERGENCY FIX: Skip OTP for drivers
+      // Create temporary Firebase UID
+      final tempFirebaseUid =
+          'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
+
+      // Call the same registration logic that was in verify page
+      await _completeDriverRegistration(
+        tempFirebaseUid,
+        name,
+        phone,
+        password,
+        confirmPassword,
+        avatar,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(
+          context,
+          FirebaseAuthService.getFirebaseErrorKey(e),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
-  setState(() {
-    _isLoading = true;
-  });
-
-  final name = _sanitizeName(_nameController.text);
-  final phone = _sanitizePhone(_whatsappController.text);
-  final password = _passwordController.text;
-  final confirmPassword = _confirmPasswordController.text;
-  final avatar = _avatarImage;
-
-  try {
-    // STEP 1: Clear old user data before register
-    await _clearOldUserData();
-
-    // Check if phone number already exists
+  // ✅ Copy EXACT logic from verify page _completeDriverRegistration
+  Future<void> _completeDriverRegistration(
+    String firebaseUid,
+    String name,
+    String phone,
+    String password,
+    String confirmPassword,
+    dynamic avatar,
+  ) async {
     try {
-      final checkResult = await ref.refresh(checkPhoneProvider(phone).future);
-      
-      if (checkResult['exists'] == true) {
-        if (mounted) {
-          MessageHandler.showMessage(context, 'validation.phone_exists');
+      final Map<String, dynamic> requestData = {
+        'name': name,
+        'phone': phone,
+        'password': password,
+        'password_confirmation': confirmPassword,
+        'firebase_uid': firebaseUid,
+        'avatar': avatar ?? '',
+      };
+
+      // 🔥 Step 1: Register driver
+      final result = await ref.read(
+        deliveryDriverRegisterProvider(requestData).future,
+      );
+
+      // 🔥 Step 2: Handle ERROR response (NO token error check - this is registration)
+      if (result['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(result);
+
+        if (errorKey != null && mounted) {
+          MessageHandler.showMessage(context, errorKey);
         }
         return;
       }
-    } catch (e) {
-      // Continue with registration even if check fails
-    }
 
-    // ✅ EMERGENCY FIX: Skip OTP for drivers
-    // Create temporary Firebase UID
-    final tempFirebaseUid = 'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
-    
-    // Call the same registration logic that was in verify page
-    await _completeDriverRegistration(tempFirebaseUid, name, phone, password, confirmPassword, avatar);
-      
-  } on FirebaseAuthException catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
-    }
-    
-  } catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
-  }
-}
+      // 🔥 Step 3: Clear old data and set NEW token
+      await _clearOldUserData();
 
-// ✅ Copy EXACT logic from verify page _completeDriverRegistration
-Future<void> _completeDriverRegistration(
-  String firebaseUid,
-  String name,
-  String phone,
-  String password,
-  String confirmPassword,
-  dynamic avatar,
-) async {
-  try {
-    final Map<String, dynamic> requestData = {
-      'name': name,
-      'phone': phone,
-      'password': password,
-      'password_confirmation': confirmPassword,
-      'firebase_uid': firebaseUid,
-      'avatar': avatar ?? '',
-    };
-    
-    // 🔥 Step 1: Register driver
-    final result = await ref.read(deliveryDriverRegisterProvider(requestData).future);
-
-    // 🔥 Step 2: Handle ERROR response (NO token error check - this is registration)
-    if (result['success'] != true) {
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      
-      if (errorKey != null && mounted) {
-        MessageHandler.showMessage(context, errorKey);
+      final token = result['token'];
+      if (token != null) {
+        await SecureStorage.setToken(token.toString());
+        await ApiClient.setAuthHeader();
       }
-      return;
-    }
 
-    // 🔥 Step 3: Clear old data and set NEW token
-    await _clearOldUserData();
-    
-    final token = result['token'];
-    if (token != null) {
-      await SecureStorage.setToken(token.toString());
-      await ApiClient.setAuthHeader();
-    }
-    
-    // 🔥 Step 4: Set auth state
-    ref.read(authStateProvider.notifier).state = true;
-    ref.invalidate(currentUserProvider);
-    
-    // 🔥 Step 5: Extract user data
-    Map<String, dynamic>? userData;
-    
-    if (result.containsKey('user')) {
-      userData = result['user'] as Map<String, dynamic>?;
-    } else {
-      // Try to extract user data from response
-      userData = {};
-      final keys = ['id', 'name', 'number_phone', 'status', 'role_name'];
-      for (var key in keys) {
-        if (result.containsKey(key)) {
-          userData[key] = result[key];
+      // 🔥 Step 4: Set auth state
+      ref.read(authStateProvider.notifier).state = true;
+      ref.invalidate(currentUserProvider);
+
+      // 🔥 Step 5: Extract user data
+      Map<String, dynamic>? userData;
+
+      if (result.containsKey('user')) {
+        userData = result['user'] as Map<String, dynamic>?;
+      } else {
+        // Try to extract user data from response
+        userData = {};
+        final keys = ['id', 'name', 'number_phone', 'status', 'role_name'];
+        for (var key in keys) {
+          if (result.containsKey(key)) {
+            userData[key] = result[key];
+          }
         }
       }
-    }
-    
-    if (userData == null || userData.isEmpty) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.user_data_missing');
+
+      if (userData == null || userData.isEmpty) {
+        if (mounted) {
+          MessageHandler.showMessage(context, 'error.user_data_missing');
+        }
+        return;
       }
-      return;
-    }
-    
-    // 🔥 Step 6: Show success message
-    final messageKey = ErrorMapper.extractMessageKey(result);
-    if (messageKey != null && mounted) {
-      MessageHandler.showMessage(context, messageKey);
-    }
-    
-    ref.invalidate(currentUserProvider);
-    
-    if (!mounted) return;
-    
-    // 🔥 Step 7: Check status and navigate
-    final status = userData['status']?.toString().toLowerCase() ?? 'pending';
-    
-    if (status == 'approved') {
-      await _sendFcmTokenForUser(userData);
-      _navigateToDeliveryHome();
-    } else {
-      final userForNotApproved = {
-        'id': userData['id'] ?? result['id'] ?? 0,
-        'name': userData['name'] ?? name,
-        'number_phone': userData['number_phone'] ?? phone,
-        'status': status,
-        'role_name': userData['role_name'] ?? 'delivery_driver',
-      };
-      _navigateToNotApprovedPage(userForNotApproved);
-    }
-    
-  } on DioException catch (e) {
-    // 🔥 Handle network/API errors
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-    ref.read(authStateProvider.notifier).state = false;
-    
-  } catch (e) {
-    // 🔥 Handle any other error
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.unknown');
-    }
-    ref.read(authStateProvider.notifier).state = false;
-    
-  } finally {
-    if (mounted) {
-      setState(() => _isLoading = false);
-    }
-  }
-}
 
-// ✅ Copy from verify page
-Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
-  try {
-    if (userData == null) return;
-    
-    await FirebaseMessaging.instance.deleteToken();
-    final fcmToken = await FirebaseMessaging.instance.getToken();
+      // 🔥 Step 6: Continue directly without success popup
 
-    if (fcmToken != null) {
-      final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
-      
-      if (result['success'] == true) {
-        final role = userData['role_name']?.toString().toLowerCase();
+      ref.invalidate(currentUserProvider);
+
+      if (!mounted) return;
+
+      // 🔥 Step 7: Check status and navigate
+      final status = userData['status']?.toString().toLowerCase() ?? 'pending';
+
+      if (status == 'approved') {
+        await _sendFcmTokenForUser(userData);
+        _navigateToDeliveryHome();
       } else {
+        final userForNotApproved = {
+          'id': userData['id'] ?? result['id'] ?? 0,
+          'name': userData['name'] ?? name,
+          'number_phone': userData['number_phone'] ?? phone,
+          'status': status,
+          'role_name': userData['role_name'] ?? 'delivery_driver',
+        };
+        _navigateToNotApprovedPage(userForNotApproved);
+      }
+    } on DioException catch (e) {
+      // 🔥 Handle network/API errors
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+      ref.read(authStateProvider.notifier).state = false;
+    } catch (e) {
+      // 🔥 Handle any other error
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.unknown');
+      }
+      ref.read(authStateProvider.notifier).state = false;
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
-  } catch (e) {
   }
-}
 
-// ✅ Copy from verify page
-void _navigateToDeliveryHome() {
-  Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
-    (route) => false,
-  );
-}
+  // ✅ Copy from verify page
+  Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
+    try {
+      if (userData == null) return;
 
-// ✅ Copy from verify page
-void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
-  if (!mounted) {
-    return;
+      await FirebaseMessaging.instance.deleteToken();
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+
+      if (fcmToken != null) {
+        final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
+
+        if (result['success'] == true) {
+          final role = userData['role_name']?.toString().toLowerCase();
+        } else {}
+      }
+    } catch (e) {}
   }
-  
-  final status = userData['status']?.toString().toLowerCase() ?? 'pending';
 
-  // Delay navigation slightly to ensure UI is ready
-  WidgetsBinding.instance.addPostFrameCallback((_) {
+  // ✅ Copy from verify page
+  void _navigateToDeliveryHome() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
+      (route) => false,
+    );
+  }
+
+  // ✅ Copy from verify page
+  void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
     if (!mounted) {
       return;
     }
-    
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => NotApprovedPage(
-          status: status,
-          user: userData,
-          fromVerifyPage: true,
+
+    final status = userData['status']?.toString().toLowerCase() ?? 'pending';
+
+    // Delay navigation slightly to ensure UI is ready
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => NotApprovedPage(
+            status: status,
+            user: userData,
+            fromVerifyPage: true,
+          ),
         ),
-      ),
-      (route) => false,
-    );
-  });
-}
-  InputDecoration _inputDecoration(String label, IconData icon, {bool isPassword = false, VoidCallback? onToggleVisibility}) {
+        (route) => false,
+      );
+    });
+  }
+
+  InputDecoration _inputDecoration(
+    String label,
+    IconData icon, {
+    bool isPassword = false,
+    VoidCallback? onToggleVisibility,
+  }) {
     return InputDecoration(
       labelText: label,
       labelStyle: const TextStyle(color: Color(0xFF666666)),
       filled: true,
       fillColor: const Color(0xFFF8F8F8),
       prefixIcon: Icon(icon, color: const Color(0xFF666666)),
-      suffixIcon: isPassword ? IconButton(
-        icon: Icon(
-          isPassword ? (_obscurePassword ? Icons.visibility : Icons.visibility_off) : (_obscureConfirmPassword ? Icons.visibility : Icons.visibility_off),
-          color: const Color(0xFF666666),
-        ),
-        onPressed: onToggleVisibility,
-      ) : null,
+      suffixIcon: isPassword
+          ? IconButton(
+              icon: Icon(
+                isPassword
+                    ? (_obscurePassword
+                          ? Icons.visibility
+                          : Icons.visibility_off)
+                    : (_obscureConfirmPassword
+                          ? Icons.visibility
+                          : Icons.visibility_off),
+                color: const Color(0xFF666666),
+              ),
+              onPressed: onToggleVisibility,
+            )
+          : null,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Color(0xFFF0F0F0), width: 1.5),
@@ -515,20 +554,20 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                       Text(
                         "auth_page.join_as_delivery".tr(),
                         style: const TextStyle(
-                          fontSize: 28, 
-                          fontWeight: FontWeight.w800, 
-                          color: Colors.black87
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.black87,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         "auth_page.register_delivery_subtitle".tr(),
                         style: const TextStyle(
-                          fontSize: 16, 
-                          color: Color(0xFF666666)
+                          fontSize: 16,
+                          color: Color(0xFF666666),
                         ),
                       ),
-                      
+
                       const SizedBox(height: 32),
 
                       // Avatar Upload
@@ -542,17 +581,18 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                                 backgroundColor: _imageError != null
                                     ? const Color(0xFFC63232).withOpacity(0.1)
                                     : const Color(0xFFF0F0F0),
-                                backgroundImage: _avatarImage != null 
-                                    ? FileImage(_avatarImage!) 
+                                backgroundImage: _avatarImage != null
+                                    ? FileImage(_avatarImage!)
                                     : null,
                                 child: _avatarImage == null
                                     ? Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           const Icon(
-                                            Icons.camera_alt, 
-                                            size: 40, 
-                                            color: Color(0xFF666666)
+                                            Icons.camera_alt,
+                                            size: 40,
+                                            color: Color(0xFF666666),
                                           ),
                                           if (_imageError != null)
                                             Text(
@@ -577,7 +617,11 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                                     color: Color(0xFFCFC000),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(Icons.check, color: Colors.white, size: 16),
+                                  child: const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
                                 ),
                               ),
                           ],
@@ -588,10 +632,12 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                         child: Text(
                           "auth_page.upload_profile_photo".tr(),
                           style: TextStyle(
-                            color: _imageError != null 
+                            color: _imageError != null
                                 ? const Color(0xFFC63232)
                                 : const Color(0xFF666666),
-                            fontWeight: _imageError != null ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: _imageError != null
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                       ),
@@ -599,14 +645,14 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                         child: Text(
                           "auth_page.photo_hint".tr(),
                           style: TextStyle(
-                            color: _imageError != null 
+                            color: _imageError != null
                                 ? const Color(0xFFC63232).withOpacity(0.8)
                                 : const Color(0xFF666666),
                             fontSize: 12,
                           ),
                         ),
                       ),
-                      
+
                       if (_imageError != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -621,24 +667,27 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                             ),
                           ),
                         ),
-                      
+
                       const SizedBox(height: 32),
 
                       // Full Name
                       TextFormField(
                         controller: _nameController,
-                        decoration: _inputDecoration('auth_page.full_name'.tr(), Icons.person),
+                        decoration: _inputDecoration(
+                          'auth_page.full_name'.tr(),
+                          Icons.person,
+                        ),
                         validator: (val) {
                           if (val == null || val.isEmpty) {
                             return 'auth_page.name_required'.tr();
                           }
-                          
+
                           // ✅ Check for dangerous patterns in name
                           final sanitized = _sanitizeName(val);
                           if (sanitized.isEmpty) {
                             return 'auth_page.name_invalid_characters'.tr();
                           }
-                          
+
                           return null;
                         },
                       ),
@@ -648,25 +697,26 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                       TextFormField(
                         controller: _whatsappController,
                         keyboardType: TextInputType.phone,
-                        decoration: _inputDecoration('auth_page.whatsapp_number'.tr(), Icons.phone),
+                        decoration: _inputDecoration(
+                          'auth_page.whatsapp_number'.tr(),
+                          Icons.phone,
+                        ),
                         validator: (val) {
                           if (val == null || val.isEmpty) {
                             return 'auth_page.whatsapp_required'.tr();
                           }
-                          
+
                           // ✅ Use the sanitization function
                           final cleanPhone = _sanitizePhone(val);
-                          
+
                           if (cleanPhone.length != 10) {
                             return 'auth_page.phone_number_invalid'.tr();
                           }
-                          
-                         
-                          
+
                           return null;
                         },
                       ),
-                   
+
                       const SizedBox(height: 20),
 
                       // Password
@@ -677,11 +727,14 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                           'auth_page.password'.tr(),
                           Icons.lock,
                           isPassword: true,
-                          onToggleVisibility: () => setState(() => _obscurePassword = !_obscurePassword),
+                          onToggleVisibility: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
-                        validator: _validatePassword, // ✅ Use the proper validator
+                        validator:
+                            _validatePassword, // ✅ Use the proper validator
                       ),
-                    
+
                       const SizedBox(height: 20),
 
                       // Confirm Password
@@ -692,7 +745,10 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                           'auth_page.confirm_password'.tr(),
                           Icons.lock_outline,
                           isPassword: true,
-                          onToggleVisibility: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                          onToggleVisibility: () => setState(
+                            () => _obscureConfirmPassword =
+                                !_obscureConfirmPassword,
+                          ),
                         ),
                         validator: (val) {
                           if (val == null || val.isEmpty) {
@@ -718,7 +774,9 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             elevation: 2,
-                            shadowColor: const Color(0xFFCFC000).withOpacity(0.3),
+                            shadowColor: const Color(
+                              0xFFCFC000,
+                            ).withOpacity(0.3),
                           ),
                           onPressed: _isLoading ? null : _register,
                           child: _isLoading
@@ -731,7 +789,7 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                                   ),
                                 )
                               : Text(
-                                  "auth_page.delivery_register_title".tr(), 
+                                  "auth_page.delivery_register_title".tr(),
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
@@ -740,7 +798,6 @@ void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
                         ),
                       ),
                       const SizedBox(height: 10),
-
                     ],
                   ),
                 ),

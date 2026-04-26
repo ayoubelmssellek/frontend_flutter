@@ -21,6 +21,11 @@ class ClientOrder {
   final DateTime createdAt;
   final DateTime updatedAt;
   final Map<String, ClientOrderItem> items;
+  final double subtotalPrice;
+  final double discountAmount;
+  final double deliveryFee;
+  final double serviceFee;
+  final String? promoCode;
   final String? restaurantName;
   final int itemCount;
   final String? notes; // ✅ ADDED: Additional notes field
@@ -44,6 +49,11 @@ class ClientOrder {
     required this.createdAt,
     required this.updatedAt,
     required this.items,
+    this.subtotalPrice = 0.0,
+    this.discountAmount = 0.0,
+    this.deliveryFee = 0.0,
+    this.serviceFee = 0.0,
+    this.promoCode,
     this.restaurantName,
     required this.itemCount,
     this.notes, // ✅ ADDED: Optional notes parameter
@@ -70,6 +80,11 @@ class ClientOrder {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       items: {},
+      subtotalPrice: 0.0,
+      discountAmount: 0.0,
+      deliveryFee: 0.0,
+      serviceFee: 0.0,
+      promoCode: null,
       restaurantName: null,
       itemCount: 0,
       notes: null, // ✅ ADDED: null for empty order
@@ -117,6 +132,57 @@ class ClientOrder {
         for (int i = 0; i < itemsList.length; i++) {
           try {
             final itemData = itemsList[i] as Map<String, dynamic>;
+            final sourceType = itemData['source_type']?.toString();
+
+            // Flatten pack groups into a parent pack row + child rows.
+            if (sourceType == 'pack' && itemData['items'] is List) {
+              final packId = int.tryParse((itemData['pack_id'] ?? '').toString());
+              final packName = itemData['pack_name']?.toString() ?? 'Pack';
+              final packItems = itemData['items'] as List<dynamic>;
+
+              final packPrice = double.tryParse(
+                    (itemData['pack_price'] ?? itemData['price'])?.toString() ?? '',
+                  ) ??
+                  0.0;
+
+              final parentKey = 'pack_parent_${packId ?? i}';
+              items[parentKey] = ClientOrderItem(
+                orderItemId: 0,
+                productId: 0,
+                productName: packName,
+                productImage: itemData['pack_image']?.toString() ?? '',
+                businessOwnerId:
+                    int.tryParse((itemData['business_owner_id'] ?? '').toString()) ?? 0,
+                businessName: itemData['business_name']?.toString() ?? 'N/A',
+                quantity: int.tryParse((itemData['quantity'] ?? 1).toString()) ?? 1,
+                baseUnitPrice: packPrice,
+                finalUnitPrice: packPrice,
+                lineDiscountAmount: 0,
+                unitPrice: packPrice,
+                price: packPrice,
+                sourceType: 'pack',
+                packId: packId,
+                packName: packName,
+              );
+
+              for (int j = 0; j < packItems.length; j++) {
+                final child = packItems[j];
+                if (child is! Map<String, dynamic>) continue;
+                final childItem = ClientOrderItem.fromJson(child).copyWith(
+                  sourceType: 'pack_item',
+                  packId: packId,
+                  packName: packName,
+                );
+                items['pack_child_${packId ?? i}_$j'] = childItem;
+              }
+
+              if (restaurantName == null &&
+                  (itemData['business_name']?.toString().isNotEmpty ?? false)) {
+                restaurantName = itemData['business_name']?.toString();
+              }
+              continue;
+            }
+
             final item = ClientOrderItem.fromJson(itemData);
             items[i.toString()] = item; // Use index as key
 
@@ -148,6 +214,9 @@ class ClientOrder {
       DateTime updatedAt = json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
           : createdAt;
+        final pricing = json['pricing'] is Map<String, dynamic>
+          ? json['pricing'] as Map<String, dynamic>
+          : const <String, dynamic>{};
 
       // ✅ ADDED: Parse notes from JSON
       final String? notes = _parseNotes(json['notes']);
@@ -162,7 +231,11 @@ class ClientOrder {
             ? DateTime.parse(json['accepted_date'] as String)
             : null,
         totalPrice:
-            double.tryParse(json['total_price']?.toString() ?? '0') ?? 0.0,
+          double.tryParse(
+            (pricing['total_price'] ?? json['total_price'])?.toString() ??
+              '0',
+          ) ??
+          0.0,
         address: json['address'] as String? ?? '',
         locationName: _parseNullableString(
           json['location_name'] ?? json['locationName'],
@@ -180,6 +253,33 @@ class ClientOrder {
         createdAt: createdAt,
         updatedAt: updatedAt,
         items: items,
+        subtotalPrice:
+          double.tryParse(
+            (pricing['subtotal_price'] ?? json['subtotal_price'])
+                ?.toString() ??
+              '0',
+          ) ??
+          0.0,
+        discountAmount:
+          double.tryParse(
+            (pricing['discount_amount'] ?? json['discount_amount'])
+                ?.toString() ??
+              '0',
+          ) ??
+          0.0,
+        deliveryFee:
+          double.tryParse(
+            (pricing['delivery_fee'] ?? json['delivery_fee'])?.toString() ??
+              '0',
+          ) ??
+          0.0,
+        serviceFee:
+          double.tryParse(
+            (pricing['service_fee'] ?? json['service_fee'])?.toString() ??
+              '0',
+          ) ??
+          0.0,
+        promoCode: (pricing['promo_code'] ?? json['promo_code'])?.toString(),
         restaurantName: restaurantName,
         itemCount: json['item_count'] as int? ?? items.length,
         notes: notes, // ✅ ADDED: Include notes
@@ -254,6 +354,14 @@ class ClientOrder {
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt.toIso8601String(),
     'items': items.map((key, value) => MapEntry(key, value.toJson())),
+    'pricing': {
+      'subtotal_price': subtotalPrice,
+      'discount_amount': discountAmount,
+      'delivery_fee': deliveryFee,
+      'service_fee': serviceFee,
+      'total_price': totalPrice,
+      'promo_code': promoCode,
+    },
     'item_count': itemCount,
     'notes': notes, // ✅ ADDED: Include notes in JSON
   };
@@ -345,6 +453,11 @@ class ClientOrder {
     DateTime? createdAt,
     DateTime? updatedAt,
     Map<String, ClientOrderItem>? items,
+    double? subtotalPrice,
+    double? discountAmount,
+    double? deliveryFee,
+    double? serviceFee,
+    String? promoCode,
     String? restaurantName,
     int? itemCount,
     String? notes, // ✅ ADDED: Add notes parameter
@@ -368,6 +481,11 @@ class ClientOrder {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       items: items ?? this.items,
+      subtotalPrice: subtotalPrice ?? this.subtotalPrice,
+      discountAmount: discountAmount ?? this.discountAmount,
+      deliveryFee: deliveryFee ?? this.deliveryFee,
+      serviceFee: serviceFee ?? this.serviceFee,
+      promoCode: promoCode ?? this.promoCode,
       restaurantName: restaurantName ?? this.restaurantName,
       itemCount: itemCount ?? this.itemCount,
       notes: notes ?? this.notes, // ✅ ADDED: Copy notes
@@ -398,9 +516,15 @@ class ClientOrderItem {
   final int businessOwnerId;
   final String businessName;
   final int quantity;
+  final double baseUnitPrice;
+  final double finalUnitPrice;
+  final double lineDiscountAmount;
   final double unitPrice;
   final double price;
   final Map<String, ClientOrderExtra>? extras;
+  final String sourceType;
+  final int? packId;
+  final String? packName;
 
   const ClientOrderItem({
     required this.orderItemId,
@@ -410,10 +534,31 @@ class ClientOrderItem {
     required this.businessOwnerId,
     required this.businessName,
     required this.quantity,
+    this.baseUnitPrice = 0.0,
+    this.finalUnitPrice = 0.0,
+    this.lineDiscountAmount = 0.0,
     required this.unitPrice,
     required this.price,
     this.extras,
+    this.sourceType = 'product',
+    this.packId,
+    this.packName,
   });
+
+  bool get isPackItem => sourceType == 'pack' || sourceType == 'pack_item';
+
+  String get packGroupKey {
+    if (packId != null) return 'pack_$packId';
+    if (packName != null && packName!.trim().isNotEmpty) {
+      return 'pack_${packName!.trim().toLowerCase()}';
+    }
+    return 'pack_unknown';
+  }
+
+  String get packDisplayName {
+    if (packName != null && packName!.trim().isNotEmpty) return packName!;
+    return productName;
+  }
 
   factory ClientOrderItem.fromJson(Map<String, dynamic> json) {
     try {
@@ -431,7 +576,27 @@ class ClientOrderItem {
             } catch (e) {}
           });
         }
+      } else if (json['extras'] != null && json['extras'] is List) {
+        final extrasList = json['extras'] as List<dynamic>;
+        if (extrasList.isNotEmpty) {
+          extras = {};
+          for (int i = 0; i < extrasList.length; i++) {
+            final value = extrasList[i];
+            if (value is Map<String, dynamic>) {
+              extras![i.toString()] = ClientOrderExtra.fromJson(value);
+            }
+          }
+        }
       }
+
+      final sourceType = (json['source_type']?.toString().trim().isNotEmpty ?? false)
+          ? json['source_type'].toString().trim()
+          : 'product';
+
+      final packId = int.tryParse((json['pack_id'] ?? '').toString());
+      final packName = (json['pack_name']?.toString().trim().isNotEmpty ?? false)
+          ? json['pack_name'].toString().trim()
+          : null;
 
       final item = ClientOrderItem(
         orderItemId: json['order_item_id'] as int? ?? 0,
@@ -441,10 +606,34 @@ class ClientOrderItem {
         businessOwnerId: json['business_owner_id'] as int? ?? 0,
         businessName: json['business_name'] as String? ?? 'Unknown Store',
         quantity: json['quantity'] as int? ?? 1, // Default to 1 if not provided
+        baseUnitPrice:
+          double.tryParse(json['base_unit_price']?.toString() ?? '0') ??
+          0.0,
+        finalUnitPrice:
+          double.tryParse(json['final_unit_price']?.toString() ?? '0') ??
+          0.0,
+        lineDiscountAmount:
+          double.tryParse(
+            json['line_discount_amount']?.toString() ?? '0',
+          ) ??
+          0.0,
         unitPrice:
-            double.tryParse(json['unit_price']?.toString() ?? '0') ?? 0.0,
-        price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
+          double.tryParse(
+            (json['final_unit_price'] ?? json['unit_price'])?.toString() ??
+              '0',
+          ) ??
+          0.0,
+        price:
+          double.tryParse(
+            (json['total_price'] ?? json['line_total'] ?? json['price'])
+                ?.toString() ??
+              '0',
+          ) ??
+          0.0,
         extras: extras,
+        sourceType: sourceType,
+        packId: packId,
+        packName: packName,
       );
 
       return item;
@@ -458,9 +647,13 @@ class ClientOrderItem {
         businessOwnerId: 0,
         businessName: 'Unknown Store',
         quantity: 1,
+        baseUnitPrice: 0.0,
+        finalUnitPrice: 0.0,
+        lineDiscountAmount: 0.0,
         unitPrice: 0.0,
         price: 0.0,
         extras: null,
+        sourceType: 'product',
       );
     }
   }
@@ -472,9 +665,15 @@ class ClientOrderItem {
     'business_owner_id': businessOwnerId,
     'business_name': businessName,
     'quantity': quantity,
+    'base_unit_price': baseUnitPrice.toStringAsFixed(2),
+    'final_unit_price': finalUnitPrice.toStringAsFixed(2),
+    'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
     'unit_price': unitPrice.toStringAsFixed(2),
     'price': price.toStringAsFixed(2),
     'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
+    'source_type': sourceType,
+    'pack_id': packId,
+    'pack_name': packName,
   };
 
   // Calculate item subtotal including extras
@@ -502,9 +701,15 @@ class ClientOrderItem {
     int? businessOwnerId,
     String? businessName,
     int? quantity,
+    double? baseUnitPrice,
+    double? finalUnitPrice,
+    double? lineDiscountAmount,
     double? unitPrice,
     double? price,
     Map<String, ClientOrderExtra>? extras,
+    String? sourceType,
+    int? packId,
+    String? packName,
   }) {
     return ClientOrderItem(
       orderItemId: orderItemId ?? this.orderItemId,
@@ -514,9 +719,15 @@ class ClientOrderItem {
       businessOwnerId: businessOwnerId ?? this.businessOwnerId,
       businessName: businessName ?? this.businessName,
       quantity: quantity ?? this.quantity,
+      baseUnitPrice: baseUnitPrice ?? this.baseUnitPrice,
+      finalUnitPrice: finalUnitPrice ?? this.finalUnitPrice,
+      lineDiscountAmount: lineDiscountAmount ?? this.lineDiscountAmount,
       unitPrice: unitPrice ?? this.unitPrice,
       price: price ?? this.price,
       extras: extras ?? this.extras,
+      sourceType: sourceType ?? this.sourceType,
+      packId: packId ?? this.packId,
+      packName: packName ?? this.packName,
     );
   }
 }
@@ -528,6 +739,9 @@ class ClientOrderExtra {
   final String productName;
   final String productImage;
   final int quantity;
+  final double baseUnitPrice;
+  final double finalUnitPrice;
+  final double lineDiscountAmount;
   final double unitPrice;
   final double price;
 
@@ -537,6 +751,9 @@ class ClientOrderExtra {
     required this.productName,
     required this.productImage,
     required this.quantity,
+    this.baseUnitPrice = 0.0,
+    this.finalUnitPrice = 0.0,
+    this.lineDiscountAmount = 0.0,
     required this.unitPrice,
     required this.price,
   });
@@ -548,8 +765,26 @@ class ClientOrderExtra {
       productName: json['product_name'] as String? ?? 'Unknown Extra',
       productImage: json['product_image'] as String? ?? '',
       quantity: json['quantity'] as int? ?? 0,
-      unitPrice: double.tryParse(json['unit_price']?.toString() ?? '0') ?? 0.0,
-      price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
+        baseUnitPrice:
+          double.tryParse(json['base_unit_price']?.toString() ?? '0') ?? 0.0,
+        finalUnitPrice:
+          double.tryParse(json['final_unit_price']?.toString() ?? '0') ?? 0.0,
+        lineDiscountAmount:
+          double.tryParse(json['line_discount_amount']?.toString() ?? '0') ??
+          0.0,
+        unitPrice:
+          double.tryParse(
+          (json['final_unit_price'] ?? json['unit_price'])?.toString() ??
+            '0',
+          ) ??
+          0.0,
+        price:
+          double.tryParse(
+          (json['total_price'] ?? json['line_total'] ?? json['price'])
+              ?.toString() ??
+            '0',
+          ) ??
+          0.0,
     );
   }
 
@@ -559,6 +794,9 @@ class ClientOrderExtra {
     'product_name': productName,
     'product_image': productImage,
     'quantity': quantity,
+    'base_unit_price': baseUnitPrice.toStringAsFixed(2),
+    'final_unit_price': finalUnitPrice.toStringAsFixed(2),
+    'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
     'unit_price': unitPrice.toStringAsFixed(2),
     'price': price.toStringAsFixed(2),
   };
@@ -572,6 +810,9 @@ class ClientOrderExtra {
     String? productName,
     String? productImage,
     int? quantity,
+    double? baseUnitPrice,
+    double? finalUnitPrice,
+    double? lineDiscountAmount,
     double? unitPrice,
     double? price,
   }) {
@@ -581,6 +822,9 @@ class ClientOrderExtra {
       productName: productName ?? this.productName,
       productImage: productImage ?? this.productImage,
       quantity: quantity ?? this.quantity,
+      baseUnitPrice: baseUnitPrice ?? this.baseUnitPrice,
+      finalUnitPrice: finalUnitPrice ?? this.finalUnitPrice,
+      lineDiscountAmount: lineDiscountAmount ?? this.lineDiscountAmount,
       unitPrice: unitPrice ?? this.unitPrice,
       price: price ?? this.price,
     );

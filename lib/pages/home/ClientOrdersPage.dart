@@ -17,8 +17,11 @@ class ClientOrdersPage extends ConsumerStatefulWidget {
 
 String _tr(String key, String fallback) {
   try {
-    final translation = key.tr();
-    return translation == key ? fallback : translation;
+    final dynamic translated = key.tr();
+    if (translated is String && translated.isNotEmpty && translated != key) {
+      return translated;
+    }
+    return fallback;
   } catch (e) {
     return fallback;
   }
@@ -1064,6 +1067,14 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                 _tr('order.address', 'Address'),
                                 order.address,
                               ),
+                              if (order.acceptedDate != null) ...[
+                                const SizedBox(height: 12),
+                                _buildModernOrderDetailRow(
+                                  Icons.event_available_rounded,
+                                  _tr('order.accepted_date', 'Accepted Date'),
+                                  _formatDetailedTime(order.acceptedDate!),
+                                ),
+                              ],
                               if (order.locationName?.trim().isNotEmpty ??
                                   false) ...[
                                 const SizedBox(height: 12),
@@ -1143,9 +1154,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                         ),
                         const SizedBox(height: 24),
                         if (order.items.isNotEmpty)
-                          ...order.items.values.map(
-                            (item) => _buildModernOrderItemWithImage(item),
-                          )
+                          ..._buildOrderItemsWithPacks(order)
                         else
                           Container(
                             padding: const EdgeInsets.all(24),
@@ -1178,24 +1187,51 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                               color: const Color(0xFFC63232).withOpacity(0.2),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
                             children: [
-                              Text(
-                                _tr('order.total', 'Total'),
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF333333),
-                                ),
+                              _buildPriceLine(
+                                _tr('order.subtotal', 'Subtotal'),
+                                '${(order.subtotalPrice > 0 ? order.subtotalPrice : order.totalPrice).toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
                               ),
-                              Text(
-                                '${order.totalPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFFC63232),
+                              if (order.discountAmount > 0) ...[
+                                const SizedBox(height: 8),
+                                _buildPriceLine(
+                                  _tr('order.discount', 'Discount'),
+                                  '-${order.discountAmount.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                                  valueColor: Colors.green.shade700,
                                 ),
+                              ],
+                              if (order.promoCode != null &&
+                                  order.promoCode!.trim().isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                _buildPriceLine(
+                                  _tr('order.promo_code', 'Promo code'),
+                                  order.promoCode!,
+                                  valueColor: Colors.green.shade700,
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              _buildPriceLine(
+                                _tr('order.delivery_fee', 'Delivery Fee'),
+                                '${order.deliveryFee.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                              ),
+                              if (order.serviceFee > 0) ...[
+                                const SizedBox(height: 8),
+                                _buildPriceLine(
+                                  _tr('order.service_fee', 'Service Fee'),
+                                  '${order.serviceFee.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Divider(
+                                color: const Color(0xFFC63232).withOpacity(0.2),
+                                height: 1,
+                              ),
+                              const SizedBox(height: 12),
+                              _buildPriceLine(
+                                _tr('order.total', 'Total'),
+                                '${order.totalPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                                isTotal: true,
                               ),
                             ],
                           ),
@@ -1265,6 +1301,88 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     );
   }
 
+  List<Widget> _buildOrderItemsWithPacks(ClientOrder order) {
+    final standalone = <ClientOrderItem>[];
+    final groupedByPack = <String, List<ClientOrderItem>>{};
+    final packParents = <String, ClientOrderItem>{};
+    final packOrder = <String>[];
+
+    for (final item in order.items.values) {
+      if (!item.isPackItem) {
+        standalone.add(item);
+        continue;
+      }
+
+      final key = item.packGroupKey;
+      if (!groupedByPack.containsKey(key)) {
+        groupedByPack[key] = <ClientOrderItem>[];
+        packOrder.add(key);
+      }
+
+      if (item.sourceType == 'pack') {
+        packParents[key] = item;
+      } else {
+        groupedByPack[key]!.add(item);
+      }
+    }
+
+    final widgets = <Widget>[];
+
+    for (final key in packOrder) {
+      final packItems = groupedByPack[key] ?? const <ClientOrderItem>[];
+      final packParent = packParents[key];
+      if (packParent == null) continue;
+
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.amber.shade50,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.amber.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_tr('order.pack_label', 'Pack')}: ${packParent.packDisplayName}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.amber.shade900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _buildModernOrderItemWithImage(packParent),
+              if (packItems.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _tr('order.included_products', 'Included products'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...packItems.map(
+                  (item) => _buildModernOrderItemWithImage(
+                    item,
+                    isPackChild: true,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    widgets.addAll(standalone.map((item) => _buildModernOrderItemWithImage(item)));
+    return widgets;
+  }
+
   Widget _buildModernOrderDetailRow(IconData icon, String label, String value) {
     return Row(
       children: [
@@ -1304,8 +1422,48 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     );
   }
 
+  Widget _buildPriceLine(
+    String label,
+    String value, {
+    bool isTotal = false,
+    Color? valueColor,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: isTotal ? 16 : 14,
+            fontWeight: isTotal ? FontWeight.w700 : FontWeight.w600,
+            color: const Color(0xFF333333),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: isTotal ? 22 : 14,
+            fontWeight: isTotal ? FontWeight.w800 : FontWeight.w700,
+            color: valueColor ??
+                (isTotal ? const Color(0xFFC63232) : const Color(0xFF1A1A1A)),
+          ),
+        ),
+      ],
+    );
+  }
+
   // UPDATED: Order item with CustomNetworkImage
-  Widget _buildModernOrderItemWithImage(ClientOrderItem item) {
+  Widget _buildModernOrderItemWithImage(
+    ClientOrderItem item, {
+    bool isPackChild = false,
+  }) {
+    final showPricing = !isPackChild;
+    final hasOffer = item.lineDiscountAmount > 0;
+    final showBusinessName =
+        !isPackChild &&
+        item.businessName.trim().isNotEmpty &&
+        !_isUnknownStoreName(item.businessName);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -1396,18 +1554,51 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF757575),
-                            fontWeight: FontWeight.w500,
+                        if (showPricing)
+                          Text(
+                            '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF757575),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        else
+                          Text(
+                            _tr('order.included_in_pack', 'Included in pack'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF757575),
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
                       ],
                     ),
+                    if (showPricing && hasOffer)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.green.shade200),
+                          ),
+                          child: Text(
+                            _tr('order.offer_applied', 'Offer applied'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.green.shade700,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
                     // Show business/store name if available
-                    if (item.businessName.isNotEmpty)
+                    if (showBusinessName)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Row(
@@ -1432,19 +1623,20 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                   ],
                 ),
               ),
-              Text(
-                '${item.subtotal.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF1A1A1A),
+              if (showPricing)
+                Text(
+                  '${item.subtotal.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1A1A1A),
+                  ),
                 ),
-              ),
             ],
           ),
 
           // Extras
-          if (item.extras != null && item.extras!.isNotEmpty) ...[
+          if (showPricing && item.extras != null && item.extras!.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -1484,6 +1676,13 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
         ],
       ),
     );
+  }
+
+  bool _isUnknownStoreName(String value) {
+    final normalized = value.trim().toLowerCase();
+    return normalized == 'unknown store' ||
+        normalized == 'unknown' ||
+        normalized == 'n/a';
   }
 
   Widget _buildModernOrderExtra(ClientOrderExtra extra) {

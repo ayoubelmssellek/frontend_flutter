@@ -158,10 +158,94 @@ final businessOwnersProvider = FutureProvider<Map<String, dynamic>>((ref) async 
   return await repo.getBusinessOwners();
 });
 
+class BusinessesByIdsArgs {
+  final List<int> ids;
+
+  BusinessesByIdsArgs(List<int> rawIds)
+      : ids = (rawIds.where((id) => id > 0).toSet().toList()..sort());
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! BusinessesByIdsArgs) return false;
+    if (ids.length != other.ids.length) return false;
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i] != other.ids[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(ids);
+}
+
+final businessesByIdsProvider =
+    FutureProvider.family<Map<String, dynamic>, BusinessesByIdsArgs>((
+      ref,
+      args,
+    ) async {
+      final repo = ref.read(businessRepositoryProvider);
+      return await repo.getBusinessesByIds(args.ids);
+    });
+
+/// ✅ Subcategories by business type
+final subcategoriesProvider =
+    FutureProvider.family<Map<String, dynamic>, int>((ref, typeId) async {
+      final repo = ref.read(businessRepositoryProvider);
+      return await repo.getSubcategoriesByBusinessType(typeId);
+    });
+
+class OwnersBySubcategoryArgs {
+  final int typeId;
+  final int subcategoryId;
+  final int page;
+
+  const OwnersBySubcategoryArgs({
+    required this.typeId,
+    required this.subcategoryId,
+    this.page = 1,
+  });
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is OwnersBySubcategoryArgs &&
+        other.typeId == typeId &&
+        other.subcategoryId == subcategoryId &&
+        other.page == page;
+  }
+
+  @override
+  int get hashCode => Object.hash(typeId, subcategoryId, page);
+}
+
+/// ✅ Owners filtered by selected business type + subcategory
+final ownersBySubcategoryProvider = FutureProvider.family<Map<String, dynamic>,
+    OwnersBySubcategoryArgs>((ref, args) async {
+  final repo = ref.read(businessRepositoryProvider);
+  return await repo.getOwnersByTypeAndSubcategory(
+    typeId: args.typeId,
+    subcategoryId: args.subcategoryId,
+    page: args.page,
+  );
+});
+
 // Provider for fetching business products
 final businessProductsProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, businessId) async {
   final authRepository = ref.read(authRepositoryProvider);
   return await authRepository.getBusinessProducts(businessId);
+});
+
+// Provider for fetching business packs
+final businessPacksProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, businessId) async {
+  final authRepository = ref.read(authRepositoryProvider);
+  return await authRepository.getBusinessPacks(businessId);
+});
+
+// Provider for fetching active offers by business
+final businessActiveOffersProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, businessId) async {
+  final authRepository = ref.read(authRepositoryProvider);
+  return await authRepository.getBusinessActiveOffers(businessId);
 });
 
 /// ✅ Forgot Password Provider

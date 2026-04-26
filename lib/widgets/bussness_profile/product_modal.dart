@@ -134,8 +134,31 @@ class _ProductModalState extends ConsumerState<ProductModal>
     return widget.product['child_products'] ?? [];
   }
 
+  double _parsePrice(dynamic value) {
+    return double.tryParse(value?.toString() ?? '0.0') ?? 0.0;
+  }
+
   double _getBasePrice() {
-    return double.tryParse(widget.product['price']?.toString() ?? '0.0') ?? 0.0;
+    final finalPrice = _parsePrice(widget.product['final_price']);
+    if (finalPrice > 0) return finalPrice;
+    return _parsePrice(widget.product['price']);
+  }
+
+  double _getOriginalPrice() {
+    final basePrice = _parsePrice(widget.product['base_price']);
+    if (basePrice > 0) return basePrice;
+    return _parsePrice(widget.product['price']);
+  }
+
+  bool _hasOffer() {
+    final dynamic flag = widget.product['has_offer'];
+    if (flag is bool) return flag;
+    if (flag is num) return flag != 0;
+    if (flag is String) {
+      final normalized = flag.toLowerCase().trim();
+      return normalized == '1' || normalized == 'true' || normalized == 'yes';
+    }
+    return _parsePrice(widget.product['discount_amount']) > 0;
   }
 
   double _getExtraPrice(String extraId) {

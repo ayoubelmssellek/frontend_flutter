@@ -44,8 +44,13 @@ String _tr(String key, String fallback) {
 
 class Step2PaymentReviewPage extends ConsumerStatefulWidget {
   final String notes;
+  final String? promoCode;
 
-  const Step2PaymentReviewPage({super.key, required this.notes});
+  const Step2PaymentReviewPage({
+    super.key,
+    required this.notes,
+    this.promoCode,
+  });
 
   @override
   ConsumerState<Step2PaymentReviewPage> createState() =>
@@ -57,6 +62,7 @@ class _Step2PaymentReviewPageState
   String _selectedDeliveryOption = 'all';
   DeliveryDriver? _selectedDeliveryDriver;
   bool _isSubmittingOrder = false;
+  _PromoResult? _promoResult;
 
   @override
   void initState() {
@@ -76,12 +82,15 @@ class _Step2PaymentReviewPageState
     }
 
     final userAsync = ref.watch(currentUserProvider);
-    final double subtotal = cartService.subtotal;
+    final double baseSubtotal = cartService.subtotal;
     final feesAsync = ref.watch(fees.deliveryFeesProvider);
     final int numberOfShops = cartService.getNumberOfShops();
-    final double deliveryFee = fees.getDeliveryFee(feesAsync, numberOfShops);
-    final double serviceFee = fees.getServiceFee(feesAsync);
-    final double total = subtotal + deliveryFee + serviceFee;
+    final double baseDeliveryFee = fees.getDeliveryFee(feesAsync, numberOfShops);
+    final double baseServiceFee = fees.getServiceFee(feesAsync);
+    final double subtotal = _promoResult?.subtotal ?? baseSubtotal;
+    final double deliveryFee = _promoResult?.deliveryFee ?? baseDeliveryFee;
+    final double serviceFee = _promoResult?.serviceFee ?? baseServiceFee;
+    final double total = _promoResult?.total ?? (subtotal + deliveryFee + serviceFee);
     final selectedLocation = ref.watch(selectedLocationProvider);
 
     return Scaffold(
@@ -109,11 +118,21 @@ class _Step2PaymentReviewPageState
             ),
             const SizedBox(height: 12),
 
+            _PromoCodeSection(
+              initialCode: widget.promoCode,
+              onPromoResult: (result) => setState(() => _promoResult = result),
+            ),
+            const SizedBox(height: 12),
+
             // 2️⃣ Price Breakdown with Delivery Options
             PriceBreakdownCard(
               subtotal: subtotal,
               deliveryFee: deliveryFee,
               serviceFee: serviceFee,
+              discountAmount: _promoResult?.discountAmount ?? 0.0,
+              totalOverride: _promoResult?.total,
+              appliedPromoCode: _promoResult?.code,
+              promoValidated: _promoResult?.validated ?? false,
               showDeliveryOptions: true,
               selectedDeliveryOption: _selectedDeliveryOption,
               selectedDeliveryMan: _selectedDeliveryDriver?.name,
@@ -431,6 +450,17 @@ class _Step2PaymentReviewPageState
 
       // Build order data
       final orderData = await _buildOrderData(user, cartService, locationToUse);
+      final hasProducts =
+          orderData['products'] is List && (orderData['products'] as List).isNotEmpty;
+      final hasPacks =
+          orderData['packs'] is List && (orderData['packs'] as List).isNotEmpty;
+      if (!hasProducts && !hasPacks) {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+        MessageHandler.showMessage(context, 'cart.empty');
+        return;
+      }
 
       // Submit order
       final orderResult = await ref.read(createOrderProvider(orderData).future);
@@ -489,7 +519,9 @@ class _Step2PaymentReviewPageState
         ? _selectedDeliveryDriver!.id
         : null;
 
-    final orderFormat = cartService.toOrderFormat();
+    final orderFormat = cartService.toOrderFormat(
+      promoCode: _promoResult?.validated == true ? _promoResult?.code : null,
+    );
     final addressDetails = await _resolveAddressDetails(location);
 
     return {
@@ -504,7 +536,10 @@ class _Step2PaymentReviewPageState
         "building_name": addressDetails.buildingName,
       if (addressDetails.locationNotes != null)
         "location_notes": addressDetails.locationNotes,
-      "products": orderFormat['products'],
+      if (orderFormat['products'] is List) "products": orderFormat['products'],
+      if (orderFormat['packs'] is List) "packs": orderFormat['packs'],
+      if (orderFormat['promo_code'] != null)
+        "promo_code": orderFormat['promo_code'],
       if (widget.notes.isNotEmpty) "notes": widget.notes,
     };
   }
@@ -614,4 +649,361 @@ class _AddressDetailsPayload {
     this.buildingName,
     this.locationNotes,
   });
+}
+
+// ─────────────────────────────────────────────────────────
+// Data class that holds a validated promo result
+// ─────────────────────────────────────────────────────────
+class _PromoResult {
+  final String code;
+  final bool validated;
+  final double? subtotal;
+  final double? deliveryFee;
+  final double? serviceFee;
+  final double? total;
+  final double discountAmount;
+
+  const _PromoResult({
+    required this.code,
+    required this.validated,
+    this.subtotal,
+    this.deliveryFee,
+    this.serviceFee,
+    this.total,
+    this.discountAmount = 0.0,
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+// Self-contained promo section — collapsed until tapped
+// Only this widget rebuilds while the user types
+// ─────────────────────────────────────────────────────────
+class _PromoCodeSection extends ConsumerStatefulWidget {
+  final String? initialCode;
+  final ValueChanged<_PromoResult?> onPromoResult;
+
+  const _PromoCodeSection({
+    required this.onPromoResult,
+    this.initialCode,
+  });
+
+  @override
+  ConsumerState<_PromoCodeSection> createState() => _PromoCodeSectionState();
+}
+
+class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
+  late final TextEditingController _controller;
+  bool _expanded = false;
+  bool _isApplying = false;
+  _PromoResult? _result;
+  String? _hint;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialCode?.trim().toUpperCase();
+    _controller = TextEditingController(text: initial ?? '');
+    if (initial != null && initial.isNotEmpty) {
+      _expanded = true;
+      _hint = _tr('checkout.promo_pending', 'Promo code is ready to validate.');
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _pd(dynamic v) => double.tryParse(v?.toString() ?? '0') ?? 0.0;
+
+  Future<void> _apply() async {
+    final raw = _controller.text.trim();
+    if (raw.isEmpty) {
+      setState(() {
+        _hint = _tr('checkout.promo_empty', 'Enter a promo code first');
+        _result = null;
+      });
+      widget.onPromoResult(null);
+      return;
+    }
+
+    final code = raw.toUpperCase();
+    _controller.text = code;
+
+    final cartService = ref.read(cartServiceProvider);
+    final businessOwnerIds = cartService.getBusinessOwnerIds();
+    if (businessOwnerIds.isEmpty) {
+      setState(() {
+        _hint = _tr('cart.empty', 'Cart is empty');
+        _result = null;
+      });
+      widget.onPromoResult(null);
+      return;
+    }
+
+    setState(() {
+      _isApplying = true;
+      _result = null;
+      _hint = _tr('checkout.promo_checking', 'Checking promo code...');
+    });
+    widget.onPromoResult(null);
+
+    debugPrint('===== PROMO: code=$code, shops=$businessOwnerIds =====');
+
+    final response = await ref.read(orderRepositoryProvider).validatePromoCode({
+      'code': code,
+      'subtotal': cartService.subtotal,
+      'business_owner_ids': businessOwnerIds,
+    });
+
+    if (!mounted) return;
+
+    if (response['success'] == true) {
+      final pricing = response['pricing'] as Map<String, dynamic>? ?? const {};
+      final s = _pd(pricing['subtotal_price']);
+      final d = _pd(pricing['delivery_fee']);
+      final sv = _pd(pricing['service_fee']);
+      final t = _pd(pricing['total_price']);
+      final disc = _pd(pricing['discount_amount']);
+
+      final result = _PromoResult(
+        code: code,
+        validated: true,
+        subtotal: s > 0 ? s : null,
+        deliveryFee: d > 0 ? d : null,
+        serviceFee: sv > 0 ? sv : null,
+        total: t > 0 ? t : null,
+        discountAmount: disc,
+      );
+      setState(() {
+        _isApplying = false;
+        _result = result;
+        _hint = _tr('checkout.promo_applied_success', 'Promo code applied successfully.');
+      });
+      widget.onPromoResult(result);
+    } else {
+      setState(() {
+        _isApplying = false;
+        _result = null;
+        _hint = _tr('checkout.invalid_promo', 'Promo code is invalid or expired');
+      });
+      widget.onPromoResult(null);
+    }
+  }
+
+  void _remove() {
+    _controller.clear();
+    setState(() {
+      _result = null;
+      _hint = null;
+    });
+    widget.onPromoResult(null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isValidated = _result?.validated == true;
+    return Container(
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // ── Header row (always visible) ──────────────────
+          InkWell(
+            onTap: _isApplying
+                ? null
+                : () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: isValidated
+                          ? Colors.green.shade50
+                          : primaryYellow.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      isValidated
+                          ? Icons.check_circle_outline
+                          : Icons.local_offer_outlined,
+                      size: 16,
+                      color: isValidated ? Colors.green.shade700 : primaryYellow,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _tr('checkout.have_a_promo_code', 'لديك رمز تخفيض؟'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: black,
+                          ),
+                        ),
+                        if (isValidated)
+                          Text(
+                            '${_result!.code}  ✓',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.green.shade700,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (isValidated)
+                    GestureDetector(
+                      onTap: _remove,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: secondaryRed.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _tr('checkout.remove_promo', 'إزالة'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: secondaryRed,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: const Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 20,
+                        color: greyText,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // ── Expandable input area ─────────────────────────
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            child: _expanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Divider(height: 1),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _controller,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: InputDecoration(
+                            hintText: _tr(
+                              'checkout.enter_promo_code',
+                              'أدخل رمز التخفيض',
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.local_offer_outlined,
+                              size: 18,
+                            ),
+                            isDense: true,
+                            filled: true,
+                            fillColor: const Color(0xFFF9F9F9),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  BorderSide(color: Colors.grey.shade300),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  BorderSide(color: Colors.grey.shade300),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: primaryYellow,
+                                width: 1.5,
+                              ),
+                            ),
+                            suffixIcon: _isApplying
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
+                                : TextButton(
+                                    onPressed: _apply,
+                                    child: Text(
+                                      _tr('checkout.apply_promo', 'تطبيق'),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: primaryYellow,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        if (!isValidated && !_isApplying && _hint != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                size: 13,
+                                color: secondaryRed,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  _hint!,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: secondaryRed,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
 }

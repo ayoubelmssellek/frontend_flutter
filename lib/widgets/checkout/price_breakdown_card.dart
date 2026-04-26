@@ -18,10 +18,14 @@ String _tr(String key, String fallback) {
   }
 }
 
-class PriceBreakdownCard extends StatelessWidget {
+class PriceBreakdownCard extends StatefulWidget {
   final double subtotal;
   final double deliveryFee;
   final double serviceFee;
+  final double discountAmount;
+  final double? totalOverride;
+  final String? appliedPromoCode;
+  final bool promoValidated;
   final bool showDeliveryOptions;
   final String? selectedDeliveryOption;
   final String? selectedDeliveryMan;
@@ -33,6 +37,10 @@ class PriceBreakdownCard extends StatelessWidget {
     required this.subtotal,
     required this.deliveryFee,
     required this.serviceFee,
+    this.discountAmount = 0.0,
+    this.totalOverride,
+    this.appliedPromoCode,
+    this.promoValidated = false,
     this.showDeliveryOptions = false,
     this.selectedDeliveryOption,
     this.selectedDeliveryMan,
@@ -41,8 +49,46 @@ class PriceBreakdownCard extends StatelessWidget {
   });
 
   @override
+  State<PriceBreakdownCard> createState() => _PriceBreakdownCardState();
+}
+
+class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
+  late double _previousTotal;
+  late double _currentTotal;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentTotal = _resolvedTotal;
+    _previousTotal = _currentTotal;
+  }
+
+  @override
+  void didUpdateWidget(covariant PriceBreakdownCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextTotal = _resolvedTotal;
+    if ((_currentTotal - nextTotal).abs() > 0.0001) {
+      _previousTotal = _currentTotal;
+      _currentTotal = nextTotal;
+    }
+  }
+
+  double get _resolvedTotal {
+    if (widget.totalOverride != null) {
+      return widget.totalOverride!;
+    }
+
+    final computed =
+        widget.subtotal + widget.deliveryFee + widget.serviceFee - widget.discountAmount;
+    return computed < 0 ? 0 : computed;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final total = subtotal + deliveryFee + serviceFee;
+    final total = _resolvedTotal;
+    final totalLabel = _tr('price_breakdown.total', 'المجموع الكلي');
+    final hasAppliedPromo =
+        widget.appliedPromoCode != null && widget.appliedPromoCode!.trim().isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -87,19 +133,117 @@ class PriceBreakdownCard extends StatelessWidget {
           // Price rows
           _buildPriceRow(
             label: _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
-            amount: subtotal,
+            amount: widget.subtotal,
             icon: Icons.shopping_basket_outlined,
           ),
           const SizedBox(height: 10),
 
           _buildPriceRow(
             label: _tr('price_breakdown.delivery', 'رسوم التوصيل'),
-            amount: deliveryFee,
+            amount: widget.deliveryFee,
             icon: Icons.delivery_dining,
           ),
           const SizedBox(height: 10),
 
-          _buildServiceFeeRow(context, serviceFee),
+          _buildServiceFeeRow(context, widget.serviceFee),
+
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 450),
+            transitionBuilder: (child, animation) {
+              final slide = Tween<Offset>(
+                begin: const Offset(0, -0.15),
+                end: Offset.zero,
+              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(position: slide, child: child),
+              );
+            },
+            child: widget.discountAmount > 0
+                ? Column(
+                    key: const ValueKey('discount-visible'),
+                    children: [
+                      const SizedBox(height: 10),
+                      _buildPriceRow(
+                        label: _tr('price_breakdown.discount', 'Discount'),
+                        amount: -widget.discountAmount,
+                        icon: Icons.discount_outlined,
+                        valueColor: Colors.green.shade700,
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: Colors.green.shade200),
+                          ),
+                          child: Text(
+                            '${_tr('price_breakdown.you_save', 'You save')}: ${widget.discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.green.shade800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : const SizedBox(key: ValueKey('discount-hidden')),
+          ),
+
+          if (hasAppliedPromo) ...[
+            const SizedBox(height: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.local_offer_outlined,
+                      size: 18,
+                      color: Colors.green.shade700,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${_tr('price_breakdown.promo_code', 'Promo code')}: ${widget.appliedPromoCode!.trim()}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.green.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    widget.promoValidated
+                        ? _tr('price_breakdown.promo_validated', 'Validated')
+                        : _tr('price_breakdown.promo_pending', 'Pending validation'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: widget.promoValidated
+                          ? Colors.green.shade700
+                          : const Color(0xFFEF6C00),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
 
           const SizedBox(height: 16),
           Divider(height: 1, color: lightGrey, thickness: 1),
@@ -122,34 +266,64 @@ class PriceBreakdownCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.payment, color: secondaryRed, size: 22),
-                    const SizedBox(width: 10),
-                    Text(
-                      _tr('price_breakdown.total', 'المجموع الكلي'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: black,
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.payment, color: secondaryRed, size: 22),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          totalLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: black,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Text(
-                  '${total.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: secondaryRed,
+                    ],
                   ),
+                ),
+                const SizedBox(width: 8),
+                TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 900),
+                  curve: Curves.easeOutCubic,
+                  tween: Tween<double>(begin: _previousTotal, end: total),
+                  builder: (context, animatedValue, child) {
+                    return Text(
+                      '${animatedValue.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: secondaryRed,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
           ),
 
+          if (hasAppliedPromo && !widget.promoValidated)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _tr(
+                  'price_breakdown.total_before_discount',
+                  'Discount is calculated by the store after promo validation.',
+                ),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
+
           // Delivery options (if enabled)
-          if (showDeliveryOptions) ...[
+          if (widget.showDeliveryOptions) ...[
             const SizedBox(height: 20),
             _buildDeliveryOptions(context),
           ],
@@ -162,6 +336,7 @@ class PriceBreakdownCard extends StatelessWidget {
     required String label,
     required double amount,
     required IconData icon,
+    Color? valueColor,
   }) {
     return Row(
       children: [
@@ -179,10 +354,10 @@ class PriceBreakdownCard extends StatelessWidget {
         ),
         Text(
           '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: black,
+            color: valueColor ?? black,
           ),
         ),
       ],
@@ -272,9 +447,9 @@ class PriceBreakdownCard extends StatelessWidget {
           ],
         ),
 
-        if (selectedDeliveryOption == 'choose') ...[
+        if (widget.selectedDeliveryOption == 'choose') ...[
           const SizedBox(height: 12),
-          if (selectedDeliveryMan != null)
+          if (widget.selectedDeliveryMan != null)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -288,7 +463,7 @@ class PriceBreakdownCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${_tr("price_breakdown.selected", "محدد")}: $selectedDeliveryMan',
+                      '${_tr("price_breakdown.selected", "محدد")}: ${widget.selectedDeliveryMan}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
@@ -296,7 +471,7 @@ class PriceBreakdownCard extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: onSelectDeliveryMan,
+                    onPressed: widget.onSelectDeliveryMan,
                     child: Text(
                       _tr('price_breakdown.change', 'تغيير'),
                       style: const TextStyle(
@@ -311,7 +486,7 @@ class PriceBreakdownCard extends StatelessWidget {
             )
           else
             ElevatedButton.icon(
-              onPressed: onSelectDeliveryMan,
+              onPressed: widget.onSelectDeliveryMan,
               icon: const Icon(Icons.person_add, size: 18),
               label: Text(
                 _tr('price_breakdown.select_driver', 'اختر موصل'),
@@ -340,10 +515,10 @@ class PriceBreakdownCard extends StatelessWidget {
     required String value,
     required IconData icon,
   }) {
-    final isSelected = selectedDeliveryOption == value;
+    final isSelected = widget.selectedDeliveryOption == value;
 
     return GestureDetector(
-      onTap: () => onDeliveryOptionChanged?.call(value),
+      onTap: () => widget.onDeliveryOptionChanged?.call(value),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(

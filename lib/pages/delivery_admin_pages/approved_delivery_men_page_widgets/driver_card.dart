@@ -1,5 +1,6 @@
 // pages/delivery_admin_pages/widgets/driver_card.dart
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/delivery_man_model.dart';
 
@@ -18,33 +19,33 @@ class DriverCard extends StatelessWidget {
   Widget _buildStatusBadge(String status) {
     Color color;
     String label;
-    
+
     switch (status) {
       case 'approved':
         color = Colors.green;
-        label = 'APPROVED';
+        label = 'approved_delivery_men_page.status_approved'.tr();
         break;
       case 'pending':
         color = Colors.orange;
-        label = 'PENDING';
+        label = 'approved_delivery_men_page.status_pending'.tr();
         break;
       case 'rejected':
         color = Colors.red;
-        label = 'REJECTED';
+        label = 'approved_delivery_men_page.status_rejected'.tr();
         break;
       case 'unverified':
         color = Colors.grey;
-        label = 'UNVERIFIED';
+        label = 'approved_delivery_men_page.status_unverified'.tr();
         break;
       case 'banned':
         color = Colors.black;
-        label = 'BANNED';
+        label = 'approved_delivery_men_page.status_banned'.tr();
         break;
       default:
         color = Colors.grey;
         label = status.toUpperCase();
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -69,9 +70,7 @@ class DriverCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       child: Card(
         elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,
@@ -109,12 +108,11 @@ class DriverCard extends StatelessWidget {
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
-                          color: deliveryMan.isActive ? Colors.green : Colors.grey,
+                          color: deliveryMan.isActive
+                              ? Colors.green
+                              : Colors.grey,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 2,
-                          ),
+                          border: Border.all(color: Colors.white, width: 2),
                         ),
                       ),
                     ),
@@ -145,7 +143,8 @@ class DriverCard extends StatelessWidget {
                       Row(
                         children: [
                           // Rating
-                          if (deliveryMan.avgRating != null && deliveryMan.avgRating! > 0)
+                          if (deliveryMan.avgRating != null &&
+                              deliveryMan.avgRating! > 0)
                             Row(
                               children: [
                                 Icon(Icons.star, color: Colors.amber, size: 16),
@@ -166,7 +165,11 @@ class DriverCard extends StatelessWidget {
                           const Spacer(),
                           // Status update button
                           IconButton(
-                            icon: const Icon(Icons.more_vert, size: 20, color: Colors.grey),
+                            icon: const Icon(
+                              Icons.more_vert,
+                              size: 20,
+                              color: Colors.grey,
+                            ),
                             onPressed: onUpdateStatus,
                           ),
                         ],
@@ -174,11 +177,7 @@ class DriverCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(
-                  Icons.chevron_right,
-                  color: Colors.green,
-                  size: 24,
-                ),
+                const Icon(Icons.chevron_right, color: Colors.green, size: 24),
               ],
             ),
           ),

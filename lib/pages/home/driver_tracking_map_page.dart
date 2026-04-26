@@ -98,6 +98,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.destinationLat != null && widget.destinationLng != null) {
+      _initialCenter = LatLng(widget.destinationLat!, widget.destinationLng!);
+    } else {
+      _initialCenter = _fallbackCenter;
+    }
+    _initialCenterResolved = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.invalidate(featureFlagsProvider);
     });
@@ -202,6 +208,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           widget.destinationLat!,
           widget.destinationLng!,
         );
+        _initialCenter ??= _clientPosition;
       });
       return;
     }
@@ -227,7 +234,9 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       if (!mounted) return;
       setState(() {
         _clientPosition = LatLng(pos.latitude, pos.longitude);
-        _initialCenter ??= _clientPosition;
+        if (_lastKnownTrackingTimestamp == null) {
+          _initialCenter = _clientPosition;
+        }
       });
     } catch (_) {
       // Keep map visible even if fallback cannot be resolved.
@@ -245,7 +254,6 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       if (latest != null) {
         setState(() {
           _initialCenter = LatLng(latest.lat, latest.lng);
-          _initialCenterResolved = true;
         });
         _lastKnownTrackingTimestamp = latest.timestamp;
         if (_controller != null) {
@@ -259,11 +267,6 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       if (_clientPosition != null) {
         setState(() {
           _initialCenter = _clientPosition;
-          _initialCenterResolved = true;
-        });
-      } else {
-        setState(() {
-          _initialCenterResolved = true;
         });
       }
     } catch (_) {
@@ -271,11 +274,6 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       if (_clientPosition != null) {
         setState(() {
           _initialCenter = _clientPosition;
-          _initialCenterResolved = true;
-        });
-      } else {
-        setState(() {
-          _initialCenterResolved = true;
         });
       }
     }
@@ -464,9 +462,9 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           if (snapshot.hasError) {
             bannerMessage = _tr(
               'driver_tracking_page.tracking_unavailable',
-              'Tracking unavailable right now. Please check database rules/connection.',
+              'Unable to load live tracking at the moment. Please try again shortly.',
             );
-            bannerColor = const Color(0xFFD32F2F);
+            bannerColor = const Color(0xFFFF8F00);
           } else if (hasArrived) {
             bannerMessage = _tr(
               'driver_tracking_page.driver_arrived',

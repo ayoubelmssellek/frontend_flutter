@@ -1,6 +1,8 @@
 // repositories/delivery_repository.dart
 // ignore_for_file: empty_catches
 
+import 'dart:convert';
+import 'dart:developer' as dev;
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -14,10 +16,24 @@ class DeliveryRepository {
 
   DeliveryRepository({required this.dio});
 
+  void _logApiPayload(String endpoint, dynamic payload) {
+    try {
+      final String raw = jsonEncode(payload);
+      final String preview = raw.length > 2000 ? '${raw.substring(0, 2000)}...' : raw;
+      dev.log('API $endpoint response: $preview', name: 'DeliveryRepository');
+    } catch (_) {
+      dev.log(
+        'API $endpoint response (non-encodable): ${payload.runtimeType}',
+        name: 'DeliveryRepository',
+      );
+    }
+  }
+
   // Get delivery drivers - UPDATED to Map pattern
   Future<Map<String, dynamic>> getDeliveryDrivers() async {
     try {
       final response = await dio.get('/drivers');
+      _logApiPayload('/drivers', response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
@@ -44,6 +60,10 @@ class DeliveryRepository {
 
           if (data.containsKey('data')) {
             driversList = data['data'] ?? [];
+          } else if (data.containsKey('drivers')) {
+            driversList = data['drivers'] ?? [];
+          } else if (data.containsKey('results')) {
+            driversList = data['results'] ?? [];
           } else {
             driversList = [];
           }
@@ -92,6 +112,78 @@ class DeliveryRepository {
     }
   }
 
+  Future<Map<String, dynamic>> getDriverComments(int driverId) async {
+    try {
+      final response = await dio.get('/drivers/$driverId/comments');
+      _logApiPayload('/drivers/$driverId/comments', response.data);
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+
+        if (data is List) {
+          return {
+            'success': true,
+            'driver_id': driverId,
+            'count': data.length,
+            'comments': data,
+            'rating_breakdown': <dynamic>[],
+          };
+        }
+
+        if (data is Map<String, dynamic>) {
+          final successValue = data['success'];
+          final bool success = successValue is bool
+              ? successValue
+              : !(data.containsKey('error_key') || data.containsKey('error'));
+
+          final comments = data['comments'] is List
+            ? data['comments'] as List
+            : <dynamic>[];
+
+          final ratingBreakdown = data['rating_breakdown'] is List
+            ? data['rating_breakdown'] as List
+            : <dynamic>[];
+
+          return {
+            'success': success,
+            'driver_id': data['driver_id'] ?? driverId,
+          'count': data['count'] ?? comments.length,
+          'comments': comments,
+          'rating_breakdown': ratingBreakdown,
+          'avg_rating': data['avg_rating'],
+          'total_reviews': data['total_reviews'],
+            'error_key': data['error_key'],
+          };
+        }
+
+        return {
+          'success': true,
+          'driver_id': driverId,
+          'count': 0,
+          'comments': <dynamic>[],
+          'rating_breakdown': <dynamic>[],
+        };
+      }
+
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(
+          DioException(
+            requestOptions: response.requestOptions,
+            response: response,
+            type: DioExceptionType.badResponse,
+          ),
+        ),
+      };
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
+    }
+  }
+
   // Get available orders - UPDATED to Map pattern
   Future<Map<String, dynamic>> getAvailableOrders() async {
     try {
@@ -105,7 +197,6 @@ class DeliveryRepository {
 
         // ✅ Handle array response
         if (data is List) {
-          final rawList = data.cast<dynamic>();
           for (var item in data) {
             if (item is Map<String, dynamic>) {
               try {
@@ -245,7 +336,6 @@ class DeliveryRepository {
 
         // ✅ Handle array response
         if (data is List) {
-          final rawList = data.cast<dynamic>();
           for (var item in data) {
             if (item is Map<String, dynamic>) {
               try {

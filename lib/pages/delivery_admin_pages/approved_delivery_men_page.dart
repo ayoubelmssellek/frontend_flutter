@@ -21,7 +21,7 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
 
   void _showFullSizeImage(String? imageUrl, String name, BuildContext context) {
     final fullUrl = ImageHelper.getImageUrl(imageUrl);
-    
+
     if (!ImageHelper.isValidUrl(fullUrl)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -62,7 +62,10 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                 left: 16,
                 right: 16,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(12),
@@ -81,7 +84,11 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white, size: 24),
+                        icon: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -104,13 +111,37 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
     );
   }
 
-  void _showUpdateStatusDialog(BuildContext context, WidgetRef ref, DeliveryMan deliveryMan) {
+  void _showUpdateStatusDialog(
+    BuildContext context,
+    WidgetRef ref,
+    DeliveryMan deliveryMan,
+  ) {
     final statuses = [
-      {'value': 'approved', 'label': 'Approved', 'color': Colors.green},
-      {'value': 'pending', 'label': 'Pending', 'color': Colors.orange},
-      {'value': 'rejected', 'label': 'Rejected', 'color': Colors.red},
-      {'value': 'unverified', 'label': 'Unverified', 'color': Colors.grey},
-      {'value': 'banned', 'label': 'Banned', 'color': Colors.black},
+      {
+        'value': 'approved',
+        'label': 'approved_delivery_men_page.status_approved'.tr(),
+        'color': Colors.green,
+      },
+      {
+        'value': 'pending',
+        'label': 'approved_delivery_men_page.status_pending'.tr(),
+        'color': Colors.orange,
+      },
+      {
+        'value': 'rejected',
+        'label': 'approved_delivery_men_page.status_rejected'.tr(),
+        'color': Colors.red,
+      },
+      {
+        'value': 'unverified',
+        'label': 'approved_delivery_men_page.status_unverified'.tr(),
+        'color': Colors.grey,
+      },
+      {
+        'value': 'banned',
+        'label': 'approved_delivery_men_page.status_banned'.tr(),
+        'color': Colors.black,
+      },
     ];
 
     showModalBottomSheet(
@@ -131,7 +162,7 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                   const Icon(Icons.edit, color: Colors.blue, size: 24),
                   const SizedBox(width: 12),
                   Text(
-                    'Update Driver Status',
+                    'approved_delivery_men_page.update_driver_status'.tr(),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -146,11 +177,10 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                 ],
               ),
               Text(
-                'Select new status for ${deliveryMan.name}:',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey.shade600,
+                'approved_delivery_men_page.select_new_status_for'.tr(
+                  namedArgs: {'name': deliveryMan.name},
                 ),
+                style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 10),
               ...statuses.map((status) {
@@ -176,7 +206,11 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                       : null,
                   onTap: () async {
                     Navigator.pop(context);
-                    await _updateDriverStatus(ref, deliveryMan.id, status['value'] as String);
+                    await _updateDriverStatus(
+                      ref,
+                      deliveryMan.id,
+                      status['value'] as String,
+                    );
                   },
                 );
               }).toList(),
@@ -188,60 +222,69 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
     );
   }
 
- Future<void> _updateDriverStatus(WidgetRef ref, int driverId, String newStatus) async {
-  try {
-    final result = await ref.refresh(updateDriverStatusProvider((
-      driverId: driverId,
-      status: newStatus,
-    )).future);
+  Future<void> _updateDriverStatus(
+    WidgetRef ref,
+    int driverId,
+    String newStatus,
+  ) async {
+    try {
+      final result = await ref.refresh(
+        updateDriverStatusProvider((
+          driverId: driverId,
+          status: newStatus,
+        )).future,
+      );
 
-    if (result['success'] == true) {
-      // ✅ Success - extract message_key from backend response
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null) {
-        MessageHandler.showMessage(ref.context, messageKey);
+      if (result['success'] == true) {
+        // ✅ Success - extract message_key from backend response
+        final messageKey = ErrorMapper.extractMessageKey(result);
+        if (messageKey != null) {
+          MessageHandler.showMessage(ref.context, messageKey);
+        } else {
+          // Fallback to hardcoded success message
+          MessageHandler.showMessage(
+            ref.context,
+            'admin.success.status_updated',
+            namedArgs: {'status': newStatus},
+          );
+        }
+
+        // Refresh the list
+        ref.invalidate(approvedDeliveryMenProvider);
+        ref.invalidate(approvedDeliveryMenProvider);
       } else {
-        // Fallback to hardcoded success message
-        MessageHandler.showMessage(
-          ref.context, 
-          'admin.success.status_updated',
-          namedArgs: {'status': newStatus}
-        );
+        // ✅ Error - extract error_key from backend response
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        if (errorKey != null) {
+          MessageHandler.showMessage(ref.context, errorKey);
+        } else {
+          // Fallback to hardcoded error message
+          MessageHandler.showMessage(
+            ref.context,
+            'admin.errors.status_update_failed',
+          );
+        }
       }
-      
-      // Refresh the list
-      ref.invalidate(approvedDeliveryMenProvider);
-      ref.invalidate(approvedDeliveryMenProvider);
-    } else {
-      // ✅ Error - extract error_key from backend response
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      if (errorKey != null) {
-        MessageHandler.showMessage(ref.context, errorKey);
+    } on DioException catch (e) {
+      // ✅ Handle Dio errors
+      final errorKey = ErrorMapper.handleDioError(e);
+      MessageHandler.showMessage(ref.context, errorKey);
+    } on SocketException {
+      // ✅ Handle network errors
+      MessageHandler.showMessage(ref.context, 'error.no_internet');
+    } catch (e) {
+      // ✅ Handle any other errors
+      final errorMessage = e.toString();
+      if (errorMessage.startsWith('error.') ||
+          errorMessage.startsWith('auth.errors.') ||
+          errorMessage.startsWith('admin.errors.')) {
+        MessageHandler.showMessage(ref.context, errorMessage);
       } else {
-        // Fallback to hardcoded error message
-        MessageHandler.showMessage(ref.context, 'admin.errors.status_update_failed');
+        MessageHandler.showMessage(ref.context, 'error.unknown');
       }
-    }
-  } on DioException catch (e) {
-    // ✅ Handle Dio errors
-    final errorKey = ErrorMapper.handleDioError(e);
-    MessageHandler.showMessage(ref.context, errorKey);
-  } on SocketException {
-    // ✅ Handle network errors
-    MessageHandler.showMessage(ref.context, 'error.no_internet');
-  } catch (e) {
-    // ✅ Handle any other errors
-    final errorMessage = e.toString();
-    if (errorMessage.startsWith('error.') || 
-        errorMessage.startsWith('auth.errors.') ||
-        errorMessage.startsWith('admin.errors.')) {
-      MessageHandler.showMessage(ref.context, errorMessage);
-    } else {
-      MessageHandler.showMessage(ref.context, 'error.unknown');
     }
   }
-}
- 
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final approvedDeliveryMenAsync = ref.watch(approvedDeliveryMenProvider);
@@ -257,10 +300,7 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
               const SizedBox(height: 16),
               Text(
                 'approved_delivery_men_page.loading_men'.tr(),
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey,
-                ),
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
             ],
           ),
@@ -342,15 +382,13 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Text(
                     'approved_delivery_men_page.approved_drivers_message'.tr(),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey,
-                    ),
+                    style: const TextStyle(fontSize: 16, color: Colors.grey),
                   ),
                   const SizedBox(height: 30),
                   // ADDED REFRESH BUTTON HERE
                   ElevatedButton.icon(
-                    onPressed: () => ref.invalidate(approvedDeliveryMenProvider),
+                    onPressed: () =>
+                        ref.invalidate(approvedDeliveryMenProvider),
                     icon: const Icon(Icons.refresh, size: 20),
                     label: Text('approved_delivery_men_page.refresh'.tr()),
                     style: ElevatedButton.styleFrom(
@@ -381,7 +419,8 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
                 return DriverCard(
                   deliveryMan: deliveryMan,
                   onTap: () => _navigateToDriverDetails(context, deliveryMan),
-                  onUpdateStatus: () => _showUpdateStatusDialog(context, ref, deliveryMan),
+                  onUpdateStatus: () =>
+                      _showUpdateStatusDialog(context, ref, deliveryMan),
                 );
               },
             ),

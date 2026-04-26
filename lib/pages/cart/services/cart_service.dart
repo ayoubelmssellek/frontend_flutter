@@ -6,6 +6,13 @@ import 'package:food_app/core/cart_storage.dart';
 class CartService extends ChangeNotifier {
   final Map<String, Map<String, dynamic>> _cartItems = {};
 
+  int _readQuantity(dynamic value, {int fallback = 0}) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    final parsed = int.tryParse(value?.toString() ?? '');
+    return parsed ?? fallback;
+  }
+
   Map<String, Map<String, dynamic>> get cartItems => Map.from(_cartItems);
   
   bool get isEmpty => _cartItems.isEmpty;
@@ -15,7 +22,7 @@ int get totalItems {
   int total = 0;
 
   _cartItems.forEach((key, item) {
-    final quantity = int.tryParse(item['quantity'].toString()) ?? 0;
+    final quantity = _readQuantity(item['quantity']);
     total += quantity;
   });
 
@@ -78,7 +85,12 @@ int get totalItems {
 
   int getItemQuantity(String productId, String businessOwnerId) {
     final uniqueKey = '${productId}_$businessOwnerId';
-    return _cartItems[uniqueKey]?['quantity'] ?? 0;
+    return _readQuantity(_cartItems[uniqueKey]?['quantity']);
+  }
+
+  int getPackQuantity(String packId, String businessOwnerId) {
+    final uniqueKey = 'pack_${packId}_$businessOwnerId';
+    return _readQuantity(_cartItems[uniqueKey]?['quantity']);
   }
 
   // ✅ NEW: Check if product is in cart
@@ -112,6 +124,15 @@ int get totalItems {
     return uniqueBusinessOwnerIds.length;
   }
 
+  List<int> getBusinessOwnerIds() {
+    final Set<int> ids = {};
+    for (var item in _cartItems.values) {
+      final id = int.tryParse(item['business_owner_id']?.toString() ?? '');
+      if (id != null) ids.add(id);
+    }
+    return ids.toList();
+  }
+
   Future<void> initializeCart() async {
     final loadedCart = await loadCart();
     _cartItems.clear();
@@ -141,7 +162,7 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
   
   if (_cartItems.containsKey(uniqueKey)) {
     // Update existing item
-    final currentQuantity = _cartItems[uniqueKey]!['quantity'] ?? 0;
+    final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
     _cartItems[uniqueKey]!['quantity'] = currentQuantity + quantity;
   } else {
     // Add new item
@@ -170,6 +191,62 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
   await saveCart(_cartItems);
   notifyListeners();
 }
+
+Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
+  final String packId = (pack['pack_id'] ?? pack['id']).toString();
+  final String businessOwnerId =
+      (pack['business_owner_id'] ?? pack['owner_id'] ?? '1').toString();
+  final String uniqueKey = 'pack_${packId}_$businessOwnerId';
+
+  final double price =
+      double.tryParse((pack['pack_price'] ?? pack['final_price'] ?? pack['price'])?.toString() ?? '0.0') ?? 0.0;
+  final String packName =
+      (pack['pack_name'] ?? pack['name'] ?? 'Unknown Pack').toString();
+  final String imageUrl =
+      (pack['pack_image'] ?? pack['image'] ?? '').toString();
+  final String restaurantName =
+      (pack['restaurantName'] ?? pack['business_name'] ?? '').toString();
+
+  final String? shopAvatar = pack['shop_avatar']?.toString();
+  final String? shopCover = pack['shop_cover']?.toString();
+  final double shopRating =
+      double.tryParse(pack['shop_rating']?.toString() ?? '0.0') ?? 0.0;
+  final String? shopDescription = pack['shop_description']?.toString();
+  final String? shopLocation = pack['shop_location']?.toString();
+  final String? shopPhone = pack['shop_phone']?.toString();
+  final String businessType = pack['business_type']?.toString() ?? 'store';
+
+  if (_cartItems.containsKey(uniqueKey)) {
+    final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
+    _cartItems[uniqueKey]!['quantity'] = currentQuantity + quantity;
+  } else {
+    _cartItems[uniqueKey] = {
+      'id': packId,
+      'pack_id': int.tryParse(packId),
+      'item_type': 'pack',
+      'product_name': packName,
+      'price': price,
+      'quantity': quantity,
+      'image': imageUrl,
+      'restaurantName': restaurantName,
+      'business_owner_id': businessOwnerId,
+      'selected_extras': <dynamic>[],
+      'shop_avatar': shopAvatar,
+      'shop_cover': shopCover,
+      'shop_rating': shopRating,
+      'shop_description': shopDescription,
+      'shop_location': shopLocation,
+      'shop_phone': shopPhone,
+      'business_type': businessType,
+      'opening_time': pack['opening_time']?.toString(),
+      'closing_time': pack['closing_time']?.toString(),
+    };
+  }
+
+  await saveCart(_cartItems);
+  notifyListeners();
+}
+
   // ✅ NEW: Update item with complete data (for modal updates)
   Future<void> updateItemWithData(String uniqueKey, Map<String, dynamic> itemData) async {
     _cartItems[uniqueKey] = Map<String, dynamic>.from(itemData);
@@ -179,7 +256,8 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
 
   Future<void> increaseQuantity(String uniqueKey) async {
     if (_cartItems.containsKey(uniqueKey)) {
-      _cartItems[uniqueKey]!['quantity'] = (_cartItems[uniqueKey]!['quantity'] ?? 0) + 1;
+      final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
+      _cartItems[uniqueKey]!['quantity'] = currentQuantity + 1;
       await saveCart(_cartItems);
       notifyListeners();
     }
@@ -187,7 +265,7 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
 
   Future<void> decreaseQuantity(String uniqueKey) async {
     if (_cartItems.containsKey(uniqueKey)) {
-      final currentQuantity = _cartItems[uniqueKey]!['quantity'] ?? 0;
+      final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
       if (currentQuantity > 1) {
         _cartItems[uniqueKey]!['quantity'] = currentQuantity - 1;
       } else {
@@ -211,35 +289,76 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
   }
 
   // ✅ Convert cart to order format that backend expects
-  Map<String, dynamic> toOrderFormat() {
+  Map<String, dynamic> toOrderFormat({String? promoCode}) {
     final List<Map<String, dynamic>> orderProducts = [];
-    
+    final List<Map<String, dynamic>> orderPacks = [];
+
     for (final item in _cartItems.values) {
-      final mainProduct = {
-        'product_id': int.tryParse(item['id'].toString()) ?? 0,
-        'quantity': item['quantity'] ?? 1,
-        'business_owner_id': int.tryParse(item['business_owner_id']?.toString() ?? '1'),
+      final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+      final businessOwnerId =
+          int.tryParse(item['business_owner_id']?.toString() ?? '1') ?? 1;
+
+      final isPack =
+          item['pack_id'] != null ||
+          (item['item_type']?.toString().toLowerCase() == 'pack');
+
+      if (isPack) {
+        final packId = int.tryParse(
+          (item['pack_id'] ?? item['id'])?.toString() ?? '0',
+        );
+        if (packId != null && packId > 0) {
+          orderPacks.add({
+            'pack_id': packId,
+            'business_owner_id': businessOwnerId,
+            'quantity': quantity,
+          });
+        }
+        continue;
+      }
+
+      final productId = int.tryParse(item['id']?.toString() ?? '0');
+      if (productId == null || productId <= 0) {
+        continue;
+      }
+
+      final Map<String, dynamic> mainProduct = {
+        'product_id': productId,
+        'quantity': quantity,
+        'business_owner_id': businessOwnerId,
       };
-      
+
       // Add extras if they exist
       final selectedExtras = item['selected_extras'] as List<dynamic>?;
       if (selectedExtras != null && selectedExtras.isNotEmpty) {
-        final extrasList = selectedExtras.map((extra) {
-          return {
-            'product_id': int.tryParse(extra['id'].toString()) ?? 0,
-            'quantity': extra['quantity'] ?? 1,
-          };
-        }).toList();
-        
-        mainProduct['extras'] = extrasList;
+        final extrasList = selectedExtras
+            .map((extra) {
+              return {
+                'product_id': int.tryParse(extra['id'].toString()) ?? 0,
+                'quantity': extra['quantity'] ?? 1,
+              };
+            })
+            .where((extra) => (extra['product_id'] as int) > 0)
+            .toList();
+
+        if (extrasList.isNotEmpty) {
+          mainProduct['extras'] = extrasList;
+        }
       }
-      
+
       orderProducts.add(mainProduct);
     }
-    
-    return {
-      'products': orderProducts,
+
+    final payload = <String, dynamic>{
+      if (orderProducts.isNotEmpty) 'products': orderProducts,
+      if (orderPacks.isNotEmpty) 'packs': orderPacks,
     };
+
+    final normalizedPromo = promoCode?.trim();
+    if (normalizedPromo != null && normalizedPromo.isNotEmpty) {
+      payload['promo_code'] = normalizedPromo;
+    }
+
+    return payload;
   }
 
   // ✅ Debug method to check cart contents

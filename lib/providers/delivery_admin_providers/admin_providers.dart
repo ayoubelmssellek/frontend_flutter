@@ -73,12 +73,12 @@ final deliveryManStatsProvider = FutureProvider<Map<String, dynamic>>((ref) asyn
 final deliveryDriverStatsByIdProvider = FutureProvider.family<DeliveryDriverStats?, int>((ref, driverId) async {
   final repo = ref.read(adminRepositoryProvider);
   final result = await repo.getDeliveryDriverStatsById(driverId);
-  
+
   if (result['success'] == true) {
     return result['data'] as DeliveryDriverStats;
-  } else {
-    return null;
   }
+
+  throw result['error_key']?.toString() ?? 'error.unknown';
 });
 
 // Update Driver Status Provider
@@ -96,6 +96,45 @@ final driverStatusNotifierProvider = StateNotifierProvider.family<
   AsyncValue<Map<String, dynamic>?>, // Changed from bool? to Map?
   int
 >((ref, driverId) => DriverStatusNotifier(ref, driverId));
+
+// Business Owners Operational Fields Provider
+final businessOwnersOperationalFieldsProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repo = ref.read(adminRepositoryProvider);
+  final result = await repo.getBusinessOwnerOperationalFields();
+  if (result['success'] == true) {
+    final raw = result['data'];
+    if (raw is List) return raw.whereType<Map<String, dynamic>>().toList();
+    return [];
+  }
+  throw result['error_key']?.toString() ?? 'error.unknown';
+});
+
+// Driver Reviews by ID Provider
+final driverReviewsByIdProvider =
+    FutureProvider.family<List<DriverReview>, int>((ref, driverId) async {
+  final repo = ref.read(adminRepositoryProvider);
+  final result = await repo.getDriverReviewsById(driverId);
+  if (result['success'] == true) {
+    final raw = result['data'];
+    if (raw is List) return raw.cast<DriverReview>();
+    return [];
+  }
+  throw result['error_key']?.toString() ?? 'error.unknown';
+});
+
+// Driver Comments by ID Provider
+final driverCommentsByIdProvider =
+    FutureProvider.family<List<DriverReview>, int>((ref, driverId) async {
+  final repo = ref.read(adminRepositoryProvider);
+  final result = await repo.getDriverCommentsById(driverId);
+  if (result['success'] == true) {
+    final raw = result['data'];
+    if (raw is List) return raw.cast<DriverReview>();
+    return [];
+  }
+  throw result['error_key']?.toString() ?? 'error.unknown';
+});
 
 class DriverStatusNotifier extends StateNotifier<AsyncValue<Map<String, dynamic>?>> {
   final Ref ref;

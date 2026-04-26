@@ -21,6 +21,8 @@ class ErrorMapper {
       final data = e.response!.data as Map;
       final errorKey = data['error_key']?.toString();
       if (errorKey != null) return errorKey;
+      final messageKey = data['message_key']?.toString();
+      if (messageKey != null) return messageKey;
     }
     
     if (e.type == DioExceptionType.connectionError ||

@@ -8,7 +8,8 @@ class DeliveryDriver {
   final int? reviewsCount;
   final double? rating;
   final int? totalDeliveries;
-  final int? status;
+  final dynamic status;
+  final Map<String, dynamic>? reviewsSummary;
   final List<dynamic>? comments;
 
   DeliveryDriver({
@@ -19,14 +20,14 @@ class DeliveryDriver {
     this.rating,
     this.totalDeliveries,
     this.status,
+    this.reviewsSummary,
     this.comments,
   });
 
   factory DeliveryDriver.fromJson(Map<String, dynamic> json) {
-    
     // Handle the typo in API response - 'avater' instead of 'avatar'
     final avatar = json['avater'] ?? json['avatar'];
-    
+
     // Handle rating as string from API
     double? rating;
     if (json['avg_rating'] != null) {
@@ -36,17 +37,27 @@ class DeliveryDriver {
         rating = (json['avg_rating'] as num).toDouble();
       }
     }
-    
+
     return DeliveryDriver(
-      id: json['id'] as int?,
+      id: _parseInt(json['id']),
       name: json['name'] as String?,
       avatar: avatar as String?,
-      reviewsCount: json['reviews_count'] as int?,
+      reviewsCount: _parseInt(json['reviews_count']),
       rating: rating,
-      totalDeliveries: json['total_deliveries'] as int?,
-      status: json['status'] as int?,
+      totalDeliveries: _parseInt(json['total_deliveries']),
+      status: json['status'],
+      reviewsSummary: json['reviews_summary'] is Map<String, dynamic>
+          ? json['reviews_summary'] as Map<String, dynamic>
+          : null,
       comments: json['comments'] as List<dynamic>?,
     );
+  }
+
+  static int? _parseInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
   }
 
   // Empty constructor for error handling
@@ -58,13 +69,29 @@ class DeliveryDriver {
       reviewsCount: 0,
       rating: 0.0,
       totalDeliveries: 0,
-      status: 0,
+      status: false,
+      reviewsSummary: const {
+        'average_rating': 0.0,
+        'total_reviews': 0,
+        'rating_breakdown': <dynamic>[],
+      },
       comments: [],
     );
   }
 
   bool get isEmpty => id == 0;
-  bool get isActive => status == 1;
+  bool get isActive {
+    if (status is bool) return status as bool;
+    if (status is num) return (status as num) != 0;
+    if (status is String) {
+      final normalized = (status as String).toLowerCase().trim();
+      return normalized == '1' ||
+          normalized == 'true' ||
+          normalized == 'approved' ||
+          normalized == 'active';
+    }
+    return false;
+  }
 
   // Get comments as List<Map<String, dynamic>> for easier access
   List<Map<String, dynamic>> get formattedComments {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/place_prediction_model.dart';
 import 'package:http/http.dart' as http;
@@ -6,8 +7,10 @@ import 'package:http/http.dart' as http;
 import '../../config/google_maps_config.dart';
 
 class GooglePlacesService {
-  static const String _placesBaseUrl = 'https://maps.googleapis.com/maps/api/place';
-  static const String _geocodingBaseUrl = 'https://maps.googleapis.com/maps/api/geocode';
+  static const String _placesBaseUrl =
+      'https://maps.googleapis.com/maps/api/place';
+  static const String _geocodingBaseUrl =
+      'https://maps.googleapis.com/maps/api/geocode';
 
   // Autocomplete search
   Future<List<PlacePrediction>> searchPlaces(String query) async {
@@ -21,7 +24,7 @@ class GooglePlacesService {
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
         if (data['status'] == 'OK') {
           final predictions = data['predictions'] as List;
           return predictions
@@ -45,19 +48,19 @@ class GooglePlacesService {
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
         if (data['status'] == 'OK') {
           final result = data['result'];
           final geometry = result['geometry'];
           final location = geometry['location'];
-          
+
           final addressComponents = result['address_components'] as List;
-          
+
           String? city;
           String? country;
           String? street;
           String? postalCode;
-          
+
           for (var component in addressComponents) {
             final types = component['types'] as List;
             if (types.contains('locality')) {
@@ -96,20 +99,19 @@ class GooglePlacesService {
       );
 
       final response = await http.get(url);
-          // ✅ Add this to see exact API response
-
+      // ✅ Add this to see exact API response
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
         if (data['status'] == 'OK' && data['results'].isNotEmpty) {
           final result = data['results'][0];
           final addressComponents = result['address_components'] as List;
-          
+
           String? city;
           String? country;
           String? street;
           String? postalCode;
-          
+
           for (var component in addressComponents) {
             final types = component['types'] as List;
             if (types.contains('locality')) {

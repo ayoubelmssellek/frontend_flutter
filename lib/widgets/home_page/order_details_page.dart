@@ -468,16 +468,100 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             ),
           ),
           const SizedBox(height: 12),
-          ..._currentOrder.items.values
-              .where((item) => item != null)
-              .map((item) => widget.buildOrderItem(item!, true))
-              .toList(),
+          ..._buildOrderItemsWithPacks(),
         ],
       ),
     );
   }
 
+  List<Widget> _buildOrderItemsWithPacks() {
+    final standalone = <ClientOrderItem>[];
+    final groupedByPack = <String, List<ClientOrderItem>>{};
+    final packParents = <String, ClientOrderItem>{};
+    final packOrder = <String>[];
+
+    for (final item in _currentOrder.items.values) {
+      if (!item.isPackItem) {
+        standalone.add(item);
+        continue;
+      }
+
+      final key = item.packGroupKey;
+      if (!groupedByPack.containsKey(key)) {
+        groupedByPack[key] = <ClientOrderItem>[];
+        packOrder.add(key);
+      }
+
+      if (item.sourceType == 'pack') {
+        packParents[key] = item;
+      } else {
+        groupedByPack[key]!.add(item);
+      }
+    }
+
+    final widgets = <Widget>[];
+
+    for (final key in packOrder) {
+      final packItems = groupedByPack[key] ?? const <ClientOrderItem>[];
+      final packParent = packParents[key];
+      if (packParent == null) continue;
+
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.amber.shade50,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.amber.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${orderTr('order.pack_label', 'Pack')}: ${packParent.packDisplayName}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.amber.shade900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              widget.buildOrderItem(packParent, true),
+              if (packItems.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  orderTr('order.included_products', 'Included products'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...packItems.map(
+                  (item) => widget.buildOrderItem(
+                    item.copyWith(businessName: ''),
+                    true,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    widgets.addAll(standalone.map((item) => widget.buildOrderItem(item, true)));
+    return widgets;
+  }
+
   Widget _buildSummaryCard() {
+    final currency = orderTr('currency.dh', 'DH');
+    final subtotal = _currentOrder.subtotalPrice > 0
+        ? _currentOrder.subtotalPrice
+        : _currentOrder.totalPrice;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -486,49 +570,77 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       ),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                orderTr('order.subtotal', 'Subtotal'),
-                style: const TextStyle(fontSize: 14, color: greyText),
-              ),
-              Text(
-                '${_currentOrder.totalPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: black,
-                ),
-              ),
-            ],
+          _buildSummaryRow(
+            orderTr('order.subtotal', 'Subtotal'),
+            '${subtotal.toStringAsFixed(2)} $currency',
           ),
+          if (_currentOrder.discountAmount > 0) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              orderTr('order.discount', 'Discount'),
+              '-${_currentOrder.discountAmount.toStringAsFixed(2)} $currency',
+              valueColor: Colors.green.shade700,
+            ),
+          ],
+          if ((_currentOrder.promoCode ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              orderTr('order.promo_code', 'Promo code'),
+              _currentOrder.promoCode!.trim(),
+              valueColor: Colors.green.shade700,
+            ),
+          ],
+          const SizedBox(height: 10),
+          _buildSummaryRow(
+            orderTr('order.delivery_fee', 'Delivery Fee'),
+            '${_currentOrder.deliveryFee.toStringAsFixed(2)} $currency',
+          ),
+          if (_currentOrder.serviceFee > 0) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              orderTr('order.service_fee', 'Service Fee'),
+              '${_currentOrder.serviceFee.toStringAsFixed(2)} $currency',
+            ),
+          ],
           const SizedBox(height: 12),
           Divider(color: lightGrey, height: 1),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                orderTr('order.total', 'Total'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: black,
-                ),
-              ),
-              Text(
-                '${_currentOrder.totalPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: secondaryRed,
-                ),
-              ),
-            ],
+          _buildSummaryRow(
+            orderTr('order.total', 'Total'),
+            '${_currentOrder.totalPrice.toStringAsFixed(2)} $currency',
+            isTotal: true,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSummaryRow(
+    String label,
+    String value, {
+    bool isTotal = false,
+    Color? valueColor,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: isTotal ? 16 : 14,
+            fontWeight: isTotal ? FontWeight.w800 : FontWeight.w600,
+            color: isTotal ? black : greyText,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: isTotal ? 18 : 14,
+            fontWeight: FontWeight.w800,
+            color: valueColor ?? (isTotal ? secondaryRed : black),
+          ),
+        ),
+      ],
     );
   }
 }

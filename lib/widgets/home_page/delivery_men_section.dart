@@ -57,15 +57,24 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
   }
 
   void _showDriverDetails(DeliveryDriver driver, BuildContext context) {
+    final driverId = driver.id;
+    if (driverId != null && driverId > 0) {
+      ref.read(driverCommentsProvider(driverId).future);
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (context) => _buildDriverDetailsSheet(driver),
+      builder: (sheetContext) => Consumer(
+        builder: (sheetContext, sheetRef, _) =>
+            _buildDriverDetailsSheet(driver, sheetRef),
+      ),
     );
   }
 
-  Widget _buildDriverDetailsSheet(DeliveryDriver driver) {
+  Widget _buildDriverDetailsSheet(DeliveryDriver driver, WidgetRef sheetRef) {
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
       decoration: const BoxDecoration(
@@ -296,7 +305,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
                   Expanded(
                     child: TabBarView(
                       children: [
-                        _buildRatingsTab(driver),
+                        _buildRatingsTab(driver, sheetRef),
                         _buildStatsTab(driver),
                       ],
                     ),
@@ -310,132 +319,444 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
     );
   }
 
-  Widget _buildRatingsTab(DeliveryDriver driver) {
-    final comments = driver.formattedComments;
-
-    if (comments.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: primaryYellow.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.reviews, size: 40, color: primaryYellow),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _tr('delivery_men_section.no_reviews_yet', 'لا توجد تقييمات بعد'),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: greyText,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _tr(
-                'delivery_men_section.be_the_first_to_review',
-                'كن أول من يقيم',
-              ),
-              style: TextStyle(fontSize: 14, color: greyText.withOpacity(0.7)),
-            ),
-          ],
-        ),
-      );
+  Widget _buildRatingsTab(DeliveryDriver driver, WidgetRef sheetRef) {
+    final driverId = driver.id;
+    if (driverId == null || driverId <= 0) {
+      return _buildNoReviewsState();
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: comments.length,
-      itemBuilder: (context, index) {
-        final comment = comments[index];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: lightGrey),
-            boxShadow: [
-              BoxShadow(
-                color: black.withOpacity(0.03),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: primaryYellow.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(1),
-                            decoration: BoxDecoration(
-                              color: primaryYellow,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: const Icon(
-                              Icons.star,
-                              size: 10,
-                              color: white,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${comment['rating'] ?? 0}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: black,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${comment['rating'] ?? 0}/5',
-                      style: TextStyle(
-                        color: greyText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (comment['comment'] != null)
-                  Text(
-                    comment['comment'].toString(),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: black,
-                      height: 1.5,
-                    ),
-                  ),
-              ],
+    final commentsAsync = sheetRef.watch(driverCommentsProvider(driverId));
+
+    return commentsAsync.when(
+      // While loading: show list-data % bars instantly + comment skeletons below
+      loading: () {
+        final fallbackBreakdown = _normalizeRatingBreakdown(
+          driver.reviewsSummary?['rating_breakdown'],
+        );
+        final fallbackRating =
+            _parseDouble(driver.reviewsSummary?['average_rating']) ??
+            driver.rating ??
+            0.0;
+        final fallbackReviews =
+            _parseInt(driver.reviewsSummary?['total_reviews']) ??
+            driver.reviewsCount ??
+            0;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _buildRatingSummaryCard(
+              averageRating: fallbackRating,
+              totalReviews: fallbackReviews,
+              breakdown: fallbackBreakdown,
             ),
-          ),
+            const SizedBox(height: 14),
+            ...List.generate(3, (_) => _buildCommentSkeletonCard()),
+          ],
+        );
+      },
+      error: (_, __) => _buildCommentsErrorState(driverId, sheetRef),
+      // When data arrives: show accurate % bars + comments all from comments endpoint
+      data: (result) {
+        if (result['success'] != true) {
+          return _buildCommentsErrorState(driverId, sheetRef);
+        }
+
+        final comments = (result['comments'] is List)
+            ? List<Map<String, dynamic>>.from(
+                (result['comments'] as List).whereType<Map<String, dynamic>>(),
+              )
+            : <Map<String, dynamic>>[];
+
+        final breakdown = _normalizeRatingBreakdown(result['rating_breakdown']);
+        final avgRating = _parseDouble(result['avg_rating']) ?? driver.rating ?? 0.0;
+        final totalReviews = _parseInt(result['total_reviews']) ?? driver.reviewsCount ?? 0;
+
+        if (totalReviews <= 0 && comments.isEmpty) {
+          return _buildNoReviewsState();
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _buildRatingSummaryCard(
+              averageRating: avgRating,
+              totalReviews: totalReviews,
+              breakdown: breakdown,
+            ),
+            if (comments.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                _tr('delivery_men_section.comments', 'Comments'),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: black,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ...comments.map(_buildCommentCard),
+            ],
+          ],
         );
       },
     );
+  }
+
+  Widget _buildCommentSkeletonCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: lightGrey),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: lightGrey,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const Spacer(),
+              Container(
+                width: 86,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: lightGrey,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            height: 12,
+            decoration: BoxDecoration(
+              color: lightGrey,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: 180,
+            height: 12,
+            decoration: BoxDecoration(
+              color: lightGrey,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommentsErrorState(int driverId, WidgetRef sheetRef) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 34, color: greyText),
+            const SizedBox(height: 10),
+            Text(
+              _tr(
+                'delivery_men_section.failed_load_reviews',
+                'Could not load reviews',
+              ),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: greyText,
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => sheetRef.invalidate(driverCommentsProvider(driverId)),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: Text(_tr('common.retry', 'Retry')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoReviewsState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: primaryYellow.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.reviews, size: 40, color: primaryYellow),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            _tr('delivery_men_section.no_reviews_yet', 'لا توجد تقييمات بعد'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: greyText,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _tr(
+              'delivery_men_section.be_the_first_to_review',
+              'كن أول من يقيم',
+            ),
+            style: TextStyle(fontSize: 14, color: greyText.withOpacity(0.7)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRatingSummaryCard({
+    required double averageRating,
+    required int totalReviews,
+    required List<Map<String, dynamic>> breakdown,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: lightGrey),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                averageRating.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                  color: black,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.star_rounded, color: primaryYellow, size: 20),
+              const Spacer(),
+              Text(
+                _tr('delivery_men_section.reviews_total', '{count} reviews').replaceAll(
+                  '{count}',
+                  totalReviews.toString(),
+                ),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: greyText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...breakdown.map(_buildBreakdownRow),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBreakdownRow(Map<String, dynamic> row) {
+    final stars = _parseInt(row['stars']) ?? 0;
+    final count = _parseInt(row['count']) ?? 0;
+    final percentage = _parseDouble(row['percentage']) ?? 0.0;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 24,
+            child: Text(
+              '$stars',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: black,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          const Icon(Icons.star_rounded, size: 14, color: primaryYellow),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                minHeight: 7,
+                value: (percentage / 100).clamp(0.0, 1.0),
+                backgroundColor: lightGrey,
+                valueColor: const AlwaysStoppedAnimation<Color>(primaryYellow),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 46,
+            child: Text(
+              '${percentage.toStringAsFixed(1)}%',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 11,
+                color: greyText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 24,
+            child: Text(
+              '$count',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 11,
+                color: greyText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommentCard(Map<String, dynamic> comment) {
+    final rating = _parseInt(comment['rating']) ?? 0;
+    final commentText = (comment['comment'] ?? '').toString();
+    final reviewerName = (comment['reviewer_name'] ?? _tr('common.anonymous', 'Anonymous')).toString();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: lightGrey),
+        boxShadow: [
+          BoxShadow(
+            color: black.withOpacity(0.03),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: primaryYellow.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(1),
+                        decoration: BoxDecoration(
+                          color: primaryYellow,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: const Icon(Icons.star, size: 10, color: white),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$rating',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: black,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  reviewerName,
+                  style: TextStyle(
+                    color: greyText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            if (commentText.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                commentText,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: black,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _normalizeRatingBreakdown(dynamic breakdownRaw) {
+    final mapByStars = <int, Map<String, dynamic>>{};
+
+    if (breakdownRaw is List) {
+      for (final item in breakdownRaw) {
+        if (item is Map<String, dynamic>) {
+          final stars = _parseInt(item['stars']);
+          if (stars != null && stars >= 1 && stars <= 5) {
+            mapByStars[stars] = item;
+          }
+        }
+      }
+    }
+
+    final normalized = <Map<String, dynamic>>[];
+    for (int stars = 5; stars >= 1; stars--) {
+      final existing = mapByStars[stars];
+      normalized.add(
+        existing ?? {'stars': stars, 'count': 0, 'percentage': 0.0},
+      );
+    }
+    return normalized;
+  }
+
+  int? _parseInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  double? _parseDouble(dynamic value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 
   Widget _buildStatsTab(DeliveryDriver driver) {
@@ -810,107 +1131,6 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildErrorState(Object error, StackTrace stack) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Text(
-            _tr('delivery_men_section.our_delivery_team', 'فريق التوصيل لدينا'),
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: black,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Container(
-            decoration: BoxDecoration(
-              color: white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: black.withOpacity(0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: secondaryRed.withOpacity(0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.error_outline,
-                      size: 32,
-                      color: secondaryRed,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _tr(
-                      'delivery_men_section.failed_to_load_delivery_team',
-                      'فشل في تحميل فريق التوصيل',
-                    ),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: greyText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _tr(
-                      'delivery_men_section.please_check_your_connection_and_try_again',
-                      'يرجى التحقق من الاتصال والمحاولة مرة أخرى',
-                    ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: greyText.withOpacity(0.7),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: refresh,
-                    icon: Icon(Icons.refresh, size: 18, color: white),
-                    label: Text(
-                      _tr('delivery_men_section.retry', 'إعادة المحاولة'),
-                      style: const TextStyle(color: white),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: secondaryRed,
-                      foregroundColor: white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-      ],
     );
   }
 }

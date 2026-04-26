@@ -14,8 +14,11 @@ const Color lightGrey = Color(0xFFF0F0F0);
 /// Translation helper with fallback support
 String orderTr(String key, String fallback) {
   try {
-    final translation = key.tr();
-    return translation == key ? fallback : translation;
+    final dynamic translated = key.tr();
+    if (translated is String && translated.isNotEmpty && translated != key) {
+      return translated;
+    }
+    return fallback;
   } catch (e) {
     return fallback;
   }

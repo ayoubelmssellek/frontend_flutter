@@ -19,6 +19,9 @@ class Step3OrderConfirmationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final order = _extractOrder(orderData);
+    final pricing = order['pricing'] is Map
+        ? Map<String, dynamic>.from(order['pricing'] as Map)
+        : const <String, dynamic>{};
     final items = _extractItems(order);
     final apiNotes = order['notes'];
     final apiDeliveryPartner =
@@ -30,11 +33,29 @@ class Step3OrderConfirmationPage extends StatelessWidget {
     final address =
         order['address']?.toString() ??
         _tr('order_confirmation.default_address', 'Address unavailable');
+    final locationName = order['location_name']?.toString() ?? '';
+    final buildingName = order['building_name']?.toString() ?? '';
+    final floor = order['floor']?.toString() ?? '';
+    final locationNotes = order['location_notes']?.toString() ?? '';
     final status = order['status']?.toString() ?? 'pending';
     final realItemCount = _parseInt(order['item_count']) ?? items.length;
     final orderId =
         order['order_id']?.toString() ?? order['id']?.toString() ?? 'unknown';
-    final totalAmount = _parseDouble(order['total_price']) ?? 0.0;
+    final subtotalAmount =
+      _parseDouble(pricing['subtotal_price'] ?? order['subtotal_price']) ??
+      0.0;
+    final discountAmount =
+      _parseDouble(pricing['discount_amount'] ?? order['discount_amount']) ??
+      0.0;
+    final deliveryFee =
+      _parseDouble(pricing['delivery_fee'] ?? order['delivery_fee']) ?? 0.0;
+    final serviceFee =
+      _parseDouble(pricing['service_fee'] ?? order['service_fee']) ?? 0.0;
+    final totalAmount =
+      _parseDouble(pricing['total_price'] ?? order['total_price']) ?? 0.0;
+    final promoCode = (pricing['promo_code'] ?? order['promo_code'])
+      ?.toString()
+      .trim();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
@@ -187,6 +208,31 @@ class Step3OrderConfirmationPage extends StatelessWidget {
                       _tr('order_confirmation.total_amount', 'الإجمالي'),
                       '${totalAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
                     ),
+                    if (subtotalAmount > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
+                        '${subtotalAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (discountAmount > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.discount', 'الخصم'),
+                        '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (deliveryFee > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.delivery', 'رسوم التوصيل'),
+                        '${deliveryFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (serviceFee > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
+                        '${serviceFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (promoCode != null && promoCode.isNotEmpty)
+                      _buildSummaryRow(
+                        _tr('checkout.promo_code', 'Promo code'),
+                        promoCode,
+                      ),
                     _buildSummaryRow(
                       _tr('order_confirmation.items_count', 'عدد المنتجات'),
                       '$realItemCount ${'common.products'.tr()}',
@@ -246,6 +292,39 @@ class Step3OrderConfirmationPage extends StatelessWidget {
                               color: Colors.black87,
                             ),
                           ),
+                          if (locationName.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_tr('order_confirmation.location_name', 'Location')}: $locationName',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                          if (buildingName.isNotEmpty || floor.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_tr('order_confirmation.building', 'Building')}: ${buildingName.isNotEmpty ? buildingName : '-'}${floor.isNotEmpty ? '  •  ${_tr('order_confirmation.floor', 'Floor')}: $floor' : ''}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                          if (locationNotes.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_tr('order_confirmation.location_notes', 'Notes')}: $locationNotes',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -350,7 +429,13 @@ class Step3OrderConfirmationPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      ...items.map((item) => _buildItemRow(item)).toList(),
+                      ...items
+                          .map(
+                            (item) => _isPackItem(item)
+                                ? _buildPackRow(item)
+                                : _buildItemRow(item),
+                          )
+                          .toList(),
                     ],
                   ),
                 ),
@@ -726,6 +811,145 @@ class Step3OrderConfirmationPage extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  bool _isPackItem(Map<String, dynamic> item) {
+    if (item['source_type']?.toString().toLowerCase() == 'pack') return true;
+    if (item.containsKey('pack_name')) return true;
+    if (item['items'] is List && item['product_name'] == null) return true;
+    return false;
+  }
+
+  Widget _buildPackRow(Map<String, dynamic> pack) {
+    final packName =
+        pack['pack_name']?.toString() ?? _tr('common.packs', 'Pack');
+    final businessName =
+        pack['business_name']?.toString() ?? 'common.unknown_store'.tr();
+    final quantity = _parseInt(pack['quantity']) ?? 1;
+    final rawItems = _asList(pack['items'])
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+
+    final packTotal = rawItems.fold<double>(0, (sum, item) {
+      final lineTotal =
+          _parseDouble(item['price'] ?? item['line_total']) ??
+          ((_parseInt(item['quantity']) ?? 1) *
+              (_parseDouble(item['unit_price']) ?? 0));
+      return sum + lineTotal;
+    });
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFAF0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFE7C2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC63232).withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFC63232).withOpacity(0.2)),
+                ),
+                child: Text(
+                  'x$quantity',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFC63232),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      packName,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_tr('common.from', 'from')} $businessName',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '${packTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
+          if (rawItems.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ...rawItems.map((item) {
+              final name = item['product_name']?.toString() ?? _tr('common.item', 'Item');
+              final qty = _parseInt(item['quantity']) ?? 1;
+              final lineTotal =
+                  _parseDouble(item['price'] ?? item['line_total']) ??
+                  (qty * (_parseDouble(item['unit_price']) ?? 0));
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade400,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$qty x $name',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey.shade700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      '${lineTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ],
         ],
       ),
     );

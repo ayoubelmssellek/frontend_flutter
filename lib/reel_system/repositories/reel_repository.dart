@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 
@@ -51,7 +50,6 @@ class ReelRepository {
     if (apiKey.isEmpty) {
       _lastSourceLabel = 'Pexels';
       _lastInfoMessage = 'PEXELS_API_KEY missing';
-      debugPrint('[REELS] Pexels error: missing API key');
       throw StateError('PEXELS_API_KEY missing in .env');
     }
 
@@ -60,13 +58,11 @@ class ReelRepository {
       _cachedRemote = remote;
       _lastSourceLabel = 'Pexels';
       _lastInfoMessage = 'Loaded ${remote.length} live groups';
-      debugPrint('[REELS] Pexels loaded ${remote.length} groups');
       return remote;
     }
 
     _lastSourceLabel = 'Pexels';
     _lastInfoMessage = 'Pexels returned no usable videos';
-    debugPrint('[REELS] Pexels error: no usable videos');
     throw StateError('Pexels returned no usable videos');
   }
 

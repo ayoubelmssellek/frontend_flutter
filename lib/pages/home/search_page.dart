@@ -1,32 +1,24 @@
+// ignore_for_file: use_build_context_synchronously
+
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/core/image_helper.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:food_app/models/shop_model.dart';
-import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
-import 'package:food_app/pages/home/client_home_page.dart';
-import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/widgets/home_page/ShopCard.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-// Color Palette from Home Page
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
-
-String _tr(String key, String fallback) {
-  try {
-    final translation = key.tr();
-    return translation == key ? fallback : translation;
-  } catch (e) {
-    return fallback;
-  }
-}
+const Color _bg = Color(0xFFF5F6F8);
+const Color _text = Color(0xFF101828);
+const Color _muted = Color(0xFF667085);
+const Color _brand = Color(0xFFCFC000);
+const Color _brandDark = Color(0xFFA69A00);
+const Color _card = Colors.white;
 
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
@@ -36,754 +28,956 @@ class SearchPage extends ConsumerStatefulWidget {
 }
 
 class _SearchPageState extends ConsumerState<SearchPage> {
-  final TextEditingController _searchController = TextEditingController();
-  List<Shop> _filteredShops = [];
-  List<Shop> _allShops = [];
-  String _selectedCategory = 'All';
-  bool _isLoading = true;
-  String? _errorMessage;
-  List<String> _allCategories = ['All']; // Initialize with 'All'
+  static const String _recentKey = 'search_recent_queries_v1';
+  static final RegExp _arabicChars = RegExp(
+    r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]',
+  );
+
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  Timer? _debounce;
+  int _requestId = 0;
+
+  bool _loadingTrending = true;
+  bool _loadingResults = false;
+  bool _isArabicInput = false;
+  String? _error;
+
+  List<String> _recentSearches = <String>[];
+  List<String> _trendingSearches = <String>[];
+
+  List<Map<String, dynamic>> _trendingProducts = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _trendingRestaurants = <Map<String, dynamic>>[];
+
+  List<Map<String, dynamic>> _products = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _restaurants = <Map<String, dynamic>>[];
+
+  String get _query => _controller.text.trim();
+
+  bool get _hasAnyResults => _products.isNotEmpty || _restaurants.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    _loadBusinesses();
+    _init();
   }
 
-  Future<void> _loadBusinesses() async {
-    try {
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
-
-      // Get businesses from provider
-      final businessOwnersAsync = ref.read(businessOwnersProvider);
-      
-      businessOwnersAsync.when(
-        data: (data) {
-          final businesses = data['data'] as List<dynamic>? ?? [];
-          final shops = _convertToShopModels(businesses);
-          
-          if (mounted) {
-            setState(() {
-              _allShops = shops;
-              _filteredShops = shops;
-              _isLoading = false;
-              _updateCategories(); // Update categories after loading shops
-            });
-          }
-        },
-        loading: () {
-          if (mounted) {
-            setState(() {
-              _isLoading = true;
-            });
-          }
-        },
-        error: (error, stackTrace) {
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-              _errorMessage = error.toString();
-            });
-          }
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = e.toString();
-        });
-      }
-    }
-  }
-
-  void _updateCategories() {
-    final categories = <String>{};
-    
-    for (final shop in _allShops) {
-      // Add shop categories
-      categories.addAll(shop.categories);
-      
-      // Also add business type if it's not empty and not 'General'
-      if (shop.businessType.isNotEmpty && shop.businessType != 'General') {
-        categories.add(shop.businessType);
-      }
-    }
-    
-    // Sort categories alphabetically
-    final sortedCategories = categories.toList()..sort();
-    
-    if (mounted) {
-      setState(() {
-        _allCategories = ['All'] + sortedCategories;
-      });
-    }
-  }
-
-  void _refreshData() async {
-    // Invalidate provider to force refresh
-    ref.invalidate(businessOwnersProvider);
-    await _loadBusinesses();
-  }
-
-  List<Shop> _convertToShopModels(List<dynamic> businesses) {
-    return businesses
-        .map((business) {
-          try {
-            return Shop.fromJson(business);
-          } catch (e) {
-            return null;
-          }
-        })
-        .where((shop) => shop != null && shop.id != 0)
-        .cast<Shop>()
-        .toList();
+  Future<void> _init() async {
+    await _loadRecentSearches();
+    await _loadTrending();
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Watch the provider for updates
-    final businessOwnersAsync = ref.watch(businessOwnersProvider);
-    
-    // Listen for changes in the provider
-    if (businessOwnersAsync.hasValue && businessOwnersAsync.value != null) {
-      final data = businessOwnersAsync.value!;
-      final businesses = data['data'] as List<dynamic>? ?? [];
-      final shops = _convertToShopModels(businesses);
-      
-      // Update shops if they've changed
-      if (!_listEquals(shops, _allShops)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            setState(() {
-              _allShops = shops;
-              _filteredShops = shops;
-              _isLoading = false;
-              _updateCategories(); // Update categories when shops change
-            });
-          }
-        });
-      }
-    }
-
-    return Scaffold(
-   appBar: AppBar(
-        title: Text(
-          _tr('search_page.title', 'Search Businesses'),
-          style: const TextStyle(
-            color: black,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        
-         flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [primaryYellow, accentYellow],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-        ),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: black),
-     
-      ),
-
-      backgroundColor: greyBg,
-      body: _isLoading
-          ? _buildLoadingState()
-          : _errorMessage != null
-              ? _buildErrorState()
-              : _buildMainContent(),
-      bottomNavigationBar: _buildBottomNavigationBar(1),
-    );
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
   }
 
-  Widget _buildLoadingState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 60,
-            height: 60,
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(secondaryRed),
-              strokeWidth: 3,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _tr('search_page.loading_businesses', 'Loading businesses...'),
-            style: const TextStyle(
-              fontSize: 16,
-              color: greyText,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _loadRecentSearches() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getStringList(_recentKey) ?? <String>[];
+    if (!mounted) return;
+    setState(() => _recentSearches = stored);
   }
 
-  Widget _buildErrorState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: secondaryRed.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.error_outline,
-                size: 40,
-                color: secondaryRed,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              _tr('search_page.loading_error', 'Failed to load businesses'),
-              style: const TextStyle(
-                fontSize: 18,
-                color: black,
-                fontWeight: FontWeight.w700,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _errorMessage ?? '',
-              style: const TextStyle(
-                fontSize: 14,
-                color: greyText,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _refreshData,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: Text(_tr('common.retry', 'Retry')),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 0,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _saveRecentSearch(String query) async {
+    final cleaned = query.trim();
+    if (cleaned.isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final current = List<String>.from(_recentSearches);
+    current.removeWhere((e) => e.toLowerCase() == cleaned.toLowerCase());
+    current.insert(0, cleaned);
+    final next = current.take(12).toList();
+
+    await prefs.setStringList(_recentKey, next);
+    if (!mounted) return;
+    setState(() => _recentSearches = next);
   }
 
-  Widget _buildMainContent() {
-    if (_allShops.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: primaryYellow.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.search_off_rounded,
-                  size: 40,
-                  color: primaryYellow,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                _tr('search_page.no_businesses_available', 'No businesses available'),
-                style: const TextStyle(
-                  fontSize: 18,
-                  color: black,
-                  fontWeight: FontWeight.w700,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _tr('search_page.try_again_later', 'Please try again later'),
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: greyText,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        // Search Bar
-        _buildSearchBar(),
-        
-        // Categories Filter
-        _buildCategoriesFilter(),
-        
-        // Results Count
-        _buildResultsCount(),
-        
-        // Businesses List
-        _buildBusinessesList(),
-      ],
-    );
+  Future<void> _clearRecentSearches() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_recentKey);
+    if (!mounted) return;
+    setState(() => _recentSearches = <String>[]);
   }
 
-  Widget _buildSearchBar() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryYellow, accentYellow],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(24),
-          bottomRight: Radius.circular(24),
-        ),
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: black.withOpacity(0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: TextField(
-          controller: _searchController,
-          decoration: InputDecoration(
-            hintText: _tr('search_page.hint', 'Search for businesses, categories...'),
-            prefixIcon: const Icon(Icons.search_rounded, color: primaryYellow),
-            suffixIcon: _searchController.text.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.clear_rounded, color: greyText),
-                    onPressed: () {
-                      _searchController.clear();
-                      _performSearch('');
-                    },
-                  )
-                : null,
-            border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            hintStyle: const TextStyle(color: greyText),
-          ),
-          style: const TextStyle(
-            color: black,
-            fontWeight: FontWeight.w500,
-          ),
-          onChanged: _performSearch,
-        ),
-      ),
-    );
+  Future<void> _removeRecentSearch(String query) async {
+    final prefs = await SharedPreferences.getInstance();
+    final next = _recentSearches
+        .where((e) => e.toLowerCase() != query.toLowerCase())
+        .toList();
+    await prefs.setStringList(_recentKey, next);
+    if (!mounted) return;
+    setState(() => _recentSearches = next);
   }
 
-  Widget _buildCategoriesFilter() {
-    return Container(
-      color: white,
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: SizedBox(
-        height: 40,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: _allCategories.map((category) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                selected: _selectedCategory == category,
-                label: Text(
-                  category,
-                  style: TextStyle(
-                    color: _selectedCategory == category ? white : black,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                onSelected: (selected) {
-                  setState(() {
-                    _selectedCategory = category;
-                    _filterShops();
-                  });
-                },
-                backgroundColor: lightGrey,
-                selectedColor: secondaryRed,
-                checkmarkColor: white,
-                side: BorderSide.none,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildResultsCount() {
-    return Container(
-      color: white,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: primaryYellow.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              '${_filteredShops.length}${_tr("search_page.businesses_found", " businesses found")}',
-              style: const TextStyle(
-                fontSize: 14,
-                color: black,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const Spacer(),
-          if (_filteredShops.isNotEmpty && _allShops.isNotEmpty)
-            Text(
-              '${((_filteredShops.length / _allShops.length) * 100).toInt()}%${_tr("search_page.of_total", " of total")}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: greyText,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBusinessesList() {
-    if (_filteredShops.isEmpty) {
-      return Expanded(
-        child: Container(
-          color: greyBg,
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 100,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.search_off_rounded,
-                    size: 48,
-                    color: primaryYellow,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _tr('search_page.no_businesses_found', 'No businesses found'),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    color: black,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 40),
-                  child: Text(
-                    _tr('search_page.try_different_keywords', 'Try different keywords or categories'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: greyText,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      _selectedCategory = 'All';
-                      _searchController.clear();
-                      _filteredShops = _allShops;
-                    });
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: secondaryRed,
-                    foregroundColor: white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(_tr('search_page.clear_filters', 'Clear Filters')),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Expanded(
-      child: Container(
-        color: greyBg,
-        child: ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          itemCount: _filteredShops.length,
-          itemBuilder: (context, index) {
-            final shop = _filteredShops[index];
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: black.withOpacity(0.05),
-                    blurRadius: 6,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ShopCard(
-                shop: shop,
-                onTap: () {
-                  _navigateToBusinessDetails(shop);
-                },
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  void _performSearch(String query) {
+  Future<void> _loadTrending() async {
     setState(() {
-      _filterShops(query: query);
+      _loadingTrending = true;
+      _error = null;
+    });
+
+    final repo = ref.read(businessRepositoryProvider);
+    final res = await repo.searchAll(query: '', limit: 10);
+
+    if (!mounted) return;
+
+    if (res['success'] == true) {
+      final trending =
+          (res['trending'] as Map<String, dynamic>? ?? <String, dynamic>{});
+      setState(() {
+        _trendingSearches = List<String>.from(
+          (trending['searches'] as List<dynamic>? ?? <dynamic>[])
+              .map((e) => e.toString())
+              .where((e) => e.isNotEmpty),
+        );
+        _trendingProducts = List<Map<String, dynamic>>.from(
+          (trending['products'] as List<dynamic>? ?? <dynamic>[])
+              .whereType<Map<String, dynamic>>(),
+        );
+        _trendingRestaurants = List<Map<String, dynamic>>.from(
+          (trending['restaurants'] as List<dynamic>? ?? <dynamic>[])
+              .whereType<Map<String, dynamic>>(),
+        );
+        _loadingTrending = false;
+      });
+    } else {
+      setState(() {
+        _loadingTrending = false;
+        _error = 'search_page.load_suggestions_error'.tr();
+      });
+    }
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+
+    final bool nextArabic = _arabicChars.hasMatch(value);
+    if (nextArabic != _isArabicInput) {
+      setState(() => _isArabicInput = nextArabic);
+    }
+
+    if (value.trim().isEmpty) {
+      setState(() {
+        _error = null;
+        _loadingResults = false;
+        _products = <Map<String, dynamic>>[];
+        _restaurants = <Map<String, dynamic>>[];
+      });
+      return;
+    }
+
+    _debounce = Timer(const Duration(milliseconds: 220), () {
+      _runSearch(value.trim());
     });
   }
 
-  void _filterShops({String query = ''}) {
-    List<Shop> results = List.from(_allShops);
-
-    // Filter by search query
-    if (query.isNotEmpty) {
-      results = results.where((shop) {
-        final searchQuery = query.toLowerCase();
-        
-        return shop.name.toLowerCase().contains(searchQuery) ||
-            (shop.description?.toLowerCase().contains(searchQuery) ?? false) ||
-            (shop.location?.toLowerCase().contains(searchQuery) ?? false) ||
-            shop.businessType.toLowerCase().contains(searchQuery) ||
-            shop.categories.any((category) => category.toLowerCase().contains(searchQuery));
-      }).toList();
-    }
-
-    // Filter by category (except when 'All' is selected)
-    if (_selectedCategory != 'All') {
-      results = results.where((shop) {
-        // Check if shop has the selected category
-        if (shop.categories.contains(_selectedCategory)) {
-          return true;
-        }
-        // Also check business type
-        if (shop.businessType == _selectedCategory) {
-          return true;
-        }
-        return false;
-      }).toList();
-    }
+  Future<void> _runSearch(String q) async {
+    final int rid = ++_requestId;
 
     setState(() {
-      _filteredShops = results;
+      _loadingResults = true;
+      _error = null;
     });
+
+    final repo = ref.read(businessRepositoryProvider);
+    final res = await repo.searchAll(query: q, limit: 12);
+
+    if (!mounted || rid != _requestId) return;
+
+    if (res['success'] == true) {
+      final results =
+          (res['results'] as Map<String, dynamic>? ?? <String, dynamic>{});
+      setState(() {
+        _products = List<Map<String, dynamic>>.from(
+          (results['products'] as List<dynamic>? ?? <dynamic>[])
+              .whereType<Map<String, dynamic>>(),
+        );
+        _restaurants = List<Map<String, dynamic>>.from(
+          (results['restaurants'] as List<dynamic>? ?? <dynamic>[])
+              .whereType<Map<String, dynamic>>(),
+        );
+        _loadingResults = false;
+      });
+      await _saveRecentSearch(q);
+    } else {
+      setState(() {
+        _loadingResults = false;
+        _error = 'search_page.search_failed'.tr();
+      });
+    }
   }
 
-  void _navigateToBusinessDetails(Shop shop) {
+  void _applySearch(String q) {
+    _controller.text = q;
+    _controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: _controller.text.length),
+    );
+    _onChanged(q);
+    _focusNode.unfocus();
+  }
+
+  Future<void> _openRestaurantByMap(Map<String, dynamic> data) async {
+    final shop = Shop.fromJson(data);
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => RestaurantProfile(
+        builder: (_) => RestaurantProfile(shop: shop, business: null),
+      ),
+    );
+  }
+
+  Future<void> _openRestaurantFromProduct(Map<String, dynamic> product) async {
+    final owner = product['business_owner'];
+    if (owner is! Map<String, dynamic>) return;
+
+    final ownerId = int.tryParse(owner['id']?.toString() ?? '');
+    if (ownerId == null || ownerId <= 0) return;
+
+    final repo = ref.read(businessRepositoryProvider);
+    final result = await repo.getBusinessById(ownerId);
+    if (!mounted || result['success'] != true) return;
+
+    final data = result['data'];
+    if (data is! Map<String, dynamic>) return;
+
+    final shop = Shop.fromJson(data);
+    final productId = product['id']?.toString();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RestaurantProfile(
           shop: shop,
+          initialProductId: productId,
           business: null,
         ),
       ),
     );
   }
 
-  bool _listEquals(List<Shop> list1, List<Shop> list2) {
-    if (list1.length != list2.length) return false;
-    for (int i = 0; i < list1.length; i++) {
-      if (list1[i].id != list2[i].id) return false;
-    }
-    return true;
-  }
+  @override
+  Widget build(BuildContext context) {
+    final bool showDiscover = _query.isEmpty;
 
-  Widget _buildBottomNavigationBar(int currentIndex) {
-    return Container(
-      decoration: BoxDecoration(
-        color: white,
-        boxShadow: [
-          BoxShadow(
-            color: black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: currentIndex,
-        onTap: (index) {
-          if (index == 0) {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (_) => const ClientHomePage()),
-              (route) => false,
-            );
-          } else if (index == 1) {
-            // Already on search page
-            if (!_isLoading && _errorMessage != null) {
-              _refreshData();
-            }
-          } else if (index == 2) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
-            );
-          } else if (index == 3) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ProfilePage()),
-            );
-          }
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: white,
-        selectedItemColor: secondaryRed,
-        unselectedItemColor: greyText,
-        selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 11,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
-          fontSize: 11,
-        ),
-        items: [
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 0 
-                    ? secondaryRed.withOpacity(0.1) 
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.home_rounded,
-                size: 22,
-                color: currentIndex == 0 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.home','Home'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 1 
-                    ? secondaryRed.withOpacity(0.1) 
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.search_rounded,
-                size: 22,
-                color: currentIndex == 1 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.search','Search'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 2 
-                    ? secondaryRed.withOpacity(0.1) 
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.shopping_cart_rounded,
-                size: 22,
-                color: currentIndex == 2 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.cart','Cart'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 3 
-                    ? secondaryRed.withOpacity(0.1) 
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.person_rounded,
-                size: 22,
-                color: currentIndex == 3 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.profile','Profile'),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          _buildTopBar(),
+          Expanded(
+            child: showDiscover ? _buildDiscoverView() : _buildResultsView(),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildTopBar() {
+    final bool isArabicLanguage = context.locale.languageCode
+        .toLowerCase()
+        .startsWith('ar');
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(25),
+          bottomRight: Radius.circular(25),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: _text,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'search_page.search'.tr(),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: _text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                onChanged: _onChanged,
+                textDirection: _isArabicInput
+                    ? ui.TextDirection.rtl
+                    : ui.TextDirection.ltr,
+                textAlign: isArabicLanguage ? TextAlign.right : TextAlign.left,
+                decoration: InputDecoration(
+                  hintText: 'search_page.hint'.tr(),
+                  prefixIcon: const Icon(Icons.search_rounded, color: _brand),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            _controller.clear();
+                            setState(() => _isArabicInput = false);
+                            _onChanged('');
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                  filled: true,
+                  fillColor: const Color(0xFFF2F4F7),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: _brand.withOpacity(0.22)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: _brand, width: 1.5),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDiscoverView() {
+    if (_loadingTrending) {
+      return const _DiscoverSkeleton();
+    }
+
+    if (_error != null) {
+      return _StateMessage(
+        icon: Icons.wifi_off_rounded,
+        title: _error!,
+        actionText: 'common.retry'.tr(),
+        onAction: _loadTrending,
+      );
+    }
+
+    return RefreshIndicator(
+      color: _brand,
+      onRefresh: _loadTrending,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+        children: [
+          if (_recentSearches.isNotEmpty) ...[
+            _SectionTitle(
+              title: 'search_page.recent_searches'.tr(),
+              actionText: 'search_page.clear'.tr(),
+              onAction: _clearRecentSearches,
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _recentSearches
+                  .map(
+                    (q) => _SearchChip(
+                      label: q,
+                      onTap: () => _applySearch(q),
+                      onRemove: () => _removeRecentSearch(q),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 18),
+          ],
+          _SectionTitle(title: 'search_page.trending_searches'.tr()),
+          if (_trendingSearches.isEmpty)
+            Text(
+              'search_page.no_suggestions'.tr(),
+              style: const TextStyle(color: _muted),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _trendingSearches
+                  .map(
+                    (q) => _SearchChip(
+                      label: q,
+                      onTap: () => _applySearch(q),
+                      highlighted: true,
+                    ),
+                  )
+                  .toList(),
+            ),
+          const SizedBox(height: 20),
+          _SectionTitle(title: 'search_page.popular_restaurants'.tr()),
+          ..._trendingRestaurants.map(
+            (r) =>
+                _RestaurantRow(item: r, onTap: () => _openRestaurantByMap(r)),
+          ),
+          const SizedBox(height: 12),
+          _SectionTitle(title: 'search_page.popular_products'.tr()),
+          ..._trendingProducts.map(
+            (p) => _ProductRow(
+              item: p,
+              onTap: () => _openRestaurantFromProduct(p),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResultsView() {
+    if (_loadingResults) {
+      return const _ResultsSkeleton();
+    }
+
+    if (_error != null) {
+      return _StateMessage(
+        icon: Icons.error_outline_rounded,
+        title: _error!,
+        actionText: 'common.retry'.tr(),
+        onAction: () => _runSearch(_query),
+      );
+    }
+
+    if (!_hasAnyResults) {
+      return _StateMessage(
+        icon: Icons.search_off_rounded,
+        title: 'search_page.no_results_title'.tr(),
+        subtitle: 'search_page.no_results_subtitle'.tr(),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      children: [
+        if (_products.isNotEmpty) ...[
+          _SectionTitle(title: 'search_page.products'.tr()),
+          ..._products.map(
+            (p) => _ProductRow(
+              item: p,
+              onTap: () => _openRestaurantFromProduct(p),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (_restaurants.isNotEmpty) ...[
+          _SectionTitle(title: 'search_page.restaurants'.tr()),
+          ..._restaurants.map(
+            (r) =>
+                _RestaurantRow(item: r, onTap: () => _openRestaurantByMap(r)),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, this.actionText, this.onAction});
+
+  final String title;
+  final String? actionText;
+  final VoidCallback? onAction;
+
   @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: _text,
+            ),
+          ),
+          const Spacer(),
+          if (actionText != null)
+            TextButton(
+              onPressed: onAction,
+              child: Text(
+                actionText!,
+                style: const TextStyle(
+                  color: _brandDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchChip extends StatelessWidget {
+  const _SearchChip({
+    required this.label,
+    required this.onTap,
+    this.highlighted = false,
+    this.onRemove,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool highlighted;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? const Color(0xFFFFF7D6)
+              : const Color(0xFFF2F4F7),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: highlighted
+                ? const Color(0xFFE9D86E)
+                : const Color(0xFFE4E7EC),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              highlighted ? Icons.trending_up_rounded : Icons.history_rounded,
+              size: 16,
+              color: highlighted ? _brandDark : _muted,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: highlighted ? _brandDark : _text,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (!highlighted && onRemove != null) ...[
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: onRemove,
+                behavior: HitTestBehavior.opaque,
+                child: Icon(Icons.close_rounded, size: 16, color: _muted),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RestaurantRow extends StatelessWidget {
+  const _RestaurantRow({required this.item, required this.onTap});
+
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final name =
+        item['business_name']?.toString() ??
+        'search_page.restaurant_fallback'.tr();
+    final location = item['location']?.toString() ?? '';
+    final rating = double.tryParse(item['rating']?.toString() ?? '0') ?? 0;
+    final image = (item['avatar']?.toString().isNotEmpty ?? false)
+        ? item['avatar'].toString()
+        : item['cover_image']?.toString() ?? '';
+
+    return Card(
+      color: _card,
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0.8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: ListTile(
+        onTap: onTap,
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: CustomNetworkImage(
+            imageUrl: image,
+            width: 54,
+            height: 54,
+            fit: BoxFit.cover,
+          ),
+        ),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, color: _text),
+        ),
+        subtitle: Text(
+          location.isEmpty ? 'search_page.tap_open_store'.tr() : location,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _muted),
+        ),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF7D6),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            rating > 0 ? rating.toStringAsFixed(1) : '-',
+            style: const TextStyle(
+              color: _brandDark,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductRow extends StatelessWidget {
+  const _ProductRow({required this.item, required this.onTap});
+
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final name =
+        item['name']?.toString() ?? 'search_page.product_fallback'.tr();
+    final image = item['image']?.toString() ?? '';
+    final price = double.tryParse(item['price']?.toString() ?? '0') ?? 0;
+    final category = (item['category'] is Map<String, dynamic>)
+        ? (item['category']['name']?.toString() ?? '')
+        : '';
+    final owner = (item['business_owner'] is Map<String, dynamic>)
+        ? (item['business_owner']['business_name']?.toString() ?? '')
+        : '';
+
+    return Card(
+      color: _card,
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0.8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: ListTile(
+        onTap: onTap,
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: CustomNetworkImage(
+            imageUrl: image,
+            width: 54,
+            height: 54,
+            fit: BoxFit.cover,
+          ),
+        ),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, color: _text),
+        ),
+        subtitle: Text(
+          [
+            if (category.isNotEmpty) category,
+            if (owner.isNotEmpty) owner,
+          ].join(' • '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _muted),
+        ),
+        trailing: Text(
+          price > 0 ? '${price.toStringAsFixed(2)}' : '-',
+          style: const TextStyle(
+            color: _brandDark,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Skeleton helpers ────────────────────────────────────────────────────────
+
+class _ShimmerBox extends StatelessWidget {
+  const _ShimmerBox({required this.width, required this.height, this.radius = 8});
+
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+Widget _shimmerWrap(Widget child) {
+  return Shimmer.fromColors(
+    baseColor: const Color(0xFFE4E7EC),
+    highlightColor: const Color(0xFFF9FAFB),
+    child: child,
+  );
+}
+
+/// Skeleton for a single ListTile row (image + text lines + trailing).
+class _RowSkeleton extends StatelessWidget {
+  const _RowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return _shimmerWrap(
+      Card(
+        color: Colors.white,
+        margin: const EdgeInsets.only(bottom: 10),
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          child: Row(
+            children: [
+              const _ShimmerBox(width: 54, height: 54, radius: 10),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ShimmerBox(
+                      width: MediaQuery.sizeOf(context).width * 0.45,
+                      height: 14,
+                    ),
+                    const SizedBox(height: 6),
+                    _ShimmerBox(
+                      width: MediaQuery.sizeOf(context).width * 0.30,
+                      height: 11,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const _ShimmerBox(width: 36, height: 26, radius: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Skeleton for a section title bar.
+class _TitleSkeleton extends StatelessWidget {
+  const _TitleSkeleton({this.withAction = false});
+
+  final bool withAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return _shimmerWrap(
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          children: [
+            const _ShimmerBox(width: 130, height: 14),
+            const Spacer(),
+            if (withAction) const _ShimmerBox(width: 50, height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Skeleton chip.
+class _ChipSkeleton extends StatelessWidget {
+  const _ChipSkeleton({required this.width});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return _shimmerWrap(_ShimmerBox(width: width, height: 34, radius: 24));
+  }
+}
+
+/// Full discover-view skeleton.
+class _DiscoverSkeleton extends StatelessWidget {
+  const _DiscoverSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        // Recent searches section
+        const _TitleSkeleton(withAction: true),
+        _shimmerWrap(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              _ChipSkeleton(width: 80),
+              _ChipSkeleton(width: 110),
+              _ChipSkeleton(width: 70),
+              _ChipSkeleton(width: 95),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        // Trending searches
+        const _TitleSkeleton(),
+        _shimmerWrap(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              _ChipSkeleton(width: 90),
+              _ChipSkeleton(width: 65),
+              _ChipSkeleton(width: 100),
+              _ChipSkeleton(width: 75),
+              _ChipSkeleton(width: 55),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        // Popular restaurants
+        const _TitleSkeleton(),
+        const _RowSkeleton(),
+        const _RowSkeleton(),
+        const _RowSkeleton(),
+        const SizedBox(height: 8),
+        // Popular products
+        const _TitleSkeleton(),
+        const _RowSkeleton(),
+        const _RowSkeleton(),
+        const _RowSkeleton(),
+      ],
+    );
+  }
+}
+
+/// Skeleton for results view.
+class _ResultsSkeleton extends StatelessWidget {
+  const _ResultsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      physics: const NeverScrollableScrollPhysics(),
+      children: const [
+        _TitleSkeleton(),
+        _RowSkeleton(),
+        _RowSkeleton(),
+        _RowSkeleton(),
+        SizedBox(height: 10),
+        _TitleSkeleton(),
+        _RowSkeleton(),
+        _RowSkeleton(),
+        _RowSkeleton(),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _StateMessage extends StatelessWidget {
+  const _StateMessage({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.actionText,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? actionText;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 54, color: _muted),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: _muted),
+              ),
+            ],
+            if (actionText != null && onAction != null) ...[
+              const SizedBox(height: 14),
+              ElevatedButton(
+                onPressed: onAction,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _brand,
+                  foregroundColor: _text,
+                ),
+                child: Text(actionText!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

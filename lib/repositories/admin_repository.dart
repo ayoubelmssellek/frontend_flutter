@@ -442,53 +442,50 @@ class AdminRepository {
   // Update delivery driver avg rating - UPDATED to same pattern
   Future<Map<String, dynamic>> updateDeliveryDriverAvgRating(int driverId, double avgRating) async {
     try {
-      var formData = FormData();
-      formData.fields.add(MapEntry('_method', 'PUT'));
-      formData.fields.add(MapEntry('avg_rating', avgRating.toString()));
-
-      final response = await ApiClient.dio.post(
+      await ApiClient.setAuthHeader();
+      final response = await ApiClient.dio.put(
         '/admin/update-delivery-driver-avg-rating/$driverId',
-        data: formData,
+        data: {'avg_rating': avgRating},
       );
-      
+
       if (response.statusCode == 200) {
         final dynamic data = response.data;
-        
+
         if (data is Map) {
           final success = data['status'] == 'success' || data['success'] == true;
-          
+
           if (success) {
             return {
               'success': true,
               'message_key': data['message_key'] ?? 'admin.success.rating_updated',
               'data': data,
             };
-          } else {
-            return {
-              'success': false,
-              'error_key': data['error_key'] ?? 'admin.errors.rating_update_failed',
-              'data': data,
-            };
           }
-        } else {
+
           return {
-            'success': true,
-            'message_key': 'admin.success.rating_updated',
-            'data': {},
+            'success': false,
+            'error_key': data['error_key'] ?? 'admin.errors.rating_update_failed',
+            'data': data,
           };
         }
-      } else {
+
         return {
-          'success': false,
-          'error_key': ErrorMapper.handleDioError(
-            DioException(
-              requestOptions: response.requestOptions,
-              response: response,
-              type: DioExceptionType.badResponse,
-            ),
-          ),
+          'success': true,
+          'message_key': 'admin.success.rating_updated',
+          'data': {},
         };
       }
+
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(
+          DioException(
+            requestOptions: response.requestOptions,
+            response: response,
+            type: DioExceptionType.badResponse,
+          ),
+        ),
+      };
     } on DioException catch (e) {
       return {
         'success': false,
@@ -496,12 +493,12 @@ class AdminRepository {
       };
     } on SocketException {
       return {
-        'success': false, 
+        'success': false,
         'error_key': 'error.no_internet',
       };
     } catch (e) {
       return {
-        'success': false, 
+        'success': false,
         'error_key': 'error.unknown',
       };
     }
@@ -569,6 +566,131 @@ class AdminRepository {
         'success': false, 
         'error_key': 'error.unknown',
       };
+    }
+  }
+
+  // ── Business Owners Operational Fields ──────────────────────────────────
+
+  /// GET /api/admin/business-owners/operational-fields
+  Future<Map<String, dynamic>> getBusinessOwnerOperationalFields() async {
+    try {
+      await ApiClient.setAuthHeader();
+      final response = await ApiClient.dio.get('/admin/business-owners/operational-fields');
+      if (response.statusCode == 200) {
+        final dynamic data = response.data;
+        if (data is Map) {
+          return {'success': data['success'] ?? true, 'data': data['data'] ?? [], 'count': data['count'] ?? 0};
+        }
+        return {'success': true, 'data': [], 'count': 0};
+      }
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(DioException(requestOptions: response.requestOptions, response: response, type: DioExceptionType.badResponse))};
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
+    }
+  }
+
+  /// PUT /api/admin/business-owners/{ownerId}/operational-fields
+  Future<Map<String, dynamic>> updateBusinessOwnerOperationalFields(int ownerId, Map<String, dynamic> fields) async {
+    try {
+      if (fields.isEmpty) {
+        return {'success': false, 'error_key': 'api.error_no_fields_to_update'};
+      }
+
+      await ApiClient.setAuthHeader();
+      final response = await ApiClient.dio.put(
+        '/admin/business-owners/$ownerId/operational-fields',
+        data: fields,
+      );
+
+      if (response.statusCode == 200) {
+        final dynamic data = response.data;
+        if (data is Map) {
+          final success = data['status'] == 'success' || data['success'] == true;
+          if (success) {
+            return {
+              'success': true,
+              'data': data['data'],
+              'message_key': data['message_key'],
+            };
+          }
+          return {
+            'success': false,
+            'error_key': data['error_key'] ?? 'error.unknown',
+          };
+        }
+        return {'success': true};
+      }
+
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(
+          DioException(
+            requestOptions: response.requestOptions,
+            response: response,
+            type: DioExceptionType.badResponse,
+          ),
+        ),
+      };
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
+    }
+  }
+
+  // ── Driver Reviews / Comments ────────────────────────────────────────────
+
+  /// GET /api/admin/delivery-driver-reviews/{driverId}
+  Future<Map<String, dynamic>> getDriverReviewsById(int driverId) async {
+    try {
+      await ApiClient.setAuthHeader();
+      final response = await ApiClient.dio.get('/admin/delivery-driver-reviews/$driverId');
+      if (response.statusCode == 200) {
+        final dynamic data = response.data;
+        if (data is Map) {
+          final rawList = data['reviews'] as List<dynamic>? ?? [];
+          final reviews = rawList.whereType<Map<String, dynamic>>().map((r) => DriverReview.fromJson(r)).toList();
+          return {'success': true, 'data': reviews, 'count': data['count'] ?? reviews.length};
+        }
+        return {'success': true, 'data': <DriverReview>[], 'count': 0};
+      }
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(DioException(requestOptions: response.requestOptions, response: response, type: DioExceptionType.badResponse))};
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
+    }
+  }
+
+  /// GET /api/admin/delivery-driver-comments/{driverId}
+  Future<Map<String, dynamic>> getDriverCommentsById(int driverId) async {
+    try {
+      await ApiClient.setAuthHeader();
+      final response = await ApiClient.dio.get('/admin/delivery-driver-comments/$driverId');
+      if (response.statusCode == 200) {
+        final dynamic data = response.data;
+        if (data is Map) {
+          final rawList = data['comments'] as List<dynamic>? ?? [];
+          final reviews = rawList.whereType<Map<String, dynamic>>().map((r) => DriverReview.fromJson(r)).toList();
+          return {'success': true, 'data': reviews, 'count': data['count'] ?? reviews.length};
+        }
+        return {'success': true, 'data': <DriverReview>[], 'count': 0};
+      }
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(DioException(requestOptions: response.requestOptions, response: response, type: DioExceptionType.badResponse))};
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 }

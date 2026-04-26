@@ -15,159 +15,179 @@ class PendingDeliveryMenPage extends ConsumerStatefulWidget {
   const PendingDeliveryMenPage({super.key});
 
   @override
-  ConsumerState<PendingDeliveryMenPage> createState() => _PendingDeliveryMenPageState();
+  ConsumerState<PendingDeliveryMenPage> createState() =>
+      _PendingDeliveryMenPageState();
 }
 
-class _PendingDeliveryMenPageState extends ConsumerState<PendingDeliveryMenPage> {
+class _PendingDeliveryMenPageState
+    extends ConsumerState<PendingDeliveryMenPage> {
   final Set<int> _processingIds = {};
 
-Future<void> _approveDeliveryMan(DeliveryMan deliveryMan) async {
-  setState(() {
-    _processingIds.add(deliveryMan.id);
-  });
-
-  try {
-    final repo = ref.read(adminRepositoryProvider);
-    final result = await repo.approveDeliveryMan(deliveryMan.id);
-
-    if (result['success'] == true && mounted) {
-      // ✅ Success - extract message_key from backend response
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null) {
-        MessageHandler.showMessage(context, messageKey);
-      } else {
-        // Fallback to hardcoded success message
-        MessageHandler.showMessage(
-          context, 
-          'pending_delivery_men_page.approved_successfully',
-        );
-      }
-      
-      ref.invalidate(pendingDeliveryMenProvider);
-      ref.invalidate(pendingDeliveryMenProvider);
-    } else if (mounted) {
-      // ✅ Error - extract error_key from backend response
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      if (errorKey != null) {
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        // Fallback to hardcoded error message
-        MessageHandler.showMessage(
-          context, 
-          'pending_delivery_men_page.failed_approve'
-        );
-      }
-    }
-  } on DioException catch (e) {
-    // ✅ Handle Dio errors
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-  } on SocketException {
-    // ✅ Handle network errors
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.no_internet');
-    }
-  } catch (e) {
-    // ✅ Handle any other errors
-    if (mounted) {
-      final errorKey = e.toString();
-      if (errorKey.startsWith('error.') || 
-          errorKey.startsWith('auth.errors.') ||
-          errorKey.startsWith('admin.errors.')) {
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
-    }
-  } finally {
-    if (mounted) {
-      setState(() {
-        _processingIds.remove(deliveryMan.id);
-      });
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return 'approved_delivery_men_page.status_approved'.tr();
+      case 'pending':
+        return 'approved_delivery_men_page.status_pending'.tr();
+      case 'rejected':
+        return 'approved_delivery_men_page.status_rejected'.tr();
+      case 'unverified':
+        return 'approved_delivery_men_page.status_unverified'.tr();
+      case 'banned':
+        return 'approved_delivery_men_page.status_banned'.tr();
+      default:
+        return status;
     }
   }
-}
 
-Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
-  setState(() {
-    _processingIds.add(deliveryMan.id);
-  });
+  Future<void> _approveDeliveryMan(DeliveryMan deliveryMan) async {
+    setState(() {
+      _processingIds.add(deliveryMan.id);
+    });
 
-  try {
-    final repo = ref.read(adminRepositoryProvider);
-    final result = await repo.rejectDeliveryMan(deliveryMan.id);
+    try {
+      final repo = ref.read(adminRepositoryProvider);
+      final result = await repo.approveDeliveryMan(deliveryMan.id);
 
-    if (result['success'] == true && mounted) {
-      // ✅ Success - extract message_key from backend response
-      final messageKey = ErrorMapper.extractMessageKey(result);
-      if (messageKey != null) {
-        MessageHandler.showMessage(context, messageKey);
-      } else {
-        // Fallback to hardcoded success message
-        MessageHandler.showMessage(
-          context, 
-          'pending_delivery_men_page.rejected',
-        );
+      if (result['success'] == true && mounted) {
+        // ✅ Success - extract message_key from backend response
+        final messageKey = ErrorMapper.extractMessageKey(result);
+        if (messageKey != null) {
+          MessageHandler.showMessage(context, messageKey);
+        } else {
+          // Fallback to hardcoded success message
+          MessageHandler.showMessage(
+            context,
+            'pending_delivery_men_page.approved_successfully',
+          );
+        }
+
+        ref.invalidate(pendingDeliveryMenProvider);
+        ref.invalidate(pendingDeliveryMenProvider);
+      } else if (mounted) {
+        // ✅ Error - extract error_key from backend response
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        if (errorKey != null) {
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          // Fallback to hardcoded error message
+          MessageHandler.showMessage(
+            context,
+            'pending_delivery_men_page.failed_approve',
+          );
+        }
       }
-      
-      ref.invalidate(pendingDeliveryMenProvider);
-      ref.invalidate(pendingDeliveryMenProvider);
-    } else if (mounted) {
-      // ✅ Error - extract error_key from backend response
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      if (errorKey != null) {
+    } on DioException catch (e) {
+      // ✅ Handle Dio errors
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
         MessageHandler.showMessage(context, errorKey);
-      } else {
-        // Fallback to hardcoded error message
-        MessageHandler.showMessage(
-          context, 
-          'pending_delivery_men_page.failed_reject'
-        );
       }
-    }
-  } on DioException catch (e) {
-    // ✅ Handle Dio errors
-    if (mounted) {
-      final errorKey = ErrorMapper.handleDioError(e);
-      MessageHandler.showMessage(context, errorKey);
-    }
-  } on SocketException {
-    // ✅ Handle network errors
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.no_internet');
-    }
-  } catch (e) {
-    // ✅ Handle any other errors
-    if (mounted) {
-      final errorKey = e.toString();
-      if (errorKey.startsWith('error.') || 
-          errorKey.startsWith('auth.errors.') ||
-          errorKey.startsWith('admin.errors.')) {
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        MessageHandler.showMessage(context, 'error.unknown');
+    } on SocketException {
+      // ✅ Handle network errors
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.no_internet');
       }
-    }
-  } finally {
-    if (mounted) {
-      setState(() {
-        _processingIds.remove(deliveryMan.id);
-      });
+    } catch (e) {
+      // ✅ Handle any other errors
+      if (mounted) {
+        final errorKey = e.toString();
+        if (errorKey.startsWith('error.') ||
+            errorKey.startsWith('auth.errors.') ||
+            errorKey.startsWith('admin.errors.')) {
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          MessageHandler.showMessage(context, 'error.unknown');
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _processingIds.remove(deliveryMan.id);
+        });
+      }
     }
   }
-}
+
+  Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
+    setState(() {
+      _processingIds.add(deliveryMan.id);
+    });
+
+    try {
+      final repo = ref.read(adminRepositoryProvider);
+      final result = await repo.rejectDeliveryMan(deliveryMan.id);
+
+      if (result['success'] == true && mounted) {
+        // ✅ Success - extract message_key from backend response
+        final messageKey = ErrorMapper.extractMessageKey(result);
+        if (messageKey != null) {
+          MessageHandler.showMessage(context, messageKey);
+        } else {
+          // Fallback to hardcoded success message
+          MessageHandler.showMessage(
+            context,
+            'pending_delivery_men_page.rejected',
+          );
+        }
+
+        ref.invalidate(pendingDeliveryMenProvider);
+        ref.invalidate(pendingDeliveryMenProvider);
+      } else if (mounted) {
+        // ✅ Error - extract error_key from backend response
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        if (errorKey != null) {
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          // Fallback to hardcoded error message
+          MessageHandler.showMessage(
+            context,
+            'pending_delivery_men_page.failed_reject',
+          );
+        }
+      }
+    } on DioException catch (e) {
+      // ✅ Handle Dio errors
+      if (mounted) {
+        final errorKey = ErrorMapper.handleDioError(e);
+        MessageHandler.showMessage(context, errorKey);
+      }
+    } on SocketException {
+      // ✅ Handle network errors
+      if (mounted) {
+        MessageHandler.showMessage(context, 'error.no_internet');
+      }
+    } catch (e) {
+      // ✅ Handle any other errors
+      if (mounted) {
+        final errorKey = e.toString();
+        if (errorKey.startsWith('error.') ||
+            errorKey.startsWith('auth.errors.') ||
+            errorKey.startsWith('admin.errors.')) {
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          MessageHandler.showMessage(context, 'error.unknown');
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _processingIds.remove(deliveryMan.id);
+        });
+      }
+    }
+  }
+
   void _showFullSizeImage(String? imageUrl, String name) {
     final fullUrl = ImageHelper.getImageUrl(imageUrl);
-    
-   if (!ImageHelper.isValidUrl(fullUrl)) {
-  MessageHandler.showMessage(
-    context,
-    'pending_delivery_men_page.no_image_available'
-  );
-  return;
-}
+
+    if (!ImageHelper.isValidUrl(fullUrl)) {
+      MessageHandler.showMessage(
+        context,
+        'pending_delivery_men_page.no_image_available',
+      );
+      return;
+    }
 
     showDialog(
       context: context,
@@ -201,7 +221,10 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                 left: 16,
                 right: 16,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(12),
@@ -220,7 +243,11 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white, size: 24),
+                        icon: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -233,13 +260,17 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                 bottom: MediaQuery.of(context).padding.bottom + 20,
                 left: 0,
                 right: 0,
-                child: const Column(
+                child: Column(
                   children: [
-                    Icon(Icons.zoom_out_map, color: Colors.white54, size: 32),
-                    SizedBox(height: 8),
+                    const Icon(
+                      Icons.zoom_out_map,
+                      color: Colors.white54,
+                      size: 32,
+                    ),
+                    const SizedBox(height: 8),
                     Text(
-                      'Pinch to zoom • Tap anywhere to close',
-                      style: TextStyle(
+                      'pending_delivery_men_page.zoom_hint'.tr(),
+                      style: const TextStyle(
                         color: Colors.white54,
                         fontSize: 14,
                       ),
@@ -256,219 +287,253 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
 
   void _showDeliveryManDetails(DeliveryMan deliveryMan) {
     final isProcessing = _processingIds.contains(deliveryMan.id);
-    
+
     showDialog(
       context: context,
       builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         elevation: 10,
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header with avatar and name
-              Row(
+          child: SingleChildScrollView(
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Clickable avatar
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                      _showFullSizeImage(deliveryMan.avatar, deliveryMan.name);
-                    },
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.blue.shade100,
-                          width: 3,
-                        ),
-                      ),
-                      child: ClipOval(
-                        child: CustomNetworkImage(
-                          imageUrl: deliveryMan.avatar,
+                  // Header with avatar and name
+                  Row(
+                    children: [
+                      // Clickable avatar
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pop(context);
+                          _showFullSizeImage(
+                            deliveryMan.avatar,
+                            deliveryMan.name,
+                          );
+                        },
+                        child: Container(
                           width: 80,
                           height: 80,
-                          fit: BoxFit.cover,
-                          placeholder: 'avatar',
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.blue.shade100,
+                              width: 3,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: CustomNetworkImage(
+                              imageUrl: deliveryMan.avatar,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                              placeholder: 'avatar',
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              deliveryMan.name,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.blueGrey,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              deliveryMan.phone,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.orange.shade200,
+                                ),
+                              ),
+                              child: Text(
+                                _statusLabel(deliveryMan.status),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.orange.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
+
+                  const SizedBox(height: 24),
+
+                  // Details section
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          deliveryMan.name,
-                          style: const TextStyle(
-                            fontSize: 22,
+                          'pending_delivery_men_page.driver_information'.tr(),
+                          style: TextStyle(
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: Colors.blueGrey,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
+                        const SizedBox(height: 12),
+                        _buildModernDetailItem(
+                          'pending_delivery_men_page.phone'.tr(),
                           deliveryMan.phone,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey,
-                          ),
+                          Icons.phone,
                         ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.orange.shade200),
-                          ),
-                          child: Text(
-                            deliveryMan.status.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange.shade700,
-                            ),
-                          ),
+                        _buildModernDetailItem(
+                          'pending_delivery_men_page.status'.tr(),
+                          _statusLabel(deliveryMan.status),
+                          Icons.badge,
+                        ),
+                        _buildModernDetailItem(
+                          'pending_delivery_men_page.registered'.tr(),
+                          _formatDate(deliveryMan.createdAt),
+                          Icons.calendar_today,
+                        ),
+                        _buildModernDetailItem(
+                          'pending_delivery_men_page.last_updated'.tr(),
+                          _formatDate(deliveryMan.updatedAt),
+                          Icons.update,
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
 
-              const SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-              // Details section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Driver Information',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blueGrey,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildModernDetailItem('Phone', deliveryMan.phone, Icons.phone),
-                    _buildModernDetailItem('Status', deliveryMan.status, Icons.badge),
-                    _buildModernDetailItem('Registered', _formatDate(deliveryMan.createdAt), Icons.calendar_today),
-                    _buildModernDetailItem('Last Updated', _formatDate(deliveryMan.updatedAt), Icons.update),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Action buttons
-              const Text(
-                'Review & Take Action',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Review the driver information before making your decision',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: isProcessing ? null : () {
-                        Navigator.pop(context);
-                        _showRejectConfirmation(deliveryMan);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.cancel, size: 20),
-                      label: const Text(
-                        'Reject',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                  // Action buttons
+                  Text(
+                    'pending_delivery_men_page.review_take_action'.tr(),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: isProcessing ? null : () {
-                        Navigator.pop(context);
-                        _showApproveConfirmation(deliveryMan);
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 8),
+                  Text(
+                    'pending_delivery_men_page.review_description'.tr(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: isProcessing
+                              ? null
+                              : () {
+                                  Navigator.pop(context);
+                                  _showRejectConfirmation(deliveryMan);
+                                },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                            side: const BorderSide(color: Colors.red),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.cancel, size: 20),
+                          label: Text(
+                            'pending_delivery_men_page.reject'.tr(),
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
-                        elevation: 2,
                       ),
-                      icon: isProcessing
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.check_circle, size: 20),
-                      label: Text(
-                        isProcessing ? 'Processing...' : 'Approve',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: isProcessing
+                              ? null
+                              : () {
+                                  Navigator.pop(context);
+                                  _showApproveConfirmation(deliveryMan);
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 2,
+                          ),
+                          icon: isProcessing
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check_circle, size: 20),
+                          label: Text(
+                            isProcessing
+                                ? 'pending_delivery_men_page.processing'.tr()
+                                : 'pending_delivery_men_page.approve'.tr(),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  TextButton(
+                    onPressed: isProcessing
+                        ? null
+                        : () => Navigator.pop(context),
+                    child: Text(
+                      'common.cancel'.tr(),
+                      style: TextStyle(color: Colors.grey),
                     ),
                   ),
                 ],
               ),
-
-              const SizedBox(height: 8),
-
-              TextButton(
-                onPressed: isProcessing ? null : () => Navigator.pop(context),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -487,11 +552,7 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
               color: Colors.blue.shade50,
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: Colors.blue.shade600,
-            ),
+            child: Icon(icon, size: 18, color: Colors.blue.shade600),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -547,8 +608,8 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Approve Driver',
+              Text(
+                'pending_delivery_men_page.approve_driver_title'.tr(),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -557,12 +618,11 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
               ),
               const SizedBox(height: 8),
               Text(
-                'Are you sure you want to approve ${deliveryMan.name}?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey,
+                'pending_delivery_men_page.approve_confirmation'.tr(
+                  namedArgs: {'name': deliveryMan.name},
                 ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
               const SizedBox(height: 24),
               Row(
@@ -576,7 +636,7 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text('Cancel'),
+                      child: Text('common.cancel'.tr()),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -594,8 +654,8 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Approve',
+                      child: Text(
+                        'pending_delivery_men_page.approve'.tr(),
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -626,15 +686,11 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                   color: Colors.red.shade50,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.cancel,
-                  color: Colors.red,
-                  size: 36,
-                ),
+                child: const Icon(Icons.cancel, color: Colors.red, size: 36),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Reject Driver',
+              Text(
+                'pending_delivery_men_page.reject_driver_title'.tr(),
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -643,12 +699,11 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
               ),
               const SizedBox(height: 8),
               Text(
-                'Are you sure you want to reject ${deliveryMan.name}?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey,
+                'pending_delivery_men_page.reject_confirmation'.tr(
+                  namedArgs: {'name': deliveryMan.name},
                 ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
               const SizedBox(height: 24),
               Row(
@@ -662,7 +717,7 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text('Cancel'),
+                      child: Text('common.cancel'.tr()),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -680,8 +735,8 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Reject',
+                      child: Text(
+                        'pending_delivery_men_page.reject'.tr(),
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -728,10 +783,7 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
               const SizedBox(height: 16),
               Text(
                 'pending_delivery_men_page.loading_men'.tr(),
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey,
-                ),
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
             ],
           ),
@@ -813,10 +865,7 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                   const SizedBox(height: 8),
                   Text(
                     'pending_delivery_men_page.no_pending_drivers'.tr(),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey,
-                    ),
+                    style: const TextStyle(fontSize: 16, color: Colors.grey),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton.icon(
@@ -847,7 +896,10 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                     child: ListTile(
                       contentPadding: const EdgeInsets.all(16),
                       leading: GestureDetector(
-                        onTap: () => _showFullSizeImage(deliveryMan.avatar, deliveryMan.name),
+                        onTap: () => _showFullSizeImage(
+                          deliveryMan.avatar,
+                          deliveryMan.name,
+                        ),
                         child: Container(
                           width: 50,
                           height: 50,
@@ -889,14 +941,17 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
                           ),
                           const SizedBox(height: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.orange.shade50,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: Colors.orange.shade100),
                             ),
                             child: Text(
-                              deliveryMan.status.toUpperCase(),
+                              _statusLabel(deliveryMan.status),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -932,8 +987,7 @@ Future<void> _rejectDeliveryMan(DeliveryMan deliveryMan) async {
     );
   }
 
-String _formatDate(DateTime date) {
-  return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-}
-
+  String _formatDate(DateTime date) {
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
 }

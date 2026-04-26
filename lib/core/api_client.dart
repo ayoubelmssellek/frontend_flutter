@@ -23,6 +23,7 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final publicEndpoints = [
+            '/search',
             '/business-types',
             '/login',
             '/client-register',

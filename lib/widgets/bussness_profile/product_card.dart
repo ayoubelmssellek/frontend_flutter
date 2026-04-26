@@ -28,8 +28,31 @@ class ProductCard extends ConsumerWidget {
     );
   }
 
-  double _price(Map<String, dynamic> product) {
-    return double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0;
+  double _parsePrice(dynamic value) {
+    return double.tryParse(value?.toString() ?? '0.0') ?? 0.0;
+  }
+
+  double _sellingPrice(Map<String, dynamic> product) {
+    final finalPrice = _parsePrice(product['final_price']);
+    if (finalPrice > 0) return finalPrice;
+    return _parsePrice(product['price']);
+  }
+
+  double _basePrice(Map<String, dynamic> product) {
+    final base = _parsePrice(product['base_price']);
+    if (base > 0) return base;
+    return _parsePrice(product['price']);
+  }
+
+  bool _hasOffer(Map<String, dynamic> product) {
+    final dynamic flag = product['has_offer'];
+    if (flag is bool) return flag;
+    if (flag is num) return flag != 0;
+    if (flag is String) {
+      final normalized = flag.toLowerCase().trim();
+      return normalized == '1' || normalized == 'true' || normalized == 'yes';
+    }
+    return _parsePrice(product['discount_amount']) > 0;
   }
 
   @override
@@ -43,7 +66,9 @@ class ProductCard extends ConsumerWidget {
       businessOwnerId,
     );
 
-    final basePrice = _price(product);
+    final sellingPrice = _sellingPrice(product);
+    final basePrice = _basePrice(product);
+    final hasOffer = _hasOffer(product) && basePrice > sellingPrice;
     final productName =
         product['product_name'] ?? product['name'] ?? 'Unknown Product';
     final categoryName = product['category_name'] ?? 'General';
@@ -135,13 +160,27 @@ class ProductCard extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          Text(
-                            '${basePrice.toStringAsFixed(2)} DH',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                              color: Color(0xFFC63232),
-                            ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '${sellingPrice.toStringAsFixed(2)} DH',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                  color: Color(0xFFC63232),
+                                ),
+                              ),
+                              if (hasOffer)
+                                Text(
+                                  '${basePrice.toStringAsFixed(2)} DH',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ),

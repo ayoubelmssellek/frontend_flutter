@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:food_app/config/api_config.dart';
 
 class ImageHelper {
-  static const String baseUrl = 'https://api.uniqque.online';
+  static String get baseUrl {
+    final uri = Uri.parse(baseApiUrl);
+    final origin = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+    return origin;
+  }
 
   static String getImageUrl(String? imagePath) {
     if (imagePath == null || imagePath.isEmpty) {
@@ -16,6 +21,10 @@ class ImageHelper {
     String cleanPath = imagePath.startsWith('/')
         ? imagePath.substring(1)
         : imagePath;
+
+    if (cleanPath.startsWith('storage/')) {
+      return '$baseUrl/$cleanPath';
+    }
 
     return '$baseUrl/storage/$cleanPath';
   }

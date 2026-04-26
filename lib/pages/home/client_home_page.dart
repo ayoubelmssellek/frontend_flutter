@@ -545,7 +545,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       }
 
       if (_mounted) {
-        await ref.read(businessOwnersProvider.future);
         await ref
             .read(deliveryDriversProvider.notifier)
             .refreshDeliveryDrivers();

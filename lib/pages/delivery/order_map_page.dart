@@ -223,7 +223,7 @@ class _OrderMapPageState extends State<OrderMapPage>
       final response = await http.get(url).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
-        debugPrint('[OrderMapPage] Geocode status: ${data['status']}');
+
         if (data['status'] == 'OK') {
           final results = data['results'] as List;
           if (results.isNotEmpty) {
@@ -234,12 +234,9 @@ class _OrderMapPageState extends State<OrderMapPage>
             );
           }
         }
-        debugPrint('[OrderMapPage] Geocode error: ${data['error_message']}');
       } else {
-        debugPrint('[OrderMapPage] Geocode HTTP: ${response.statusCode}');
       }
-    } catch (e) {
-      debugPrint('[OrderMapPage] Geocode exception: $e');
+    } catch (_) {
     }
     return null;
   }
@@ -387,14 +384,11 @@ class _OrderMapPageState extends State<OrderMapPage>
       );
       final response = await http.get(url).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
-        debugPrint('[OrderMapPage] Directions HTTP: ${response.statusCode}');
         return false;
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      debugPrint('[OrderMapPage] Directions status: ${data['status']}');
       if (data['status'] != 'OK') {
-        debugPrint('[OrderMapPage] Directions error: ${data['error_message']}');
         return false;
       }
 
@@ -424,8 +418,7 @@ class _OrderMapPageState extends State<OrderMapPage>
 
       _hasRoute = true;
       return true;
-    } catch (e) {
-      debugPrint('[OrderMapPage] Directions exception: $e');
+    } catch (_) {
       return false;
     }
   }

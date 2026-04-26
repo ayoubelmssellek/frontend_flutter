@@ -229,7 +229,6 @@ class UpdateDialog extends StatelessWidget {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (e) {
-      print('Error launching update URL: $e');
     }
   }
 }

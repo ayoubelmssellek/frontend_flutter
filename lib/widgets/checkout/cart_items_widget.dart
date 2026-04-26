@@ -37,16 +37,61 @@ class CartItemsWidget extends ConsumerWidget {
       return _buildEmptyCart();
     }
 
+    final storeIds = groupedCartItems.keys
+        .map((id) => int.tryParse(id) ?? 0)
+        .where((id) => id > 0)
+        .toSet()
+        .toList()
+      ..sort();
+
+    final shopsBatchAsync = ref.watch(
+      businessesByIdsProvider(BusinessesByIdsArgs(storeIds)),
+    );
+    final latestShopsById = _extractLatestShopsById(shopsBatchAsync);
+
     return Column(
       children: [
         ...groupedCartItems.entries
             .map(
-              (entry) =>
-                  _buildRestaurantSection(context, entry.key, entry.value, ref),
+              (entry) => _buildRestaurantSection(
+                context,
+                entry.key,
+                entry.value,
+                ref,
+                latestShopsById,
+              ),
             )
             .toList(),
       ],
     );
+  }
+
+  Map<int, Shop> _extractLatestShopsById(
+    AsyncValue<Map<String, dynamic>> shopsBatchAsync,
+  ) {
+    final map = <int, Shop>{};
+
+    final result = shopsBatchAsync.valueOrNull;
+    if (result == null || result['success'] != true) {
+      return map;
+    }
+
+    final data = result['data'];
+    if (data is! List) {
+      return map;
+    }
+
+    for (final entry in data) {
+      if (entry is Map) {
+        final json = Map<String, dynamic>.from(entry);
+        final id = int.tryParse(json['id']?.toString() ?? '') ?? 0;
+        if (id > 0) {
+          map[id] = Shop.fromJson(json);
+        }
+      }
+    }
+
+    return map;
   }
 
   Widget _buildEmptyCart() {
@@ -99,11 +144,13 @@ class CartItemsWidget extends ConsumerWidget {
     String businessOwnerId,
     List<Map<String, dynamic>> items,
     WidgetRef ref,
+    Map<int, Shop> latestShopsById,
   ) {
     if (items.isEmpty) return const SizedBox.shrink();
 
     // Create Shop model from cart item data
-    final shop = Shop.fromCartItem(items.first);
+    final fallbackShop = Shop.fromCartItem(items.first);
+    final shop = latestShopsById[fallbackShop.id] ?? fallbackShop;
 
     // Calculate restaurant total including extras
     final restaurantTotal = items.fold(
@@ -128,7 +175,9 @@ class CartItemsWidget extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildRestaurantHeader(context, shop, restaurantTotal, ref),
-          ...items.map((item) => _buildCartItem(context, item, ref)),
+          ...items.map(
+            (item) => _buildCartItem(context, item, ref, latestShopsById),
+          ),
         ],
       ),
     );
@@ -256,6 +305,7 @@ class CartItemsWidget extends ConsumerWidget {
     BuildContext context,
     Map<String, dynamic> item,
     WidgetRef ref,
+    Map<int, Shop> latestShopsById,
   ) {
     final cartService = ref.read(cartServiceProvider);
     final String itemKey =
@@ -275,6 +325,9 @@ class CartItemsWidget extends ConsumerWidget {
         item['product_name']?.toString() ?? 'common.unknown_product'.tr();
     final double totalPrice = (item['totalPrice'] as num?)?.toDouble() ?? 0.0;
     final String productId = item['id']?.toString() ?? '';
+    final bool isPack =
+      item['pack_id'] != null ||
+      item['item_type']?.toString().toLowerCase() == 'pack';
 
     final selectedExtras = item['selected_extras'] as List<dynamic>? ?? [];
     final hasExtras = selectedExtras.isNotEmpty;
@@ -284,20 +337,24 @@ class CartItemsWidget extends ConsumerWidget {
     }
 
     // Create Shop model for navigation
-    final shop = Shop.fromCartItem(item);
+    final fallbackShop = Shop.fromCartItem(item);
+    final shop = latestShopsById[fallbackShop.id] ?? fallbackShop;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          // Navigate to restaurant profile and open the product modal
-          _navigateToRestaurantProfileWithProduct(
-            context,
-            ref,
-            shop,
-            productId,
-          );
-        },
+        onTap: isPack
+            ? () {
+                _navigateToRestaurantProfile(context, ref, shop);
+              }
+            : () {
+                _navigateToRestaurantProfileWithProduct(
+                  context,
+                  ref,
+                  shop,
+                  productId,
+                );
+              },
         borderRadius: BorderRadius.circular(12),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -316,14 +373,18 @@ class CartItemsWidget extends ConsumerWidget {
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () {
-                        _navigateToRestaurantProfileWithProduct(
-                          context,
-                          ref,
-                          shop,
-                          productId,
-                        );
-                      },
+                      onTap: isPack
+                          ? () {
+                              _navigateToRestaurantProfile(context, ref, shop);
+                            }
+                          : () {
+                              _navigateToRestaurantProfileWithProduct(
+                                context,
+                                ref,
+                                shop,
+                                productId,
+                              );
+                            },
                       borderRadius: BorderRadius.circular(10),
                       child: _buildProductImage(productImage, productName),
                     ),
@@ -337,14 +398,22 @@ class CartItemsWidget extends ConsumerWidget {
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () {
-                              _navigateToRestaurantProfileWithProduct(
-                                context,
-                                ref,
-                                shop,
-                                productId,
-                              );
-                            },
+                            onTap: isPack
+                                ? () {
+                                    _navigateToRestaurantProfile(
+                                      context,
+                                      ref,
+                                      shop,
+                                    );
+                                  }
+                                : () {
+                                    _navigateToRestaurantProfileWithProduct(
+                                      context,
+                                      ref,
+                                      shop,
+                                      productId,
+                                    );
+                                  },
                             borderRadius: BorderRadius.circular(4),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -400,7 +469,7 @@ class CartItemsWidget extends ConsumerWidget {
                 ],
               ),
 
-              if (hasExtras) ...[
+              if (!isPack && hasExtras) ...[
                 const SizedBox(height: 8),
                 _buildExtrasSection(selectedExtras),
               ],
@@ -626,56 +695,30 @@ class CartItemsWidget extends ConsumerWidget {
     );
   }
 
-  Future<Shop> _fetchLatestShop(WidgetRef ref, Shop fallback) async {
-    try {
-      final repo = ref.read(authRepositoryProvider);
-      final result = await repo.getBusinessOwners();
-
-      if (result['success'] == true) {
-        final data = result['data'];
-        if (data is List) {
-          for (final entry in data) {
-            if (entry is Map<String, dynamic> &&
-                entry['id']?.toString() == fallback.id.toString()) {
-              return Shop.fromJson(entry);
-            }
-          }
-        }
-      }
-    } catch (_) {
-      // Fallback to local data if API fails
-    }
-
-    return fallback;
-  }
-
-  Future<void> _navigateToRestaurantProfile(
+  void _navigateToRestaurantProfile(
     BuildContext context,
     WidgetRef ref,
     Shop shop,
-  ) async {
-    final latestShop = await _fetchLatestShop(ref, shop);
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            RestaurantProfile(shop: latestShop, business: null),
+        builder: (context) => RestaurantProfile(shop: shop, business: null),
       ),
     );
   }
 
-  Future<void> _navigateToRestaurantProfileWithProduct(
+  void _navigateToRestaurantProfileWithProduct(
     BuildContext context,
     WidgetRef ref,
     Shop shop,
     String productId,
-  ) async {
-    final latestShop = await _fetchLatestShop(ref, shop);
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => RestaurantProfile(
-          shop: latestShop,
+          shop: shop,
           initialProductId: productId,
           business: null,
         ),

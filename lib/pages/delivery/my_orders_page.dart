@@ -445,6 +445,14 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                             color: Colors.grey,
                           ),
                         ),
+                        if (order.acceptedDate != null)
+                          Text(
+                            '✓ ${_formatOrderTime(order.acceptedDate)}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.green,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -623,11 +631,56 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (order.locationName != null ||
+                            order.floor != null ||
+                            order.buildingName != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (order.locationName != null)
+                                order.locationName!,
+                              if (order.buildingName != null)
+                                'Bldg: ${order.buildingName!}',
+                              if (order.floor != null) 'Fl: ${order.floor!}',
+                            ].join(' • '),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ],
               ),
+              if (order.hasNotes ||
+                  (order.locationNotes != null &&
+                      order.locationNotes!.trim().isNotEmpty)) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.shade100),
+                  ),
+                  child: Text(
+                    order.notes?.trim().isNotEmpty == true
+                        ? order.notes!
+                        : order.locationNotes!,
+                    style: const TextStyle(fontSize: 11, color: Colors.black87),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
 
               // ✅ UPDATED: Order Items Preview with Extras

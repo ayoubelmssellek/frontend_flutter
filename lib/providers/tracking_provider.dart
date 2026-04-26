@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -70,21 +68,10 @@ class TrackingController extends StateNotifier<Set<int>> {
         lng: initial.longitude,
       );
       _markSent(orderId, initial.latitude, initial.longitude, now);
-      if (kDebugMode) {
-        debugPrint(
-          '[Tracking] Initial update sent for order $orderId: ${initial.latitude}, ${initial.longitude}',
-        );
-      }
-    } on TrackingPermissionDeniedException catch (e) {
+    } on TrackingPermissionDeniedException catch (_) {
       _writeDeniedOrders.add(orderId);
-      if (kDebugMode) {
-        debugPrint('[Tracking] $e');
-      }
       return false;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[Tracking] Failed initial update for order $orderId: $e');
-      }
+    } catch (_) {
       return false;
     }
 
@@ -108,21 +95,10 @@ class TrackingController extends StateNotifier<Set<int>> {
           lng: pos.longitude,
         );
         _markSent(orderId, pos.latitude, pos.longitude, now);
-        if (kDebugMode) {
-          debugPrint(
-            '[Tracking] Stream update order $orderId: ${pos.latitude}, ${pos.longitude}',
-          );
-        }
-      } on TrackingPermissionDeniedException catch (e) {
+      } on TrackingPermissionDeniedException catch (_) {
         _writeDeniedOrders.add(orderId);
-        if (kDebugMode) {
-          debugPrint('[Tracking] $e');
-        }
         unawaited(stopTrackingForOrder(orderId, clearRemote: false));
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[Tracking] Stream update failed for order $orderId: $e');
-        }
+      } catch (_) {
       }
     });
 
@@ -164,23 +140,10 @@ class TrackingController extends StateNotifier<Set<int>> {
             lng: pos.longitude,
           );
           _markSent(orderId, pos.latitude, pos.longitude, now);
-          if (kDebugMode) {
-            debugPrint(
-              '[Tracking] Poller update order $orderId: ${pos.latitude}, ${pos.longitude}',
-            );
-          }
-        } on TrackingPermissionDeniedException catch (e) {
+        } on TrackingPermissionDeniedException catch (_) {
           _writeDeniedOrders.add(orderId);
-          if (kDebugMode) {
-            debugPrint('[Tracking] $e');
-          }
           unawaited(stopTrackingForOrder(orderId, clearRemote: false));
-        } catch (e) {
-          if (kDebugMode) {
-            debugPrint(
-              '[Tracking] Poller update failed for order $orderId: $e',
-            );
-          }
+        } catch (_) {
         }
       });
     }
@@ -248,12 +211,7 @@ class TrackingController extends StateNotifier<Set<int>> {
         await _repository.clearTracking(orderId);
       } on TrackingPermissionDeniedException {
         _writeDeniedOrders.add(orderId);
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint(
-            '[Tracking] Failed to clear remote tracking for $orderId: $e',
-          );
-        }
+      } catch (_) {
       }
     }
 
@@ -261,9 +219,6 @@ class TrackingController extends StateNotifier<Set<int>> {
     next.remove(orderId);
     state = next;
 
-    if (kDebugMode) {
-      debugPrint('[Tracking] Stopped tracking for order $orderId');
-    }
   }
 
   bool _shouldSendUpdate(int orderId, Position pos, DateTime now) {
