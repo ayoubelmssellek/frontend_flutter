@@ -14,6 +14,7 @@ class OrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final uniqueStores = getUniqueStores(order);
     final hasMultipleStores = uniqueStores.length > 1;
+    final itemCount = _getDisplayItemCount(order);
 
     return Container(
       decoration: BoxDecoration(
@@ -127,7 +128,7 @@ class OrderCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${order.items.length} ${order.items.length > 1 ? orderTr('order.items', 'Items') : orderTr('common.items', 'Item')}',
+                      '$itemCount ${itemCount > 1 ? orderTr('order.items', 'Items') : orderTr('common.items', 'Item')}',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
@@ -230,5 +231,20 @@ class OrderCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  int _getDisplayItemCount(ClientOrder order) {
+    final items = order.items.values.toList();
+    // Count purchased lines: regular products + pack parent rows.
+    // Do not count included pack child rows.
+    final purchasedLinesCount = items
+        .where((item) => item.sourceType != 'pack_item')
+        .length;
+
+    if (purchasedLinesCount > 0) {
+      return purchasedLinesCount;
+    }
+
+    return items.length;
   }
 }

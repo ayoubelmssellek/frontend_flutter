@@ -11,6 +11,7 @@ import 'package:food_app/core/secure_storage.dart';
 
 class AuthRepository {
   final FlutterSecureStorage storage = const FlutterSecureStorage();
+  Future<Map<String, dynamic>>? _inFlightGetCurrentUser;
 
   void _logAuthFlow(String message) {
     if (kDebugMode) {
@@ -295,25 +296,76 @@ class AuthRepository {
     }
   }
 
-  Future<Map<String, dynamic>> getCurrentUser() async {
+  Future<Map<String, dynamic>> getCurrentUser({
+    String caller = 'unknown',
+  }) async {
+    if (_inFlightGetCurrentUser != null) {
+      if (kDebugMode) {
+        debugPrint('[HOME_API][/me][JOIN] caller=$caller');
+      }
+      return await _inFlightGetCurrentUser!;
+    }
+
+    final future = _performGetCurrentUser(caller);
+    _inFlightGetCurrentUser = future;
+
     try {
+      return await future;
+    } finally {
+      if (identical(_inFlightGetCurrentUser, future)) {
+        _inFlightGetCurrentUser = null;
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _performGetCurrentUser(String caller) async {
+    final watch = Stopwatch()..start();
+    try {
+      if (kDebugMode) {
+        debugPrint('[HOME_API][/me][START] caller=$caller');
+      }
       await ApiClient.setAuthHeader();
       final res = await ApiClient.dio.get('/me');
 
       if (res.data != null) {
+        if (kDebugMode) {
+          debugPrint(
+            '[HOME_API][/me][SUCCESS] caller=$caller status=${res.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
+          );
+        }
         return {
           'success': true,
           'message_key': 'auth.success.user_fetched',
           'data': res.data,
         };
       } else {
+        if (kDebugMode) {
+          debugPrint(
+            '[HOME_API][/me][EMPTY] caller=$caller elapsed=${watch.elapsedMilliseconds}ms',
+          );
+        }
         return {'success': false, 'error_key': 'auth.errors.user_not_found'};
       }
     } on DioException catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          '[HOME_API][/me][DIO_ERROR] caller=$caller status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
+        );
+      }
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
+      if (kDebugMode) {
+        debugPrint(
+          '[HOME_API][/me][NO_INTERNET] caller=$caller elapsed=${watch.elapsedMilliseconds}ms',
+        );
+      }
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          '[HOME_API][/me][ERROR] caller=$caller elapsed=${watch.elapsedMilliseconds}ms error=$e',
+        );
+      }
       return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
@@ -833,6 +885,7 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessProducts(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/products');
+      debugPrint('[getBusinessProducts] status=${res.statusCode} body=${res.data}');
       final responseData = res.data as Map<String, dynamic>;
 
       return {
@@ -854,6 +907,7 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessPacks(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/packs');
+      debugPrint('[getBusinessPacks] status=${res.statusCode} body=${res.data}');
       final responseData = res.data as Map<String, dynamic>;
 
       return {
@@ -874,6 +928,7 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessActiveOffers(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/active-offers');
+      debugPrint('[getBusinessActiveOffers] status=${res.statusCode} body=${res.data}');
       final responseData = res.data as Map<String, dynamic>;
 
       return {

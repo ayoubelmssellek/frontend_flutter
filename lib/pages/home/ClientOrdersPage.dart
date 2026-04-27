@@ -7,6 +7,8 @@ import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/core/image_helper.dart'; // ADDED: Import ImageHelper
 import 'package:food_app/pages/home/driver_tracking_map_page.dart';
+import 'package:food_app/widgets/home_page/order_details_page.dart';
+import 'package:food_app/widgets/home_page/order_helpers.dart' as order_home;
 
 class ClientOrdersPage extends ConsumerStatefulWidget {
   const ClientOrdersPage({super.key});
@@ -84,39 +86,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
 
   // Helper method to get unique store names from order
   List<String> _getUniqueStores(ClientOrder order) {
-    final storeNames = order.items.values
-        .where((item) => item.businessName.isNotEmpty)
-        .map((item) => item.businessName)
-        .toSet()
-        .toList();
-
-    // Also include the main business name if it exists
-    if (order.restaurantName != null &&
-        order.restaurantName!.isNotEmpty &&
-        !storeNames.contains(order.restaurantName)) {
-      storeNames.add(order.restaurantName!);
-    }
-
-    return storeNames;
-  }
-
-  // Helper method to get all stores in the order (for modal display)
-  List<String> _getAllStoresInOrder(ClientOrder order) {
-    final allStoreNames = <String>{};
-
-    // Add the main business name
-    if (order.restaurantName != null && order.restaurantName!.isNotEmpty) {
-      allStoreNames.add(order.restaurantName!);
-    }
-
-    // Add all business names from items
-    for (final item in order.items.values) {
-      if (item.businessName.isNotEmpty) {
-        allStoreNames.add(item.businessName);
-      }
-    }
-
-    return allStoreNames.toList();
+    return order_home.getUniqueStores(order);
   }
 
   String _getOrderCountText(List<ClientOrder> orders) {
@@ -883,572 +853,17 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
   }
 
   void _showModernOrderDetails(ClientOrder order) {
-    final allStores = _getAllStoresInOrder(order);
-    final hasMultipleStores = allStores.length > 1;
-    final canTrackDriver = order.status == OrderStatus.accepted;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Stack(
-        children: [
-          Container(
-            height: MediaQuery.of(context).size.height * 0.9,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0E0E0),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${_tr('order.order', 'Order')} #${order.displayOrderId}',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _formatDetailedTime(order.createdAt),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF757575),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: _getStatusGradient(order.status),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _getStatusIcon(order.status),
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              _getStatusText(order.status),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      0,
-                      20,
-                      canTrackDriver ? 90 : 20,
-                    ),
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          margin: const EdgeInsets.only(bottom: 20),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8F8F8),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFF0F0F0)),
-                          ),
-                          child: Column(
-                            children: [
-                              if (hasMultipleStores)
-                                Column(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFFC63232,
-                                            ).withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.store_rounded,
-                                            size: 18,
-                                            color: Color(0xFFC63232),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                _tr('order.stores', 'Stores'),
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: Color(0xFF757575),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              ...allStores.map(
-                                                (store) => Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                        bottom: 4,
-                                                      ),
-                                                  child: Text(
-                                                    '- $store',
-                                                    style: const TextStyle(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: Color(0xFF333333),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                )
-                              else if (order.restaurantName != null &&
-                                  order.restaurantName!.isNotEmpty)
-                                _buildModernOrderDetailRow(
-                                  Icons.store_rounded,
-                                  _tr('order.stores', 'Stores'),
-                                  order.restaurantName!,
-                                ),
-                              const SizedBox(height: 12),
-                              _buildModernOrderDetailRow(
-                                Icons.location_on_rounded,
-                                _tr('order.address', 'Address'),
-                                order.address,
-                              ),
-                              if (order.acceptedDate != null) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.event_available_rounded,
-                                  _tr('order.accepted_date', 'Accepted Date'),
-                                  _formatDetailedTime(order.acceptedDate!),
-                                ),
-                              ],
-                              if (order.locationName?.trim().isNotEmpty ??
-                                  false) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.label_outline_rounded,
-                                  _tr('address_details.label', 'Address Label'),
-                                  order.locationName!.trim(),
-                                ),
-                              ],
-                              if (order.floor?.trim().isNotEmpty ?? false) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.stairs_rounded,
-                                  _tr(
-                                    'address_details.apartment',
-                                    'Floor / Apartment',
-                                  ),
-                                  order.floor!.trim(),
-                                ),
-                              ],
-                              if (order.buildingName?.trim().isNotEmpty ??
-                                  false) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.apartment_rounded,
-                                  _tr(
-                                    'address_details.building',
-                                    'Building Name',
-                                  ),
-                                  order.buildingName!.trim(),
-                                ),
-                              ],
-                              if (order.locationNotes?.trim().isNotEmpty ??
-                                  false) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.note_alt_outlined,
-                                  _tr(
-                                    'address_details.notes',
-                                    'Additional Notes',
-                                  ),
-                                  order.locationNotes!.trim(),
-                                ),
-                              ],
-                              if (order.hasNotes) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.note_rounded,
-                                  _tr(
-                                    'order.additional_notes',
-                                    'Additional Notes',
-                                  ),
-                                  order.notes!,
-                                ),
-                              ],
-                              if (order.deliveryDriver != null) ...[
-                                const SizedBox(height: 12),
-                                _buildModernOrderDetailRow(
-                                  Icons.delivery_dining_rounded,
-                                  _tr(
-                                    'order.delivery_driver',
-                                    'Delivery Driver',
-                                  ),
-                                  order.deliveryDriver!.name,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        Text(
-                          _tr('order.order_summary', 'Order Summary'),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1A1A1A),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        if (order.items.isNotEmpty)
-                          ..._buildOrderItemsWithPacks(order)
-                        else
-                          Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8F8F8),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Center(
-                              child: Text(
-                                _tr('order.no_items', 'No items'),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Color(0xFF999999),
-                                ),
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                const Color(0xFFC63232).withOpacity(0.1),
-                                const Color(0xFFFF8E53).withOpacity(0.05),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFC63232).withOpacity(0.2),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              _buildPriceLine(
-                                _tr('order.subtotal', 'Subtotal'),
-                                '${(order.subtotalPrice > 0 ? order.subtotalPrice : order.totalPrice).toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                              ),
-                              if (order.discountAmount > 0) ...[
-                                const SizedBox(height: 8),
-                                _buildPriceLine(
-                                  _tr('order.discount', 'Discount'),
-                                  '-${order.discountAmount.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                                  valueColor: Colors.green.shade700,
-                                ),
-                              ],
-                              if (order.promoCode != null &&
-                                  order.promoCode!.trim().isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                _buildPriceLine(
-                                  _tr('order.promo_code', 'Promo code'),
-                                  order.promoCode!,
-                                  valueColor: Colors.green.shade700,
-                                ),
-                              ],
-                              const SizedBox(height: 8),
-                              _buildPriceLine(
-                                _tr('order.delivery_fee', 'Delivery Fee'),
-                                '${order.deliveryFee.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                              ),
-                              if (order.serviceFee > 0) ...[
-                                const SizedBox(height: 8),
-                                _buildPriceLine(
-                                  _tr('order.service_fee', 'Service Fee'),
-                                  '${order.serviceFee.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                                ),
-                              ],
-                              const SizedBox(height: 12),
-                              Divider(
-                                color: const Color(0xFFC63232).withOpacity(0.2),
-                                height: 1,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildPriceLine(
-                                _tr('order.total', 'Total'),
-                                '${order.totalPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                                isTotal: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderDetailsPage(
+          order: order,
+          getUniqueStores: _getUniqueStores,
+          buildOrderItem: (item, showStoreName) => _buildModernOrderItemWithImage(
+            item,
+            isPackChild: !showStoreName,
           ),
-          if (canTrackDriver)
-            Builder(
-              builder: (context) {
-                final featureFlagsAsync = ref.watch(featureFlagsProvider);
-
-                return featureFlagsAsync.when(
-                  data: (flags) {
-                    if (!flags.showTrackOrder) {
-                      return const SizedBox.shrink();
-                    }
-
-                    return Positioned(
-                      left: 16,
-                      bottom: 16,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => DriverTrackingMapPage(
-                                orderId: order.id,
-                                orderLabel: '#${order.displayOrderId}',
-                                driverName: order.deliveryDriver?.name,
-                                driverPhone: order.deliveryDriver?.phone,
-                                destinationLabel: order.locationName,
-                                destinationAddress: order.address,
-                                destinationLat: order.latitude,
-                                destinationLng: order.longitude,
-                              ),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1E88E5),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.near_me_rounded, size: 18),
-                        label: Text(_tr('order.track_driver', 'Track Driver')),
-                      ),
-                    );
-                  },
-                  loading: () => const SizedBox.shrink(),
-                  error: (_, __) => const SizedBox.shrink(),
-                );
-              },
-            ),
-        ],
+        ),
       ),
-    );
-  }
-
-  List<Widget> _buildOrderItemsWithPacks(ClientOrder order) {
-    final standalone = <ClientOrderItem>[];
-    final groupedByPack = <String, List<ClientOrderItem>>{};
-    final packParents = <String, ClientOrderItem>{};
-    final packOrder = <String>[];
-
-    for (final item in order.items.values) {
-      if (!item.isPackItem) {
-        standalone.add(item);
-        continue;
-      }
-
-      final key = item.packGroupKey;
-      if (!groupedByPack.containsKey(key)) {
-        groupedByPack[key] = <ClientOrderItem>[];
-        packOrder.add(key);
-      }
-
-      if (item.sourceType == 'pack') {
-        packParents[key] = item;
-      } else {
-        groupedByPack[key]!.add(item);
-      }
-    }
-
-    final widgets = <Widget>[];
-
-    for (final key in packOrder) {
-      final packItems = groupedByPack[key] ?? const <ClientOrderItem>[];
-      final packParent = packParents[key];
-      if (packParent == null) continue;
-
-      widgets.add(
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Colors.amber.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.amber.shade200),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${_tr('order.pack_label', 'Pack')}: ${packParent.packDisplayName}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.amber.shade900,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildModernOrderItemWithImage(packParent),
-              if (packItems.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  _tr('order.included_products', 'Included products'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                ...packItems.map(
-                  (item) => _buildModernOrderItemWithImage(
-                    item,
-                    isPackChild: true,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
-
-    widgets.addAll(standalone.map((item) => _buildModernOrderItemWithImage(item)));
-    return widgets;
-  }
-
-  Widget _buildModernOrderDetailRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFFC63232).withOpacity(0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, size: 18, color: const Color(0xFFC63232)),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF757575)),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333),
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPriceLine(
-    String label,
-    String value, {
-    bool isTotal = false,
-    Color? valueColor,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: isTotal ? 16 : 14,
-            fontWeight: isTotal ? FontWeight.w700 : FontWeight.w600,
-            color: const Color(0xFF333333),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: isTotal ? 22 : 14,
-            fontWeight: isTotal ? FontWeight.w800 : FontWeight.w700,
-            color: valueColor ??
-                (isTotal ? const Color(0xFFC63232) : const Color(0xFF1A1A1A)),
-          ),
-        ),
-      ],
     );
   }
 
@@ -1458,11 +873,12 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     bool isPackChild = false,
   }) {
     final showPricing = !isPackChild;
+    final isPackParent = item.sourceType == 'pack';
     final hasOffer = item.lineDiscountAmount > 0;
     final showBusinessName =
         !isPackChild &&
         item.businessName.trim().isNotEmpty &&
-        !_isUnknownStoreName(item.businessName);
+      !order_home.isUnknownStoreName(item.businessName);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1535,41 +951,53 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0F0F0),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '${item.quantity}x',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF757575),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
                         if (showPricing)
-                          Text(
-                            '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF757575),
-                              fontWeight: FontWeight.w500,
+                          ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0F0F0),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${item.quantity}x',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF757575),
+                                ),
+                              ),
                             ),
-                          )
+                            if (!isPackParent) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF757575),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ]
                         else
-                          Text(
-                            _tr('order.included_in_pack', 'Included in pack'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF757575),
-                              fontWeight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              _tr('order.included_in_pack', 'Included in pack'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF757575),
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                       ],
@@ -1677,14 +1105,6 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
       ),
     );
   }
-
-  bool _isUnknownStoreName(String value) {
-    final normalized = value.trim().toLowerCase();
-    return normalized == 'unknown store' ||
-        normalized == 'unknown' ||
-        normalized == 'n/a';
-  }
-
   Widget _buildModernOrderExtra(ClientOrderExtra extra) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

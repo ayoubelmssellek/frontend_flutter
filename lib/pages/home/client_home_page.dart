@@ -172,7 +172,9 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
     try {
       state = state.copyWith(isLoading: true, hasTokenError: false);
 
-      final result = await ref.read(authRepositoryProvider).getCurrentUser();
+        final result = await ref
+          .read(authRepositoryProvider)
+          .getCurrentUser(caller: 'clientHomeStateNotifier._loadUserData');
 
       if (result['success'] == true && result['data'] != null) {
         state = state.copyWith(
@@ -387,7 +389,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
     if (clientId != 0) {
       if (_mounted) {
-        ref.read(clientOrdersProvider.notifier).loadClientOrders(clientId);
+        ref.read(activeClientOrdersProvider.notifier).loadActiveClientOrders(
+          clientId,
+          caller: 'ClientHome._loadOrdersOnStartup.immediate',
+        );
       }
     } else {
       Future.delayed(const Duration(seconds: 2), () {
@@ -401,8 +406,11 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         final delayedClientId = _getClientId();
         if (delayedClientId != 0 && _mounted) {
           ref
-              .read(clientOrdersProvider.notifier)
-              .loadClientOrders(delayedClientId);
+              .read(activeClientOrdersProvider.notifier)
+              .loadActiveClientOrders(
+                delayedClientId,
+                caller: 'ClientHome._loadOrdersOnStartup.delayed',
+              );
         }
       });
     }
@@ -540,8 +548,11 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       final clientId = _getClientId();
       if (clientId != 0 && _mounted) {
         await ref
-            .read(clientOrdersProvider.notifier)
-            .refreshClientOrders(clientId);
+            .read(activeClientOrdersProvider.notifier)
+            .refreshActiveClientOrders(
+              clientId,
+              caller: 'ClientHome._handleRefresh',
+            );
       }
 
       if (_mounted) {

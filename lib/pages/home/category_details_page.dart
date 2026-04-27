@@ -61,8 +61,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
       if (entry is! Map) continue;
       final entryId = int.tryParse(entry['id']?.toString() ?? '');
       if (entryId == id) {
-        final raw = entry['name']?.toString() ?? '';
-        return _translateSubcategoryName(raw);
+        return entry['name']?.toString() ?? '';
       }
     }
     return '';
@@ -100,28 +99,6 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
       // If no specific translation, return original name
       return categoryName;
     }
-  }
-
-  String _translateSubcategoryName(String subcategoryName) {
-    final lower = subcategoryName.toLowerCase();
-
-    if (lower.contains('cafe') || lower.contains('coffee') || lower.contains('قهوة')) {
-      return _tr('category_details_page.subcategory_names.cafe_coffee', 'Cafe & Coffee');
-    } else if (lower.contains('street') || lower.contains('fast') || lower.contains('burger') || lower.contains('شارع')) {
-      return _tr('category_details_page.subcategory_names.street_fast_food', 'Street & Fast Food');
-    } else if (lower.contains('snack') || lower.contains('sweet') || lower.contains('dessert') || lower.contains('حلو')) {
-      return _tr('category_details_page.subcategory_names.snacks_desserts', 'Snacks & Desserts');
-    } else if (lower.contains('pizza') || lower.contains('pasta') || lower.contains('italian')) {
-      return _tr('category_details_page.subcategory_names.pizza_pasta', 'Pizza & Pasta');
-    } else if (lower.contains('sushi') || lower.contains('asian') || lower.contains('japanese')) {
-      return _tr('category_details_page.subcategory_names.sushi_asian', 'Sushi & Asian');
-    } else if (lower.contains('grill') || lower.contains('bbq') || lower.contains('meat') || lower.contains('لحم')) {
-      return _tr('category_details_page.subcategory_names.grill_bbq', 'Grill & BBQ');
-    } else if (lower.contains('restaurant') || lower.contains('مطعم')) {
-      return _tr('category_details_page.subcategory_names.restaurants', 'Restaurants');
-    }
-
-    return subcategoryName;
   }
 
   _PageVisualTheme _pageVisualTheme() {
@@ -561,7 +538,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                   final rawName = (card['name'] as String).isEmpty
                       ? _tr('common.all', 'الكل')
                       : card['name'] as String;
-                  final name = _translateSubcategoryName(rawName);
+                    final name = rawName;
                   final image = card['image'] as String?;
                   final theme = _subcategoryTheme(rawName);
 

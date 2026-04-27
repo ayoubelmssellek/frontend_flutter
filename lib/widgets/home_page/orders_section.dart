@@ -19,24 +19,17 @@ class OrdersSection extends ConsumerStatefulWidget {
 class _OrdersSectionState extends ConsumerState<OrdersSection> {
   @override
   Widget build(BuildContext context) {
-    final clientOrdersAsync = ref.watch(clientOrdersProvider);
+    final clientOrdersAsync = ref.watch(activeClientOrdersProvider);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final cardsHeight = (260 + ((textScale - 1.0) * 96)).clamp(260.0, 360.0);
 
     return clientOrdersAsync.when(
       data: (orders) {
-        if (orders == null || orders.isEmpty) {
+        if (orders.isEmpty) {
           return const SizedBox.shrink();
         }
 
-        final activeOrders = orders
-            .where(
-              (order) =>
-                  order != null &&
-                  order.status != OrderStatus.delivered &&
-                  order.status != OrderStatus.cancelled,
-            )
-            .toList();
+        final activeOrders = orders;
 
         if (activeOrders.isEmpty) {
           return const SizedBox.shrink();
@@ -72,7 +65,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                   itemCount: activeOrders.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 12),
                   itemBuilder: (context, index) {
-                    final order = activeOrders[index]!;
+                    final order = activeOrders[index];
                     return SizedBox(
                       width: 280,
                       child: OrderCard(
@@ -107,6 +100,13 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
 
   /// Build individual order item widget
   Widget _buildOrderItem(ClientOrderItem item, bool showStoreName) {
+    final isPackChild = item.sourceType == 'pack_item';
+    final showPricing = !isPackChild;
+    final showBusinessName =
+        showStoreName &&
+        item.businessName.trim().isNotEmpty &&
+      !isUnknownStoreName(item.businessName);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -159,7 +159,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                     const SizedBox(height: 4),
 
                     // Business/Store Name
-                    if (showStoreName)
+                    if (showBusinessName)
                       Text(
                         item.businessName,
                         style: TextStyle(fontSize: 11, color: greyText),
@@ -171,18 +171,24 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '${item.price.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: primaryYellow,
+                        if (showPricing) ...[
+                          Text(
+                            '${item.price.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: primaryYellow,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${orderTr('common.items', 'Item')}: ${item.quantity}',
-                          style: TextStyle(fontSize: 12, color: greyText),
-                        ),
+                          Text(
+                            '${orderTr('common.items', 'Item')}: ${item.quantity}',
+                            style: TextStyle(fontSize: 12, color: greyText),
+                          ),
+                        ] else
+                          Text(
+                            orderTr('order.included_in_pack', 'Included in pack'),
+                            style: TextStyle(fontSize: 12, color: greyText),
+                          ),
                       ],
                     ),
                   ],

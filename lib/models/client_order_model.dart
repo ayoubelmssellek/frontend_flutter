@@ -154,7 +154,8 @@ class ClientOrder {
                 businessOwnerId:
                     int.tryParse((itemData['business_owner_id'] ?? '').toString()) ?? 0,
                 businessName: itemData['business_name']?.toString() ?? 'N/A',
-                quantity: int.tryParse((itemData['quantity'] ?? 1).toString()) ?? 1,
+                quantity:
+                  int.tryParse((itemData['quantity'] ?? itemData['pack_quantity'] ?? 1).toString()) ?? 1,
                 baseUnitPrice: packPrice,
                 finalUnitPrice: packPrice,
                 lineDiscountAmount: 0,
@@ -169,6 +170,10 @@ class ClientOrder {
                 final child = packItems[j];
                 if (child is! Map<String, dynamic>) continue;
                 final childItem = ClientOrderItem.fromJson(child).copyWith(
+                  // Old API may send aggregated line quantity here (e.g., 6).
+                  // For pack display, prefer per-pack quantity when provided.
+                  quantity:
+                      int.tryParse((child['pack_item_quantity'] ?? 1).toString()) ?? 1,
                   sourceType: 'pack_item',
                   packId: packId,
                   packName: packName,
@@ -604,8 +609,8 @@ class ClientOrderItem {
         productName: json['product_name'] as String? ?? 'Unknown Product',
         productImage: json['product_image'] as String? ?? '',
         businessOwnerId: json['business_owner_id'] as int? ?? 0,
-        businessName: json['business_name'] as String? ?? 'Unknown Store',
-        quantity: json['quantity'] as int? ?? 1, // Default to 1 if not provided
+        businessName: (json['business_name'] as String?) ?? '',
+        quantity: int.tryParse((json['quantity'] ?? 1).toString()) ?? 1,
         baseUnitPrice:
           double.tryParse(json['base_unit_price']?.toString() ?? '0') ??
           0.0,

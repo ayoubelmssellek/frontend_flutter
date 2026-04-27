@@ -60,16 +60,27 @@ List<String> getUniqueStores(ClientOrder order) {
   final storeNames = <String>{};
 
   // Add the main business name
-  if (order.restaurantName != null && order.restaurantName!.isNotEmpty) {
+  if (order.restaurantName != null &&
+      order.restaurantName!.trim().isNotEmpty &&
+      !isUnknownStoreName(order.restaurantName!)) {
     storeNames.add(order.restaurantName!);
   }
 
   // Add all business names from items
   for (final item in order.items.values) {
-    if (item != null && item.businessName.isNotEmpty) {
+    if (item.sourceType != 'pack_item' &&
+        item.businessName.trim().isNotEmpty &&
+        !isUnknownStoreName(item.businessName)) {
       storeNames.add(item.businessName);
     }
   }
 
   return storeNames.toList();
+}
+
+bool isUnknownStoreName(String value) {
+  final normalized = value.trim().toLowerCase();
+  return normalized == 'unknown store' ||
+      normalized == 'unknown' ||
+      normalized == 'n/a';
 }

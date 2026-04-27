@@ -78,12 +78,21 @@ final clientOrdersProvider =
         final clientId = ref.read(clientIdProvider);
         if (clientId != 0) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            notifier.loadClientOrders(clientId);
+            notifier.loadClientOrders(
+              clientId,
+              caller: 'clientOrdersProvider.autoLoad',
+            );
           });
         }
       }
       return notifier;
     });
+
+final activeClientOrdersProvider = StateNotifierProvider<ActiveClientOrdersNotifier,
+    AsyncValue<List<ClientOrder>>>((ref) {
+  final notifier = ActiveClientOrdersNotifier(ref);
+  return notifier;
+});
 
 class ClientOrdersNotifier
     extends StateNotifier<AsyncValue<List<ClientOrder>>> {
@@ -91,7 +100,10 @@ class ClientOrdersNotifier
 
   ClientOrdersNotifier(this.ref) : super(const AsyncValue.loading());
 
-  Future<void> loadClientOrders(int clientId) async {
+  Future<void> loadClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
     // ADDED: Check if user is logged in before loading
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
@@ -102,14 +114,20 @@ class ClientOrdersNotifier
     state = const AsyncValue.loading();
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
-      final orders = await orderRepo.getClientOrders(clientId);
+      final orders = await orderRepo.getClientOrders(
+        clientId,
+        caller: 'ClientOrdersNotifier.load:$caller',
+      );
       state = AsyncValue.data(orders);
-    } catch (e, stack) {
+    } catch (e) {
       state = AsyncValue.data([]);
     }
   }
 
-  Future<void> refreshClientOrders(int clientId) async {
+  Future<void> refreshClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
     // ADDED: Check if user is logged in before refreshing
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
@@ -118,10 +136,69 @@ class ClientOrdersNotifier
 
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
-      final orders = await orderRepo.getClientOrders(clientId);
+      final orders = await orderRepo.getClientOrders(
+        clientId,
+        caller: 'ClientOrdersNotifier.refresh:$caller',
+      );
       state = AsyncValue.data(orders);
-    } catch (e, stack) {
+    } catch (e) {
       // Keep existing state on error
+    }
+  }
+
+  void clearOrders() {
+    state = const AsyncValue.data([]);
+  }
+}
+
+class ActiveClientOrdersNotifier
+    extends StateNotifier<AsyncValue<List<ClientOrder>>> {
+  final Ref ref;
+
+  ActiveClientOrdersNotifier(this.ref) : super(const AsyncValue.data([]));
+
+  Future<void> loadActiveClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
+    final isLoggedIn = ref.read(authStateProvider);
+    if (!isLoggedIn) {
+      state = const AsyncValue.data([]);
+      return;
+    }
+
+    state = const AsyncValue.loading();
+    try {
+      final orderRepo = ref.read(orderRepositoryProvider);
+      final orders = await orderRepo.getActiveClientOrders(
+        clientId,
+        caller: 'ActiveClientOrdersNotifier.load:$caller',
+      );
+      state = AsyncValue.data(orders);
+    } catch (e) {
+      state = const AsyncValue.data([]);
+    }
+  }
+
+  Future<void> refreshActiveClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
+    final isLoggedIn = ref.read(authStateProvider);
+    if (!isLoggedIn) {
+      state = const AsyncValue.data([]);
+      return;
+    }
+
+    try {
+      final orderRepo = ref.read(orderRepositoryProvider);
+      final orders = await orderRepo.getActiveClientOrders(
+        clientId,
+        caller: 'ActiveClientOrdersNotifier.refresh:$caller',
+      );
+      state = AsyncValue.data(orders);
+    } catch (e) {
+      state = const AsyncValue.data([]);
     }
   }
 

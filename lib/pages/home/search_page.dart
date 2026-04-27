@@ -29,9 +29,15 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage> {
   static const String _recentKey = 'search_recent_queries_v1';
+  static const Duration _trendingCacheTtl = Duration(minutes: 10);
   static final RegExp _arabicChars = RegExp(
     r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]',
   );
+
+  static DateTime? _cachedTrendingAt;
+  static List<String>? _cachedTrendingSearches;
+  static List<Map<String, dynamic>>? _cachedTrendingProducts;
+  static List<Map<String, dynamic>>? _cachedTrendingRestaurants;
 
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
@@ -65,6 +71,32 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _init() async {
     await _loadRecentSearches();
+
+    final hasFreshCache =
+        _cachedTrendingAt != null &&
+        DateTime.now().difference(_cachedTrendingAt!) <= _trendingCacheTtl &&
+        _cachedTrendingSearches != null &&
+        _cachedTrendingProducts != null &&
+        _cachedTrendingRestaurants != null;
+
+    if (hasFreshCache) {
+      if (!mounted) return;
+      setState(() {
+        _trendingSearches = List<String>.from(_cachedTrendingSearches!);
+        _trendingProducts = List<Map<String, dynamic>>.from(
+          _cachedTrendingProducts!,
+        );
+        _trendingRestaurants = List<Map<String, dynamic>>.from(
+          _cachedTrendingRestaurants!,
+        );
+        _loadingTrending = false;
+      });
+
+      // Refresh in background without showing the full loading state again.
+      unawaited(_loadTrending(showLoading: false));
+      return;
+    }
+
     await _loadTrending();
   }
 
@@ -115,11 +147,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     setState(() => _recentSearches = next);
   }
 
-  Future<void> _loadTrending() async {
-    setState(() {
-      _loadingTrending = true;
-      _error = null;
-    });
+  Future<void> _loadTrending({bool showLoading = true}) async {
+    if (showLoading) {
+      setState(() {
+        _loadingTrending = true;
+        _error = null;
+      });
+    } else {
+      setState(() {
+        _error = null;
+      });
+    }
 
     final repo = ref.read(businessRepositoryProvider);
     final res = await repo.searchAll(query: '', limit: 10);
@@ -129,20 +167,33 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (res['success'] == true) {
       final trending =
           (res['trending'] as Map<String, dynamic>? ?? <String, dynamic>{});
+      final trendingSearches = List<String>.from(
+        (trending['searches'] as List<dynamic>? ?? <dynamic>[])
+            .map((e) => e.toString())
+            .where((e) => e.isNotEmpty),
+      );
+      final trendingProducts = List<Map<String, dynamic>>.from(
+        (trending['products'] as List<dynamic>? ?? <dynamic>[])
+            .whereType<Map<String, dynamic>>(),
+      );
+      final trendingRestaurants = List<Map<String, dynamic>>.from(
+        (trending['restaurants'] as List<dynamic>? ?? <dynamic>[])
+            .whereType<Map<String, dynamic>>(),
+      );
+
+      _cachedTrendingAt = DateTime.now();
+      _cachedTrendingSearches = List<String>.from(trendingSearches);
+      _cachedTrendingProducts = List<Map<String, dynamic>>.from(
+        trendingProducts,
+      );
+      _cachedTrendingRestaurants = List<Map<String, dynamic>>.from(
+        trendingRestaurants,
+      );
+
       setState(() {
-        _trendingSearches = List<String>.from(
-          (trending['searches'] as List<dynamic>? ?? <dynamic>[])
-              .map((e) => e.toString())
-              .where((e) => e.isNotEmpty),
-        );
-        _trendingProducts = List<Map<String, dynamic>>.from(
-          (trending['products'] as List<dynamic>? ?? <dynamic>[])
-              .whereType<Map<String, dynamic>>(),
-        );
-        _trendingRestaurants = List<Map<String, dynamic>>.from(
-          (trending['restaurants'] as List<dynamic>? ?? <dynamic>[])
-              .whereType<Map<String, dynamic>>(),
-        );
+        _trendingSearches = trendingSearches;
+        _trendingProducts = trendingProducts;
+        _trendingRestaurants = trendingRestaurants;
         _loadingTrending = false;
       });
     } else {

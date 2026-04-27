@@ -104,7 +104,8 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
       }
 
       state = state.copyWith(
-        isLoading: true,
+        // Keep current content visible when we already have user data.
+        isLoading: state.userData == null,
         isLoggedIn: isLogged,
         hasTokenError: false,
       );
@@ -151,7 +152,11 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
   Future<void> _loadUserData({bool skipTokenCheck = false}) async {
     _loadingInProgress = true;
     try {
-      state = state.copyWith(isLoading: true, hasTokenError: false);
+      state = state.copyWith(
+        // Avoid full-page loading flash on revisit when data already exists.
+        isLoading: state.userData == null,
+        hasTokenError: false,
+      );
 
       if (!skipTokenCheck) {
         // Verify token still exists before making API call

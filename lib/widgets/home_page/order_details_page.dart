@@ -190,9 +190,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: getOrderStatusColor(
-                _currentOrder.status,
-              ).withOpacity(0.12),
+              color: getOrderStatusColor(_currentOrder.status).withOpacity(0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -356,12 +354,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 
   bool get _hasLocationDetails {
-    return (_currentOrder.floor?.trim().isNotEmpty ?? false) ||
+    return _currentOrder.address.trim().isNotEmpty ||
+        (_currentOrder.locationName?.trim().isNotEmpty ?? false) ||
+        (_currentOrder.floor?.trim().isNotEmpty ?? false) ||
         (_currentOrder.buildingName?.trim().isNotEmpty ?? false) ||
         (_currentOrder.locationNotes?.trim().isNotEmpty ?? false);
   }
 
   Widget _buildLocationDetailsCard() {
+    final address = _currentOrder.address.trim();
+    final locationName = _currentOrder.locationName?.trim();
     final floor = _currentOrder.floor?.trim();
     final building = _currentOrder.buildingName?.trim();
     final notes = _currentOrder.locationNotes?.trim();
@@ -400,13 +402,30 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               ),
             ],
           ),
-          if (floor != null && floor.isNotEmpty) ...[
+          if (address.isNotEmpty) ...[
             const SizedBox(height: 12),
-            _buildMetaRow(orderTr('order.floor', 'Floor'), floor),
+            _buildMetaRow(orderTr('order.address', 'Address'), address),
+          ],
+          if (locationName != null && locationName.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildMetaRow(
+              orderTr('order.location_name', 'Location'),
+              locationName,
+            ),
+          ],
+          if (floor != null && floor.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildMetaRow(
+              orderTr('order.floor', 'Floor'),
+              floor,
+            ),
           ],
           if (building != null && building.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _buildMetaRow(orderTr('order.building_name', 'Building'), building),
+            _buildMetaRow(
+              orderTr('order.building_name', 'Building'),
+              building,
+            ),
           ],
           if (notes != null && notes.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -539,12 +558,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                ...packItems.map(
-                  (item) => widget.buildOrderItem(
-                    item.copyWith(businessName: ''),
-                    true,
-                  ),
-                ),
+                ...packItems.map((item) => widget.buildOrderItem(item, false)),
               ],
             ],
           ),

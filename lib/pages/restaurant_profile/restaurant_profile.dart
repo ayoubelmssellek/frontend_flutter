@@ -905,13 +905,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             ],
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 168,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: typedPacks.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _buildPackCard(typedPacks[i]),
+          ...typedPacks.map(
+            (pack) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _buildPackCard(pack),
             ),
           ),
         ],
@@ -921,6 +918,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   Widget _buildPackCard(Map<String, dynamic> pack) {
     final cartService = ref.watch(cartServiceProvider);
+    final isBusinessOpen = widget.shop.isOpen;
 
     final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
     if (packId.isEmpty) return const SizedBox.shrink();
@@ -966,158 +964,163 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       if (mounted) setState(() {});
     }
 
-    return GestureDetector(
-      onTap: () => _showPackDetails(pack),
-      child: Container(
-        width: 220,
-        decoration: BoxDecoration(
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade100,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          color: const Color(0xFFF8F2E6),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: offerImage != null
-                  ? CustomNetworkImage(
-                      imageUrl: offerImage,
-                      fit: BoxFit.cover,
-                      placeholder: 'default',
-                      errorBuilder: (_, __, ___) => _buildPackImageFallback(),
-                    )
-                  : _buildPackImageFallback(),
-            ),
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      const Color(0xFF8A1E1E).withOpacity(0.16),
-                      const Color(0xFF8A1E1E).withOpacity(0.52),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+          onTap: isBusinessOpen ? () => _showPackDetails(pack) : null,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 110,
+                  height: 110,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: const Color(0xFFF8F2E6),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: offerImage != null
+                        ? CustomNetworkImage(
+                            imageUrl: offerImage,
+                            fit: BoxFit.cover,
+                            placeholder: 'default',
+                            errorBuilder: (_, __, ___) => _buildPackImageFallback(),
+                          )
+                        : _buildPackImageFallback(),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          packName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      if (hasOffer)
-                        Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFC63232),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '-$discountPct%',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              packName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1A1A1A),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.13),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '$itemCount ${_tr('common.items', 'items')}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFFCFC000),
-                    ),
-                  ),
-                  if (hasOffer)
-                    Text(
-                      '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withOpacity(0.75),
-                        decoration: TextDecoration.lineThrough,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  qty > 0
-                      ? Row(
-                          children: [
-                            _qtyButton(Icons.remove, () async {
-                              await cartService.decreaseQuantity(uniqueKey);
-                              if (mounted) setState(() {});
-                            }),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
+                          if (hasOffer)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFC63232),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                               child: Text(
-                                '$qty',
+                                '-$discountPct%',
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 15,
                                   fontWeight: FontWeight.w700,
+                                  fontSize: 11,
                                 ),
                               ),
                             ),
-                            _qtyButton(Icons.add, () async {
-                              await cartService.increaseQuantity(uniqueKey);
-                              if (mounted) setState(() {});
-                            }),
-                          ],
-                        )
-                      : SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: addPack,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFC63232),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: Text(_tr('common.add_to_cart', 'Add to cart')),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$itemCount ${_tr('common.items', 'items')}',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFC63232),
+                        ),
+                      ),
+                      if (hasOffer)
+                        Text(
+                          '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                            decoration: TextDecoration.lineThrough,
                           ),
                         ),
-                ],
-              ),
+                      const SizedBox(height: 8),
+                      qty > 0
+                          ? Row(
+                              children: [
+                                _qtyButton(Icons.remove, isBusinessOpen
+                                    ? () async {
+                                        await cartService.decreaseQuantity(uniqueKey);
+                                        if (mounted) setState(() {});
+                                      }
+                                    : null),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  child: Text(
+                                    '$qty',
+                                    style: const TextStyle(
+                                      color: Color(0xFFC63232),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                _qtyButton(Icons.add, isBusinessOpen
+                                    ? () async {
+                                        await cartService.increaseQuantity(uniqueKey);
+                                        if (mounted) setState(() {});
+                                      }
+                                    : null),
+                              ],
+                            )
+                          : Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isBusinessOpen ? const Color(0xFFC63232) : Colors.grey.shade300,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: IconButton(
+                                icon: Icon(
+                                  Icons.add,
+                                  size: 18,
+                                  color: isBusinessOpen ? Colors.white : Colors.grey.shade500,
+                                ),
+                                onPressed: isBusinessOpen ? addPack : null,
+                                padding: EdgeInsets.zero,
+                              ),
+                            ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1125,6 +1128,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   void _showPackDetails(Map<String, dynamic> pack) {
     final cartService = ref.read(cartServiceProvider);
+    final isBusinessOpen = widget.shop.isOpen;
     final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
     if (packId.isEmpty) return;
 
@@ -1296,7 +1300,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                                   children: [
                                     IconButton(icon: const Icon(Icons.remove, size: 14, color: Colors.white), onPressed: () { cartService.decreaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); }, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
                                     Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                                    IconButton(icon: const Icon(Icons.add, size: 14, color: Colors.white), onPressed: () { cartService.increaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); }, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
+                                    IconButton(icon: const Icon(Icons.add, size: 14, color: Colors.white), onPressed: isBusinessOpen ? () { cartService.increaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); } : null, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
                                   ],
                                 ),
                               ),
@@ -1306,11 +1310,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             icon: const Icon(Icons.add_shopping_cart, size: 16),
                             label: Text(_tr('common.add_to_cart', 'Add to cart'), style: const TextStyle(fontWeight: FontWeight.w700)),
                             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFC63232), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
-                            onPressed: () async {
+                            onPressed: isBusinessOpen ? () async {
                               await addPack();
                               setSheetState(() {});
                               if (mounted) setState(() {});
-                            },
+                            } : null,
                           ),
                   ),
                   const SizedBox(height: 16),
@@ -1323,7 +1327,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     );
   }
 
-  Widget _qtyButton(IconData icon, VoidCallback onTap) {
+  Widget _qtyButton(IconData icon, VoidCallback? onTap) {
+    final enabled = onTap != null;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -1331,10 +1336,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         width: 28,
         height: 28,
         decoration: BoxDecoration(
-          color: const Color(0xFFC63232),
+          color: enabled ? const Color(0xFFC63232) : Colors.grey.shade300,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Icon(icon, size: 16, color: Colors.white),
+        child: Icon(
+          icon,
+          size: 16,
+          color: enabled ? Colors.white : Colors.grey.shade500,
+        ),
       ),
     );
   }

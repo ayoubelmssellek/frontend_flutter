@@ -43,7 +43,7 @@ final currentUserProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     }
     
     final repo = ref.read(authRepositoryProvider);
-    final result = await repo.getCurrentUser();
+    final result = await repo.getCurrentUser(caller: 'currentUserProvider');
     
     return result;
   } on SocketException {

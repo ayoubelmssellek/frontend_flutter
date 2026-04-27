@@ -55,6 +55,9 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
   final _apartmentController = TextEditingController();
   final _buildingController = TextEditingController();
   final _notesController = TextEditingController();
+  final _labelFocusNode = FocusNode();
+
+  String? _labelErrorText;
 
   @override
   void initState() {
@@ -79,18 +82,24 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
   }
 
   void _saveAddress() {
-    if (_labelController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_tr('address_details.label_required', 'يرجى إدخال اسم العنوان')),
-          backgroundColor: secondaryRed,
-        ),
-      );
+    final label = _labelController.text.trim();
+    if (label.isEmpty) {
+      setState(() {
+        _labelErrorText = _tr(
+          'address_details.label_required',
+          'يرجى إدخال اسم العنوان',
+        );
+      });
+      _labelFocusNode.requestFocus();
       return;
     }
 
+    setState(() {
+      _labelErrorText = null;
+    });
+
     final address = SavedAddressModel(
-      label: _labelController.text.trim(),
+      label: label,
       type: widget.addressType,
       location: widget.location,
       apartmentFloor: _apartmentController.text.trim().isEmpty 
@@ -113,6 +122,7 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
     _apartmentController.dispose();
     _buildingController.dispose();
     _notesController.dispose();
+    _labelFocusNode.dispose();
     super.dispose();
   }
 
@@ -217,10 +227,20 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                 // Label field
                 TextField(
                   controller: _labelController,
+                  focusNode: _labelFocusNode,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (value) {
+                    if (_labelErrorText != null && value.trim().isNotEmpty) {
+                      setState(() {
+                        _labelErrorText = null;
+                      });
+                    }
+                  },
                   decoration: InputDecoration(
                     labelText: _tr('address_details.label', 'اسم العنوان'),
                     hintText: _tr('address_details.label_hint', 'مثال: منزلي، مكتبي'),
                     prefixIcon: const Icon(Icons.label_outline),
+                    errorText: _labelErrorText,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

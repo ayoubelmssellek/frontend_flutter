@@ -510,9 +510,6 @@ class _Step2PaymentReviewPageState
     final fullAddress = location.fullAddress.isNotEmpty
         ? location.fullAddress
         : location.address;
-    final locationName = location.shortAddress.isNotEmpty
-        ? location.shortAddress
-        : fullAddress;
 
     final deliveryDriverId =
         _selectedDeliveryOption == 'choose' && _selectedDeliveryDriver != null
@@ -523,6 +520,13 @@ class _Step2PaymentReviewPageState
       promoCode: _promoResult?.validated == true ? _promoResult?.code : null,
     );
     final addressDetails = await _resolveAddressDetails(location);
+    final locationName =
+        _cleanNullable(addressDetails.locationName) ??
+        _cleanNullable(location.street) ??
+        _cleanNullable(fullAddress) ??
+        _cleanNullable(location.address) ??
+        _cleanNullable(location.city) ??
+        '';
 
     return {
       "client_id": user['client_id'],
@@ -549,21 +553,14 @@ class _Step2PaymentReviewPageState
   ) async {
     try {
       final savedAddresses = await ref.read(savedAddressesProvider.future);
-      SavedAddressModel? matched;
-
-      for (final addr in savedAddresses) {
-        if (addr.location.latitude == location.latitude &&
-            addr.location.longitude == location.longitude) {
-          matched = addr;
-          break;
-        }
-      }
+      final matched = _findMatchingSavedAddress(savedAddresses, location);
 
       if (matched == null) {
         return const _AddressDetailsPayload();
       }
 
       return _AddressDetailsPayload(
+        locationName: _cleanNullable(matched.label),
         floor: _cleanNullable(matched.apartmentFloor),
         buildingName: _cleanNullable(matched.buildingName),
         locationNotes: _cleanNullable(matched.additionalNotes),
@@ -571,6 +568,47 @@ class _Step2PaymentReviewPageState
     } catch (_) {
       return const _AddressDetailsPayload();
     }
+  }
+
+  SavedAddressModel? _findMatchingSavedAddress(
+    List<SavedAddressModel> savedAddresses,
+    LocationModel location,
+  ) {
+    for (final addr in savedAddresses) {
+      if (_isSameCoordinate(addr.location.latitude, location.latitude) &&
+          _isSameCoordinate(addr.location.longitude, location.longitude)) {
+        return addr;
+      }
+    }
+
+    final targetAddress = _normalizeAddress(location.address);
+    if (targetAddress.isNotEmpty) {
+      for (final addr in savedAddresses) {
+        if (_normalizeAddress(addr.location.address) == targetAddress) {
+          return addr;
+        }
+      }
+    }
+
+    final targetStreet = _normalizeAddress(location.street);
+    if (targetStreet.isNotEmpty) {
+      for (final addr in savedAddresses) {
+        if (_normalizeAddress(addr.location.street) == targetStreet) {
+          return addr;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  bool _isSameCoordinate(double a, double b) {
+    return (a - b).abs() <= 0.0002;
+  }
+
+  String _normalizeAddress(String? value) {
+    if (value == null) return '';
+    return value.trim().toLowerCase();
   }
 
   String? _cleanNullable(String? value) {
@@ -640,11 +678,13 @@ class _Step2PaymentReviewPageState
 }
 
 class _AddressDetailsPayload {
+  final String? locationName;
   final String? floor;
   final String? buildingName;
   final String? locationNotes;
 
   const _AddressDetailsPayload({
+    this.locationName,
     this.floor,
     this.buildingName,
     this.locationNotes,

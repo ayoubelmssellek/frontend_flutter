@@ -140,7 +140,9 @@ class AppInitializationService {
     try {
       _logFlow('background user refresh start');
       final authRepo = ref.read(authRepositoryProvider);
-      final userResult = await authRepo.getCurrentUser().timeout(
+      final userResult = await authRepo
+          .getCurrentUser(caller: 'appInitializationService._refreshUserInBackground')
+          .timeout(
         const Duration(seconds: 8),
         onTimeout: () => {'success': false, 'error_key': 'error.timeout'},
       );
@@ -170,7 +172,9 @@ class AppInitializationService {
     try {
       _logFlow('network route check start');
       final authRepo = ref.read(authRepositoryProvider);
-      final userResult = await authRepo.getCurrentUser().timeout(
+      final userResult = await authRepo
+          .getCurrentUser(caller: 'appInitializationService._loadUserAndDetermineRoute')
+          .timeout(
         const Duration(seconds: 6),
         onTimeout: () => {'success': false, 'error_key': 'error.timeout'},
       );

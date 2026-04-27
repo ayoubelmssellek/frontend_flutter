@@ -152,11 +152,19 @@ class OrderRepository {
     return null;
   }
 
-  Future<List<ClientOrder>> getClientOrders(int clientId) async {
+  Future<List<ClientOrder>> getClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
+    final watch = Stopwatch()..start();
     try {
+      debugPrint('[HOME_API][/client/orders][START] caller=$caller clientId=$clientId');
       // ✅ ADD: Check token first
       final token = await SecureStorage.getToken();
       if (token == null || token.isEmpty) {
+        debugPrint(
+          '[HOME_API][/client/orders][SKIP_NO_TOKEN] caller=$caller elapsed=${watch.elapsedMilliseconds}ms',
+        );
         return []; // Return empty, don't throw error
       }
 
@@ -194,11 +202,21 @@ class OrderRepository {
           }
         }
 
+        debugPrint(
+          '[HOME_API][/client/orders][SUCCESS] caller=$caller status=${res.statusCode} count=${orders.length} elapsed=${watch.elapsedMilliseconds}ms',
+        );
+
         return orders;
       } else {
+        debugPrint(
+          '[HOME_API][/client/orders][NON_200] caller=$caller status=${res.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
+        );
         return [];
       }
     } on DioException catch (e) {
+      debugPrint(
+        '[HOME_API][/client/orders][DIO_ERROR] caller=$caller status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
+      );
       // ✅ MODIFIED: Don't propagate "token not provided" errors in guest mode
       if (e.response?.statusCode == 401) {
         final message =
@@ -210,6 +228,89 @@ class OrderRepository {
       }
       return [];
     } catch (e) {
+      debugPrint(
+        '[HOME_API][/client/orders][ERROR] caller=$caller elapsed=${watch.elapsedMilliseconds}ms error=$e',
+      );
+      return [];
+    }
+  }
+
+  Future<List<ClientOrder>> getActiveClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
+    final watch = Stopwatch()..start();
+    try {
+      debugPrint(
+        '[HOME_API][/client/orders/active][START] caller=$caller clientId=$clientId',
+      );
+
+      final token = await SecureStorage.getToken();
+      if (token == null || token.isEmpty) {
+        debugPrint(
+          '[HOME_API][/client/orders/active][SKIP_NO_TOKEN] caller=$caller elapsed=${watch.elapsedMilliseconds}ms',
+        );
+        return [];
+      }
+
+      await ApiClient.setAuthHeader();
+
+      final res = await ApiClient.dio.get('/client/orders/active');
+
+      if (res.statusCode == 200) {
+        List<dynamic> ordersData;
+
+        if (res.data is List) {
+          ordersData = res.data as List<dynamic>;
+        } else if (res.data is Map &&
+            res.data['success'] == true &&
+            res.data['orders'] is List) {
+          ordersData = res.data['orders'] as List<dynamic>;
+        } else if (res.data is Map && res.data['data'] is List) {
+          ordersData = res.data['data'] as List<dynamic>;
+        } else {
+          return [];
+        }
+
+        final orders = <ClientOrder>[];
+
+        for (int i = 0; i < ordersData.length; i++) {
+          final orderJson = ordersData[i];
+          try {
+            orders.add(ClientOrder.fromJson(orderJson));
+          } catch (e) {
+            orders.add(ClientOrder.empty());
+          }
+        }
+
+        debugPrint(
+          '[HOME_API][/client/orders/active][SUCCESS] caller=$caller status=${res.statusCode} count=${orders.length} elapsed=${watch.elapsedMilliseconds}ms',
+        );
+
+        return orders;
+      } else {
+        debugPrint(
+          '[HOME_API][/client/orders/active][NON_200] caller=$caller status=${res.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
+        );
+        return [];
+      }
+    } on DioException catch (e) {
+      debugPrint(
+        '[HOME_API][/client/orders/active][DIO_ERROR] caller=$caller status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
+      );
+      if (e.response?.statusCode == 401) {
+        final message =
+            e.response?.data?['message']?.toString().toLowerCase() ?? '';
+        if (message.contains('token not provided') ||
+            message.contains('token absent')) {
+          return [];
+        }
+      }
+      return [];
+    } catch (e) {
+      debugPrint(
+        '[HOME_API][/client/orders/active][ERROR] caller=$caller elapsed=${watch.elapsedMilliseconds}ms error=$e',
+      );
       return [];
     }
   }
