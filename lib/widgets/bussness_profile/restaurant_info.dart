@@ -6,11 +6,13 @@ import 'package:food_app/models/shop_model.dart';
 class RestaurantInfo extends StatelessWidget {
   final Shop shop;
   final bool showHeader;
+  final List<Map<String, dynamic>> activeOffers;
 
   const RestaurantInfo({
     super.key,
     required this.shop,
     required this.showHeader,
+    this.activeOffers = const <Map<String, dynamic>>[],
   });
 
   @override
@@ -106,6 +108,50 @@ class RestaurantInfo extends StatelessWidget {
               ),
             ),
           ],
+
+          // Active offers summary in store info.
+          if (activeOffers.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(
+                  Icons.local_offer_rounded,
+                  size: 16,
+                  color: Color(0xFFC63232),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'common.offers'.tr(),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFC63232),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '(${activeOffers.length})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 74,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: activeOffers.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  return _buildOfferLine(activeOffers[index]);
+                },
+              ),
+            ),
+          ],
           
           // Location
           if (shop.location != null && shop.location!.isNotEmpty) ...[
@@ -136,6 +182,154 @@ class RestaurantInfo extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildOfferLine(Map<String, dynamic> offer) {
+    final name = (offer['name'] ?? 'Offer').toString();
+    final type = (offer['type'] ?? '').toString();
+    final value = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
+
+    String subtitle;
+    if (type == 'percent') {
+      subtitle = '${value.toStringAsFixed(0)}% ${'common.discount'.tr()}';
+    } else if (type == 'fixed') {
+      subtitle =
+          '${value.toStringAsFixed(2)} ${'common.currency'.tr()} ${'common.discount'.tr()}';
+    } else {
+      subtitle = type.isNotEmpty ? type : 'common.special_offer'.tr();
+    }
+
+    // Detect offer target type to show appropriate badge
+    final targetInfo = _getOfferTargetInfo(offer);
+    final targetTypeLabel = targetInfo['label'] as String;
+    final targetTypeColor = targetInfo['color'] as Color;
+    final targetTypeIcon = targetInfo['icon'] as IconData;
+
+    return Container(
+      width: 210,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC63232).withOpacity(0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: const Color(0xFFC63232).withOpacity(0.22),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Offer name and type badge
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1A1A1A),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              // Type badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: BoxDecoration(
+                  color: targetTypeColor.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: targetTypeColor.withOpacity(0.3),
+                    width: 0.5,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      targetTypeIcon,
+                      size: 10,
+                      color: targetTypeColor,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      targetTypeLabel,
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: targetTypeColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Discount amount
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade700,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Analyzes offer target to determine its scope:
+  /// - owner: Store-wide offer (entire restaurant)
+  /// - category: Category-level discount
+  /// - listing: Single product or pack discount
+  /// - pack: Pack-specific discount
+  Map<String, dynamic> _getOfferTargetInfo(Map<String, dynamic> offer) {
+    final targets = offer['targets'] as List<dynamic>?;
+    
+    // Default to store-wide if no targets
+    if (targets == null || targets.isEmpty) {
+      return {
+        'label': 'Store',
+        'color': const Color(0xFF22B14C), // Green
+        'icon': Icons.store_rounded,
+      };
+    }
+
+    final targetType = (targets[0]['target_type'] as String?)?.toLowerCase() ?? 'listing';
+
+    switch (targetType) {
+      case 'owner':
+        return {
+          'label': 'Store',
+          'color': const Color(0xFF22B14C), // Green
+          'icon': Icons.store_rounded,
+        };
+      case 'category':
+        return {
+          'label': 'Category',
+          'color': const Color(0xFF0078D4), // Blue
+          'icon': Icons.category_rounded,
+        };
+      case 'pack':
+        return {
+          'label': 'Pack',
+          'color': const Color(0xFF9C27B0), // Purple
+          'icon': Icons.card_giftcard,
+        };
+      case 'listing':
+      default:
+        return {
+          'label': 'Product',
+          'color': const Color(0xFFF39C12), // Orange
+          'icon': Icons.shopping_bag_rounded,
+        };
+    }
   }
 
   // Helper method to format time (remove seconds if present)

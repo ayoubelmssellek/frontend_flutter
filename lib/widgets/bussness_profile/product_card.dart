@@ -9,8 +9,14 @@ import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 class ProductCard extends ConsumerWidget {
   final Map<String, dynamic> product;
   final Shop shop;
+  final List<dynamic> activeOffers;
 
-  const ProductCard({super.key, required this.product, required this.shop});
+  const ProductCard({
+    super.key,
+    required this.product,
+    required this.shop,
+    this.activeOffers = const <dynamic>[],
+  });
 
   bool _hasChildProducts(Map<String, dynamic> product) {
     final childProducts = product['child_products'];
@@ -33,6 +39,11 @@ class ProductCard extends ConsumerWidget {
   }
 
   double _sellingPrice(Map<String, dynamic> product) {
+    // Trust final_price even when 0 (100% off). Only fall back if has_offer is false
+    // and final_price wasn't set (null/missing).
+    if (_hasOffer(product) && product['final_price'] != null) {
+      return _parsePrice(product['final_price']);
+    }
     final finalPrice = _parsePrice(product['final_price']);
     if (finalPrice > 0) return finalPrice;
     return _parsePrice(product['price']);
@@ -53,6 +64,56 @@ class ProductCard extends ConsumerWidget {
       return normalized == '1' || normalized == 'true' || normalized == 'yes';
     }
     return _parsePrice(product['discount_amount']) > 0;
+  }
+
+  Widget _buildOfferBadge(Map<String, dynamic> product) {
+    final offerData = product['offer'];
+    Map<String, dynamic>? offer;
+    if (offerData is Map<String, dynamic>) {
+      offer = offerData;
+    } else if (offerData is Map) {
+      offer = Map<String, dynamic>.from(offerData);
+    }
+
+    final offerType = offer?['type']?.toString() ?? 'percent';
+    final offerValue = double.tryParse(offer?['value']?.toString() ?? '0') ?? 0;
+    final discountAmount = _parsePrice(product['discount_amount']);
+
+    String label;
+    if (offerType == 'percent' && offerValue > 0) {
+      label = '-${offerValue.toStringAsFixed(0)}%';
+    } else if (discountAmount > 0) {
+      final base = _basePrice(product);
+      if (base > 0) {
+        label = '-${(discountAmount / base * 100).toStringAsFixed(0)}%';
+      } else {
+        label = '-${discountAmount.toStringAsFixed(0)}';
+      }
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
   }
 
   @override
@@ -180,6 +241,8 @@ class ProductCard extends ConsumerWidget {
                                     decoration: TextDecoration.lineThrough,
                                   ),
                                 ),
+                              if (hasOffer)
+                                _buildOfferBadge(product),
                             ],
                           ),
                         ],

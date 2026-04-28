@@ -99,7 +99,9 @@
     "item_count": "{count} items",
     "pack_contains": "What this pack contains",
     "pack_no_items": "No item details available for this pack.",
-    "item": "Item"
+    "item": "Item",
+    "original": "Original",
+    "special_offer": "Special Offer"
   },
    "update_dialog": {
     "update_required": "Update Required",
@@ -433,7 +435,8 @@
     "continue_shopping": "Continue Shopping",
     "help_text": "You will receive an order confirmation email shortly. You can track your order in the 'My Orders' section.",
     "not_assigned": "Not assigned",
-    "default_address": "User Address"
+    "default_address": "User Address",
+    "sent_to_all_drivers": "Sent to all drivers"
   },
   "verification_dialog": {
     "title": "Account Verification Required",
@@ -455,8 +458,15 @@
   },
   "api": {
     "order_creation_failed": "Failed to create order. Please try again",
+    "please_verify_phone_before_ordering": "Please verify your phone before ordering",
+    "owner_not_linked_to_product": "Product is not linked to this store",
+    "pack_not_available": "This pack is not available",
     "error_store_closed_cannot_order": "Store is currently closed, cannot place order",
+    "store_closed_cannot_order": "Store is currently closed, cannot place order",
     "error_store_unavailable_cannot_order": "Store is currently unavailable, cannot place order",
+    "invalid_promo_code": "Invalid promo code",
+    "not_a_client": "User is not a client",
+    "orders_fetch_failed": "Failed to fetch orders",
     "success_phone_verified_successfully": "Phone verified successfully",
     "success_phone_verified_driver_pending": "Phone verified successfully. Your driver account is under review",
     "success_phone_changed_successfully": "Phone number changed successfully",

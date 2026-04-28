@@ -98,8 +98,8 @@
     "pack_contains": "Contenu de ce pack",
     "pack_no_items": "Aucun détail d'article disponible pour ce pack.",
     "item": "Article",
-    "connect_to_internet_message": "Veuillez vous connecter à Internet pour effectuer cette action.",
-    "selected": "Sélectionné"
+    "original": "Original",
+    "special_offer": "Offre spéciale"
   },
   "user_info_widget": {
       "enter_address_manually": "Entrez l'adresse manuellement",
@@ -415,7 +415,8 @@
     "continue_shopping": "Continuer les Achats",
     "help_text": "Vous recevrez bientôt un e-mail de confirmation de commande. Vous pouvez suivre votre commande dans la section 'Mes Commandes'.",
     "not_assigned": "Non attribué",
-    "default_address": "Adresse Utilisateur"
+    "default_address": "Adresse Utilisateur",
+    "sent_to_all_drivers": "Envoyé à tous les chauffeurs"
   },
   "verification_dialog": {
     "title": "Vérification de compte requise",
@@ -437,8 +438,15 @@
   },
   "api": {
     "order_creation_failed": "Échec de la création de la commande. Veuillez réessayer",
+    "please_verify_phone_before_ordering": "Veuillez vérifier votre téléphone avant de commander",
+    "owner_not_linked_to_product": "Le produit n'est pas lié à ce magasin",
+    "pack_not_available": "Ce pack n'est pas disponible",
     "error_store_closed_cannot_order":"Le magasin est actuellement fermé, impossible de passer la commande",
+    "store_closed_cannot_order":"Le magasin est actuellement fermé, impossible de passer la commande",
     "error_store_unavailable_cannot_order": "Le magasin est actuellement indisponible, impossible de passer la commande",
+    "invalid_promo_code": "Code promo invalide",
+    "not_a_client": "L'utilisateur n'est pas un client",
+    "orders_fetch_failed": "Échec de la récupération des commandes",
     "success_phone_verified_successfully": "Téléphone vérifié avec succès",
     "success_phone_verified_driver_pending": "Téléphone vérifié avec succès. Votre compte conducteur est en cours d'examen",
     "success_phone_changed_successfully": "Numéro de téléphone changé avec succès",

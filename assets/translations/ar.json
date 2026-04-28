@@ -99,7 +99,9 @@
     "item_count": "{count} عناصر",
     "pack_contains": "محتويات هذه الباقة",
     "pack_no_items": "لا توجد تفاصيل للعناصر في هذه الباقة.",
-    "item": "عنصر"
+    "item": "عنصر",
+    "original": "السعر الأصلي",
+    "special_offer": "عرض خاص"
   },
     "order_confirmation": {
     "additional_notes": "ملاحظات إضافية",
@@ -128,7 +130,8 @@
     "continue_shopping": "مواصلة التسوق",
     "help_text": "ستتلقى رسالة تأكيد الطلب عبر البريد الإلكتروني قريبًا. يمكنك تتبع طلبك في قسم 'طلباتي'.",
     "not_assigned": "غير معين",
-    "default_address": "عنوان المستخدم"
+    "default_address": "عنوان المستخدم",
+    "sent_to_all_drivers": "تم الإرسال لجميع السائقين"
   },
   "verification_dialog": {
     "title": "مطلوب التحقق من الحساب",
@@ -464,8 +467,15 @@
     "currently_closed": " مغلق حالياً"
   },
   "api": {
+    "please_verify_phone_before_ordering": "يرجى التحقق من رقم هاتفك قبل الطلب",
+    "owner_not_linked_to_product": "المنتج غير مرتبط بهذا المتجر",
+    "pack_not_available": "هذه الباقة غير متاحة",
     "error_store_closed_cannot_order": "المتجر مغلق حالياً، لا يمكن تقديم الطلب",
+    "store_closed_cannot_order": "المتجر مغلق حالياً، لا يمكن تقديم الطلب",
     "error_store_unavailable_cannot_order": "المتجر غير متاح حالياً، لا يمكن تقديم الطلب",
+    "invalid_promo_code": "رمز الخصم غير صالح",
+    "not_a_client": "المستخدم ليس عميلاً",
+    "orders_fetch_failed": "فشل جلب الطلبات",
     "success_phone_verified_successfully": "تم التحقق من الهاتف بنجاح",
     "success_phone_verified_driver_pending": "تم التحقق من الهاتف بنجاح. حساب السائق قيد المراجعة",
     "success_phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",

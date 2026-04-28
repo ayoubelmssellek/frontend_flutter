@@ -139,6 +139,10 @@ class _ProductModalState extends ConsumerState<ProductModal>
   }
 
   double _getBasePrice() {
+    // Trust final_price even when 0 (100% off). Only fall back if no offer.
+    if (_hasOffer() && widget.product['final_price'] != null) {
+      return _parsePrice(widget.product['final_price']);
+    }
     final finalPrice = _parsePrice(widget.product['final_price']);
     if (finalPrice > 0) return finalPrice;
     return _parsePrice(widget.product['price']);
@@ -159,6 +163,102 @@ class _ProductModalState extends ConsumerState<ProductModal>
       return normalized == '1' || normalized == 'true' || normalized == 'yes';
     }
     return _parsePrice(widget.product['discount_amount']) > 0;
+  }
+
+  /// Returns the embedded offer object the backend attaches per-product
+  Map<String, dynamic>? _getOfferData() {
+    final offer = widget.product['offer'];
+    if (offer is Map<String, dynamic>) return offer;
+    if (offer is Map) return Map<String, dynamic>.from(offer);
+    return null;
+  }
+
+  Widget _buildOfferBanner() {
+    if (!_hasOffer()) return const SizedBox.shrink();
+
+    final discountAmount = _parsePrice(widget.product['discount_amount']);
+    final basePrice = _parsePrice(widget.product['base_price'].toString().isEmpty ? widget.product['price'] : widget.product['base_price']);
+    final finalPrice = _getBasePrice();
+
+    final offerData = _getOfferData();
+    final offerName = offerData?['name']?.toString() ?? '';
+    final offerType = offerData?['type']?.toString() ?? 'percent';
+    final offerValue = double.tryParse(offerData?['value']?.toString() ?? '0') ?? 0;
+
+    String discountLabel;
+    if (offerType == 'percent' && offerValue > 0) {
+      discountLabel = '-${offerValue.toStringAsFixed(0)}%';
+    } else if (discountAmount > 0) {
+      discountLabel = '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+    } else {
+      discountLabel = 'common.offers'.tr();
+    }
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFC63232).withOpacity(0.25),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.local_offer_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  offerName.isNotEmpty ? offerName : 'common.special_offer'.tr(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+                if (basePrice > finalPrice)
+                  Text(
+                    '${'common.original'.tr()}: ${basePrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.8),
+                      fontSize: 12,
+                      decoration: TextDecoration.lineThrough,
+                      decorationColor: Colors.white.withOpacity(0.8),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              discountLabel,
+              style: const TextStyle(
+                color: Color(0xFFC63232),
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   double _getExtraPrice(String extraId) {
@@ -288,7 +388,14 @@ class _ProductModalState extends ConsumerState<ProductModal>
         'restaurantName': widget.shop.name,
         'business_owner_id': businessOwnerId,
         'selected_extras': selectedExtrasList,
-        // ✅ ADD THESE SHOP FIELDS:
+        // offer snapshot
+        'has_offer': widget.product['has_offer'] ?? false,
+        'discount_amount': widget.product['discount_amount'] ?? 0,
+        'final_price': widget.product['final_price'] ?? _getBasePrice(),
+        'base_price': widget.product['base_price'] ?? _getBasePrice(),
+        'applied_offer_id': widget.product['applied_offer_id'],
+        'offer': widget.product['offer'],
+        // shop fields
         'shop_avatar': widget.shop.avatarImage,
         'shop_cover': widget.shop.coverImage,
         'shop_rating': widget.shop.rating,
@@ -425,6 +532,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                           children: [
                             _buildImageSection(),
                             _buildTitleSection(),
+                            _buildOfferBanner(),
 
                             if (hasExtras) ...[
                               _buildExtrasHeader(),

@@ -389,7 +389,9 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
     if (clientId != 0) {
       if (_mounted) {
-        ref.read(activeClientOrdersProvider.notifier).loadActiveClientOrders(
+        ref
+            .read(activeClientOrdersProvider.notifier)
+            .refreshActiveClientOrders(
           clientId,
           caller: 'ClientHome._loadOrdersOnStartup.immediate',
         );
@@ -407,7 +409,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         if (delayedClientId != 0 && _mounted) {
           ref
               .read(activeClientOrdersProvider.notifier)
-              .loadActiveClientOrders(
+              .refreshActiveClientOrders(
                 delayedClientId,
                 caller: 'ClientHome._loadOrdersOnStartup.delayed',
               );

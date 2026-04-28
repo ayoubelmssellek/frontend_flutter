@@ -171,20 +171,30 @@ class OrderRepository {
       await ApiClient.setAuthHeader();
 
       final res = await ApiClient.dio.get('/client/orders');
+      debugPrint(
+        '[HOME_API][/client/orders][RAW] caller=$caller status=${res.statusCode} body=${res.data}',
+      );
 
       if (res.statusCode == 200) {
         List<dynamic> ordersData;
+        String responseFormat;
 
         // Handle different response formats
         if (res.data is List) {
           ordersData = res.data as List<dynamic>;
+          responseFormat = 'list';
         } else if (res.data is Map &&
             res.data['success'] == true &&
             res.data['orders'] is List) {
           ordersData = res.data['orders'] as List<dynamic>;
+          responseFormat = 'map_orders';
         } else if (res.data is Map && res.data['data'] is List) {
           ordersData = res.data['data'] as List<dynamic>;
+          responseFormat = 'map_data';
         } else {
+          debugPrint(
+            '[HOME_API][/client/orders][UNEXPECTED_SHAPE] caller=$caller body=${res.data}',
+          );
           return [];
         }
 
@@ -203,7 +213,7 @@ class OrderRepository {
         }
 
         debugPrint(
-          '[HOME_API][/client/orders][SUCCESS] caller=$caller status=${res.statusCode} count=${orders.length} elapsed=${watch.elapsedMilliseconds}ms',
+          '[HOME_API][/client/orders][SUCCESS] caller=$caller status=${res.statusCode} format=$responseFormat rawCount=${ordersData.length} parsedCount=${orders.length} elapsed=${watch.elapsedMilliseconds}ms',
         );
 
         return orders;

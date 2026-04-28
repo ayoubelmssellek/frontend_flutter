@@ -167,7 +167,11 @@ class ActiveClientOrdersNotifier
       return;
     }
 
-    state = const AsyncValue.loading();
+    // Keep visible orders when reloading to avoid home-section flicker.
+    final hasExistingOrders = (state.valueOrNull?.isNotEmpty ?? false);
+    if (!hasExistingOrders) {
+      state = const AsyncValue.loading();
+    }
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
       final orders = await orderRepo.getActiveClientOrders(

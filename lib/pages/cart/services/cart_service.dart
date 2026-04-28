@@ -175,6 +175,13 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
       'restaurantName': restaurantName,
       'business_owner_id': businessOwnerId,
       'selected_extras': product['selected_extras'] ?? [],
+      // offer snapshot
+      'has_offer': product['has_offer'] ?? false,
+      'discount_amount': product['discount_amount'] ?? 0,
+      'final_price': product['final_price'] ?? price,
+      'base_price': product['base_price'] ?? price,
+      'applied_offer_id': product['applied_offer_id'],
+      'offer': product['offer'],
       // ✅ NEW: Store restaurant data
       'shop_avatar': shopAvatar,
       'shop_cover': shopCover,

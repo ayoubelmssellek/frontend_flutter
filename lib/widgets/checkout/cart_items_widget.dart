@@ -314,6 +314,27 @@ class CartItemsWidget extends ConsumerWidget {
     final double basePrice =
         double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
 
+    // Offer fields
+    final bool hasOffer = () {
+      final dynamic flag = item['has_offer'];
+      if (flag is bool) return flag;
+      if (flag is num) return flag != 0;
+      if (flag is String) {
+        final n = flag.toLowerCase().trim();
+        return n == '1' || n == 'true' || n == 'yes';
+      }
+      final double disc = double.tryParse(item['discount_amount']?.toString() ?? '0') ?? 0;
+      return disc > 0;
+    }();
+    final double originalPrice =
+        double.tryParse(item['base_price']?.toString() ?? '0.0') ?? basePrice;
+    final Map<String, dynamic>? offerData = () {
+      final o = item['offer'];
+      if (o is Map<String, dynamic>) return o;
+      if (o is Map) return Map<String, dynamic>.from(o);
+      return null;
+    }();
+
     // Try all possible image keys - look for 'image' first since that's what CartService stores
     final String productImage =
         item['image']?.toString() ??
@@ -443,16 +464,27 @@ class CartItemsWidget extends ConsumerWidget {
                                 fontSize: 13,
                               ),
                             ),
-                            Text(
-                              '${basePrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                              style: const TextStyle(
-                                color: greyText,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 11,
+                            if (hasOffer && originalPrice > basePrice)
+                              Text(
+                                '${(originalPrice * quantity).toStringAsFixed(2)} ${'common.currency'.tr()}',
+                                style: const TextStyle(
+                                  color: greyText,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 11,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: greyText,
+                                ),
                               ),
-                            ),
                           ],
                         ),
+                        if (hasOffer && offerData != null) ...[
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: _buildOfferChip(offerData),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -476,6 +508,42 @@ class CartItemsWidget extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildOfferChip(Map<String, dynamic> offer) {
+    final offerType = offer['type']?.toString() ?? 'percent';
+    final offerValue = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
+
+    final String discountLabel = offerType == 'percent'
+        ? '-${offerValue.toStringAsFixed(0)}%'
+        : '-${offerValue.toStringAsFixed(2)} ${'common.currency'.tr()}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.local_offer_rounded, color: Colors.white, size: 12),
+          const SizedBox(width: 4),
+          Text(
+            discountLabel,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }

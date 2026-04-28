@@ -40,6 +40,8 @@ String _tr(String key, String fallback) {
 
 class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     with TickerProviderStateMixin {
+  static const String _offersFilterKey = '__offers__';
+
   // CHANGED: Use TickerProviderStateMixin instead of SingleTickerProviderStateMixin
   late final AnimationController _animationController;
   late final Animation<double> _fadeAnimation;
@@ -48,7 +50,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   List<dynamic> _products = [];
   bool _showFixedHeader = false;
   bool _hasOpenedInitialModal = false;
-  int _activeSection = 0; // 0=Products/All, 1=Offers, 2=Packs
+  int _activeSection = 0; // 0=Products/All, 1=Packs
 
   List<dynamic> _packs = [];
   List<dynamic> _offers = [];
@@ -329,7 +331,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     return Column(
       children: [
         RestaurantHeader(shop: widget.shop, showHeader: true),
-        RestaurantInfo(shop: widget.shop, showHeader: true),
+        RestaurantInfo(
+          shop: widget.shop,
+          showHeader: true,
+          activeOffers: const <Map<String, dynamic>>[],
+        ),
         _buildCategoriesSkeleton(),
         Expanded(child: _buildProductsSkeleton()),
       ],
@@ -454,7 +460,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     return Column(
       children: [
         RestaurantHeader(shop: widget.shop, showHeader: true),
-        RestaurantInfo(shop: widget.shop, showHeader: true),
+        RestaurantInfo(
+          shop: widget.shop,
+          showHeader: true,
+          activeOffers: const <Map<String, dynamic>>[],
+        ),
         Expanded(
           child: Center(
             child: Column(
@@ -512,15 +522,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   Widget _buildContent(List<dynamic> products, List<dynamic> packs, List<dynamic> offers) {
-    final hasOffers = offers.isNotEmpty;
     final hasPacks = packs.isNotEmpty;
 
-    // Reset active section if its data is no longer available
-    if (_activeSection == 1 && !hasOffers) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _activeSection = 0);
-      });
-    } else if (_activeSection == 2 && !hasPacks) {
+    // Reset active section if packs are no longer available.
+    if (_activeSection == 1 && !hasPacks) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _activeSection = 0);
       });
@@ -535,15 +540,22 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           child: Column(
             children: [
               RestaurantHeader(shop: widget.shop, showHeader: true),
-              RestaurantInfo(shop: widget.shop, showHeader: true),
+              RestaurantInfo(
+                shop: widget.shop,
+                showHeader: true,
+                activeOffers: offers
+                    .whereType<Map>()
+                    .map((entry) => Map<String, dynamic>.from(entry))
+                    .toList(),
+              ),
             ],
           ),
         ),
 
-        // Section tabs — only shown when there are offers or packs
-        if (hasOffers || hasPacks)
+        // Section tabs — only shown when there are packs
+        if (hasPacks)
           SliverToBoxAdapter(
-            child: _buildSectionsRow(hasOffers: hasOffers, hasPacks: hasPacks),
+            child: _buildSectionsRow(hasPacks: hasPacks),
           ),
 
         // Section 1: Products with categories
@@ -593,14 +605,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             ),
           ),
 
-        // Section 2: Offer products only
+        // Section 2: Packs only
         if (_activeSection == 1)
-          SliverToBoxAdapter(
-            child: _buildOffersSection(offers),
-          ),
-
-        // Section 3: Packs only
-        if (_activeSection == 2)
           SliverToBoxAdapter(
             child: _buildPacksSection(packs),
           ),
@@ -610,7 +616,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     );
   }
 
-  Widget _buildSectionsRow({required bool hasOffers, required bool hasPacks}) {
+  Widget _buildSectionsRow({required bool hasPacks}) {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -621,18 +627,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             label: _tr('common.products', 'Products'),
             icon: Icons.grid_view_rounded,
           ),
-          if (hasOffers) ...[  
+          if (hasPacks) ...[
             const SizedBox(width: 8),
             _buildSectionTab(
               index: 1,
-              label: _tr('common.offers', 'Offers'),
-              icon: Icons.local_offer_rounded,
-            ),
-          ],
-          if (hasPacks) ...[  
-            const SizedBox(width: 8),
-            _buildSectionTab(
-              index: 2,
               label: _tr('common.packs', 'Packs'),
               icon: Icons.inventory_2_rounded,
             ),
@@ -1370,7 +1368,102 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         itemBuilder: (context, index) {
           final cat = categories[index];
           final sel = _selectedCategory == cat;
+          final isOffers = cat == _offersFilterKey;
 
+          // Special design for Offers chip
+          if (isOffers) {
+            return Container(
+              margin: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: () => _onCategoryChanged(cat),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 280),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: sel
+                          ? LinearGradient(
+                              colors: [
+                                const Color(0xFFFF6B35),
+                                const Color(0xFFC63232),
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            )
+                          : null,
+                      color: sel ? null : Colors.transparent,
+                      border: Border.all(
+                        color: sel
+                            ? const Color(0xFFFF6B35)
+                            : Colors.grey.shade300,
+                        width: 1.5,
+                      ),
+                      boxShadow: sel
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFFC63232).withOpacity(0.35),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ]
+                          : [],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.local_offer_rounded,
+                          size: 16,
+                          color: sel ? Colors.white : Colors.grey.shade700,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _tr('common.offers', 'Offers'),
+                          style: TextStyle(
+                            color: sel ? Colors.white : Colors.grey.shade700,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        // Badge with offer count
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: sel
+                                ? Colors.white.withOpacity(0.25)
+                                : Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _offers.length.toString(),
+                            style: TextStyle(
+                              color: sel ? Colors.white : Colors.grey.shade700,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          // Regular category chip
           final chip = Container(
             margin: const EdgeInsets.only(right: 8),
             child: Material(
@@ -1432,6 +1525,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   List<String> _getCategories(List<dynamic> products) {
     final categories = <String>['All'];
     final nonExtraProducts = _getNonExtraProducts(products);
+    if (nonExtraProducts.any(_productHasOffer)) {
+      categories.add(_offersFilterKey);
+    }
     final uniqueCategories = nonExtraProducts
         .map((product) => product['category_name']?.toString() ?? 'Other')
         .toSet();
@@ -1446,9 +1542,43 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
     if (_selectedCategory == 'All') return nonExtraProducts;
 
+    if (_selectedCategory == _offersFilterKey) {
+      return nonExtraProducts.where(_productHasOffer).toList();
+    }
+
     return nonExtraProducts
         .where((p) => p['category_name'] == _selectedCategory)
         .toList();
+  }
+
+  bool _productHasOffer(dynamic product) {
+    if (product is! Map) return false;
+
+    final hasOfferFlag = product['has_offer'];
+    if (hasOfferFlag is bool && hasOfferFlag) return true;
+    if (hasOfferFlag is num && hasOfferFlag != 0) return true;
+    if (hasOfferFlag is String) {
+      final normalized = hasOfferFlag.toLowerCase().trim();
+      if (normalized == '1' || normalized == 'true' || normalized == 'yes') {
+        return true;
+      }
+    }
+
+    final discountAmount =
+        double.tryParse(product['discount_amount']?.toString() ?? '0') ?? 0;
+    if (discountAmount > 0) return true;
+
+    final appliedOfferId = product['applied_offer_id'];
+    if (appliedOfferId != null && appliedOfferId.toString().isNotEmpty) {
+      return true;
+    }
+
+    final base = double.tryParse(product['base_price']?.toString() ?? '0') ?? 0;
+    final finalPrice =
+        double.tryParse(product['final_price']?.toString() ?? '0') ?? 0;
+    if (base > 0 && finalPrice > 0 && finalPrice < base) return true;
+
+    return false;
   }
 
   // Update _groupProductsByCategory to filter out extra products
@@ -1464,6 +1594,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   Widget _buildProductCategorySection(String category, List<dynamic> products) {
+    final sectionTitle = category == _offersFilterKey
+        ? _tr('common.offers', 'Offers')
+        : category;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1482,7 +1616,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               ),
               const SizedBox(width: 12),
               Text(
-                category,
+                sectionTitle,
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -1500,7 +1634,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         ...products.map(
           (p) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: ProductCard(product: p, shop: widget.shop),
+            child: ProductCard(product: p, shop: widget.shop, activeOffers: _offers),
           ),
         ),
         const SizedBox(height: 16),
@@ -1523,7 +1657,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   Widget _buildOfferProductCard(dynamic product) {
     if (product is! Map<String, dynamic>) {
-      return ProductCard(product: product, shop: widget.shop);
+      return ProductCard(product: product, shop: widget.shop, activeOffers: _offers);
     }
 
     return Container(
@@ -1562,7 +1696,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: ProductCard(product: product, shop: widget.shop),
+            child: ProductCard(product: product, shop: widget.shop, activeOffers: _offers),
           ),
         ],
       ),
