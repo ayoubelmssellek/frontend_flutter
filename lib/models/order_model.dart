@@ -795,11 +795,17 @@ class OrderItem {
         ),
         unitPrice: unitPrice,
         price: Order._parseDouble(
-          json['line_total'] ?? json['total_price'] ?? (unitPrice * quantity),
+          json['price'] ??
+              json['line_total'] ??
+              json['total_price'] ??
+              (unitPrice * quantity),
         ),
         extras: extras,
         totalPrice: Order._parseDouble(
-          json['total_price'] ?? json['line_total'] ?? (unitPrice * quantity),
+          json['total_price'] ??
+              json['line_total'] ??
+              json['price'] ??
+              (unitPrice * quantity),
         ),
       );
 

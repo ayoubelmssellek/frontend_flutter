@@ -477,12 +477,20 @@ class CartItemsWidget extends ConsumerWidget {
                               ),
                           ],
                         ),
-                        if (hasOffer && offerData != null) ...[
+                        if (hasOffer) ...[
                           const SizedBox(height: 6),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: AlignmentDirectional.centerStart,
-                            child: _buildOfferChip(offerData),
+                            child: _buildOfferChip(
+                              offer: offerData,
+                              discountAmount: double.tryParse(
+                                    item['discount_amount']?.toString() ?? '0',
+                                  ) ??
+                                  0,
+                              basePrice: originalPrice,
+                              finalPrice: basePrice,
+                            ),
                           ),
                         ],
                       ],
@@ -512,13 +520,28 @@ class CartItemsWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildOfferChip(Map<String, dynamic> offer) {
-    final offerType = offer['type']?.toString() ?? 'percent';
-    final offerValue = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
+  Widget _buildOfferChip({
+    Map<String, dynamic>? offer,
+    double discountAmount = 0,
+    double basePrice = 0,
+    double finalPrice = 0,
+  }) {
+    final offerType = offer?['type']?.toString() ?? 'percent';
+    final offerValue = double.tryParse(offer?['value']?.toString() ?? '0') ?? 0;
 
-    final String discountLabel = offerType == 'percent'
-        ? '-${offerValue.toStringAsFixed(0)}%'
-        : '-${offerValue.toStringAsFixed(2)} ${'common.currency'.tr()}';
+    String discountLabel;
+    if (offerType == 'percent' && offerValue > 0) {
+      discountLabel = '-${offerValue.toStringAsFixed(0)}%';
+    } else if (offerType == 'fixed' && offerValue > 0) {
+      discountLabel = '-${offerValue.toStringAsFixed(2)} ${'common.currency'.tr()}';
+    } else if (discountAmount > 0) {
+      discountLabel = '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+    } else if (basePrice > 0 && finalPrice < basePrice) {
+      final computedPercent = ((basePrice - finalPrice) / basePrice) * 100;
+      discountLabel = '-${computedPercent.toStringAsFixed(0)}%';
+    } else {
+      discountLabel = 'common.offers'.tr();
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -677,8 +700,23 @@ class CartItemsWidget extends ConsumerWidget {
     // Calculate total extras cost
     double extrasTotal = 0.0;
     for (final extra in selectedExtras) {
-      final extraPrice =
-          double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+      final extraMap = extra is Map<String, dynamic>
+          ? extra
+          : Map<String, dynamic>.from(extra as Map);
+      final bool extraHasOffer = () {
+        final dynamic flag = extraMap['has_offer'];
+        if (flag is bool) return flag;
+        if (flag is num) return flag != 0;
+        if (flag is String) {
+          final normalized = flag.toLowerCase().trim();
+          return normalized == '1' || normalized == 'true' || normalized == 'yes';
+        }
+        final disc = double.tryParse(extraMap['discount_amount']?.toString() ?? '0') ?? 0;
+        return disc > 0;
+      }();
+      final extraPrice = extraHasOffer && extraMap['final_price'] != null
+          ? double.tryParse(extraMap['final_price']?.toString() ?? '0.0') ?? 0.0
+          : double.tryParse(extraMap['price']?.toString() ?? '0.0') ?? 0.0;
       final extraQuantity = extra['quantity'] ?? 1;
       extrasTotal += extraPrice * extraQuantity;
     }
@@ -717,43 +755,106 @@ class CartItemsWidget extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         ...selectedExtras.map((extra) {
+          final extraMap = extra is Map<String, dynamic>
+              ? extra
+              : Map<String, dynamic>.from(extra as Map);
           final extraName =
               extra['variant_name'] ??
               extra['product_name'] ??
               'common.extra'.tr();
-          final extraPrice =
-              double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+          final bool extraHasOffer = () {
+            final dynamic flag = extraMap['has_offer'];
+            if (flag is bool) return flag;
+            if (flag is num) return flag != 0;
+            if (flag is String) {
+              final normalized = flag.toLowerCase().trim();
+              return normalized == '1' || normalized == 'true' || normalized == 'yes';
+            }
+            final disc = double.tryParse(extraMap['discount_amount']?.toString() ?? '0') ?? 0;
+            return disc > 0;
+          }();
+          final extraPrice = extraHasOffer && extraMap['final_price'] != null
+              ? double.tryParse(extraMap['final_price']?.toString() ?? '0.0') ?? 0.0
+              : double.tryParse(extraMap['price']?.toString() ?? '0.0') ?? 0.0;
+          final extraOriginalPrice =
+              double.tryParse(extraMap['base_price']?.toString() ?? '0.0') ?? extraPrice;
           final extraQuantity = extra['quantity'] ?? 1;
           final extraTotal = extraPrice * extraQuantity;
+          final extraOriginalTotal = extraOriginalPrice * extraQuantity;
+          final Map<String, dynamic>? extraOffer = () {
+            final o = extraMap['offer'];
+            if (o is Map<String, dynamic>) return o;
+            if (o is Map) return Map<String, dynamic>.from(o);
+            return null;
+          }();
 
           return Padding(
             padding: const EdgeInsets.only(left: 8, bottom: 2),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 4,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: secondaryRed,
-                    shape: BoxShape.circle,
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: secondaryRed,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    '$extraQuantity x $extraName',
-                    style: TextStyle(fontSize: 11, color: greyText),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$extraQuantity x $extraName',
+                        style: TextStyle(fontSize: 11, color: greyText),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (extraHasOffer) ...[
+                        const SizedBox(height: 3),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _buildOfferChip(
+                            offer: extraOffer,
+                            discountAmount: double.tryParse(
+                                  extraMap['discount_amount']?.toString() ?? '0',
+                                ) ??
+                                0,
+                            basePrice: extraOriginalPrice,
+                            finalPrice: extraPrice,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                Text(
-                  '+${extraTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: primaryYellow,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '+${extraTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: primaryYellow,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (extraHasOffer && extraOriginalTotal > extraTotal)
+                      Text(
+                        '+${extraOriginalTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: greyText,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),

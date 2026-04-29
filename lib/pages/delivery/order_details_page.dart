@@ -259,6 +259,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   Widget _buildOrderItem(OrderItem item, {bool isPackChild = false}) {
     final hasExtras = item.extras != null && item.extras!.isNotEmpty;
     final showChildPricing = !isPackChild;
+    final hasUnitDiscount =
+        item.baseUnitPrice > 0 && item.baseUnitPrice > item.finalUnitPrice;
+    final hasLineDiscount = item.lineDiscountAmount > 0;
+    final itemDiscountPercent = hasUnitDiscount
+        ? (((item.baseUnitPrice - item.finalUnitPrice) / item.baseUnitPrice) *
+                  100)
+              .round()
+        : 0;
 
     return Container(
       margin: EdgeInsets.symmetric(vertical: isPackChild ? 4 : 8),
@@ -293,12 +301,45 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     ),
                     const SizedBox(height: 4),
                     if (showChildPricing)
-                      Text(
-                        '${item.quantity}x ${item.unitPrice.toStringAsFixed(2)} MAD',
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${item.quantity}x ${item.unitPrice.toStringAsFixed(2)} MAD',
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (hasUnitDiscount)
+                                Text(
+                                  '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (hasLineDiscount)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'order.offer_applied'.tr() +
+                                    ' • -${item.lineDiscountAmount.toStringAsFixed(2)} MAD (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                                style: const TextStyle(
+                                  color: Colors.green,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
                       )
                     else
                       Text(
@@ -401,13 +442,51 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                   style: const TextStyle(fontSize: 12),
                                 ),
                               ),
-                              Text(
-                                '+${extra.price.toStringAsFixed(2)} MAD',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.green,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                              Builder(
+                                builder: (context) {
+                                  final hasDiscount =
+                                      extra.baseUnitPrice > 0 &&
+                                      extra.baseUnitPrice >
+                                          extra.finalUnitPrice;
+                                  final baseTotal =
+                                      extra.baseUnitPrice * extra.quantity;
+                                  final extraDiscountPercent = hasDiscount
+                                      ? (((extra.baseUnitPrice -
+                                                        extra.finalUnitPrice) /
+                                                    extra.baseUnitPrice) *
+                                                100)
+                                            .round()
+                                      : 0;
+
+                                  return Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '+${extra.price.toStringAsFixed(2)} MAD${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.green,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      if (hasDiscount)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 6,
+                                          ),
+                                          child: Text(
+                                            '+${baseTotal.toStringAsFixed(2)} MAD',
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.grey,
+                                              decoration:
+                                                  TextDecoration.lineThrough,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
                               ),
                             ],
                           ),

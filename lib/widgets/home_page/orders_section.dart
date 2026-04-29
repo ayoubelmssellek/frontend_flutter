@@ -102,6 +102,13 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
   Widget _buildOrderItem(ClientOrderItem item, bool showStoreName) {
     final isPackChild = item.sourceType == 'pack_item';
     final showPricing = !isPackChild;
+    final hasUnitDiscount =
+        item.baseUnitPrice > 0 && item.baseUnitPrice > item.finalUnitPrice;
+    final hasLineDiscount = item.lineDiscountAmount > 0;
+    final itemDiscountPercent = hasUnitDiscount
+        ? (((item.baseUnitPrice - item.finalUnitPrice) / item.baseUnitPrice) * 100)
+              .round()
+        : 0;
     final showBusinessName =
         showStoreName &&
         item.businessName.trim().isNotEmpty &&
@@ -170,19 +177,63 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                     // Price & Quantity
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (showPricing) ...[
-                          Text(
-                            '${item.price.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: primaryYellow,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: primaryYellow,
+                                      ),
+                                    ),
+                                    if (hasUnitDiscount)
+                                      Text(
+                                        '${item.baseUnitPrice.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: greyText,
+                                          decoration: TextDecoration.lineThrough,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (hasLineDiscount)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      '${orderTr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.green.shade700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           Text(
-                            '${orderTr('common.items', 'Item')}: ${item.quantity}',
-                            style: TextStyle(fontSize: 12, color: greyText),
+                            '${item.quantity}x',
+                            style: const TextStyle(fontSize: 12, color: greyText),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${item.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: black,
+                            ),
                           ),
                         ] else
                           Text(
@@ -191,6 +242,23 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                           ),
                       ],
                     ),
+
+                    if (showPricing && item.extras != null && item.extras!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: greyBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: lightGrey),
+                        ),
+                        child: Column(
+                          children: item.extras!.values
+                              .map(_buildOrderExtra)
+                              .toList(),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -198,6 +266,56 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
           ),
           const SizedBox(height: 8),
           Divider(color: lightGrey, height: 1),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrderExtra(ClientOrderExtra extra) {
+    final hasDiscount =
+        extra.baseUnitPrice > 0 && extra.baseUnitPrice > extra.finalUnitPrice;
+    final baseTotal = extra.baseUnitPrice * extra.quantity;
+    final extraDiscountPercent = hasDiscount
+        ? (((extra.baseUnitPrice - extra.finalUnitPrice) / extra.baseUnitPrice) * 100)
+              .round()
+        : 0;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '+ ${extra.productName} (${extra.quantity}x)',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: black,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Text(
+            '+${extra.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF4CAF50),
+            ),
+          ),
+          if (hasDiscount)
+            Padding(
+              padding: const EdgeInsets.only(left: 5),
+              child: Text(
+                '+${baseTotal.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: greyText,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+            ),
         ],
       ),
     );

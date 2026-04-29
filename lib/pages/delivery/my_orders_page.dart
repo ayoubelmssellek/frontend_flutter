@@ -81,12 +81,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
           ref.read(myOrdersProvider.notifier).state = orders;
           _syncTrackingForAcceptedOrders(orders);
 
-          if (orders.isEmpty) {
-            MessageHandler.showMessage(
-              context,
-              'my_orders_page.no_orders_found',
-            );
-          }
         } else if (data is List) {
           // Data is List<dynamic> - check what's inside
 
@@ -107,21 +101,12 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
               _syncTrackingForAcceptedOrders(orders);
             } else {
               ref.read(myOrdersProvider.notifier).state = [];
-              MessageHandler.showMessage(
-                context,
-                'my_orders_page.no_orders_found',
-              );
             }
           } else {
             ref.read(myOrdersProvider.notifier).state = [];
-            MessageHandler.showMessage(
-              context,
-              'my_orders_page.no_orders_found',
-            );
           }
         } else {
           ref.read(myOrdersProvider.notifier).state = [];
-          MessageHandler.showMessage(context, 'my_orders_page.no_orders_found');
         }
       } else {
         // ✅ Show error from backend

@@ -48,7 +48,6 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   final ScrollController _scrollController = ScrollController();
   String _selectedCategory = 'All';
   List<dynamic> _products = [];
-  bool _showFixedHeader = false;
   bool _hasOpenedInitialModal = false;
   int _activeSection = 0; // 0=Products/All, 1=Packs
 
@@ -103,21 +102,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   void _handleScroll() {
-    final scrollOffset = _scrollController.offset;
-    // Show fixed header when scrolled past the restaurant info section
-    final shouldShowFixedHeader = scrollOffset > 200;
-
-    if (shouldShowFixedHeader != _showFixedHeader) {
-      setState(() {
-        _showFixedHeader = shouldShowFixedHeader;
-      });
-
-      // Animate header in/out
-      if (_showFixedHeader) {
-        _headerAnimationController.forward();
-      } else {
-        _headerAnimationController.reverse();
-      }
+    final shouldShowFixedHeader = _scrollController.offset > 200;
+    final isAnimatingOrComplete =
+        _headerAnimationController.status == AnimationStatus.forward ||
+        _headerAnimationController.status == AnimationStatus.completed;
+    if (shouldShowFixedHeader && !isAnimatingOrComplete) {
+      _headerAnimationController.forward();
+    } else if (!shouldShowFixedHeader && isAnimatingOrComplete) {
+      _headerAnimationController.reverse();
     }
   }
 
@@ -220,15 +212,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           AnimatedBuilder(
             animation: _headerAnimationController,
             builder: (context, child) {
-              return Visibility(
-                visible:
-                    _showFixedHeader || _headerAnimationController.value > 0,
-                child: SlideTransition(
-                  position: _headerSlideAnimation,
-                  child: FadeTransition(
-                    opacity: _headerOpacityAnimation,
-                    child: _buildFixedHeaderWithCategories(),
-                  ),
+              if (_headerAnimationController.value == 0.0) {
+                return const SizedBox.shrink();
+              }
+              return SlideTransition(
+                position: _headerSlideAnimation,
+                child: FadeTransition(
+                  opacity: _headerOpacityAnimation,
+                  child: _buildFixedHeaderWithCategories(),
                 ),
               );
             },
@@ -561,49 +552,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         // Section 1: Products with categories
         if (_activeSection == 0)
           SliverToBoxAdapter(
-            child: AnimatedCrossFade(
-              duration: const Duration(milliseconds: 300),
-              crossFadeState: _showFixedHeader
-                  ? CrossFadeState.showSecond
-                  : CrossFadeState.showFirst,
-              firstChild: _buildCategoriesContent(products),
-              secondChild: const SizedBox(height: 0),
-            ),
+            child: _buildCategoriesContent(products),
           ),
         if (_activeSection == 0)
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final filtered = _getFilteredProducts(products);
-                final grouped = _groupProductsByCategory(filtered);
-
-                if (_selectedCategory == 'All') {
-                  if (index < grouped.length) {
-                    final category = grouped.keys.elementAt(index);
-                    final categoryProducts = grouped[category]!;
-                    return _buildProductCategorySection(
-                      category,
-                      categoryProducts,
-                    );
-                  }
-                  return null;
-                } else {
-                  if (index == 0) {
-                    return _buildProductCategorySection(
-                      _selectedCategory,
-                      filtered,
-                    );
-                  }
-                  return null;
-                }
-              },
-              childCount: _selectedCategory == 'All'
-                  ? _groupProductsByCategory(
-                      _getFilteredProducts(products),
-                    ).length
-                  : 1,
-            ),
-          ),
+          _buildProductsSliver(products),
 
         // Section 2: Packs only
         if (_activeSection == 1)
@@ -1639,6 +1591,94 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         ),
         const SizedBox(height: 16),
       ],
+    );
+  }
+
+  /// Builds a fully lazy SliverList of products, one item per product row.
+  /// Pre-computes the filtered list and grouped categories ONCE per build
+  /// so the delegate builder never re-runs expensive filters per index.
+  Widget _buildProductsSliver(List<dynamic> products) {
+    final filtered = _getFilteredProducts(products);
+    // Flat list: strings are category headers (prefixed 'h:'), nulls are spacers,
+    // Maps are product items.
+    final List<dynamic> flatItems = [];
+
+    if (_selectedCategory == 'All') {
+      final grouped = _groupProductsByCategory(filtered);
+      for (final entry in grouped.entries) {
+        flatItems.add('h:${entry.key}');
+        flatItems.addAll(entry.value);
+        flatItems.add(null); // spacer after each category
+      }
+    } else {
+      final sectionLabel = _selectedCategory == _offersFilterKey
+          ? _tr('common.offers', 'Offers')
+          : _selectedCategory;
+      flatItems.add('h:$sectionLabel');
+      flatItems.addAll(filtered);
+      flatItems.add(null);
+    }
+
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final item = flatItems[index];
+          if (item == null) return const SizedBox(height: 16);
+          if (item is String && item.startsWith('h:')) {
+            final label = item.substring(2);
+            return _buildCategoryHeader(
+              label,
+              // count = number of product items before the next header/spacer
+              flatItems
+                  .skip(index + 1)
+                  .takeWhile((e) => e is! String && e != null)
+                  .length,
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: ProductCard(
+              product: item,
+              shop: widget.shop,
+              activeOffers: _offers,
+            ),
+          );
+        },
+        childCount: flatItems.length,
+      ),
+    );
+  }
+
+  /// Header row for a category section (extracted from _buildProductCategorySection).
+  Widget _buildCategoryHeader(String label, int count) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 20,
+            decoration: BoxDecoration(
+              color: const Color(0xFFC63232),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Colors.black87,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            '$count ${_tr('common.items', 'items')}',
+            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+          ),
+        ],
+      ),
     );
   }
 

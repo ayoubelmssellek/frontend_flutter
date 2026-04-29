@@ -154,6 +154,82 @@ class _ProductModalState extends ConsumerState<ProductModal>
     return _parsePrice(widget.product['price']);
   }
 
+  bool _itemHasOffer(Map<String, dynamic> item) {
+    final dynamic flag = item['has_offer'];
+    if (flag is bool) return flag;
+    if (flag is num) return flag != 0;
+    if (flag is String) {
+      final normalized = flag.toLowerCase().trim();
+      return normalized == '1' || normalized == 'true' || normalized == 'yes';
+    }
+    return _parsePrice(item['discount_amount']) > 0;
+  }
+
+  double _getItemSellingPrice(Map<String, dynamic> item) {
+    if (_itemHasOffer(item) && item['final_price'] != null) {
+      return _parsePrice(item['final_price']);
+    }
+    final finalPrice = _parsePrice(item['final_price']);
+    if (finalPrice > 0) return finalPrice;
+    return _parsePrice(item['price']);
+  }
+
+  double _getItemOriginalPrice(Map<String, dynamic> item) {
+    final basePrice = _parsePrice(item['base_price']);
+    if (basePrice > 0) return basePrice;
+    return _parsePrice(item['price']);
+  }
+
+  Map<String, dynamic>? _getItemOfferData(Map<String, dynamic> item) {
+    final offer = item['offer'];
+    if (offer is Map<String, dynamic>) return offer;
+    if (offer is Map) return Map<String, dynamic>.from(offer);
+    return null;
+  }
+
+  Widget _buildExtraOfferChip(Map<String, dynamic> extra) {
+    final offerData = _getItemOfferData(extra);
+    final offerType = offerData?['type']?.toString() ?? 'percent';
+    final offerValue = double.tryParse(offerData?['value']?.toString() ?? '0') ?? 0;
+    final discountAmount = _parsePrice(extra['discount_amount']);
+    final basePrice = _getItemOriginalPrice(extra);
+    final finalPrice = _getItemSellingPrice(extra);
+
+    String label;
+    if (offerType == 'percent' && offerValue > 0) {
+      label = '-${offerValue.toStringAsFixed(0)}%';
+    } else if (offerType == 'fixed' && offerValue > 0) {
+      label = '-${offerValue.toStringAsFixed(2)} ${'common.currency'.tr()}';
+    } else if (discountAmount > 0) {
+      label = '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+    } else if (basePrice > 0 && finalPrice < basePrice) {
+      final computedPercent = ((basePrice - finalPrice) / basePrice) * 100;
+      label = '-${computedPercent.toStringAsFixed(0)}%';
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
   bool _hasOffer() {
     final dynamic flag = widget.product['has_offer'];
     if (flag is bool) return flag;
@@ -267,7 +343,13 @@ class _ProductModalState extends ConsumerState<ProductModal>
       (e) => e['id'].toString() == extraId,
       orElse: () => {},
     );
-    return double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+    if (extra is Map<String, dynamic>) {
+      return _getItemSellingPrice(extra);
+    }
+    if (extra is Map) {
+      return _getItemSellingPrice(Map<String, dynamic>.from(extra));
+    }
+    return 0.0;
   }
 
   double _getTotalPrice() {
@@ -708,8 +790,10 @@ class _ProductModalState extends ConsumerState<ProductModal>
             extra['variant_name'] ??
             extra['product_name'] ??
             tr('product_modal.extra');
-        final extraPrice =
-            double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+        final extraPrice = _getItemSellingPrice(Map<String, dynamic>.from(extra));
+        final extraOriginalPrice = _getItemOriginalPrice(
+          Map<String, dynamic>.from(extra),
+        );
         final extraImage =
             extra['product_image']?.toString() ??
             extra['image']?.toString() ??
@@ -717,6 +801,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
         final extraQuantity = _selectedExtras[extraId] ?? 0;
         final isSelected = extraQuantity > 0;
         final canIncrease = _canIncreaseExtra(extraId);
+        final extraHasOffer =
+            _itemHasOffer(Map<String, dynamic>.from(extra)) &&
+            extraOriginalPrice > extraPrice;
 
         return Material(
           color: Colors.transparent,
@@ -764,18 +851,45 @@ class _ProductModalState extends ConsumerState<ProductModal>
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          tr(
-                            'product_modal.extra_price',
-                            namedArgs: {'price': extraPrice.toStringAsFixed(2)},
-                          ),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: _isBusinessOpen
-                                ? const Color(0xFFC63232)
-                                : Colors.grey.shade400,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              tr(
+                                'product_modal.extra_price',
+                                namedArgs: {
+                                  'price': extraPrice.toStringAsFixed(2),
+                                },
+                              ),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: _isBusinessOpen
+                                    ? const Color(0xFFC63232)
+                                    : Colors.grey.shade400,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (extraHasOffer)
+                              Text(
+                                tr(
+                                  'product_modal.extra_price',
+                                  namedArgs: {
+                                    'price': extraOriginalPrice.toStringAsFixed(2),
+                                  },
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade500,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                            if (extraHasOffer)
+                              _buildExtraOfferChip(
+                                Map<String, dynamic>.from(extra),
+                              ),
+                          ],
                         ),
                       ],
                     ),

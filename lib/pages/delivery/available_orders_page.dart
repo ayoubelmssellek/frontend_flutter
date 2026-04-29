@@ -999,6 +999,51 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                   // Show explicit pack groups so drivers can see pack ownership.
                   ..._buildOrderItemsWithPacks(order),
 
+                  // Pricing breakdown
+                  if (order.subtotalPrice > 0) ...[
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    _buildPriceRow(
+                      _trSafe(
+                        'order_details_page.subtotal',
+                        fallback: 'Subtotal',
+                      ),
+                      '${order.subtotalPrice.toStringAsFixed(2)} MAD',
+                    ),
+                    if (order.discountAmount > 0)
+                      _buildPriceRow(
+                        _trSafe(
+                          'order_details_page.discount',
+                          fallback: 'Discount',
+                        ),
+                        '-${order.discountAmount.toStringAsFixed(2)} MAD',
+                        valueColor: Colors.green,
+                      ),
+                    _buildPriceRow(
+                      _trSafe(
+                        'order_details_page.delivery_fee',
+                        fallback: 'Delivery Fee',
+                      ),
+                      '${order.deliveryFee.toStringAsFixed(2)} MAD',
+                    ),
+                    if (order.serviceFee > 0)
+                      _buildPriceRow(
+                        _trSafe(
+                          'order_details_page.service_fee',
+                          fallback: 'Service Fee',
+                        ),
+                        '${order.serviceFee.toStringAsFixed(2)} MAD',
+                      ),
+                    const Divider(),
+                    _buildPriceRow(
+                      _trSafe('order_details_page.total', fallback: 'Total'),
+                      '${order.totalPrice.toStringAsFixed(2)} MAD',
+                      bold: true,
+                      valueColor: Colors.deepOrange,
+                    ),
+                  ],
+
                   const SizedBox(height: 20),
                 ],
               ),
@@ -1019,6 +1064,38 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
               _acceptingOrderIds.contains(order.id),
               _currentUserId != null &&
                   order.deliveryDriverId == _currentUserId,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPriceRow(
+    String label,
+    String value, {
+    bool bold = false,
+    Color? valueColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              color: bold ? Colors.black87 : Colors.grey.shade700,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              color: valueColor ?? (bold ? Colors.black87 : Colors.black),
             ),
           ),
         ],
@@ -1191,6 +1268,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     final hasExtras = item.extras != null && item.extras!.isNotEmpty;
     final imageUrl = _resolveImageUrl(item.productImage);
     final showChildPricing = !isPackChild;
+    final hasUnitDiscount =
+        item.baseUnitPrice > 0 && item.baseUnitPrice > item.finalUnitPrice;
+    final hasLineDiscount = item.lineDiscountAmount > 0;
+    final itemDiscountPercent = hasUnitDiscount
+        ? (((item.baseUnitPrice - item.finalUnitPrice) / item.baseUnitPrice) *
+                  100)
+              .round()
+        : 0;
 
     return Container(
       margin: EdgeInsets.only(bottom: isPackChild ? 6 : 8),
@@ -1243,9 +1328,45 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                     ),
                     const SizedBox(height: 4),
                     if (showChildPricing)
-                      Text(
-                        '${item.quantity}x • ${item.unitPrice.toStringAsFixed(2)} MAD',
-                        style: TextStyle(color: Colors.grey.shade600),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${item.quantity}x • ${item.unitPrice.toStringAsFixed(2)} MAD',
+                                style: TextStyle(color: Colors.grey.shade600),
+                              ),
+                              if (hasUnitDiscount)
+                                Text(
+                                  '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey.shade500,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (hasLineDiscount)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                _trSafe(
+                                      'order.offer_applied',
+                                      fallback: 'Offer applied',
+                                    ) +
+                                    ' • -${item.lineDiscountAmount.toStringAsFixed(2)} MAD (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
                       )
                     else
                       Text(
@@ -1367,13 +1488,47 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Text(
-                          '+${extra.price.toStringAsFixed(2)} MAD',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.green,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        Builder(
+                          builder: (context) {
+                            final hasDiscount =
+                                extra.baseUnitPrice > 0 &&
+                                extra.baseUnitPrice > extra.finalUnitPrice;
+                            final baseTotal =
+                                extra.baseUnitPrice * extra.quantity;
+                            final extraDiscountPercent = hasDiscount
+                                ? (((extra.baseUnitPrice -
+                                                  extra.finalUnitPrice) /
+                                              extra.baseUnitPrice) *
+                                          100)
+                                      .round()
+                                : 0;
+
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '+${extra.price.toStringAsFixed(2)} MAD${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.green,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (hasDiscount)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: Text(
+                                      '+${baseTotal.toStringAsFixed(2)} MAD',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.grey.shade500,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),

@@ -152,6 +152,39 @@ class OrderRepository {
     return null;
   }
 
+  ({List<dynamic> orders, String format})? _extractOrdersList(dynamic data) {
+    if (data is List) {
+      return (orders: data, format: 'list');
+    }
+
+    if (data is! Map) return null;
+
+    if (data['success'] == true && data['orders'] is List) {
+      return (orders: data['orders'] as List<dynamic>, format: 'map_orders');
+    }
+
+    if (data['data'] is List) {
+      return (orders: data['data'] as List<dynamic>, format: 'map_data');
+    }
+
+    final nestedData = data['data'];
+    if (nestedData is Map && nestedData['orders'] is List) {
+      return (
+        orders: nestedData['orders'] as List<dynamic>,
+        format: 'map_data_orders',
+      );
+    }
+
+    if (nestedData is Map && nestedData['data'] is List) {
+      return (
+        orders: nestedData['data'] as List<dynamic>,
+        format: 'map_data_data',
+      );
+    }
+
+    return null;
+  }
+
   Future<List<ClientOrder>> getClientOrders(
     int clientId, {
     String caller = 'unknown',
@@ -176,27 +209,16 @@ class OrderRepository {
       );
 
       if (res.statusCode == 200) {
-        List<dynamic> ordersData;
-        String responseFormat;
-
-        // Handle different response formats
-        if (res.data is List) {
-          ordersData = res.data as List<dynamic>;
-          responseFormat = 'list';
-        } else if (res.data is Map &&
-            res.data['success'] == true &&
-            res.data['orders'] is List) {
-          ordersData = res.data['orders'] as List<dynamic>;
-          responseFormat = 'map_orders';
-        } else if (res.data is Map && res.data['data'] is List) {
-          ordersData = res.data['data'] as List<dynamic>;
-          responseFormat = 'map_data';
-        } else {
+        final extracted = _extractOrdersList(res.data);
+        if (extracted == null) {
           debugPrint(
             '[HOME_API][/client/orders][UNEXPECTED_SHAPE] caller=$caller body=${res.data}',
           );
           return [];
         }
+
+        final ordersData = extracted.orders;
+        final responseFormat = extracted.format;
 
         final orders = <ClientOrder>[];
 
@@ -268,19 +290,15 @@ class OrderRepository {
       final res = await ApiClient.dio.get('/client/orders/active');
 
       if (res.statusCode == 200) {
-        List<dynamic> ordersData;
-
-        if (res.data is List) {
-          ordersData = res.data as List<dynamic>;
-        } else if (res.data is Map &&
-            res.data['success'] == true &&
-            res.data['orders'] is List) {
-          ordersData = res.data['orders'] as List<dynamic>;
-        } else if (res.data is Map && res.data['data'] is List) {
-          ordersData = res.data['data'] as List<dynamic>;
-        } else {
+        final extracted = _extractOrdersList(res.data);
+        if (extracted == null) {
+          debugPrint(
+            '[HOME_API][/client/orders/active][UNEXPECTED_SHAPE] caller=$caller body=${res.data}',
+          );
           return [];
         }
+
+        final ordersData = extracted.orders;
 
         final orders = <ClientOrder>[];
 

@@ -74,7 +74,22 @@ int get totalItems {
     final selectedExtras = item['selected_extras'] as List<dynamic>?;
     if (selectedExtras != null && selectedExtras.isNotEmpty) {
       for (final extra in selectedExtras) {
-        final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
+        final extraMap = extra is Map<String, dynamic>
+            ? extra
+            : Map<String, dynamic>.from(extra as Map);
+        final bool hasOffer = () {
+          final dynamic flag = extraMap['has_offer'];
+          if (flag is bool) return flag;
+          if (flag is num) return flag != 0;
+          if (flag is String) {
+            final normalized = flag.toLowerCase().trim();
+            return normalized == '1' || normalized == 'true' || normalized == 'yes';
+          }
+          return double.tryParse(extraMap['discount_amount']?.toString() ?? '0') != 0;
+        }();
+        final extraPrice = hasOffer && extraMap['final_price'] != null
+            ? double.tryParse(extraMap['final_price']?.toString() ?? '0.0') ?? 0.0
+            : double.tryParse(extraMap['price']?.toString() ?? '0.0') ?? 0.0;
         final extraQuantity = extra['quantity'] ?? 1;
         total += extraPrice * extraQuantity;
       }

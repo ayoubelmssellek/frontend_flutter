@@ -120,7 +120,9 @@ class ClientOrder {
       // Parse delivery driver
       DeliveryDriver? deliveryDriver;
       if (json['delivery_driver'] != null && json['delivery_driver'] is Map) {
-        deliveryDriver = DeliveryDriver.fromJson(json['delivery_driver']);
+        deliveryDriver = DeliveryDriver.fromJson(
+          Map<String, dynamic>.from(json['delivery_driver'] as Map),
+        );
       }
 
       // Parse items - FIXED: Handle List format from API
@@ -215,10 +217,10 @@ class ClientOrder {
       } else {}
 
       // Parse dates
-      DateTime createdAt = DateTime.parse(json['created_at'] as String);
-      DateTime updatedAt = json['updated_at'] != null
-          ? DateTime.parse(json['updated_at'] as String)
-          : createdAt;
+        DateTime createdAt =
+          _parseDateTime(json['created_at']) ?? DateTime.now();
+        DateTime updatedAt =
+          _parseDateTime(json['updated_at']) ?? createdAt;
         final pricing = json['pricing'] is Map<String, dynamic>
           ? json['pricing'] as Map<String, dynamic>
           : const <String, dynamic>{};
@@ -229,19 +231,17 @@ class ClientOrder {
       final order = ClientOrder(
         id: databaseId, // Database ID for API calls
         displayOrderId: displayOrderId, // Display order number for UI
-        clientId: json['client_id'] as int? ?? 0,
+        clientId: _parseInt(json['client_id']),
         deliveryDriver: deliveryDriver,
-        status: _parseOrderStatus(json['status'] as String),
-        acceptedDate: json['accepted_date'] != null
-            ? DateTime.parse(json['accepted_date'] as String)
-            : null,
+        status: _parseOrderStatus((json['status'] ?? '').toString()),
+        acceptedDate: _parseDateTime(json['accepted_date']),
         totalPrice:
           double.tryParse(
             (pricing['total_price'] ?? json['total_price'])?.toString() ??
               '0',
           ) ??
           0.0,
-        address: json['address'] as String? ?? '',
+        address: _parseNullableString(json['address']) ?? '',
         locationName: _parseNullableString(
           json['location_name'] ?? json['locationName'],
         ),
@@ -286,7 +286,7 @@ class ClientOrder {
           0.0,
         promoCode: (pricing['promo_code'] ?? json['promo_code'])?.toString(),
         restaurantName: restaurantName,
-        itemCount: json['item_count'] as int? ?? items.length,
+        itemCount: _parseInt(json['item_count'], fallback: items.length),
         notes: notes, // ✅ ADDED: Include notes
       );
 
@@ -314,6 +314,20 @@ class ClientOrder {
     if (value is int) return value.toDouble();
     if (value is String) return double.tryParse(value);
     return null;
+  }
+
+  static int _parseInt(dynamic value, {int fallback = 0}) {
+    if (value == null) return fallback;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value.trim()) ?? fallback;
+    return fallback;
+  }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    return DateTime.tryParse(value.toString());
   }
 
   static bool _parseBool(dynamic value) {
@@ -864,11 +878,20 @@ class DeliveryDriver {
   });
 
   factory DeliveryDriver.fromJson(Map<String, dynamic> json) {
+    final rawActive = json['is_active'];
+    final bool isActive = rawActive is bool
+        ? rawActive
+        : rawActive is int
+            ? rawActive == 1
+            : rawActive is String
+                ? rawActive == '1' || rawActive.toLowerCase() == 'true'
+                : false;
+
     return DeliveryDriver(
-      id: json['id'] as int,
-      name: json['name'] as String,
+      id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      name: json['name']?.toString() ?? 'N/A',
       phone: json['phone']?.toString() ?? json['number_phone']?.toString(),
-      isActive: (json['is_active'] as int) == 1,
+      isActive: isActive,
       avatar: json['avatar'] as String?,
       isRated: json['is_rated'] as bool? ?? false,
     );
