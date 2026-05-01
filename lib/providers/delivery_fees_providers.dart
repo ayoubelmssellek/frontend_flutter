@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/repositories/delivery_fees_repository.dart';
 
 /// Repository Provider
-final deliveryFeesRepositoryProvider = Provider((ref) => DeliveryFeesRepository());
+final deliveryFeesRepositoryProvider = Provider(
+  (ref) => DeliveryFeesRepository(),
+);
 
 /// Get Delivery Fees Provider
 /// ✅ NO keepAlive - always fetches fresh data when watched
@@ -39,21 +41,25 @@ Map<String, dynamic>? _extractFeesData(Map<String, dynamic> result) {
 }
 
 /// Helper to get delivery fee with fallback to defaults
-double getDeliveryFee(AsyncValue<Map<String, dynamic>> feesAsync, int numberOfShops) {
+double getDeliveryFee(
+  AsyncValue<Map<String, dynamic>> feesAsync,
+  int numberOfShops,
+) {
   return feesAsync.when(
     data: (result) {
       final data = _extractFeesData(result);
-      if (data != null) {
-        final base = (data['base_delivery_fee'] ?? 10.0).toDouble();
-        final additional = (data['additional_shop_fee'] ?? 3.0).toDouble();
-        final fee = numberOfShops > 1 ? base + additional : base;
-        return fee;
-      }
-      return numberOfShops > 1 ? 13.0 : 10.0;
+      final base = (data?['base_delivery_fee'] ?? 10.0).toDouble();
+      final additional = (data?['additional_shop_fee'] ?? 3.0).toDouble();
+      if (numberOfShops <= 1) return base;
+      return base + ((numberOfShops - 1) * additional);
     },
-    loading: () => numberOfShops > 1 ? 13.0 : 10.0,
+    loading: () {
+      if (numberOfShops <= 1) return 10.0;
+      return 10.0 + ((numberOfShops - 1) * 3.0);
+    },
     error: (error, stack) {
-      return numberOfShops > 1 ? 13.0 : 10.0;
+      if (numberOfShops <= 1) return 10.0;
+      return 10.0 + ((numberOfShops - 1) * 3.0);
     },
   );
 }

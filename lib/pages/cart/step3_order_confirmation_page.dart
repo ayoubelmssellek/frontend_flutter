@@ -38,13 +38,26 @@ class Step3OrderConfirmationPage extends StatelessWidget {
     final orderId =
         order['order_id']?.toString() ?? order['id']?.toString() ?? 'unknown';
     final discountAmount =
-      _parseDouble(pricing['discount_amount'] ?? order['discount_amount']) ??
-      0.0;
+        _parseDouble(pricing['discount_amount'] ?? order['discount_amount']) ??
+        0.0;
     final totalAmount =
-      _parseDouble(pricing['total_price'] ?? order['total_price']) ?? 0.0;
+        _parseDouble(pricing['total_price'] ?? order['total_price']) ?? 0.0;
+    final oldTotal = _parseDouble(
+      pricing['old_total'] ??
+          pricing['old_price'] ??
+          order['old_total'] ??
+          order['old_price'],
+    );
+    final subtotal = _parseDouble(pricing['subtotal'] ?? order['subtotal']);
+    final deliveryFee = _parseDouble(
+      pricing['delivery_fee'] ?? order['delivery_fee'],
+    );
+    final discountPercent = _parseDouble(
+      pricing['discount_percent'] ?? order['discount_percent'],
+    );
     final promoCode = (pricing['promo_code'] ?? order['promo_code'])
-      ?.toString()
-      .trim();
+        ?.toString()
+        .trim();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
@@ -150,7 +163,7 @@ class Step3OrderConfirmationPage extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
-              // Summary Card
+              // Enhanced Summary Card
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -193,14 +206,32 @@ class Step3OrderConfirmationPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _buildSummaryRow(
-                      _tr('order_confirmation.total_amount', 'الإجمالي'),
-                      '${totalAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                    ),
+                    if (oldTotal != null &&
+                        oldTotal > 0 &&
+                        oldTotal > totalAmount)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.old_total', 'السعر قبل الخصم'),
+                        '${oldTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (subtotal != null && subtotal > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
+                        '${subtotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
                     if (discountAmount > 0)
                       _buildSummaryRow(
                         _tr('price_breakdown.discount', 'الخصم'),
                         '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (discountPercent != null && discountPercent > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.discount_percent', 'نسبة الخصم'),
+                        '-${discountPercent.toStringAsFixed(0)}%',
+                      ),
+                    if (deliveryFee != null && deliveryFee > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
+                        '${deliveryFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
                       ),
                     if (promoCode != null && promoCode.isNotEmpty)
                       _buildSummaryRow(
@@ -210,6 +241,34 @@ class Step3OrderConfirmationPage extends StatelessWidget {
                     _buildSummaryRow(
                       _tr('order_confirmation.items_count', 'عدد المنتجات'),
                       '$realItemCount ${'common.products'.tr()}',
+                    ),
+                    const SizedBox(height: 10),
+                    // Total price prominently
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _tr('order_confirmation.total_amount', 'الإجمالي'),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '${totalAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFC63232),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

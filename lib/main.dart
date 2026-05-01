@@ -22,6 +22,7 @@ import 'package:food_app/widgets/main_file_widgets/app_initialization_service.da
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
+import 'package:food_app/services/deep_link_service.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
@@ -133,6 +134,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   bool _isInitializing = true;
   bool _notificationsEnabled = false;
   String _permissionStatus = 'Checking...';
+  DeepLinkService? _deepLinkService;
 
   void _logFlow(String message) {
     if (kDebugMode) {
@@ -145,6 +147,12 @@ class _MyAppState extends ConsumerState<MyApp> {
     super.initState();
     _logFlow('MyApp: initState');
     _initializeApp();
+  }
+
+  @override
+  void dispose() {
+    _deepLinkService?.dispose();
+    super.dispose();
   }
 
   Future<void> _initializeApp() async {
@@ -215,6 +223,15 @@ class _MyAppState extends ConsumerState<MyApp> {
           );
         }
       });
+
+      // Deep links: handles Instagram story links and other in-app navigation
+      _deepLinkService = DeepLinkService(
+        ref: ref,
+        navigatorKey: _navigatorKey,
+      );
+      await _deepLinkService!.init();
+      _logFlow('MyApp: deep link service initialized');
+
       _logFlow('MyApp: postInit done');
     } catch (_) {}
   }
