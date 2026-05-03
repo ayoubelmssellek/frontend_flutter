@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/repositories/delivery_repository.dart';
+import 'package:food_app/services/home_feed_cache.dart';
 import '../models/order_model.dart';
 import '../models/delivery_driver_model.dart';
 import '../core/api_client.dart';
@@ -16,74 +17,85 @@ final deliveryRepositoryProvider = Provider<DeliveryRepository>((ref) {
 
 // Delivery Drivers Provider
 final deliveryDriversProvider = StateNotifierProvider<DeliveryDriversNotifier, AsyncValue<List<DeliveryDriver>>>((ref) {
-  final notifier = DeliveryDriversNotifier(ref);
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    notifier.loadDeliveryDrivers();
-  });
-  return notifier;
+  return DeliveryDriversNotifier(ref);
 });
 
 class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriver>>> {
   final Ref ref;
+  bool _hasAttemptedInitialLoad = false;
   
   DeliveryDriversNotifier(this.ref) : super(const AsyncValue.loading());
 
-  Future<void> loadDeliveryDrivers() async {
-    state = const AsyncValue.loading();
+  Future<void> ensureLoaded() async {
+    if (_hasAttemptedInitialLoad) return;
+    _hasAttemptedInitialLoad = true;
+    await loadDeliveryDrivers();
+  }
+
+  Future<void> loadDeliveryDrivers({bool forceRefresh = false}) async {
+    List<DeliveryDriver> cachedDrivers = const [];
+
+    if (!forceRefresh) {
+      final cached = await HomeFeedCache.read(
+        HomeFeedCache.driversKey,
+        ttl: HomeFeedCache.driversTtl,
+      );
+      if (cached != null && cached.data is List) {
+        cachedDrivers = (cached.data as List)
+            .whereType<Map>()
+            .map((item) => DeliveryDriver.fromJson(Map<String, dynamic>.from(item)))
+            .toList();
+
+        if (cachedDrivers.isNotEmpty) {
+          state = AsyncValue.data(cachedDrivers);
+          if (!cached.isStale) {
+            return;
+          }
+        }
+      }
+    }
+
+    if (cachedDrivers.isEmpty) {
+      state = const AsyncValue.loading();
+    }
+
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
-      debugPrint('deliveryDriversProvider => GET /drivers start');
       final result = await deliveryRepo.getDeliveryDrivers(); // Returns Map
       
       if (result['success'] == true) {
         final dynamic data = result['data'];
         if (data is List) {
           final drivers = data.cast<DeliveryDriver>();
-          debugPrint('deliveryDriversProvider => GET /drivers success count=${drivers.length}');
           state = AsyncValue.data(drivers);
+          await HomeFeedCache.write(
+            HomeFeedCache.driversKey,
+            drivers.map((driver) => driver.toJson()).toList(),
+          );
         } else {
           // If data is not a List, use empty list
-          debugPrint('deliveryDriversProvider => GET /drivers success but invalid list payload');
           state = AsyncValue.data([]);
+          await HomeFeedCache.write(HomeFeedCache.driversKey, <Map<String, dynamic>>[]);
         }
       } else {
         // Repository returned error
         final errorKey = result['error_key']?.toString() ?? 'error.unknown';
-        debugPrint('deliveryDriversProvider => GET /drivers failed error_key=$errorKey');
-        state = AsyncValue.error(errorKey, StackTrace.current);
+        if (cachedDrivers.isEmpty) {
+          state = AsyncValue.error(errorKey, StackTrace.current);
+        }
       }
     } catch (e, stack) {
-      debugPrint('deliveryDriversProvider => GET /drivers exception=$e');
-      state = AsyncValue.error(e.toString(), stack);
+      if (cachedDrivers.isEmpty) {
+        state = AsyncValue.error(e.toString(), stack);
+      }
     }
   }
 
   Future<void> refreshDeliveryDrivers() async {
+    _hasAttemptedInitialLoad = true;
     try {
-      final deliveryRepo = ref.read(deliveryRepositoryProvider);
-      debugPrint('deliveryDriversProvider => GET /drivers refresh start');
-      final result = await deliveryRepo.getDeliveryDrivers(); // Returns Map
-      
-      if (result['success'] == true) {
-        final dynamic data = result['data'];
-        if (data is List) {
-          final drivers = data.cast<DeliveryDriver>();
-          debugPrint('deliveryDriversProvider => GET /drivers refresh success count=${drivers.length}');
-          state = AsyncValue.data(drivers);
-        } else {
-          debugPrint('deliveryDriversProvider => GET /drivers refresh invalid list payload');
-          state = AsyncValue.data([]);
-        }
-      } else {
-        // Keep current data on refresh error
-        // Don't change state if refresh fails
-        debugPrint('deliveryDriversProvider => GET /drivers refresh failed error_key=${result['error_key']}');
-     }
-    } catch (e) {
-      // Keep current data on refresh error
-      // Don't update state on refresh error
-      debugPrint('deliveryDriversProvider => GET /drivers refresh exception=$e');
-    }
+      await loadDeliveryDrivers(forceRefresh: true);
+    } catch (e) {}
   }
 }
 
@@ -110,10 +122,6 @@ final driverCommentsProvider =
               'rating_breakdown': <dynamic>[],
             },
           );
-
-      debugPrint(
-        'driverCommentsProvider => driverId=$driverId success=${result['success']} comments=${(result['comments'] as List?)?.length ?? 0}',
-      );
 
       return result;
     });

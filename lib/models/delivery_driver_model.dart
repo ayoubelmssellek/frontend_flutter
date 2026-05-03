@@ -104,6 +104,20 @@ class DeliveryDriver {
     }).toList();
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'avatar': avatar,
+      'reviews_count': reviewsCount,
+      'avg_rating': rating,
+      'total_deliveries': totalDeliveries,
+      'status': status,
+      'reviews_summary': reviewsSummary,
+      'comments': comments,
+    };
+  }
+
   @override
   String toString() {
     return 'DeliveryDriver{id: $id, name: $name, rating: $rating, deliveries: $totalDeliveries, status: $status, reviews: $reviewsCount}';

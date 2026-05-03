@@ -510,6 +510,16 @@ class Order {
     return value.toString();
   }
 
+  static String _parseShopAvatar(dynamic value) {
+    if (value == null) return '';
+    if (value is String) return value.trim();
+    if (value is List && value.isNotEmpty) {
+      final first = value.first;
+      return first == null ? '' : first.toString().trim();
+    }
+    return value.toString().trim();
+  }
+
   static bool _parseBool(dynamic value) {
     if (value is bool) return value;
     if (value is int) return value == 1;
@@ -592,6 +602,11 @@ class Order {
                       itemData['business_name'] ??
                       itemData['pack_name'] ??
                       'Pack',
+                  'shop_avatar':
+                    itemData['shop_avatar'] ??
+                    itemData['business_logo'] ??
+                    itemData['businessLogo'] ??
+                    '',
                   'quantity': 1,
                   'base_unit_price': itemData['pack_price'] ?? 0,
                   'final_unit_price': itemData['pack_price'] ?? 0,
@@ -623,6 +638,12 @@ class Order {
                         itemData['business_name'] ??
                         itemData['pack_name'] ??
                         'Pack',
+                    'shop_avatar':
+                      nested['shop_avatar'] ??
+                      itemData['shop_avatar'] ??
+                      nested['business_logo'] ??
+                      itemData['business_logo'] ??
+                      '',
                   };
 
                   final item = OrderItem.fromJson(normalizedNested);
@@ -657,6 +678,7 @@ class OrderItem {
   final String productImage;
   final int businessOwnerId;
   final String businessName;
+  final String businessLogo;
   final double? businessLatitude;
   final double? businessLongitude;
   final int quantity;
@@ -678,6 +700,7 @@ class OrderItem {
     required this.productImage,
     required this.businessOwnerId,
     required this.businessName,
+    this.businessLogo = '',
     this.businessLatitude,
     this.businessLongitude,
     required this.quantity,
@@ -704,6 +727,7 @@ class OrderItem {
       productImage: '',
       businessOwnerId: 0,
       businessName: '',
+      businessLogo: '',
       businessLatitude: null,
       businessLongitude: null,
       quantity: 0,
@@ -768,6 +792,7 @@ class OrderItem {
         productImage: json['product_image']?.toString() ?? '',
         businessOwnerId: Order._parseInt(json['business_owner_id'] ?? 0),
         businessName: json['business_name']?.toString() ?? 'Unknown Store',
+        businessLogo: Order._parseShopAvatar(json['shop_avatar']),
         businessLatitude: Order._parseNullableDouble(
           json['business_latitude'] ?? json['business_lat'] ?? json['latitude'],
         ),
@@ -826,6 +851,7 @@ class OrderItem {
       'product_image': productImage,
       'business_owner_id': businessOwnerId,
       'business_name': businessName,
+      'business_logo': businessLogo,
       'business_latitude': businessLatitude,
       'business_longitude': businessLongitude,
       'quantity': quantity,

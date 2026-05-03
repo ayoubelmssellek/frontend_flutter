@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/repositories/auth_repository.dart';
+import 'package:food_app/services/home_feed_cache.dart';
 
 /// ✅ Repository Providers
 final authRepositoryProvider = Provider((ref) => AuthRepository());
@@ -148,9 +150,36 @@ final deliveryDriverRegisterProvider =
 
 /// ✅ Business Types Provider
 final businessTypesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final cached = await HomeFeedCache.read(
+    HomeFeedCache.businessTypesKey,
+    ttl: HomeFeedCache.businessTypesTtl,
+  );
+  if (cached != null && cached.data is List) {
+    return {
+      'success': true,
+      'message_key': 'auth.success.business_types_fetched',
+      'data': cached.data,
+      'from_cache': true,
+      'cache_stale': cached.isStale,
+    };
+  }
+
   final repo = ref.read(businessRepositoryProvider);
-  return await repo.getBusinessTypes();
+  final result = await repo.getBusinessTypes();
+  if (result['success'] == true && result['data'] is List) {
+    await HomeFeedCache.write(HomeFeedCache.businessTypesKey, result['data']);
+  }
+  return result;
 });
+
+Future<void> refreshBusinessTypesInBackground(WidgetRef ref) async {
+  final repo = ref.read(businessRepositoryProvider);
+  final result = await repo.getBusinessTypes();
+  if (result['success'] == true && result['data'] is List) {
+    await HomeFeedCache.write(HomeFeedCache.businessTypesKey, result['data']);
+    ref.invalidate(businessTypesProvider);
+  }
+}
 
 /// ✅ Business owners Provider
 final businessOwnersProvider = FutureProvider<Map<String, dynamic>>((ref) async {

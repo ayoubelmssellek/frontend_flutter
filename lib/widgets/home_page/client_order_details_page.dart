@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
@@ -26,6 +27,34 @@ class OrderDetailsPage extends ConsumerStatefulWidget {
 
 class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   late ClientOrder _currentOrder;
+
+  String _resolveImageUrl(String? rawPath) {
+    if (rawPath == null || rawPath.trim().isEmpty) {
+      return '';
+    }
+
+    final normalized = rawPath.replaceAll('\\/', '/').trim();
+    final fullUrl = ImageHelper.getImageUrl(normalized);
+    return Uri.encodeFull(fullUrl);
+  }
+
+  String _getStoreLogoByName(String storeName) {
+    final target = storeName.trim().toLowerCase();
+    for (final item in _currentOrder.itemsList) {
+      if (item.businessName.trim().toLowerCase() == target) {
+        final logo = item.businessLogo.trim();
+        if (logo.isNotEmpty) {
+          return logo;
+        }
+      }
+    }
+    return '';
+  }
+
+  String _resolveStoreName(String? businessName) {
+    final normalized = (businessName ?? '').trim();
+    return normalized.isEmpty ? orderTr('order.store', 'Store') : normalized;
+  }
 
   @override
   void initState() {
@@ -226,6 +255,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 
   Widget _buildStoreCard(List<String> stores) {
+    final primaryLogoUrl = stores.isNotEmpty
+        ? _resolveImageUrl(_getStoreLogoByName(stores.first))
+        : '';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -272,25 +305,62 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               runSpacing: 8,
               children: stores
                   .map(
-                    (store) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: greyBg,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: lightGrey),
-                      ),
-                      child: Text(
-                        store,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: black,
+                    (store) {
+                      final logoUrl = _resolveImageUrl(_getStoreLogoByName(store));
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
                         ),
-                      ),
-                    ),
+                        decoration: BoxDecoration(
+                          color: greyBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: lightGrey),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: logoUrl.isNotEmpty
+                                    ? Image.network(
+                                        logoUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                const Icon(
+                                                  Icons.storefront_rounded,
+                                                  size: 12,
+                                                  color: primaryYellow,
+                                                ),
+                                      )
+                                    : const Icon(
+                                        Icons.storefront_rounded,
+                                        size: 12,
+                                        color: primaryYellow,
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              store,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: black,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   )
                   .toList(),
             ),
@@ -493,11 +563,117 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     );
   }
 
+  Widget _buildStoreSectionCard({
+    required String storeName,
+    required String storeLogo,
+    required double subtotal,
+    required List<Widget> children,
+  }) {
+    final logoUrl = _resolveImageUrl(storeLogo);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: lightGrey),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: primaryYellow.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: logoUrl.isNotEmpty
+                      ? Image.network(
+                          logoUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.storefront_rounded,
+                              size: 18,
+                              color: primaryYellow,
+                            );
+                          },
+                        )
+                      : const Icon(
+                          Icons.storefront_rounded,
+                          size: 18,
+                          color: primaryYellow,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  storeName,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: black,
+                  ),
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    orderTr('order.store_total', 'Store total'),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: greyText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: secondaryRed,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    );
+  }
+
   List<Widget> _buildOrderItemsWithPacks() {
     final standalone = <ClientOrderItem>[];
     final groupedByPack = <String, List<ClientOrderItem>>{};
     final packParents = <String, ClientOrderItem>{};
     final packOrder = <String>[];
+    final storeChildren = <String, List<Widget>>{};
+    final storeTotals = <String, double>{};
+    final storeLogos = <String, String>{};
+
+    void addStoreEntry({
+      required String storeName,
+      required String storeLogo,
+      required Widget child,
+      required double subtotal,
+    }) {
+      storeChildren.putIfAbsent(storeName, () => <Widget>[]).add(child);
+      storeTotals[storeName] = (storeTotals[storeName] ?? 0) + subtotal;
+      if ((storeLogos[storeName] ?? '').isEmpty && storeLogo.trim().isNotEmpty) {
+        storeLogos[storeName] = storeLogo;
+      }
+    }
 
     for (final item in _currentOrder.items.values) {
       if (!item.isPackItem) {
@@ -518,15 +694,17 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       }
     }
 
-    final widgets = <Widget>[];
-
     for (final key in packOrder) {
       final packItems = groupedByPack[key] ?? const <ClientOrderItem>[];
       final packParent = packParents[key];
       if (packParent == null) continue;
 
-      widgets.add(
-        Container(
+      final storeName = _resolveStoreName(packParent.businessName);
+      addStoreEntry(
+        storeName: storeName,
+        storeLogo: packParent.businessLogo,
+        subtotal: packParent.subtotal,
+        child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -546,7 +724,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              widget.buildOrderItem(packParent, true),
+              _buildClientStyleOrderItem(packParent),
               if (packItems.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -558,7 +736,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                ...packItems.map((item) => widget.buildOrderItem(item, false)),
+                ...packItems.map(_buildClientStyleOrderItem),
               ],
             ],
           ),
@@ -566,8 +744,247 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       );
     }
 
-    widgets.addAll(standalone.map((item) => widget.buildOrderItem(item, true)));
-    return widgets;
+    for (final item in standalone) {
+      addStoreEntry(
+        storeName: _resolveStoreName(item.businessName),
+        storeLogo: item.businessLogo,
+        subtotal: item.subtotal,
+        child: _buildClientStyleOrderItem(item),
+      );
+    }
+
+    return storeChildren.entries
+        .map(
+          (entry) => _buildStoreSectionCard(
+            storeName: entry.key,
+            storeLogo: storeLogos[entry.key] ?? '',
+            subtotal: storeTotals[entry.key] ?? 0,
+            children: entry.value,
+          ),
+        )
+        .toList();
+  }
+
+  Widget _buildClientStyleOrderItem(ClientOrderItem item) {
+    final isPackChild = item.sourceType == 'pack_item';
+    final showPricing = !isPackChild;
+    final hasUnitDiscount =
+        item.baseUnitPrice > 0 && item.baseUnitPrice > item.finalUnitPrice;
+    final hasLineDiscount = item.lineDiscountAmount > 0;
+    final itemDiscountPercent = hasUnitDiscount
+        ? (((item.baseUnitPrice - item.finalUnitPrice) / item.baseUnitPrice) * 100)
+              .round()
+        : 0;
+
+    final imageUrl = _resolveImageUrl(item.productImage);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0xFFF5F5F5),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: imageUrl.isNotEmpty
+                      ? Image.network(
+                          imageUrl,
+                          width: 60,
+                          height: 60,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.fastfood,
+                              color: Color(0xFFCCCCCC),
+                            );
+                          },
+                        )
+                      : const Icon(Icons.fastfood, color: Color(0xFFCCCCCC)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.productName,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (showPricing) ...[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFFCFC000),
+                                      ),
+                                    ),
+                                    if (hasUnitDiscount)
+                                      Text(
+                                        '${item.baseUnitPrice.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF757575),
+                                          decoration: TextDecoration.lineThrough,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (hasLineDiscount)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      '${orderTr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.green.shade700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${item.quantity}x',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF757575),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${item.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ] else
+                          Text(
+                            '${item.quantity}x • ${orderTr('order.included_in_pack', 'Included in pack')}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF757575),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (showPricing && item.extras != null && item.extras!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE0E0E0)),
+              ),
+              child: Column(
+                children: item.extras!.values
+                    .map(_buildClientStyleOrderExtra)
+                    .toList(),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Divider(color: Color(0xFFE0E0E0), height: 1),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClientStyleOrderExtra(ClientOrderExtra extra) {
+    final hasDiscount =
+        extra.baseUnitPrice > 0 && extra.baseUnitPrice > extra.finalUnitPrice;
+    final baseTotal = extra.baseUnitPrice * extra.quantity;
+    final extraDiscountPercent = hasDiscount
+        ? (((extra.baseUnitPrice - extra.finalUnitPrice) / extra.baseUnitPrice) * 100)
+              .round()
+        : 0;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              '+ ${extra.productName} (${extra.quantity}x)',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.black,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            fit: FlexFit.loose,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 5,
+              runSpacing: 2,
+              children: [
+                Text(
+                  '+${extra.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4CAF50),
+                  ),
+                ),
+                if (hasDiscount)
+                  Text(
+                    '+${baseTotal.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF757575),
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildSummaryCard() {

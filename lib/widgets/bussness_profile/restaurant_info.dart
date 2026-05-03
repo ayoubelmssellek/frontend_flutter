@@ -141,7 +141,7 @@ class RestaurantInfo extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 74,
+              height: 108,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: activeOffers.length,
@@ -188,6 +188,8 @@ class RestaurantInfo extends StatelessWidget {
     final name = (offer['name'] ?? 'Offer').toString();
     final type = (offer['type'] ?? '').toString();
     final value = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
+    final categoryName = _normalizeOfferScopeValue(offer['category_name']);
+    final productsName = _normalizeOfferScopeValue(offer['products_name']);
 
     String subtitle;
     if (type == 'percent') {
@@ -206,7 +208,7 @@ class RestaurantInfo extends StatelessWidget {
     final targetTypeIcon = targetInfo['icon'] as IconData;
 
     return Container(
-      width: 210,
+      width: 250,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFFC63232).withOpacity(0.08),
@@ -217,7 +219,7 @@ class RestaurantInfo extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
           // Offer name and type badge
           Row(
@@ -279,9 +281,56 @@ class RestaurantInfo extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
+          if (categoryName != null && categoryName.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Category: $categoryName',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          if (productsName != null && productsName.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Product: $productsName',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  String? _normalizeOfferScopeValue(dynamic value) {
+    if (value == null) return null;
+
+    if (value is String) {
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    if (value is List) {
+      final parts = value
+          .map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (parts.isEmpty) return null;
+      return parts.join(', ');
+    }
+
+    final text = value.toString().trim();
+    return text.isEmpty ? null : text;
   }
 
   /// Analyzes offer target to determine its scope:

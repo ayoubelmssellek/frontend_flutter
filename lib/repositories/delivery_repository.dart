@@ -2,7 +2,6 @@
 // ignore_for_file: empty_catches
 
 import 'dart:convert';
-import 'dart:developer' as dev;
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -16,18 +15,7 @@ class DeliveryRepository {
 
   DeliveryRepository({required this.dio});
 
-  void _logApiPayload(String endpoint, dynamic payload) {
-    try {
-      final String raw = jsonEncode(payload);
-      final String preview = raw.length > 2000 ? '${raw.substring(0, 2000)}...' : raw;
-      dev.log('API $endpoint response: $preview', name: 'DeliveryRepository');
-    } catch (_) {
-      dev.log(
-        'API $endpoint response (non-encodable): ${payload.runtimeType}',
-        name: 'DeliveryRepository',
-      );
-    }
-  }
+  void _logApiPayload(String endpoint, dynamic payload) {}
 
   // Get delivery drivers - UPDATED to Map pattern
   Future<Map<String, dynamic>> getDeliveryDrivers() async {
@@ -190,6 +178,7 @@ class DeliveryRepository {
       final response = await ApiClient.dio.get(
         '/delivery-driver/pending-orders',
       );
+      _logApiPayload('/delivery-driver/pending-orders', response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
@@ -329,6 +318,7 @@ class DeliveryRepository {
   Future<Map<String, dynamic>> getMyOrders() async {
     try {
       final response = await ApiClient.dio.get('/delivery-driver/orders');
+      _logApiPayload('/delivery-driver/orders', response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;

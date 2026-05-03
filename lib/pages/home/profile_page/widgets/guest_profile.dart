@@ -33,7 +33,6 @@ class GuestProfile extends ConsumerWidget { // ✅ Change to ConsumerWidget
           _buildSettingsSection(context, ref), // ✅ Pass ref
           _buildEarnMoneySection(context),
           _buildSupportSection(context),
-          _buildBenefitsSection(),
         ],
       ),
     );
@@ -112,7 +111,7 @@ return Container(
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Text(
-          _tr('guest_profile_page.Please_login_or_register','Login or register for full access'),
+          _tr('guest_profile_page.please_login_or_register','Login or register for full access'),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,
@@ -243,104 +242,6 @@ return Container(
       ],
     );
   }
-  
-
-  Widget _buildBenefitsSection() {
-    // Color palette from SearchPage
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color black = Color(0xFF000000);
-    const Color white = Color(0xFFFFFFFF);
-
-    return Container(
-      margin: const EdgeInsets.all(20),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: primaryYellow.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: primaryYellow.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _tr("guest_profile_page.Benefits_of_registering","Benefits of registering"),
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: black,
-            ),
-          ),
-              const SizedBox(height: 12),
-              // Show only order history as available
-            _buildBenefitItem(
-              _tr("guest_profile_page.Track_order_history", "✓ Track order history"),
-              isAvailable: true,
-            ),
-            // Show others as in development
-            _buildBenefitItem(
-              _tr("guest_profile_page.Save_favorite_restaurants", "Save favorite restaurants"),
-              isAvailable: false,
-            ),
-            _buildBenefitItem(
-              _tr("guest_profile_page.Fast_checkout_with_saved_addresses", "Fast checkout with saved addresses"),
-              isAvailable: false,
-            ),
-            _buildBenefitItem(
-              _tr("guest_profile_page.Exclusive_offers_and_discounts", "Exclusive offers and discounts"),
-              isAvailable: false,
-            ),
-            _buildBenefitItem(
-              _tr("guest_profile_page.Earn_loyalty_points", "Earn loyalty points"),
-              isAvailable: false,
-            ),
-              ],
-
-      ),
-    );
-  }
-
-Widget _buildBenefitItem(String text, {bool isAvailable = true}) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      children: [
-        Icon(
-          isAvailable ? Icons.check_circle : Icons.build_circle,
-          size: 20,
-          color: isAvailable ? Colors.green : Colors.orange,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.black.withOpacity(0.8),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        if (!isAvailable)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.orange.withOpacity(0.3)),
-            ),
-            child: Text(
-              _tr("guest_profile_page.coming_soon", "coming soon"),
-              style: const TextStyle(
-                fontSize: 10,
-                color: Colors.orange,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-}
  
   void _showDeliveryRegistration(BuildContext context) {
     // Color palette from SearchPage

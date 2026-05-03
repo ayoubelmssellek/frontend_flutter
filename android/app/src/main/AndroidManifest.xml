@@ -31,7 +31,7 @@
         <!-- Add this for FCM notification channel -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="high_importance_channel" />
+            android:value="orders_channel" />
         <!-- Default notification icon for FCM -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

@@ -789,8 +789,6 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
     });
     widget.onPromoResult(null);
 
-    debugPrint('===== PROMO: code=$code, shops=$businessOwnerIds =====');
-
     final response = await ref.read(orderRepositoryProvider).validatePromoCode({
       'code': code,
       'subtotal': cartService.subtotal,

@@ -1,6 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
+String _parseShopAvatar(dynamic value) {
+  if (value == null) return '';
+  if (value is String) return value.trim();
+  if (value is List && value.isNotEmpty) {
+    final first = value.first;
+    return first == null ? '' : first.toString().trim();
+  }
+  return value.toString().trim();
+}
+
 @immutable
 class ClientOrder {
   final int id; // Database ID (used for API calls like cancel)
@@ -156,6 +166,7 @@ class ClientOrder {
                 businessOwnerId:
                     int.tryParse((itemData['business_owner_id'] ?? '').toString()) ?? 0,
                 businessName: itemData['business_name']?.toString() ?? 'N/A',
+                businessLogo: _parseShopAvatar(itemData['shop_avatar']),
                 quantity:
                   int.tryParse((itemData['quantity'] ?? itemData['pack_quantity'] ?? 1).toString()) ?? 1,
                 baseUnitPrice: packPrice,
@@ -171,11 +182,34 @@ class ClientOrder {
               for (int j = 0; j < packItems.length; j++) {
                 final child = packItems[j];
                 if (child is! Map<String, dynamic>) continue;
+                // Use pack_item_quantity (per-pack count) only when explicitly
+                // provided. If absent, keep the quantity fromJson already parsed
+                // from child['quantity'] (which IS the per-item-per-pack count).
+                final perPackQty = child.containsKey('pack_item_quantity')
+                    ? int.tryParse(
+                        (child['pack_item_quantity']).toString(),
+                      )
+                    : null;
                 final childItem = ClientOrderItem.fromJson(child).copyWith(
-                  // Old API may send aggregated line quantity here (e.g., 6).
-                  // For pack display, prefer per-pack quantity when provided.
-                  quantity:
-                      int.tryParse((child['pack_item_quantity'] ?? 1).toString()) ?? 1,
+                  businessOwnerId:
+                      int.tryParse(
+                        (child['business_owner_id'] ?? itemData['business_owner_id'] ?? '').toString(),
+                      ) ??
+                      0,
+                  businessName:
+                      (child['business_name']?.toString().trim().isNotEmpty ?? false)
+                      ? child['business_name'].toString().trim()
+                      : (itemData['business_name']?.toString().trim() ?? ''),
+                  businessLogo: (() {
+                    final childAvatar = _parseShopAvatar(
+                      child['shop_avatar'] ?? child['business_logo'] ?? child['businessLogo'],
+                    );
+                    if (childAvatar.isNotEmpty) return childAvatar;
+                    return _parseShopAvatar(
+                      itemData['shop_avatar'] ?? itemData['business_logo'] ?? itemData['businessLogo'],
+                    );
+                  })(),
+                  quantity: perPackQty, // null → keeps fromJson quantity
                   sourceType: 'pack_item',
                   packId: packId,
                   packName: packName,
@@ -534,6 +568,7 @@ class ClientOrderItem {
   final String productImage;
   final int businessOwnerId;
   final String businessName;
+  final String businessLogo;
   final int quantity;
   final double baseUnitPrice;
   final double finalUnitPrice;
@@ -552,6 +587,7 @@ class ClientOrderItem {
     required this.productImage,
     required this.businessOwnerId,
     required this.businessName,
+    this.businessLogo = '',
     required this.quantity,
     this.baseUnitPrice = 0.0,
     this.finalUnitPrice = 0.0,
@@ -624,6 +660,7 @@ class ClientOrderItem {
         productImage: json['product_image'] as String? ?? '',
         businessOwnerId: json['business_owner_id'] as int? ?? 0,
         businessName: (json['business_name'] as String?) ?? '',
+        businessLogo: _parseShopAvatar(json['shop_avatar']),
         quantity: int.tryParse((json['quantity'] ?? 1).toString()) ?? 1,
         baseUnitPrice:
           double.tryParse(json['base_unit_price']?.toString() ?? '0') ??
@@ -665,6 +702,7 @@ class ClientOrderItem {
         productImage: '',
         businessOwnerId: 0,
         businessName: 'Unknown Store',
+        businessLogo: '',
         quantity: 1,
         baseUnitPrice: 0.0,
         finalUnitPrice: 0.0,
@@ -683,6 +721,7 @@ class ClientOrderItem {
     'product_image': productImage,
     'business_owner_id': businessOwnerId,
     'business_name': businessName,
+    'shop_avatar': businessLogo,
     'quantity': quantity,
     'base_unit_price': baseUnitPrice.toStringAsFixed(2),
     'final_unit_price': finalUnitPrice.toStringAsFixed(2),
@@ -719,6 +758,7 @@ class ClientOrderItem {
     String? productImage,
     int? businessOwnerId,
     String? businessName,
+    String? businessLogo,
     int? quantity,
     double? baseUnitPrice,
     double? finalUnitPrice,
@@ -737,6 +777,7 @@ class ClientOrderItem {
       productImage: productImage ?? this.productImage,
       businessOwnerId: businessOwnerId ?? this.businessOwnerId,
       businessName: businessName ?? this.businessName,
+      businessLogo: businessLogo ?? this.businessLogo,
       quantity: quantity ?? this.quantity,
       baseUnitPrice: baseUnitPrice ?? this.baseUnitPrice,
       finalUnitPrice: finalUnitPrice ?? this.finalUnitPrice,

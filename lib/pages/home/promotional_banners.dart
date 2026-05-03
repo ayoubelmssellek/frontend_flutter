@@ -133,6 +133,22 @@ class _PromotionalBannersSectionState
     return banners;
   }
 
+  bool _sameBannerSet(List<BannerItem> next) {
+    if (_banners.length != next.length) return false;
+    for (var i = 0; i < _banners.length; i++) {
+      final current = _banners[i];
+      final incoming = next[i];
+      if (current.id != incoming.id ||
+          current.storeId != incoming.storeId ||
+          current.imageUrl != incoming.imageUrl ||
+          current.duration != incoming.duration ||
+          current.displayOrder != incoming.displayOrder) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = context.locale.languageCode;
@@ -153,7 +169,7 @@ class _PromotionalBannersSectionState
         if (banners.isEmpty) return const SizedBox.shrink();
 
         // First time data arrives → set banners and start timer
-        if (_banners.isEmpty || _banners.length != banners.length) {
+        if (_banners.isEmpty || !_sameBannerSet(banners)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
               setState(() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -9,26 +11,33 @@ Future<void> openStoreProfileById({
   required BuildContext context,
   required WidgetRef ref,
   required int storeId,
+  bool openPacksSection = false,
+  String? initialPackId,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  // Show immediate feedback so users understand navigation is in progress.
-  messenger?.showSnackBar(
-    SnackBar(
-      duration: Duration(seconds: 20),
-      behavior: SnackBarBehavior.floating,
-      content: Row(
-        children: [
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text('common.opening_store'.tr())),
-        ],
+  var loadingShown = false;
+  // Avoid flashing "opening store" for fast responses.
+  final loadingTimer = Timer(const Duration(milliseconds: 700), () {
+    if (!context.mounted) return;
+    loadingShown = true;
+    messenger?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text('common.opening_store'.tr())),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  });
 
   try {
     final repo = ref.read(authRepositoryProvider);
@@ -37,21 +46,35 @@ Future<void> openStoreProfileById({
     if (result['success'] == true && result['data'] is Map<String, dynamic>) {
       final shop = Shop.fromJson(result['data'] as Map<String, dynamic>);
 
-      messenger?.hideCurrentSnackBar();
+      loadingTimer.cancel();
+      if (loadingShown) {
+        messenger?.hideCurrentSnackBar();
+      }
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => RestaurantProfile(shop: shop, business: null),
+          builder: (_) => RestaurantProfile(
+            shop: shop,
+            business: null,
+            initialSection: openPacksSection ? 1 : 0,
+            initialPackId: initialPackId,
+          ),
         ),
       );
       return;
     }
 
-    messenger?.hideCurrentSnackBar();
+    loadingTimer.cancel();
+    if (loadingShown) {
+      messenger?.hideCurrentSnackBar();
+    }
     if (!context.mounted) return;
     return;
   } catch (_) {
-    messenger?.hideCurrentSnackBar();
+    loadingTimer.cancel();
+    if (loadingShown) {
+      messenger?.hideCurrentSnackBar();
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(
       context,

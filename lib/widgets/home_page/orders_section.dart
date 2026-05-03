@@ -6,7 +6,7 @@ import 'package:food_app/models/client_order_model.dart';
 import 'order_theme.dart';
 import 'order_helpers.dart';
 import 'order_card.dart';
-import 'order_details_page.dart';
+import 'client_order_details_page.dart';
 
 /// Main orders section widget displayed on home page
 class OrdersSection extends ConsumerStatefulWidget {

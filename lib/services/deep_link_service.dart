@@ -44,15 +44,12 @@ class DeepLinkService {
   void dispose() => _sub?.cancel();
 
   Future<void> _handle(Uri uri) async {
-    debugPrint('[DeepLink] received: $uri');
     final context = navigatorKey.currentContext;
     if (context == null) {
-      debugPrint('[DeepLink] no context, dropping');
       return;
     }
 
     final segs = _extractSegments(uri);
-    debugPrint('[DeepLink] parsed segments: $segs');
     if (segs.isEmpty) return;
 
     // /s/{storeId} or /s/{storeId}/offers or /s/{storeId}/pack/{packId}
@@ -60,15 +57,21 @@ class DeepLinkService {
       final storeId = int.tryParse(segs[1]);
       if (storeId == null) return;
       if (!context.mounted) return;
-      debugPrint('[DeepLink] opening store $storeId');
-      await openStoreProfileById(context: context, ref: ref, storeId: storeId);
+      final isPackLink = segs.length >= 3 && segs[2] == 'pack';
+      final initialPackId = segs.length >= 4 ? segs[3] : null;
+      await openStoreProfileById(
+        context: context,
+        ref: ref,
+        storeId: storeId,
+        openPacksSection: isPackLink,
+        initialPackId: initialPackId,
+      );
       return;
     }
 
     // /promo/{code}
     if (segs[0] == 'promo' && segs.length >= 2) {
       final code = segs[1];
-      debugPrint('[DeepLink] opening promo $code');
       _openPromo(code);
       return;
     }

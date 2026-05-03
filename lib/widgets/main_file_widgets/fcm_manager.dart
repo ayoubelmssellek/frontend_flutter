@@ -14,6 +14,8 @@ final fcmManagerProvider = Provider<FCMManager>((ref) {
 });
 
 class FCMManager {
+  static bool _listenersRegistered = false;
+
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final NotificationService _notificationService;
   
@@ -33,7 +35,10 @@ class FCMManager {
         
 
       // Setup message listeners
-      _setupMessageListeners();
+      if (!_listenersRegistered) {
+        _setupMessageListeners();
+        _listenersRegistered = true;
+      }
 
 
       // Request permissions
@@ -51,29 +56,29 @@ class FCMManager {
       final notification = message.notification;
       final data = message.data;
 
-      
-      if (notification != null) {
-        final bool isSilent = data['silent'] == 'true';
-        
-        final String title = notification.title ?? 'طلب جديد 📦';
-        final String body = notification.body ?? 'لديك طلب جديد';
-        
-        if (isSilent) {
-          await _notificationService.showSilentNotification(
-            title: title,
-            body: body,
-            orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
-            data: data,
-          );
-        } else {
-          await _notificationService.showNotification(
-            title: title,
-            body: body,
-            orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
-            data: data,
-            playSound: true,
-          );
-        }
+      final bool isSilent = data['silent'] == 'true';
+
+      final String title =
+          notification?.title ?? data['title']?.toString() ?? 'New update';
+      final String body =
+          notification?.body ?? data['body']?.toString() ?? 'You have a new update';
+
+      if (isSilent) {
+        await _notificationService.showSilentNotification(
+          title: title,
+          body: body,
+          orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+          data: data,
+        );
+      } else {
+        await _notificationService.showNotification(
+          title: title,
+          body: body,
+          orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+          data: data,
+          playSound: true,
+          imageUrl: _extractImageUrl(message),
+        );
       }
     });
 
@@ -92,6 +97,31 @@ class FCMManager {
 
   void _handleNotificationOpen(RemoteMessage message) {
     final data = message.data;
+  }
+
+  String? _extractImageUrl(RemoteMessage message) {
+    final data = message.data;
+
+    final String? fromData =
+        data['image']?.toString() ??
+        data['image_url']?.toString() ??
+        data['imageUrl']?.toString();
+
+    if (fromData != null && fromData.trim().isNotEmpty) {
+      return fromData.trim();
+    }
+
+    final String? fromAndroid = message.notification?.android?.imageUrl;
+    if (fromAndroid != null && fromAndroid.trim().isNotEmpty) {
+      return fromAndroid.trim();
+    }
+
+    final String? fromApple = message.notification?.apple?.imageUrl;
+    if (fromApple != null && fromApple.trim().isNotEmpty) {
+      return fromApple.trim();
+    }
+
+    return null;
   }
 
   // Get FCM token

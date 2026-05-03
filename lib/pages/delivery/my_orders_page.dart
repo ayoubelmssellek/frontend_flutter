@@ -12,7 +12,7 @@ import '../../providers/feature_flags_provider.dart';
 import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
 import 'driver_cancel_order_page.dart';
-import 'order_details_page.dart';
+import 'driver_order_details_page.dart';
 
 class MyOrdersPage extends ConsumerStatefulWidget {
   const MyOrdersPage({super.key});

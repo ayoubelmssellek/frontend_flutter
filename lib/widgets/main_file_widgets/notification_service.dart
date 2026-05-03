@@ -1,10 +1,15 @@
 // ignore_for_file: empty_catches
 
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, File, Directory;
 import 'dart:ui';
+import 'dart:math' as math;
+import 'dart:typed_data' show ByteData, Uint8List;
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
@@ -12,6 +17,11 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 });
 
 class NotificationService {
+  static const String _channelId = 'orders_channel';
+  static const String _channelName = 'Order Notifications';
+  static const String _channelDescription = 'Channel for order notifications';
+  static const String _appName = 'Uniqque';
+
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
   
@@ -93,9 +103,9 @@ class NotificationService {
     try {
       // Simple channel with SYSTEM DEFAULT sound (don't specify custom sound)
       const AndroidNotificationChannel channel = AndroidNotificationChannel(
-        'orders_channel', // Simple channel name
-        'Order Notifications', 
-        description: 'Channel for order notifications',
+        _channelId,
+        _channelName,
+        description: _channelDescription,
         importance: Importance.high,
         playSound: true,
         // DON'T set sound parameter - this will use SYSTEM DEFAULT
@@ -119,6 +129,7 @@ class NotificationService {
     required String orderId,
     Map<String, dynamic>? data,
     bool playSound = true,
+    String? imageUrl,
   }) async {
     try {
 
@@ -129,20 +140,40 @@ class NotificationService {
         return;
       }
 
+      final String normalizedTitle = title.trim().isEmpty ? _appName : title.trim();
+      final String normalizedBody = body.trim().isEmpty ? title.trim() : body.trim();
+      final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
+        final String? roundedLargeIconPath = downloadedImagePath != null
+          ? await _createRoundedImageFromFile(downloadedImagePath)
+          : await _createRoundedFallbackIconFromAsset();
+
+      final StyleInformation styleInformation =
+          downloadedImagePath != null
+          ? BigPictureStyleInformation(
+              FilePathAndroidBitmap(downloadedImagePath),
+              contentTitle: normalizedTitle,
+              summaryText: normalizedBody,
+              hideExpandedLargeIcon: true,
+            )
+          : BigTextStyleInformation(normalizedBody);
+
       // Android notification details - USE SYSTEM DEFAULT SOUND
       final AndroidNotificationDetails androidPlatformChannelSpecifics =
           AndroidNotificationDetails(
-        'orders_channel',
-        'Order Notifications',
-        channelDescription: 'Channel for order notifications',
+        _channelId,
+        _channelName,
+        channelDescription: _channelDescription,
+        icon: 'ic_notification',
+        largeIcon: roundedLargeIconPath != null
+            ? FilePathAndroidBitmap(roundedLargeIconPath)
+            : const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
         importance: Importance.high,
         priority: Priority.high,
         showWhen: true,
+        styleInformation: styleInformation,
         playSound: playSound,
         // DON'T set sound parameter - this will use SYSTEM DEFAULT
         enableVibration: true,
-        colorized: true,
-        color: const Color(0xFFFF5722),
         channelShowBadge: true,
         autoCancel: true,
         enableLights: true,
@@ -158,6 +189,13 @@ class NotificationService {
         presentAlert: true,
         presentBadge: true,
         presentSound: playSound,
+        threadIdentifier: 'orders',
+        subtitle: title,
+        attachments: downloadedImagePath == null
+            ? null
+            : <DarwinNotificationAttachment>[
+                DarwinNotificationAttachment(downloadedImagePath),
+              ],
         // For default system sound, don't set the 'sound' parameter
         // Only set 'sound' if you have a custom sound file
       );
@@ -167,18 +205,58 @@ class NotificationService {
         iOS: iosPlatformChannelSpecifics,
       );
 
-      await _notificationsPlugin.show(
-        DateTime.now().millisecondsSinceEpoch.remainder(100000),
-        title,
-        body,
-        platformChannelSpecifics,
-        payload: json.encode({
-          'orderId': orderId,
-          'type': 'new_order',
-          'timestamp': DateTime.now().toIso8601String(),
-          ...?data,
-        }),
-      );
+      final int notificationId =
+          DateTime.now().millisecondsSinceEpoch.remainder(100000);
+      final String payloadJson = json.encode({
+        'orderId': orderId,
+        'type': 'new_order',
+        'timestamp': DateTime.now().toIso8601String(),
+        'imageUrl': imageUrl,
+        ...?data,
+      });
+
+      try {
+        await _notificationsPlugin.show(
+          notificationId,
+          normalizedTitle,
+          normalizedBody,
+          platformChannelSpecifics,
+          payload: payloadJson,
+        );
+      } catch (_) {
+        // Safety net: guaranteed to work — no largeIcon, no image, no resource lookups.
+        const AndroidNotificationDetails androidFallbackSpecifics =
+            AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDescription,
+          icon: 'ic_notification',
+          importance: Importance.high,
+          priority: Priority.high,
+          showWhen: true,
+          playSound: true,
+          enableVibration: true,
+          channelShowBadge: true,
+          autoCancel: true,
+        );
+
+        const NotificationDetails fallbackPlatformDetails = NotificationDetails(
+          android: androidFallbackSpecifics,
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
+        );
+
+        await _notificationsPlugin.show(
+          notificationId,
+          normalizedTitle,
+          normalizedBody,
+          fallbackPlatformDetails,
+          payload: payloadJson,
+        );
+      }
 
 
     } catch (e) {
@@ -203,9 +281,10 @@ class NotificationService {
 
       const AndroidNotificationDetails androidPlatformChannelSpecifics =
           AndroidNotificationDetails(
-        'orders_channel',
-        'Order Notifications',
-        channelDescription: 'Channel for order notifications',
+        _channelId,
+        _channelName,
+        channelDescription: _channelDescription,
+        icon: 'ic_notification',
         importance: Importance.high,
         priority: Priority.defaultPriority,
         playSound: false,
@@ -228,8 +307,8 @@ class NotificationService {
 
       await _notificationsPlugin.show(
         DateTime.now().millisecondsSinceEpoch.remainder(100000),
-        title,
-        body,
+        title.trim().isEmpty ? _appName : title.trim(),
+        body.trim().isEmpty ? title.trim() : body.trim(),
         platformChannelSpecifics,
         payload: json.encode({
           'orderId': orderId,
@@ -263,9 +342,10 @@ class NotificationService {
           return true;
         }
       } else if (Platform.isIOS) {
-        // For iOS, we rely on the initialization settings
-        // The permission was requested during initialization
-        return true;
+        final settings = await FirebaseMessaging.instance
+            .getNotificationSettings();
+        return settings.authorizationStatus == AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional;
       }
       
       return false;
@@ -304,24 +384,130 @@ class NotificationService {
         final status = await Permission.notification.status;
         return status.isGranted;
       } else if (Platform.isIOS) {
-        final androidPlugin = _notificationsPlugin
-            .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>();
-        
-        if (androidPlugin != null) {
-          try {
-            final granted = await androidPlugin.areNotificationsEnabled();
-            return granted ?? true; // Default to true if null
-          } catch (e) {
-            return true;
-          }
-        }
-        return true;
+        final settings = await FirebaseMessaging.instance
+            .getNotificationSettings();
+        return settings.authorizationStatus == AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional;
       }
       return false;
     } catch (e) {
       return false;
     }
+  }
+
+  String _buildBody(String title, String body) {
+    final trimmedTitle = title.trim();
+    final trimmedBody = body.trim();
+
+    if (trimmedTitle.isEmpty) {
+      return trimmedBody;
+    }
+    if (trimmedBody.isEmpty) {
+      return trimmedTitle;
+    }
+    return '$trimmedTitle\n$trimmedBody';
+  }
+
+  Future<String?> _downloadImageToFile(String? imageUrl) async {
+    try {
+      if (imageUrl == null || imageUrl.trim().isEmpty) {
+        return null;
+      }
+
+      final uri = Uri.tryParse(imageUrl.trim());
+      if (uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https')) {
+        return null;
+      }
+
+      final response = await http.get(uri);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+
+      if (response.bodyBytes.isEmpty) {
+        return null;
+      }
+
+      final String extension = _detectImageExtension(uri.path);
+      final String filePath =
+          '${Directory.systemTemp.path}${Platform.pathSeparator}notif_${DateTime.now().millisecondsSinceEpoch}.$extension';
+
+      final file = File(filePath);
+      await file.writeAsBytes(response.bodyBytes, flush: true);
+      return file.path;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<String?> _createRoundedFallbackIconFromAsset() async {
+    try {
+      final ByteData data = await rootBundle.load('assets/icon/icon.png');
+      final bytes = data.buffer.asUint8List();
+      return await _createRoundedImageFromBytes(bytes, 'notif_fallback');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<String?> _createRoundedImageFromFile(String imagePath) async {
+    try {
+      final bytes = await File(imagePath).readAsBytes();
+      return await _createRoundedImageFromBytes(bytes, 'notif_round');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<String?> _createRoundedImageFromBytes(
+    Uint8List sourceBytes,
+    String namePrefix,
+  ) async {
+    try {
+      final codec = await instantiateImageCodec(sourceBytes);
+      final frame = await codec.getNextFrame();
+      final sourceImage = frame.image;
+
+      final int side = math.min(sourceImage.width, sourceImage.height);
+      if (side <= 0) return null;
+
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder);
+      final paint = Paint()
+        ..isAntiAlias = true
+        ..filterQuality = FilterQuality.high;
+
+      final srcLeft = (sourceImage.width - side) / 2.0;
+      final srcTop = (sourceImage.height - side) / 2.0;
+      final srcRect = Rect.fromLTWH(srcLeft, srcTop, side.toDouble(), side.toDouble());
+      final dstRect = Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble());
+
+      canvas.save();
+      canvas.clipPath(Path()..addOval(dstRect));
+      canvas.drawImageRect(sourceImage, srcRect, dstRect, paint);
+      canvas.restore();
+
+      final roundedImage = await recorder.endRecording().toImage(side, side);
+      final byteData = await roundedImage.toByteData(format: ImageByteFormat.png);
+      if (byteData == null) return null;
+
+      final filePath =
+          '${Directory.systemTemp.path}${Platform.pathSeparator}${namePrefix}_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File(filePath);
+      await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+      return file.path;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  String _detectImageExtension(String path) {
+    final lowerPath = path.toLowerCase();
+    if (lowerPath.endsWith('.png')) return 'png';
+    if (lowerPath.endsWith('.webp')) return 'webp';
+    if (lowerPath.endsWith('.gif')) return 'gif';
+    return 'jpg';
   }
 
   // Clear all notifications

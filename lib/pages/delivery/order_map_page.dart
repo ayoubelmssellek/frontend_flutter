@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -51,10 +54,18 @@ class _OrderMapPageState extends State<OrderMapPage>
   bool _hasRoute = false;
   DateTime? _lastRouteRefreshAt;
   LatLng? _lastRouteOrigin;
+  double _driverHeading = 0;
+  bool _hasDriverHeading = false;
+  bool _isFollowingDriver = true;
 
   final Set<Marker> _markers = {};
   final LocationPermissionHandler _permissionHandler =
       LocationPermissionHandler();
+  BitmapDescriptor? _driverMarkerIcon;
+  BitmapDescriptor? _destinationMarkerIcon;
+  List<BitmapDescriptor> _driverPulseFrames = [];
+  int _driverPulseFrame = 0;
+  Timer? _pulseTimer;
 
   static const int _routeRefreshSeconds = 25;
   static const double _routeRefreshMeters = 60;
@@ -86,12 +97,14 @@ class _OrderMapPageState extends State<OrderMapPage>
     // ✅ Use addPostFrameCallback exactly like google_maps_picker
     // so the widget tree & context are fully ready before showing dialogs
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_prepareMarkerIcons());
       _requestLocationAndInit();
     });
   }
 
   @override
   void dispose() {
+    _pulseTimer?.cancel();
     _liveLocationSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mapController?.dispose();
@@ -185,17 +198,11 @@ class _OrderMapPageState extends State<OrderMapPage>
     _myLocation = driverPos;
 
     // Build destination marker
-    _markers.add(
-      Marker(
-        markerId: const MarkerId('destination'),
-        position: dest,
-        infoWindow: InfoWindow(title: widget.title, snippet: widget.address),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
-      ),
-    );
+    _setDestinationMarker(dest);
 
     // Build driver marker + draw route (only if we got GPS)
     if (driverPos != null) {
+      _driverHeading = _bearingBetween(driverPos, dest);
       _updateDriverMarker(driverPos);
 
       // ✅ Step 4: Try in-app route via Directions API
@@ -208,8 +215,13 @@ class _OrderMapPageState extends State<OrderMapPage>
     }
 
     if (mounted) setState(() => _isLoading = false);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fitCamera());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (driverPos != null) {
+        _animateDriverPerspectiveCamera();
+      } else {
+        _fitCamera();
+      }
+    });
   }
 
   // ─── Geocoding ─────────────────────────────────────────────────────────────
@@ -259,6 +271,10 @@ class _OrderMapPageState extends State<OrderMapPage>
 
     if (pos != null && mounted) {
       _myLocation = pos;
+      if (_destination != null) {
+        _driverHeading = _bearingBetween(pos, _destination!);
+        _hasDriverHeading = true;
+      }
       _updateDriverMarker(pos);
       _startLiveLocationUpdates();
 
@@ -271,9 +287,8 @@ class _OrderMapPageState extends State<OrderMapPage>
       }
 
       setState(() {});
-
-      // Animate to driver location (same as picker)
-      _mapController?.animateCamera(CameraUpdate.newLatLngZoom(pos, 16));
+      _isFollowingDriver = true;
+      _animateDriverPerspectiveCamera();
     }
   }
 
@@ -286,7 +301,26 @@ class _OrderMapPageState extends State<OrderMapPage>
         ).listen((pos) async {
           if (!mounted) return;
 
+          final previous = _myLocation;
           final current = LatLng(pos.latitude, pos.longitude);
+          double? targetHeading;
+          if (pos.heading.isFinite && pos.heading >= 0) {
+            targetHeading = _normalizeBearing(pos.heading);
+          } else if (previous != null) {
+            targetHeading = _bearingBetween(previous, current);
+          } else if (_destination != null) {
+            targetHeading = _bearingBetween(current, _destination!);
+          }
+
+          if (targetHeading != null) {
+            _driverHeading = _smoothBearing(
+              current: _driverHeading,
+              target: targetHeading,
+              maxStepDegrees: 22,
+            );
+            _hasDriverHeading = true;
+          }
+
           _myLocation = current;
           _updateDriverMarker(current);
 
@@ -296,6 +330,10 @@ class _OrderMapPageState extends State<OrderMapPage>
               _lastRouteRefreshAt = DateTime.now();
               _lastRouteOrigin = current;
             }
+          }
+
+          if (_isFollowingDriver) {
+            _animateDriverPerspectiveCamera();
           }
 
           if (mounted) setState(() {});
@@ -365,9 +403,252 @@ class _OrderMapPageState extends State<OrderMapPage>
         markerId: const MarkerId('driver'),
         position: pos,
         infoWindow: InfoWindow(title: 'order_map.my_location'.tr()),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+        icon: _driverMarkerIcon ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+        anchor: const Offset(0.5, 0.5),
+        flat: true,
+        zIndex: 2,
       ),
     );
+  }
+
+  void _setDestinationMarker(LatLng destination) {
+    _markers.removeWhere((m) => m.markerId.value == 'destination');
+    _markers.add(
+      Marker(
+        markerId: const MarkerId('destination'),
+        position: destination,
+        infoWindow: InfoWindow(title: widget.title, snippet: widget.address),
+        icon:
+            _destinationMarkerIcon ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        anchor: const Offset(0.5, 0.5),
+        zIndex: 1,
+      ),
+    );
+  }
+
+  Future<void> _prepareMarkerIcons() async {
+    try {
+      // Pre-render scale frames for a Google-like pulsing blue dot.
+      _driverPulseFrames = await Future.wait([
+        _buildGoogleNavMarker(1.00),
+        _buildGoogleNavMarker(1.08),
+        _buildGoogleNavMarker(1.16),
+        _buildGoogleNavMarker(1.26),
+        _buildGoogleNavMarker(1.18),
+        _buildGoogleNavMarker(1.08),
+      ]);
+
+      if (_driverPulseFrames.isNotEmpty) {
+        _driverMarkerIcon = _driverPulseFrames[0];
+      }
+
+      _destinationMarkerIcon = await _buildIconMarker(
+        icon: Icons.location_on_rounded,
+        backgroundColor: Colors.deepOrange,
+      );
+
+      if (!mounted) return;
+      if (_destination != null) _setDestinationMarker(_destination!);
+      if (_myLocation != null) _updateDriverMarker(_myLocation!);
+      setState(() {});
+
+      // Start pulse animation
+      _pulseTimer = Timer.periodic(const Duration(milliseconds: 160), (_) {
+        if (!mounted || _driverPulseFrames.isEmpty) return;
+        _driverPulseFrame = (_driverPulseFrame + 1) % _driverPulseFrames.length;
+        _driverMarkerIcon = _driverPulseFrames[_driverPulseFrame];
+        if (_myLocation != null) {
+          _updateDriverMarker(_myLocation!);
+          setState(() {});
+        }
+      });
+    } catch (e) {}
+  }
+
+  Future<BitmapDescriptor> _buildGoogleNavMarker(double scale) async {
+    final double dpr =
+        MediaQuery.maybeOf(context)?.devicePixelRatio ??
+        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+
+    final double baseDotRadius = 18 * dpr;
+    final double dotRadius = baseDotRadius * (0.96 + ((scale - 1.0) * 0.30));
+    final double borderWidth = 4.5 * dpr;
+    // Canvas large enough so the outer ring never gets clipped.
+    final double canvasHalf = (dotRadius + borderWidth) * 2.6;
+    final int size = (canvasHalf * 2).ceil();
+    final Offset center = Offset(canvasHalf, canvasHalf);
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    // Outer translucent pulse ring — no blur (avoids canvas rendering failures).
+    final double pulseRadius = (dotRadius + borderWidth) * (1.5 + (scale - 1.0) * 1.6);
+    final double pulseOpacity =
+        (0.15 + (scale - 1.0) * 0.25).clamp(0.15, 0.35);
+    canvas.drawCircle(
+      center,
+      pulseRadius,
+      Paint()..color = const Color(0xFF4285F4).withOpacity(pulseOpacity),
+    );
+
+    // White border ring.
+    canvas.drawCircle(
+      center,
+      dotRadius + borderWidth,
+      Paint()..color = Colors.white,
+    );
+
+    // Blue filled dot.
+    canvas.drawCircle(
+      center,
+      dotRadius,
+      Paint()..color = const Color(0xFF4285F4),
+    );
+
+    final image = await recorder.endRecording().toImage(size, size);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (byteData == null) throw Exception('toByteData returned null');
+    return BitmapDescriptor.fromBytes(byteData.buffer.asUint8List());
+  }
+
+  Future<BitmapDescriptor> _buildIconMarker({
+    required IconData icon,
+    required Color backgroundColor,
+  }) async {
+    final double dpr =
+        MediaQuery.maybeOf(context)?.devicePixelRatio ??
+        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+    final int size = (48 * dpr).round();
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final center = Offset(size / 2, size / 2);
+
+    canvas.drawCircle(
+      Offset(center.dx, center.dy + (2 * dpr)),
+      size * 0.25,
+      Paint()..color = Colors.black.withOpacity(0.22),
+    );
+
+    canvas.drawCircle(
+      center,
+      size * 0.23,
+      Paint()..color = backgroundColor,
+    );
+
+    canvas.drawCircle(
+      center,
+      size * 0.23,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(2, dpr * 1.8)
+        ..color = Colors.white,
+    );
+
+    final textPainter = TextPainter(textDirection: ui.TextDirection.ltr)
+      ..text = TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontSize: size * 0.22,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          color: Colors.white,
+        ),
+      )
+      ..layout();
+
+    textPainter.paint(
+      canvas,
+      Offset(
+        center.dx - (textPainter.width / 2),
+        center.dy - (textPainter.height / 2),
+      ),
+    );
+
+    final image = await recorder.endRecording().toImage(size, size);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    final bytes = byteData?.buffer.asUint8List() ?? Uint8List(0);
+    return BitmapDescriptor.fromBytes(bytes);
+  }
+
+  double _normalizeBearing(double value) {
+    final normalized = value % 360;
+    return normalized < 0 ? normalized + 360 : normalized;
+  }
+
+  double _bearingBetween(LatLng from, LatLng to) {
+    final lat1 = from.latitude * math.pi / 180;
+    final lat2 = to.latitude * math.pi / 180;
+    final dLon = (to.longitude - from.longitude) * math.pi / 180;
+
+    final y = math.sin(dLon) * math.cos(lat2);
+    final x =
+        math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
+
+    return _normalizeBearing(math.atan2(y, x) * 180 / math.pi);
+  }
+
+  LatLng _projectForward(LatLng start, double bearingDeg, double meters) {
+    const earthRadius = 6378137.0;
+    final bearing = bearingDeg * math.pi / 180;
+    final lat1 = start.latitude * math.pi / 180;
+    final lon1 = start.longitude * math.pi / 180;
+    final ratio = meters / earthRadius;
+
+    final lat2 = math.asin(
+      math.sin(lat1) * math.cos(ratio) +
+          math.cos(lat1) * math.sin(ratio) * math.cos(bearing),
+    );
+    final lon2 =
+        lon1 +
+        math.atan2(
+          math.sin(bearing) * math.sin(ratio) * math.cos(lat1),
+          math.cos(ratio) - math.sin(lat1) * math.sin(lat2),
+        );
+
+    return LatLng(lat2 * 180 / math.pi, lon2 * 180 / math.pi);
+  }
+
+  void _animateDriverPerspectiveCamera() {
+    if (_mapController == null || _myLocation == null) return;
+
+    final double fallbackBearing = _destination != null
+        ? _bearingBetween(_myLocation!, _destination!)
+      : 0.0;
+    final double bearing =
+      _hasDriverHeading ? _driverHeading : fallbackBearing;
+    final target = _projectForward(_myLocation!, bearing, 75);
+
+    _mapController!.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: target,
+          zoom: 17,
+          tilt: 55,
+          bearing: bearing,
+        ),
+      ),
+    );
+  }
+
+  double _smoothBearing({
+    required double current,
+    required double target,
+    double maxStepDegrees = 20,
+  }) {
+    final c = _normalizeBearing(current);
+    final t = _normalizeBearing(target);
+    final delta = ((t - c + 540) % 360) - 180;
+
+    if (delta.abs() <= maxStepDegrees) {
+      return _normalizeBearing(t);
+    }
+
+    final stepped = c + (delta.isNegative ? -maxStepDegrees : maxStepDegrees);
+    return _normalizeBearing(stepped);
   }
 
   // ─── Directions API + polyline ─────────────────────────────────────────────
@@ -649,13 +930,19 @@ class _OrderMapPageState extends State<OrderMapPage>
                 ),
                 markers: _markers,
                 polylines: _polylines,
-                myLocationEnabled: true,
+                myLocationEnabled: false,
                 myLocationButtonEnabled: false,
                 zoomControlsEnabled: false,
                 mapToolbarEnabled: false,
+                compassEnabled: true,
+                tiltGesturesEnabled: true,
                 onMapCreated: (controller) {
                   _mapController = controller;
-                  _fitCamera();
+                  if (_myLocation != null) {
+                    _animateDriverPerspectiveCamera();
+                  } else {
+                    _fitCamera();
+                  }
                 },
               ),
               // My-location FAB — same behavior as google_maps_picker

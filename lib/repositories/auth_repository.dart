@@ -3,7 +3,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
@@ -13,11 +12,6 @@ class AuthRepository {
   final FlutterSecureStorage storage = const FlutterSecureStorage();
   Future<Map<String, dynamic>>? _inFlightGetCurrentUser;
 
-  void _logAuthFlow(String message) {
-    if (kDebugMode) {
-      debugPrint('[AUTH_FLOW] $message');
-    }
-  }
 
   String? _extractRoleName(Map<String, dynamic>? user) {
     if (user == null) return null;
@@ -42,9 +36,6 @@ class AuthRepository {
   }) async {
     try {
       final roleName = _extractRoleName(user) ?? fallbackRole?.toLowerCase();
-      _logAuthFlow(
-        'persist snapshot start hasUser=${user != null && user.isNotEmpty} role=$roleName',
-      );
 
       if (user != null && user.isNotEmpty) {
         await storage.write(key: 'userData', value: json.encode(user));
@@ -58,24 +49,20 @@ class AuthRepository {
       }
 
       await storage.write(key: 'isLogged', value: 'true');
-      _logAuthFlow('persist snapshot done');
     } catch (_) {}
   }
 
   Future<void> _clearUserSnapshot() async {
     try {
-      _logAuthFlow('clear snapshot start');
       await storage.delete(key: 'userData');
       await storage.delete(key: 'user_role_hint');
       await storage.delete(key: 'isLogged');
-      _logAuthFlow('clear snapshot done');
     } catch (_) {}
   }
 
   Future<Map<String, dynamic>> login(String phone, String password) async {
     final watch = Stopwatch()..start();
     try {
-      _logAuthFlow('login request start phone=$phone');
       final res = await ApiClient.dio.post(
         '/login',
         data: {'number_phone': phone, 'password': password},
@@ -85,7 +72,6 @@ class AuthRepository {
       final token = data['token'];
 
       if (token == null) {
-        _logAuthFlow('login failed: token missing');
         return {'success': false, 'error_key': 'auth.errors.no_token'};
       }
 
@@ -95,9 +81,6 @@ class AuthRepository {
           ? Map<String, dynamic>.from(data['user'])
           : null;
       await _persistUserSnapshot(user: user);
-      _logAuthFlow(
-        'login success role=${_extractRoleName(user)} elapsed=${watch.elapsedMilliseconds}ms',
-      );
 
       return {
         'success': true,
@@ -106,17 +89,10 @@ class AuthRepository {
         'user': data['user'],
       };
     } on DioException catch (e) {
-      _logAuthFlow(
-        'login dio error status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      _logAuthFlow('login socket error elapsed=${watch.elapsedMilliseconds}ms');
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      _logAuthFlow(
-        'login generic error elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
@@ -130,7 +106,6 @@ class AuthRepository {
   }) async {
     final watch = Stopwatch()..start();
     try {
-      _logAuthFlow('client register start phone=$phone');
       final res = await ApiClient.dio.post(
         '/client-register',
         data: {
@@ -145,14 +120,12 @@ class AuthRepository {
       final data = res.data;
 
       if (data == null) {
-        _logAuthFlow('client register failed: empty response');
         return {'success': false, 'error_key': 'error.no_response'};
       }
 
       final token = data['token'] ?? data['access_token'];
 
       if (token == null) {
-        _logAuthFlow('client register failed: token missing');
         return {
           'success': false,
           'error_key': data['error_key'] ?? 'auth.errors.no_token',
@@ -167,9 +140,6 @@ class AuthRepository {
                 ? Map<String, dynamic>.from(data['data'])
                 : null);
       await _persistUserSnapshot(user: user, fallbackRole: 'client');
-      _logAuthFlow(
-        'client register success role=${_extractRoleName(user) ?? 'client'} elapsed=${watch.elapsedMilliseconds}ms',
-      );
 
       return {
         'success': true,
@@ -178,19 +148,10 @@ class AuthRepository {
         'user': data['user'] ?? data['data'] ?? {},
       };
     } on DioException catch (e) {
-      _logAuthFlow(
-        'client register dio error status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      _logAuthFlow(
-        'client register socket error elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      _logAuthFlow(
-        'client register generic error elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
@@ -205,7 +166,6 @@ class AuthRepository {
   }) async {
     final watch = Stopwatch()..start();
     try {
-      _logAuthFlow('driver register start phone=$phone');
       final formData = FormData.fromMap({
         'name': name,
         'number_phone': phone,
@@ -242,7 +202,6 @@ class AuthRepository {
         final token = data['token']?.toString();
 
         if (token == null || token.isEmpty) {
-          _logAuthFlow('driver register failed: token missing');
           return {
             'success': false,
             'error_key': data['error_key'] ?? 'auth.errors.no_token',
@@ -255,9 +214,6 @@ class AuthRepository {
             ? Map<String, dynamic>.from(data['user'])
             : null;
         await _persistUserSnapshot(user: user, fallbackRole: 'delivery_driver');
-        _logAuthFlow(
-          'driver register success role=${_extractRoleName(user) ?? 'delivery_driver'} elapsed=${watch.elapsedMilliseconds}ms',
-        );
 
         return {
           'success': true,
@@ -267,9 +223,6 @@ class AuthRepository {
           'token': token,
         };
       } else {
-        _logAuthFlow(
-          'driver register failed by api error_key=${data['error_key'] ?? data['message_key']} elapsed=${watch.elapsedMilliseconds}ms',
-        );
         return {
           'success': false,
           'error_key':
@@ -279,19 +232,10 @@ class AuthRepository {
         };
       }
     } on DioException catch (e) {
-      _logAuthFlow(
-        'driver register dio error status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      _logAuthFlow(
-        'driver register socket error elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      _logAuthFlow(
-        'driver register generic error elapsed=${watch.elapsedMilliseconds}ms',
-      );
       return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
@@ -300,9 +244,6 @@ class AuthRepository {
     String caller = 'unknown',
   }) async {
     if (_inFlightGetCurrentUser != null) {
-      if (kDebugMode) {
-        debugPrint('[HOME_API][/me][JOIN] caller=$caller');
-      }
       return await _inFlightGetCurrentUser!;
     }
 
@@ -321,51 +262,23 @@ class AuthRepository {
   Future<Map<String, dynamic>> _performGetCurrentUser(String caller) async {
     final watch = Stopwatch()..start();
     try {
-      if (kDebugMode) {
-        debugPrint('[HOME_API][/me][START] caller=$caller');
-      }
       await ApiClient.setAuthHeader();
       final res = await ApiClient.dio.get('/me');
 
       if (res.data != null) {
-        if (kDebugMode) {
-          debugPrint(
-            '[HOME_API][/me][SUCCESS] caller=$caller status=${res.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
-          );
-        }
         return {
           'success': true,
           'message_key': 'auth.success.user_fetched',
           'data': res.data,
         };
       } else {
-        if (kDebugMode) {
-          debugPrint(
-            '[HOME_API][/me][EMPTY] caller=$caller elapsed=${watch.elapsedMilliseconds}ms',
-          );
-        }
         return {'success': false, 'error_key': 'auth.errors.user_not_found'};
       }
     } on DioException catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          '[HOME_API][/me][DIO_ERROR] caller=$caller status=${e.response?.statusCode} elapsed=${watch.elapsedMilliseconds}ms',
-        );
-      }
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
-      if (kDebugMode) {
-        debugPrint(
-          '[HOME_API][/me][NO_INTERNET] caller=$caller elapsed=${watch.elapsedMilliseconds}ms',
-        );
-      }
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          '[HOME_API][/me][ERROR] caller=$caller elapsed=${watch.elapsedMilliseconds}ms error=$e',
-        );
-      }
       return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
     }
   }
@@ -411,25 +324,12 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessTypes() async {
     try {
       final res = await ApiClient.dio.get('/business-types');
-      if (kDebugMode) {
-        debugPrint('[API][GET /business-types] status=${res.statusCode}');
-        debugPrint('[API][GET /business-types] data=${res.data}');
-      }
       return {
         'success': true,
         'message_key': 'auth.success.business_types_fetched',
         'data': res.data,
       };
     } on DioException catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /business-types][ERROR] status=${e.response?.statusCode}',
-        );
-        debugPrint(
-          '[API][GET /business-types][ERROR] data=${e.response?.data}',
-        );
-        debugPrint('[API][GET /business-types][ERROR] message=${e.message}');
-      }
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
@@ -584,29 +484,12 @@ class AuthRepository {
             ),
           );
 
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET business owners via discovery] total=${owners.length}',
-        );
-      }
-
       return {
         'success': true,
         'message_key': 'auth.success.business_owners_fetched',
         'data': owners,
       };
     } on DioException catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET business owners via discovery][ERROR] status=${e.response?.statusCode}',
-        );
-        debugPrint(
-          '[API][GET business owners via discovery][ERROR] data=${e.response?.data}',
-        );
-        debugPrint(
-          '[API][GET business owners via discovery][ERROR] message=${e.message}',
-        );
-      }
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
@@ -698,12 +581,6 @@ class AuthRepository {
       );
       final data = res.data;
 
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /businesses/search?q=$query] status=${res.statusCode}',
-        );
-      }
-
       if (data is Map<String, dynamic>) {
         return {
           'success': data['success'] == true,
@@ -735,11 +612,6 @@ class AuthRepository {
       );
 
       final data = res.data;
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /search?q=$query&limit=$limit] status=${res.statusCode}',
-        );
-      }
 
       if (data is Map<String, dynamic>) {
         return {
@@ -776,15 +648,6 @@ class AuthRepository {
       );
       final data = res.data;
 
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories] status=${res.statusCode}',
-        );
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories] data=$data',
-        );
-      }
-
       if (data is Map<String, dynamic>) {
         return {
           'success': data['success'] == true,
@@ -799,17 +662,6 @@ class AuthRepository {
 
       return {'success': false, 'error_key': 'error.unknown'};
     } on DioException catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories][ERROR] status=${e.response?.statusCode}',
-        );
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories][ERROR] data=${e.response?.data}',
-        );
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories][ERROR] message=${e.message}',
-        );
-      }
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
@@ -829,14 +681,6 @@ class AuthRepository {
         queryParameters: {'page': page},
       );
       final data = res.data;
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories/$subcategoryId/owners?page=$page] status=${res.statusCode}',
-        );
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories/$subcategoryId/owners?page=$page] data=$data',
-        );
-      }
 
       if (data is Map<String, dynamic>) {
         final payload = data['data'];
@@ -863,17 +707,6 @@ class AuthRepository {
 
       return {'success': false, 'error_key': 'error.unknown'};
     } on DioException catch (e) {
-      if (kDebugMode) {
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories/$subcategoryId/owners?page=$page][ERROR] status=${e.response?.statusCode}',
-        );
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories/$subcategoryId/owners?page=$page][ERROR] data=${e.response?.data}',
-        );
-        debugPrint(
-          '[API][GET /business-types/$typeId/subcategories/$subcategoryId/owners?page=$page][ERROR] message=${e.message}',
-        );
-      }
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
@@ -885,7 +718,6 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessProducts(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/products');
-      debugPrint('[getBusinessProducts] status=${res.statusCode} body=${res.data}');
       final responseData = res.data as Map<String, dynamic>;
 
       return {
@@ -907,7 +739,6 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessPacks(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/packs');
-      debugPrint('[getBusinessPacks] status=${res.statusCode} body=${res.data}');
       final responseData = res.data as Map<String, dynamic>;
 
       return {
@@ -928,7 +759,6 @@ class AuthRepository {
   Future<Map<String, dynamic>> getBusinessActiveOffers(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/active-offers');
-      debugPrint('[getBusinessActiveOffers] status=${res.statusCode} body=${res.data}');
       final responseData = res.data as Map<String, dynamic>;
 
       return {

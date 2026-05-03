@@ -16,6 +16,7 @@ import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/home/search_page.dart';
 // import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/rating_providers.dart';
@@ -276,6 +277,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   bool _isRefreshing = false;
   bool _hasHandledTokenNavigation = false;
   bool _mounted = true;
+  bool _showOrdersSection = false;
+  bool _showBannersSection = false;
+  bool _showDriversSection = false;
+  bool _isPrimingHomeSections = false;
   // bool _showSuggestionBar = false;
   // bool _isCheckingStorage = true;
   // Timer? _suggestionTimer;
@@ -294,13 +299,57 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(clientHomeStateProvider.notifier).clearError();
 
-      _loadOrdersOnStartup();
+      _primeHomeSections();
       if (widget.initialTab != 0) {
         _handleTabNavigation(widget.initialTab);
       }
 
       // _initializeStoreSuggestion();
     });
+  }
+
+  Future<void> _primeHomeSections() async {
+    if (!_mounted || _isPrimingHomeSections) return;
+    _isPrimingHomeSections = true;
+
+    try {
+      final businessTypesResult = await ref.read(businessTypesProvider.future);
+      if ((businessTypesResult['cache_stale'] ?? false) == true) {
+        unawaited(refreshBusinessTypesInBackground(ref));
+      }
+
+      if (!_mounted) return;
+      final isLoggedIn = ref.read(authStateProvider);
+      if (isLoggedIn) {
+        setState(() => _showOrdersSection = true);
+        _loadOrdersOnStartup();
+      }
+
+      final lang = context.locale.languageCode;
+      final bannersResult = await ref.read(promotionalBannersProvider(lang).future);
+      if ((bannersResult['cache_stale'] ?? false) == true) {
+        unawaited(refreshPromotionalBanners(ref, languageCode: lang));
+      }
+
+      if (_mounted) {
+        setState(() => _showBannersSection = true);
+      }
+
+      await ref.read(deliveryDriversProvider.notifier).ensureLoaded();
+      if (_mounted) {
+        setState(() => _showDriversSection = true);
+      }
+    } catch (_) {
+      if (_mounted) {
+        setState(() {
+          _showOrdersSection = ref.read(authStateProvider);
+          _showBannersSection = true;
+          _showDriversSection = true;
+        });
+      }
+    } finally {
+      _isPrimingHomeSections = false;
+    }
   }
 
   @override
@@ -558,11 +607,12 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       }
 
       if (_mounted) {
-        await ref
-            .read(deliveryDriversProvider.notifier)
-            .refreshDeliveryDrivers();
-        ref.invalidate(businessTypesProvider);
-        await ref.read(businessTypesProvider.future);
+        await ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();
+        await refreshBusinessTypesInBackground(ref);
+        await refreshPromotionalBanners(
+          ref,
+          languageCode: context.locale.languageCode,
+        );
       }
 
       if (_mounted) {
@@ -790,12 +840,12 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                           if (_hasInternet) ...[
                             const RatingSection(),
                             const SizedBox(height: 24),
-                            const OrdersSection(),
-                            const SizedBox(height: 10),
-                            const PromotionalBannersSection(),
+                            if (_showOrdersSection) const OrdersSection(),
+                            if (_showOrdersSection) const SizedBox(height: 10),
+                            if (_showBannersSection) const PromotionalBannersSection(),
                             // const ReelsHomeSection(),
-                            const SizedBox(height: 10),
-                            const DeliveryMenSection(),
+                            if (_showBannersSection) const SizedBox(height: 10),
+                            if (_showDriversSection) const DeliveryMenSection(),
                             const SizedBox(height: 32),
                           ] else ...[
                             const SizedBox(height: 100),

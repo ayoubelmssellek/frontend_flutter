@@ -7,7 +7,7 @@ import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/core/image_helper.dart'; // ADDED: Import ImageHelper
 import 'package:food_app/pages/home/driver_tracking_map_page.dart';
-import 'package:food_app/widgets/home_page/order_details_page.dart';
+import 'package:food_app/widgets/home_page/client_order_details_page.dart';
 import 'package:food_app/widgets/home_page/order_helpers.dart' as order_home;
 
 class ClientOrdersPage extends ConsumerStatefulWidget {
@@ -89,6 +89,39 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     return order_home.getUniqueStores(order);
   }
 
+  String _getPrimaryStoreLogo(ClientOrder order) {
+    for (final item in order.itemsList) {
+      final raw = item.businessLogo.trim();
+      if (raw.isNotEmpty) {
+        return raw;
+      }
+    }
+    return '';
+  }
+
+  String _getStoreLogoByName(ClientOrder order, String storeName) {
+    final target = storeName.trim().toLowerCase();
+    for (final item in order.itemsList) {
+      if (item.businessName.trim().toLowerCase() == target) {
+        final raw = item.businessLogo.trim();
+        if (raw.isNotEmpty) {
+          return raw;
+        }
+      }
+    }
+    return _getPrimaryStoreLogo(order);
+  }
+
+  String _resolveImageUrl(String? rawPath) {
+    if (rawPath == null || rawPath.trim().isEmpty) {
+      return '';
+    }
+
+    final normalized = rawPath.replaceAll('\\/', '/').trim();
+    final fullUrl = ImageHelper.getImageUrl(normalized);
+    return Uri.encodeFull(fullUrl);
+  }
+
   String _getOrderCountText(List<ClientOrder> orders) {
     if (_selectedFilter == null) {
       return '${orders.length} ${_tr('orders_page.total_orders', 'Total Orders')}';
@@ -99,6 +132,17 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
         .length;
     final statusText = _getStatusText(_selectedFilter!);
     return '$count $statusText ${_tr('orders_page.orders', 'Orders')}';
+  }
+
+  List<ClientOrderItem> _getPurchasedLineItems(ClientOrder order) {
+    final items = order.items.values.toList();
+    // Count purchased lines only: regular products + pack parent rows.
+    // Do not count included pack child rows.
+    final purchasedLines = items
+        .where((item) => item.sourceType != 'pack_item')
+        .toList();
+
+    return purchasedLines.isNotEmpty ? purchasedLines : items;
   }
 
   @override
@@ -342,10 +386,19 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
   }
 
   Widget _buildModernOrderCard(ClientOrder order) {
-    // Get first item for display
-    final firstItem = order.items.isNotEmpty ? order.items.values.first : null;
+    final purchasedItems = _getPurchasedLineItems(order);
+    final itemCount = purchasedItems.length;
+    final firstItem = purchasedItems.isNotEmpty ? purchasedItems.first : null;
     final uniqueStores = _getUniqueStores(order);
     final hasMultipleStores = uniqueStores.length > 1;
+    final primaryStoreName = uniqueStores.isNotEmpty
+        ? uniqueStores.first
+        : (order.restaurantName?.trim().isNotEmpty == true
+              ? order.restaurantName!.trim()
+              : _tr('order.store', 'Store'));
+    final primaryStoreLogoUrl = _resolveImageUrl(
+      _getStoreLogoByName(order, primaryStoreName),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -468,18 +521,19 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                 ),
 
                 // Business/Store Info
-                if (order.restaurantName != null &&
-                    order.restaurantName!.isNotEmpty)
+                if (uniqueStores.isNotEmpty ||
+                    (order.restaurantName?.trim().isNotEmpty ?? false))
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.store_rounded,
-                            size: 14,
-                            color: const Color(0xFF757575).withOpacity(0.8),
+                            size: 16,
+                            color: Color(0xFF757575),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -487,14 +541,13 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  order.restaurantName!,
+                                  primaryStoreName,
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     color: Color(0xFF1A1A1A),
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  softWrap: true,
                                 ),
                                 // Show multiple stores indicator if applicable
                                 if (hasMultipleStores)
@@ -605,7 +658,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '${order.totalItemsQuantity} ${_tr('order.items', 'items')}',
+                            '$itemCount ${itemCount > 1 ? _tr('order.items', 'Items') : _tr('common.items', 'Item')}',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -630,11 +683,11 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                             ),
                         ],
                       ),
-                      if (order.items.length > 1)
+                      if (itemCount > 1)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            '+ ${order.items.length - 1} ${_tr('order.more_items', 'more items')}',
+                            '+ ${itemCount - 1} ${_tr('order.more_items', 'more items')}',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF757575),
@@ -898,7 +951,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                   borderRadius: BorderRadius.circular(8),
                   child: item.productImage.isNotEmpty
                       ? CustomNetworkImage(
-                          imageUrl: item.productImage,
+                          imageUrl: _resolveImageUrl(item.productImage),
                           width: 60,
                           height: 60,
                           fit: BoxFit.cover,
@@ -997,7 +1050,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           ),
                         ] else
                           Text(
-                            _tr('order.included_in_pack', 'Included in pack'),
+                            '${item.quantity}x • ${_tr('order.included_in_pack', 'Included in pack')}',
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),
@@ -1005,27 +1058,28 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           ),
                       ],
                     ),
-                    if (showPricing && item.extras != null && item.extras!.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F5F5),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE0E0E0)),
-                        ),
-                        child: Column(
-                          children: item.extras!.values
-                              .map(_buildActiveStyleOrderExtra)
-                              .toList(),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
             ],
           ),
+          if (showPricing && item.extras != null && item.extras!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE0E0E0)),
+              ),
+              child: Column(
+                children: item.extras!.values
+                    .map(_buildActiveStyleOrderExtra)
+                    .toList(),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           const Divider(color: Color(0xFFE0E0E0), height: 1),
         ],
@@ -1045,6 +1099,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Text(
@@ -1054,30 +1109,37 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                 fontWeight: FontWeight.w600,
                 color: Colors.black,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text(
-            '+${extra.subtotal.toStringAsFixed(2)} ${_tr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF4CAF50),
-            ),
-          ),
-          if (hasDiscount)
-            Padding(
-              padding: const EdgeInsets.only(left: 5),
-              child: Text(
-                '+${baseTotal.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: Color(0xFF757575),
-                  decoration: TextDecoration.lineThrough,
+          const SizedBox(width: 8),
+          Flexible(
+            fit: FlexFit.loose,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 5,
+              runSpacing: 2,
+              children: [
+                Text(
+                  '+${extra.subtotal.toStringAsFixed(2)} ${_tr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4CAF50),
+                  ),
                 ),
-              ),
+                if (hasDiscount)
+                  Text(
+                    '+${baseTotal.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF757575),
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -1133,7 +1195,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: CustomNetworkImage(
-                    imageUrl: item.productImage,
+                    imageUrl: _resolveImageUrl(item.productImage),
                     width: 60,
                     height: 60,
                     fit: BoxFit.cover,
@@ -1227,7 +1289,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                         else
                           Flexible(
                             child: Text(
-                              _tr('order.included_in_pack', 'Included in pack'),
+                              '${item.quantity}x • ${_tr('order.included_in_pack', 'Included in pack')}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF757575),
@@ -1268,10 +1330,33 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.storefront_rounded,
-                              size: 12,
-                              color: const Color(0xFFC63232),
+                            Container(
+                              width: 14,
+                              height: 14,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF8F8F8),
+                                shape: BoxShape.circle,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: _resolveImageUrl(item.businessLogo).isNotEmpty
+                                    ? Image.network(
+                                        _resolveImageUrl(item.businessLogo),
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                const Icon(
+                                                  Icons.storefront_rounded,
+                                                  size: 10,
+                                                  color: Color(0xFFC63232),
+                                                ),
+                                      )
+                                    : const Icon(
+                                        Icons.storefront_rounded,
+                                        size: 10,
+                                        color: Color(0xFFC63232),
+                                      ),
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -1423,14 +1508,15 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
   }
 
   String _getItemsPreview(ClientOrder order) {
-    final itemNames = order.items.values
+    final purchasedItems = _getPurchasedLineItems(order);
+    final itemNames = purchasedItems
         .take(2)
         .map((item) => item.productName)
         .toList();
     final preview = itemNames.join(', ');
 
-    if (order.items.length > 2) {
-      return '$preview, +${order.items.length - 2} ${_tr('order.more', 'more')}';
+    if (purchasedItems.length > 2) {
+      return '$preview, +${purchasedItems.length - 2} ${_tr('order.more', 'more')}';
     }
 
     return preview;
