@@ -100,8 +100,18 @@
     "pack_contains": "What this pack contains",
     "pack_no_items": "No item details available for this pack.",
     "item": "Item",
+    "product": "Product",
+    "pack": "Pack",
+    "category": "Category",
+    "store": "Store",
     "original": "Original",
     "special_offer": "Special Offer"
+  },
+  "restaurant_offers": {
+    "applies_entire_store": "Applies to entire store",
+    "applies_to": "Applies to {target}",
+    "applies_to_named": "Applies to {target}: {name}",
+    "valid_until": "Valid until {date}"
   },
    "update_dialog": {
     "update_required": "Update Required",

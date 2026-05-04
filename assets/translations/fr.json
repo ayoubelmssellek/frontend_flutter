@@ -98,8 +98,18 @@
     "pack_contains": "Contenu de ce pack",
     "pack_no_items": "Aucun détail d'article disponible pour ce pack.",
     "item": "Article",
+    "product": "Produit",
+    "pack": "Pack",
+    "category": "Catégorie",
+    "store": "Boutique",
     "original": "Original",
     "special_offer": "Offre spéciale"
+  },
+  "restaurant_offers": {
+    "applies_entire_store": "S'applique à toute la boutique",
+    "applies_to": "S'applique à {target}",
+    "applies_to_named": "S'applique à {target} : {name}",
+    "valid_until": "Valable jusqu'au {date}"
   },
   "user_info_widget": {
       "enter_address_manually": "Entrez l'adresse manuellement",

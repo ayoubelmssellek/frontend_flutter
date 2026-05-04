@@ -15,6 +15,8 @@ class Shop {
   final String? phone;
   final int isActive;
   final int isAvailable; // ✅ NEW: 1 = available, 0 = temporarily closed by owner
+  final bool hasActiveOffers; // ✅ BACKEND SENDS THIS
+  final String? offerBadgeText; // ✅ BACKEND SENDS THIS (e.g., "-20%")
 
   Shop({
     required this.id,
@@ -32,12 +34,26 @@ class Shop {
     this.phone,
     required this.isActive,
     required this.isAvailable, // ✅ NEW: Required field
+    this.hasActiveOffers = false,
+    this.offerBadgeText,
   });
 
   // Convert from JSON (API response)
   factory Shop.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
     final isAvailable = json['is_available'] as int? ?? 1; // ✅ Get from API (default 1)
+    final rawHasActiveOffers = json['has_active_offers'];
+    final hasActiveOffers = rawHasActiveOffers is bool
+      ? rawHasActiveOffers
+      : (rawHasActiveOffers?.toString() == '1' ||
+          rawHasActiveOffers?.toString().toLowerCase() == 'true');
+    final rawOfferBadgeText = json['offer_badge_text']?.toString().trim();
+    final offerBadgeText =
+      (rawOfferBadgeText == null ||
+        rawOfferBadgeText.isEmpty ||
+        rawOfferBadgeText.toLowerCase() == 'null')
+      ? null
+      : rawOfferBadgeText;
     
     return Shop(
       id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
@@ -65,6 +81,8 @@ class Shop {
       phone: json['number_phone']?.toString(),
       isActive: json['is_active'] as int? ?? 0,
       isAvailable: isAvailable, // ✅ Store the value
+      hasActiveOffers: hasActiveOffers,
+      offerBadgeText: offerBadgeText,
     );
   }
 
@@ -85,6 +103,8 @@ class Shop {
       'opening_time': openingTime,
       'closing_time': closingTime,
       'number_phone': phone,
+      'has_active_offers': hasActiveOffers,
+      'offer_badge_text': offerBadgeText,
     };
   }
 
@@ -137,6 +157,18 @@ class Shop {
       phone: cartItem['shop_phone']?.toString(),
       isActive: 1,
       isAvailable: cartItem['is_available'] as int? ?? 1, // ✅ Get from cart
+      hasActiveOffers: cartItem['has_active_offers'] is bool
+          ? cartItem['has_active_offers']
+          : (cartItem['has_active_offers']?.toString() == '1' ||
+                cartItem['has_active_offers']?.toString().toLowerCase() ==
+                    'true'),
+      offerBadgeText: (() {
+        final raw = cartItem['offer_badge_text']?.toString().trim();
+        if (raw == null || raw.isEmpty || raw.toLowerCase() == 'null') {
+          return null;
+        }
+        return raw;
+      })(),
     );
   }
 
@@ -157,6 +189,8 @@ class Shop {
     String? phone,
     int? isActive,
     int? isAvailable, // ✅ NEW: Can update availability
+    bool? hasActiveOffers,
+    String? offerBadgeText,
   }) {
     return Shop(
       id: id ?? this.id,
@@ -174,6 +208,8 @@ class Shop {
       phone: phone ?? this.phone,
       isActive: isActive ?? this.isActive,
       isAvailable: isAvailable ?? this.isAvailable, // ✅ NEW
+      hasActiveOffers: hasActiveOffers ?? this.hasActiveOffers,
+      offerBadgeText: offerBadgeText ?? this.offerBadgeText,
     );
   }
 

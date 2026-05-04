@@ -15,10 +15,17 @@ class ShopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasOffers = shop.hasActiveOffers;
+
     return Card(
-      elevation: 4,
+      elevation: hasOffers ? 7 : 4,
       margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: hasOffers
+            ? const BorderSide(color: Color(0xFFE65100), width: 1.4)
+            : BorderSide.none,
+      ),
       color: Colors.white,
       child: InkWell(
         onTap: onTap,
@@ -38,6 +45,8 @@ class ShopCard extends StatelessWidget {
   }
 
   Widget _buildImageSection() {
+    final hasOffers = shop.hasActiveOffers;
+
     return Stack(
       children: [
         // Main Cover Image
@@ -64,7 +73,54 @@ class ShopCard extends StatelessWidget {
           right: 12,
           child: _buildStatusBadge(shop.isOpen),
         ),
+
+        if (hasOffers)
+          Positioned(
+            top: 12,
+            left: 12,
+            child: _buildOfferBadge(),
+          ),
       ],
+    );
+  }
+
+  Widget _buildOfferBadge() {
+    final label = (shop.offerBadgeText != null && shop.offerBadgeText!.isNotEmpty)
+        ? '${'common.offers'.tr() == 'common.offers' ? 'Offer' : 'common.offers'.tr()} ${shop.offerBadgeText!}'
+        : ('common.offers'.tr() == 'common.offers' ? 'Offers available' : 'common.offers'.tr());
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF8F00), Color(0xFFE65100)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.24),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.local_offer_rounded, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

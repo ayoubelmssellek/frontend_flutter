@@ -1,9 +1,11 @@
 // lib/pages/restaurant_profile/widgets/restaurant_info.dart
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/models/shop_model.dart';
 
-class RestaurantInfo extends StatelessWidget {
+class RestaurantInfo extends StatefulWidget {
   final Shop shop;
   final bool showHeader;
   final List<Map<String, dynamic>> activeOffers;
@@ -16,16 +18,87 @@ class RestaurantInfo extends StatelessWidget {
   });
 
   @override
+  State<RestaurantInfo> createState() => _RestaurantInfoState();
+}
+
+class _RestaurantInfoState extends State<RestaurantInfo> {
+  final ScrollController _offersScrollController = ScrollController();
+  Timer? _autoScrollTimer;
+  int _scrollDirection = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _setupAutoScroll();
+  }
+
+  @override
+  void didUpdateWidget(covariant RestaurantInfo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeOffers.length != widget.activeOffers.length ||
+        oldWidget.showHeader != widget.showHeader) {
+      _setupAutoScroll();
+    }
+  }
+
+  void _setupAutoScroll() {
+    _autoScrollTimer?.cancel();
+
+    if (!widget.showHeader || widget.activeOffers.length <= 1) {
+      return;
+    }
+
+    _scrollDirection = 1;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      _autoScrollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (!mounted || !_offersScrollController.hasClients) return;
+
+        final position = _offersScrollController.position;
+        final max = position.maxScrollExtent;
+        if (max <= 0) return;
+
+        final current = position.pixels;
+        const step = 260.0;
+        double target = current + (_scrollDirection * step);
+
+        if (target >= max) {
+          target = max;
+          _scrollDirection = -1;
+        } else if (target <= 0) {
+          target = 0;
+          _scrollDirection = 1;
+        }
+
+        _offersScrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeInOut,
+        );
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    _offersScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      height: showHeader ? null : 0,
-      child: showHeader ? _buildInfoContent() : const SizedBox.shrink(),
+      height: widget.showHeader ? null : 0,
+      child: widget.showHeader ? _buildInfoContent() : const SizedBox.shrink(),
     );
   }
 
   Widget _buildInfoContent() {
-    final isOpen = shop.isOpen;
+    final isOpen = widget.shop.isOpen;
     
     return Container(
       padding: const EdgeInsets.all(20),
@@ -75,7 +148,7 @@ class RestaurantInfo extends StatelessWidget {
               ),
               // ✅ UPDATED: Only show opening hours if shop.isAvailable == 1
               // Hidden when owner manually closed shop (is_available = 0)
-              if (shop.isAvailable == 1) ...[
+              if (widget.shop.isAvailable == 1) ...[
                 const SizedBox(width: 12),
                 const Icon(
                   Icons.access_time_rounded,
@@ -84,7 +157,7 @@ class RestaurantInfo extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${_formatTime(shop.openingTime) ?? '09:00'} - ${_formatTime(shop.closingTime) ?? '23:00'}',
+                  '${_formatTime(widget.shop.openingTime) ?? '09:00'} - ${_formatTime(widget.shop.closingTime) ?? '23:00'}',
                   style: TextStyle(
                     color: Colors.grey.shade700,
                     fontSize: 14,
@@ -96,10 +169,10 @@ class RestaurantInfo extends StatelessWidget {
           ),
           
           // Description
-          if (shop.description != null && shop.description!.isNotEmpty) ...[
+          if (widget.shop.description != null && widget.shop.description!.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              shop.description!,
+              widget.shop.description!,
               style: TextStyle(
                 color: Colors.grey.shade600,
                 fontSize: 14,
@@ -110,7 +183,7 @@ class RestaurantInfo extends StatelessWidget {
           ],
 
           // Active offers summary in store info.
-          if (activeOffers.isNotEmpty) ...[
+          if (widget.activeOffers.isNotEmpty) ...[
             const SizedBox(height: 16),
             Row(
               children: [
@@ -130,7 +203,7 @@ class RestaurantInfo extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '(${activeOffers.length})',
+                  '(${widget.activeOffers.length})',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -140,21 +213,24 @@ class RestaurantInfo extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 108,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: activeOffers.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  return _buildOfferLine(activeOffers[index]);
-                },
+            SingleChildScrollView(
+              controller: _offersScrollController,
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int i = 0; i < widget.activeOffers.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    _buildOfferLine(widget.activeOffers[i]),
+                  ],
+                ],
               ),
             ),
           ],
           
           // Location
-          if (shop.location != null && shop.location!.isNotEmpty) ...[
+          if (widget.shop.location != null && widget.shop.location!.isNotEmpty) ...[
             const SizedBox(height: 16),
             Row(
               children: [
@@ -166,7 +242,7 @@ class RestaurantInfo extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    shop.location!,
+                    widget.shop.location!,
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey.shade700,
@@ -188,8 +264,6 @@ class RestaurantInfo extends StatelessWidget {
     final name = (offer['name'] ?? 'Offer').toString();
     final type = (offer['type'] ?? '').toString();
     final value = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
-    final categoryName = _normalizeOfferScopeValue(offer['category_name']);
-    final productsName = _normalizeOfferScopeValue(offer['products_name']);
 
     String subtitle;
     if (type == 'percent') {
@@ -206,24 +280,59 @@ class RestaurantInfo extends StatelessWidget {
     final targetTypeLabel = targetInfo['label'] as String;
     final targetTypeColor = targetInfo['color'] as Color;
     final targetTypeIcon = targetInfo['icon'] as IconData;
+    final targetName = targetInfo['targetName']?.toString();
+    final bool showOwnerBadge = targetInfo['showOwnerBadge'] == true;
+    final String scopeText = _buildScopeText(
+      label: targetTypeLabel,
+      targetName: targetName,
+      isOwner: showOwnerBadge,
+    );
+    final String? untilText = _formatOfferEnd(offer['ends_at']?.toString());
 
     return Container(
-      width: 250,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      constraints: const BoxConstraints(minWidth: 230, maxWidth: 280),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFC63232).withOpacity(0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: const Color(0xFFC63232).withOpacity(0.22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFFC63232).withOpacity(0.10),
+            const Color(0xFFFF6B35).withOpacity(0.06),
+          ],
         ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFC63232).withOpacity(0.24),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFC63232).withOpacity(0.10),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Offer name and type badge
           Row(
             children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC63232).withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.local_offer_rounded,
+                  size: 14,
+                  color: Color(0xFFC63232),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   name,
@@ -236,102 +345,105 @@ class RestaurantInfo extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
-              // Type badge
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: targetTypeColor.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: targetTypeColor.withOpacity(0.3),
-                    width: 0.5,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      targetTypeIcon,
-                      size: 10,
-                      color: targetTypeColor,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      targetTypeLabel,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        color: targetTypeColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
-          // Discount amount
+          const SizedBox(height: 6),
           Text(
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade700,
-              fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: const Color(0xFFC63232),
+                fontWeight: FontWeight.w800,
             ),
           ),
-          if (categoryName != null && categoryName.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(
-              'Category: $categoryName',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w500,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  targetTypeIcon,
+                  size: 12,
+                  color: targetTypeColor,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    scopeText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey.shade800,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-          if (productsName != null && productsName.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              'Product: $productsName',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w500,
+            if (untilText != null && untilText.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 12,
+                    color: Colors.grey.shade600,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      untilText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
         ],
       ),
     );
   }
 
-  String? _normalizeOfferScopeValue(dynamic value) {
-    if (value == null) return null;
+    String _buildScopeText({
+      required String label,
+      required String? targetName,
+      required bool isOwner,
+    }) {
+      if (isOwner) {
+        return 'restaurant_offers.applies_entire_store'.tr();
+      }
 
-    if (value is String) {
-      final trimmed = value.trim();
-      return trimmed.isEmpty ? null : trimmed;
+      final name = (targetName ?? '').trim();
+      if (name.isEmpty) {
+        return 'restaurant_offers.applies_to'.tr(namedArgs: {'target': label});
+      }
+
+      return 'restaurant_offers.applies_to_named'.tr(
+        namedArgs: {'target': label, 'name': name},
+      );
     }
 
-    if (value is List) {
-      final parts = value
-          .map((e) => e?.toString().trim() ?? '')
-          .where((e) => e.isNotEmpty)
-          .toList();
-      if (parts.isEmpty) return null;
-      return parts.join(', ');
-    }
+    String? _formatOfferEnd(String? iso) {
+      if (iso == null || iso.trim().isEmpty) return null;
 
-    final text = value.toString().trim();
-    return text.isEmpty ? null : text;
-  }
+      final parsed = DateTime.tryParse(iso);
+      if (parsed == null) return null;
+
+      final d = parsed.toLocal();
+      final two = (int v) => v.toString().padLeft(2, '0');
+      final dateText =
+        '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+      return 'restaurant_offers.valid_until'.tr(namedArgs: {'date': dateText});
+    }
 
   /// Analyzes offer target to determine its scope:
   /// - owner: Store-wide offer (entire restaurant)
@@ -344,39 +456,82 @@ class RestaurantInfo extends StatelessWidget {
     // Default to store-wide if no targets
     if (targets == null || targets.isEmpty) {
       return {
-        'label': 'Store',
+        'label': 'common.store'.tr(),
         'color': const Color(0xFF22B14C), // Green
         'icon': Icons.store_rounded,
+        'targetName': widget.shop.name,
+        'showOwnerBadge': true,
       };
     }
 
-    final targetType = (targets[0]['target_type'] as String?)?.toLowerCase() ?? 'listing';
+    final target = targets.first;
+    if (target is! Map) {
+      return {
+        'label': 'common.store'.tr(),
+        'color': const Color(0xFF22B14C),
+        'icon': Icons.store_rounded,
+        'targetName': widget.shop.name,
+        'showOwnerBadge': true,
+      };
+    }
+
+    final targetMap = Map<String, dynamic>.from(target);
+    final targetType =
+        (targetMap['target_type'] as String?)?.toLowerCase() ?? 'listing';
 
     switch (targetType) {
       case 'owner':
+        final ownerMap = targetMap['business_owner'];
+        final ownerName = ownerMap is Map
+            ? (ownerMap['business_name']?.toString().trim() ?? '')
+            : '';
         return {
-          'label': 'Store',
+          'label': 'common.store'.tr(),
           'color': const Color(0xFF22B14C), // Green
           'icon': Icons.store_rounded,
+          'targetName': ownerName.isNotEmpty ? ownerName : widget.shop.name,
+          'showOwnerBadge': true,
         };
       case 'category':
+        final categoryMap = targetMap['category'];
+        final categoryName = categoryMap is Map
+            ? (categoryMap['name']?.toString().trim() ?? '')
+            : '';
         return {
-          'label': 'Category',
+          'label': 'common.category'.tr(),
           'color': const Color(0xFF0078D4), // Blue
           'icon': Icons.category_rounded,
+          'targetName': categoryName.isNotEmpty ? categoryName : null,
+          'showOwnerBadge': false,
         };
       case 'pack':
+        final packMap = targetMap['pack'];
+        final packName = packMap is Map
+            ? (packMap['pack_name']?.toString().trim().isNotEmpty == true
+                ? packMap['pack_name'].toString().trim()
+                : (packMap['name']?.toString().trim() ?? ''))
+            : '';
         return {
-          'label': 'Pack',
+          'label': 'common.pack'.tr(),
           'color': const Color(0xFF9C27B0), // Purple
           'icon': Icons.card_giftcard,
+          'targetName': packName.isNotEmpty ? packName : null,
+          'showOwnerBadge': false,
         };
       case 'listing':
       default:
+        final listingMap = targetMap['owner_product_listing'];
+        final productMap =
+            listingMap is Map ? listingMap['product'] : null;
+        final productName = productMap is Map
+            ? (productMap['name']?.toString().trim() ?? '')
+            : '';
         return {
-          'label': 'Product',
+          'label': 'common.product'.tr(),
           'color': const Color(0xFFF39C12), // Orange
           'icon': Icons.shopping_bag_rounded,
+          'targetName': productName.isNotEmpty ? productName : null,
+          'showOwnerBadge': false,
         };
     }
   }

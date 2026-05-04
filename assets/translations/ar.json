@@ -100,8 +100,18 @@
     "pack_contains": "محتويات هذه الباقة",
     "pack_no_items": "لا توجد تفاصيل للعناصر في هذه الباقة.",
     "item": "عنصر",
+    "product": "منتج",
+    "pack": "باقة",
+    "category": "فئة",
+    "store": "متجر",
     "original": "السعر الأصلي",
     "special_offer": "عرض خاص"
+  },
+  "restaurant_offers": {
+    "applies_entire_store": "ينطبق على كامل المتجر",
+    "applies_to": "ينطبق على {target}",
+    "applies_to_named": "ينطبق على {target}: {name}",
+    "valid_until": "صالح حتى {date}"
   },
     "order_confirmation": {
     "additional_notes": "ملاحظات إضافية",

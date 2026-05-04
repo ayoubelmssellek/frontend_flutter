@@ -272,8 +272,81 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     _focusNode.unfocus();
   }
 
+  bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value > 0;
+    if (value is String) {
+      final v = value.trim().toLowerCase();
+      return v == 'true' || v == '1' || v == 'yes';
+    }
+    return false;
+  }
+
+  String? _productOfferBadgeText(Map<String, dynamic> product) {
+    final direct = product['offer_badge_text']?.toString().trim();
+    if (direct != null && direct.isNotEmpty && direct.toLowerCase() != 'null') {
+      return direct;
+    }
+
+    final offer = product['offer'];
+    if (offer is Map<String, dynamic>) {
+      final type = offer['type']?.toString().toLowerCase();
+      final rawValue = offer['value'];
+      final value = rawValue is num
+          ? rawValue.toDouble()
+          : double.tryParse(rawValue?.toString() ?? '');
+      if (type == 'percent' && value != null && value > 0) {
+        return '-${value.toStringAsFixed(value % 1 == 0 ? 0 : 1)}%';
+      }
+    }
+
+    return null;
+  }
+
+  Map<int, String?> _ownerOfferBadgesFromProducts(List<Map<String, dynamic>> products) {
+    final out = <int, String?>{};
+
+    for (final p in products) {
+      final hasOffer = _asBool(p['has_offer']);
+      if (!hasOffer) continue;
+
+      final owner = p['business_owner'];
+      if (owner is! Map<String, dynamic>) continue;
+
+      final ownerId = int.tryParse(owner['id']?.toString() ?? '');
+      if (ownerId == null || ownerId <= 0) continue;
+
+      final badge = _productOfferBadgeText(p);
+      out.putIfAbsent(ownerId, () => badge);
+    }
+
+    return out;
+  }
+
+  Map<String, dynamic> _restaurantWithOfferFallback(Map<String, dynamic> data) {
+    final normalized = Map<String, dynamic>.from(data);
+    final ownerId = int.tryParse(normalized['id']?.toString() ?? '');
+    if (ownerId == null || ownerId <= 0) return normalized;
+
+    final sourceProducts = _query.isEmpty ? _trendingProducts : _products;
+    final byOwner = _ownerOfferBadgesFromProducts(sourceProducts);
+
+    if (!normalized.containsKey('has_active_offers') && byOwner.containsKey(ownerId)) {
+      normalized['has_active_offers'] = true;
+    }
+
+    if ((!normalized.containsKey('offer_badge_text') ||
+            normalized['offer_badge_text'] == null) &&
+        byOwner[ownerId] != null) {
+      normalized['offer_badge_text'] = byOwner[ownerId];
+    }
+
+    return normalized;
+  }
+
   Future<void> _openRestaurantByMap(Map<String, dynamic> data) async {
-    final shop = Shop.fromJson(data);
+    final normalized = _restaurantWithOfferFallback(data);
+    final shop = Shop.fromJson(normalized);
     if (!mounted) return;
     Navigator.push(
       context,
@@ -485,10 +558,22 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ),
           const SizedBox(height: 20),
           _SectionTitle(title: 'search_page.popular_restaurants'.tr()),
-          ..._trendingRestaurants.map(
-            (r) =>
-                _RestaurantRow(item: r, onTap: () => _openRestaurantByMap(r)),
-          ),
+          ...() {
+            final ownerOffers = _ownerOfferBadgesFromProducts(_trendingProducts);
+            return _trendingRestaurants.map((r) {
+              final ownerId = int.tryParse(r['id']?.toString() ?? '');
+              final fallbackHasOffer =
+                  ownerId != null && ownerOffers.containsKey(ownerId);
+              final fallbackBadge = ownerId != null ? ownerOffers[ownerId] : null;
+
+              return _RestaurantRow(
+                item: r,
+                onTap: () => _openRestaurantByMap(r),
+                fallbackHasOffer: fallbackHasOffer,
+                fallbackOfferBadgeText: fallbackBadge,
+              );
+            });
+          }(),
           const SizedBox(height: 12),
           _SectionTitle(title: 'search_page.popular_products'.tr()),
           ..._trendingProducts.map(
@@ -539,10 +624,22 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         ],
         if (_restaurants.isNotEmpty) ...[
           _SectionTitle(title: 'search_page.restaurants'.tr()),
-          ..._restaurants.map(
-            (r) =>
-                _RestaurantRow(item: r, onTap: () => _openRestaurantByMap(r)),
-          ),
+          ...() {
+            final ownerOffers = _ownerOfferBadgesFromProducts(_products);
+            return _restaurants.map((r) {
+              final ownerId = int.tryParse(r['id']?.toString() ?? '');
+              final fallbackHasOffer =
+                  ownerId != null && ownerOffers.containsKey(ownerId);
+              final fallbackBadge = ownerId != null ? ownerOffers[ownerId] : null;
+
+              return _RestaurantRow(
+                item: r,
+                onTap: () => _openRestaurantByMap(r),
+                fallbackHasOffer: fallbackHasOffer,
+                fallbackOfferBadgeText: fallbackBadge,
+              );
+            });
+          }(),
           const SizedBox(height: 10),
         ],
       ],
@@ -656,10 +753,27 @@ class _SearchChip extends StatelessWidget {
 }
 
 class _RestaurantRow extends StatelessWidget {
-  const _RestaurantRow({required this.item, required this.onTap});
+  const _RestaurantRow({
+    required this.item,
+    required this.onTap,
+    this.fallbackHasOffer = false,
+    this.fallbackOfferBadgeText,
+  });
 
   final Map<String, dynamic> item;
   final VoidCallback onTap;
+  final bool fallbackHasOffer;
+  final String? fallbackOfferBadgeText;
+
+  bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value > 0;
+    if (value is String) {
+      final v = value.trim().toLowerCase();
+      return v == 'true' || v == '1' || v == 'yes';
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -668,6 +782,15 @@ class _RestaurantRow extends StatelessWidget {
         'search_page.restaurant_fallback'.tr();
     final location = item['location']?.toString() ?? '';
     final rating = double.tryParse(item['rating']?.toString() ?? '0') ?? 0;
+    final hasRating = rating > 0;
+    final directHasOffer = _asBool(item['has_active_offers']);
+    final directBadge = item['offer_badge_text']?.toString().trim();
+    final hasOffer = directHasOffer || fallbackHasOffer;
+    final badgeText = (directBadge != null &&
+        directBadge.isNotEmpty &&
+        directBadge.toLowerCase() != 'null')
+      ? directBadge
+      : fallbackOfferBadgeText;
     final image = (item['avatar']?.toString().isNotEmpty ?? false)
         ? item['avatar'].toString()
         : item['cover_image']?.toString() ?? '';
@@ -700,19 +823,48 @@ class _RestaurantRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: _muted),
         ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF7D6),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            rating > 0 ? rating.toStringAsFixed(1) : '-',
-            style: const TextStyle(
-              color: _brandDark,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+        trailing: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+              if (hasRating)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7D6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    rating.toStringAsFixed(1),
+                    style: const TextStyle(
+                      color: _brandDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              if (hasOffer) ...[
+                SizedBox(height: hasRating ? 6 : 0),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF8F00), Color(0xFFE65100)],
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    badgeText != null && badgeText.isNotEmpty
+                        ? badgeText
+                        : 'DISCOUNT',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+          ],
         ),
       ),
     );
@@ -725,12 +877,47 @@ class _ProductRow extends StatelessWidget {
   final Map<String, dynamic> item;
   final VoidCallback onTap;
 
+  bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value > 0;
+    if (value is String) {
+      final v = value.trim().toLowerCase();
+      return v == 'true' || v == '1' || v == 'yes';
+    }
+    return false;
+  }
+
+  String? _offerBadgeText() {
+    final direct = item['offer_badge_text']?.toString().trim();
+    if (direct != null && direct.isNotEmpty && direct.toLowerCase() != 'null') {
+      return direct;
+    }
+
+    final offer = item['offer'];
+    if (offer is Map<String, dynamic>) {
+      final type = offer['type']?.toString().toLowerCase();
+      final rawValue = offer['value'];
+      final value = rawValue is num
+          ? rawValue.toDouble()
+          : double.tryParse(rawValue?.toString() ?? '');
+      if (type == 'percent' && value != null && value > 0) {
+        return '-${value.toStringAsFixed(value % 1 == 0 ? 0 : 1)}%';
+      }
+    }
+
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final name =
         item['name']?.toString() ?? 'search_page.product_fallback'.tr();
     final image = item['image']?.toString() ?? '';
     final price = double.tryParse(item['price']?.toString() ?? '0') ?? 0;
+    final basePrice =
+        double.tryParse(item['base_price']?.toString() ?? '') ?? price;
+    final hasOffer = _asBool(item['has_offer']);
+    final badgeText = _offerBadgeText();
     final category = (item['category'] is Map<String, dynamic>)
         ? (item['category']['name']?.toString() ?? '')
         : '';
@@ -754,11 +941,37 @@ class _ProductRow extends StatelessWidget {
             fit: BoxFit.cover,
           ),
         ),
-        title: Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700, color: _text),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, color: _text),
+              ),
+            ),
+            if (hasOffer) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF8F00), Color(0xFFE65100)],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  badgeText ?? 'DISCOUNT',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
         subtitle: Text(
           [
@@ -769,12 +982,27 @@ class _ProductRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: _muted),
         ),
-        trailing: Text(
-          price > 0 ? '${price.toStringAsFixed(2)}' : '-',
-          style: const TextStyle(
-            color: _brandDark,
-            fontWeight: FontWeight.w800,
-          ),
+        trailing: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (hasOffer && basePrice > price)
+              Text(
+                basePrice.toStringAsFixed(2),
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 11,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+            Text(
+              price > 0 ? price.toStringAsFixed(2) : '-',
+              style: const TextStyle(
+                color: _brandDark,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ),
     );
