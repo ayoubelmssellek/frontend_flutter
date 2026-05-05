@@ -244,7 +244,8 @@ class SavedAddressesScreen extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(_tr('saved_addresses.delete_confirm', 'حذف العنوان؟')),
         content: Text(
-          _tr('saved_addresses.delete_message', 'هل تريد حذف "${address.label}"؟'),
+          _tr('saved_addresses.delete_message', 'هل تريد حذف "{label}"؟')
+              .replaceAll('{label}', address.label),
         ),
         actions: [
           TextButton(

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'dart:math' as math;
 import 'dart:typed_data' show ByteData, Uint8List;
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -143,12 +144,15 @@ class NotificationService {
       final String normalizedTitle = title.trim().isEmpty ? _appName : title.trim();
       final String normalizedBody = body.trim().isEmpty ? title.trim() : body.trim();
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
-        final String? roundedLargeIconPath = downloadedImagePath != null
-          ? await _createRoundedImageFromFile(downloadedImagePath)
-          : await _createRoundedFallbackIconFromAsset();
-
-      final StyleInformation styleInformation =
-          downloadedImagePath != null
+      final bool useBigPictureStyle =
+          downloadedImagePath != null && normalizedBody.length <= 110;
+      debugPrint(
+        '[NotificationService] showNotification '
+        'title=$normalizedTitle body=$normalizedBody '
+        'imageUrl=$imageUrl downloadedImagePath=$downloadedImagePath '
+        'useBigPictureStyle=$useBigPictureStyle',
+      );
+      final StyleInformation styleInformation = useBigPictureStyle
           ? BigPictureStyleInformation(
               FilePathAndroidBitmap(downloadedImagePath),
               contentTitle: normalizedTitle,
@@ -164,9 +168,6 @@ class NotificationService {
         _channelName,
         channelDescription: _channelDescription,
         icon: 'ic_notification',
-        largeIcon: roundedLargeIconPath != null
-            ? FilePathAndroidBitmap(roundedLargeIconPath)
-            : const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
         importance: Importance.high,
         priority: Priority.high,
         showWhen: true,
@@ -411,21 +412,28 @@ class NotificationService {
   Future<String?> _downloadImageToFile(String? imageUrl) async {
     try {
       if (imageUrl == null || imageUrl.trim().isEmpty) {
+        debugPrint('[NotificationService] image download skipped: empty imageUrl');
         return null;
       }
 
       final uri = Uri.tryParse(imageUrl.trim());
       if (uri == null ||
           (uri.scheme != 'http' && uri.scheme != 'https')) {
+        debugPrint('[NotificationService] image download rejected: invalid url $imageUrl');
         return null;
       }
 
       final response = await http.get(uri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint(
+          '[NotificationService] image download failed: '
+          'status=${response.statusCode} url=$imageUrl',
+        );
         return null;
       }
 
       if (response.bodyBytes.isEmpty) {
+        debugPrint('[NotificationService] image download failed: empty body $imageUrl');
         return null;
       }
 
@@ -435,8 +443,10 @@ class NotificationService {
 
       final file = File(filePath);
       await file.writeAsBytes(response.bodyBytes, flush: true);
+      debugPrint('[NotificationService] image downloaded to $filePath');
       return file.path;
     } catch (e) {
+      debugPrint('[NotificationService] image download exception: $e');
       return null;
     }
   }

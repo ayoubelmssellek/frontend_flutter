@@ -3,6 +3,7 @@
 import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -51,10 +52,19 @@ class FCMManager {
   void _setupMessageListeners() {
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
- 
-      
       final notification = message.notification;
       final data = message.data;
+      final extractedImageUrl = _extractImageUrl(message);
+
+      debugPrint(
+        '[FCM] onMessage id=${message.messageId} '
+        'title=${notification?.title ?? data['title']} '
+        'body=${notification?.body ?? data['body']} '
+        'data=$data '
+        'androidImage=${message.notification?.android?.imageUrl} '
+        'appleImage=${message.notification?.apple?.imageUrl} '
+        'extractedImage=$extractedImageUrl',
+      );
 
       final bool isSilent = data['silent'] == 'true';
 
@@ -77,7 +87,7 @@ class FCMManager {
           orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
           data: data,
           playSound: true,
-          imageUrl: _extractImageUrl(message),
+          imageUrl: extractedImageUrl,
         );
       }
     });
@@ -191,4 +201,34 @@ class FCMManager {
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+
+  final data = message.data;
+
+  // Data-only messages carry title/body inside the data map.
+  final String title = data['title']?.toString() ?? 'Uniqque';
+  final String body  = data['body']?.toString()  ?? '';
+
+  if (title.isEmpty && body.isEmpty) return;
+
+  final String orderId = data['order_id']?.toString()
+      ?? data['orderId']?.toString()
+      ?? data['id']?.toString()
+      ?? 'unknown';
+
+  final String? imageUrl = (data['image_url']?.toString()?.isNotEmpty ?? false)
+      ? data['image_url']!.toString()
+      : (data['image']?.toString()?.isNotEmpty ?? false)
+          ? data['image']!.toString()
+          : null;
+
+  // Show with BigTextStyleInformation so the full body is always visible.
+  final service = NotificationService();
+  await service.initialize();
+  await service.showNotification(
+    title: title,
+    body: body,
+    orderId: orderId,
+    data: data,
+    imageUrl: imageUrl,
+  );
 }
