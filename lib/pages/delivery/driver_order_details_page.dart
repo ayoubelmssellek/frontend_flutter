@@ -34,6 +34,22 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     return value == key ? fallback : value;
   }
 
+  String _formatOfferTarget(OrderItem item) {
+    final type = item.offerTargetType?.trim().toLowerCase();
+    final localizedType = switch (type) {
+      'category' => 'order.offer_target_category'.tr(),
+      'listing' => 'order.offer_target_listing'.tr(),
+      'owner' => 'order.offer_target_owner'.tr(),
+      _ => item.offerTargetType ?? 'offer',
+    };
+
+    if (item.offerTargetName?.trim().isNotEmpty == true) {
+      return '${item.offerTargetName!} ($localizedType)';
+    }
+
+    return localizedType;
+  }
+
   Future<void> _callCustomer(BuildContext context) async {
     final String phoneNumber = order.clientPhone;
     final String cleanPhoneNumber = phoneNumber.replaceAll(
@@ -384,6 +400,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           ),
                         ),
                       ),
+
                   ],
                 ),
               ),
@@ -420,13 +437,27 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      _tr('order.offer_applied', 'Offer Applied'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.red.shade700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _tr('order.offer_applied', 'Offer Applied'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.red.shade700,
+                          ),
+                        ),
+                        if ((item.offerTargetName?.trim().isNotEmpty ?? false) ||
+                            (item.offerTargetType?.trim().isNotEmpty ?? false))
+                          Text(
+                            _formatOfferTarget(item),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.red.shade600,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -701,12 +732,20 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8E8E8)),
+        border: Border.all(color: const Color(0xFFE0E0E0), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
+      width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -937,7 +976,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         order.status == OrderStatus.delivered;
     final totalExtrasCount = order.itemsList.fold(
       0,
-      (sum, item) => sum + (item.extras?.length ?? 0),
+      (sum, item) =>
+          item.sourceType == 'pack_item' ? sum : sum + (item.extras?.length ?? 0),
     );
 
     return Scaffold(
@@ -992,11 +1032,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   'order_details_page.stores'.tr(),
                   uniqueBusinesses.length.toString(),
                 ),
-                if (order.deliveryDriverId != null)
-                  _buildInfoRow(
-                    'order_details_page.delivery_driver_id'.tr(),
-                    order.deliveryDriverId.toString(),
-                  ),
                 if (order.createdAt != null)
                   _buildInfoRow(
                     'order_details_page.created'.tr(),

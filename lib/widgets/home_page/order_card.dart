@@ -234,6 +234,10 @@ class OrderCard extends StatelessWidget {
   }
 
   int _getDisplayItemCount(ClientOrder order) {
+    if (order.itemCount > 0) {
+      return order.itemCount;
+    }
+
     final items = order.items.values.toList();
     // Count purchased lines: regular products + pack parent rows.
     // Do not count included pack child rows.

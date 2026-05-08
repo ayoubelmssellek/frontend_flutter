@@ -358,6 +358,10 @@ class _OrderMapPageState extends State<OrderMapPage>
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Driver map is active',
         notificationText: 'Updating your location for navigation',
+        notificationIcon: AndroidResource(
+          name: 'ic_notification',
+          defType: 'drawable',
+        ),
         enableWakeLock: true,
       ),
     );

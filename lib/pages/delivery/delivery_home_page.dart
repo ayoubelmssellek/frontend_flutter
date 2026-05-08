@@ -10,6 +10,7 @@ import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
+import '../../providers/tracking_provider.dart';
 import 'available_orders_page.dart';
 import 'my_orders_page.dart';
 import 'delivery_profile_page.dart';
@@ -387,6 +388,14 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               ? DeliveryManStatus.online
               : DeliveryManStatus.offline;
 
+          if (!isActive) {
+            unawaited(
+              ref
+                  .read(trackingControllerProvider.notifier)
+                  .stopAllTracking(clearRemote: true),
+            );
+          }
+
           ref
               .read(deliveryHomeStateProvider.notifier)
               .setInitialStatusCompleted();
@@ -465,6 +474,12 @@ Future<void> _toggleStatus() async {
       ref.read(deliveryManStatusProvider.notifier).state = isActive
           ? DeliveryManStatus.online
           : DeliveryManStatus.offline;
+
+        if (!isActive) {
+        await ref
+          .read(trackingControllerProvider.notifier)
+          .stopAllTracking(clearRemote: true);
+        }
       
       
       // Force UI update

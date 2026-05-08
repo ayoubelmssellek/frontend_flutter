@@ -1210,6 +1210,9 @@
     "included_in_pack": "Inclus dans le pack",
     "store_total": "Total magasin",
     "offer_applied": "Offre appliquee",
+    "offer_target_category": "Catégorie",
+    "offer_target_listing": "Produit",
+    "offer_target_owner": "Magasin",
     "help_page": {
       "title": "Aide commande",
       "header": "Besoin d'aide pour cette commande ?",
@@ -1825,7 +1828,7 @@
     "service_fee": "Frais de service :",
     "total": "Total",
     "total_amount_label": "Total :",
-    "accepted_date": "Date d'acceptation :",
+    "accepted_date": "Date d'acceptation",
     "pack_label": "Pack",
     "pack_items_count": "{count} articles",
     "included_products": "Produits inclus",

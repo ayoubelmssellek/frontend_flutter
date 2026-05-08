@@ -1015,10 +1015,6 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         
         if (mounted) {
           Navigator.pop(context);
-          MessageHandler.showMessage(
-            context,
-            'rating.success_rating_submitted'
-          );
         }
       } else {
         if (mounted) {
@@ -1046,13 +1042,6 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
 
       if (result['success'] == true) {
         markOrderAsSkipped(ref, orderId);
-        
-        if (mounted) {
-          MessageHandler.showMessage(
-            context,
-            'rating.success_rating_skipped'
-          );
-        }
       } else {
         if (mounted) {
           MessageHandler.showMessageFromResponse(context, result);

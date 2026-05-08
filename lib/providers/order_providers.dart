@@ -146,6 +146,23 @@ class ClientOrdersNotifier
     }
   }
 
+  void upsertOrder(ClientOrder order) {
+    if (order.isEmpty) return;
+
+    final current = state.valueOrNull ?? const <ClientOrder>[];
+    final next = List<ClientOrder>.from(current);
+    final index = next.indexWhere((o) => o.id == order.id);
+
+    if (index >= 0) {
+      next[index] = order;
+    } else {
+      next.insert(0, order);
+    }
+
+    next.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    state = AsyncValue.data(next);
+  }
+
   void clearOrders() {
     state = const AsyncValue.data([]);
   }
@@ -206,6 +223,32 @@ class ActiveClientOrdersNotifier
     }
   }
 
+  void upsertOrder(ClientOrder order) {
+    if (order.isEmpty) return;
+
+    final isActive =
+        order.status == OrderStatus.pending || order.status == OrderStatus.accepted;
+    final current = state.valueOrNull ?? const <ClientOrder>[];
+    final next = List<ClientOrder>.from(current);
+    final index = next.indexWhere((o) => o.id == order.id);
+
+    if (isActive) {
+      if (index >= 0) {
+        next[index] = order;
+      } else {
+        next.insert(0, order);
+      }
+      next.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      state = AsyncValue.data(next);
+      return;
+    }
+
+    if (index >= 0) {
+      next.removeAt(index);
+      state = AsyncValue.data(next);
+    }
+  }
+
   void clearOrders() {
     state = const AsyncValue.data([]);
   }
@@ -230,3 +273,34 @@ final orderDetailsByIdProvider =
       final orderRepo = ref.read(orderRepositoryProvider);
       return await orderRepo.getOrderDetailsById(orderId);
     });
+
+ClientOrder? extractClientOrderFromCreateResponse(dynamic payload) {
+  if (payload is! Map) return null;
+
+  final root = Map<String, dynamic>.from(payload as Map);
+  final dynamic dataNode = root['data'];
+  final Map<String, dynamic>? dataMap = dataNode is Map
+      ? Map<String, dynamic>.from(dataNode)
+      : null;
+
+  final candidates = <Map<String, dynamic>>[
+    if (root['order'] is Map) Map<String, dynamic>.from(root['order'] as Map),
+    if (dataMap != null && dataMap['order'] is Map)
+      Map<String, dynamic>.from(dataMap['order'] as Map),
+    if (dataMap != null) dataMap,
+    root,
+  ];
+
+  for (final candidate in candidates) {
+    try {
+      final parsed = ClientOrder.fromJson(candidate);
+      if (!parsed.isEmpty) {
+        return parsed;
+      }
+    } catch (_) {
+      // Skip malformed shapes and continue trying fallback nodes.
+    }
+  }
+
+  return null;
+}

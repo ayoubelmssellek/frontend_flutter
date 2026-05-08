@@ -1,6 +1,7 @@
 // pages/delivery/available_orders_page.dart (Fixed)
 // ignore_for_file: empty_catches
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
@@ -503,7 +504,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
       // ✅ FIX: Check if result['success'] is true
       if (result['success'] == true && mounted) {
-        _handleSuccessfulOrderAcceptance(order, _currentUserId!);
+        await _handleSuccessfulOrderAcceptance(order, _currentUserId!);
 
         // // ✅ Show success message from backend if available
         // final messageKey = ErrorMapper.extractMessageKey(result);
@@ -557,7 +558,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     }
   }
 
-  void _handleSuccessfulOrderAcceptance(Order order, int deliveryManId) {
+  Future<void> _handleSuccessfulOrderAcceptance(
+    Order order,
+    int deliveryManId,
+  ) async {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
@@ -573,21 +577,87 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     final updatedOrder = order.copyWith(
       status: OrderStatus.accepted,
       deliveryDriverId: deliveryManId,
+      acceptedDate: DateTime.now(),
     );
 
-    ref
-        .read(myOrdersProvider.notifier)
-        .update((state) => [...state, updatedOrder]);
+    ref.read(myOrdersProvider.notifier).update((state) {
+      final mergedById = <int, Order>{for (final item in state) item.id: item};
+      mergedById[updatedOrder.id] = updatedOrder;
 
-    ref
+      final merged = mergedById.values.toList()
+        ..sort((a, b) {
+          final aTime =
+              a.acceptedDate ??
+              a.createdAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final bTime =
+              b.acceptedDate ??
+              b.createdAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          return bTime.compareTo(aTime);
+        });
+
+      return merged;
+    });
+
+    await ref
         .read(trackingControllerProvider.notifier)
         .startTrackingForOrder(orderId: order.id, driverId: deliveryManId);
+
+    ref.read(myOrdersReloadTickProvider.notifier).state++;
+
+    unawaited(_refreshMyOrdersAfterAccept(updatedOrder));
 
     MessageHandler.showMessage(
       context,
       'available_orders_page.success.order_accepted',
       namedArgs: {'id': order.displayId.toString()},
     );
+  }
+
+  Future<void> _refreshMyOrdersAfterAccept(Order optimisticOrder) async {
+    try {
+      final deliveryRepo = ref.read(deliveryRepositoryProvider);
+      final result = await deliveryRepo.getMyOrders();
+      if (result['success'] != true) {
+        return;
+      }
+
+      final dynamic data = result['data'];
+      List<Order> fetchedOrders = <Order>[];
+
+      if (data is List<Order>) {
+        fetchedOrders = data;
+      } else if (data is List) {
+        fetchedOrders = data.whereType<Order>().toList();
+      }
+
+      final mergedById = <int, Order>{
+        for (final order in fetchedOrders) order.id: order,
+      };
+
+      final existing = mergedById[optimisticOrder.id];
+      if (existing == null || existing.status != OrderStatus.accepted) {
+        mergedById[optimisticOrder.id] = optimisticOrder;
+      }
+
+      final merged = mergedById.values.toList()
+        ..sort((a, b) {
+          final aTime =
+              a.acceptedDate ??
+              a.createdAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final bTime =
+              b.acceptedDate ??
+              b.createdAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          return bTime.compareTo(aTime);
+        });
+
+      ref.read(myOrdersProvider.notifier).state = merged;
+    } catch (_) {
+      // Keep optimistic state if reconciliation fails.
+    }
   }
 
   Future<void> _handleAcceptOrderError(dynamic e, Order order) async {
@@ -733,7 +803,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
   Widget _buildOrderDetailsSheet(Order order) {
     final businesses = _getUniqueBusinesses(order);
-    final totalExtrasCount = _getTotalExtrasCount(order);
+    final itemCount = order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
     final isAssignedToMe =
         _currentUserId != null && order.deliveryDriverId == _currentUserId;
 
@@ -789,22 +859,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                           ),
                         ),
                       ),
-                      if (totalExtrasCount > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            _trSafe(
-                              'available_orders_page.extras_count',
-                              fallback: '${totalExtrasCount.toString()} extras',
-                              namedArgs: {'count': totalExtrasCount.toString()},
-                            ),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.green,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ],
@@ -966,31 +1020,25 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                           ),
                         ),
                         const Spacer(),
-                        // ✅ Show total extras count
-                        if (totalExtrasCount > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.green.shade100),
-                            ),
-                            child: Text(
-                              _trSafe(
-                                'available_orders_page.extras_count',
-                                fallback: '${totalExtrasCount.toString()} extras',
-                                namedArgs: {'count': totalExtrasCount.toString()},
-                              ),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.green,
-                                fontWeight: FontWeight.w600,
-                              ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.blue.shade100),
+                          ),
+                          child: Text(
+                            '$itemCount',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.blue,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -1016,6 +1064,21 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                           ),
                           '-${order.discountAmount.toStringAsFixed(2)} MAD',
                           valueColor: Colors.green,
+                        ),
+                      if ((order.promoCode ?? '').trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _trSafe('order.promo_code_used', fallback: 'Promo code used'),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green.shade700,
+                              ),
+                            ),
+                          ),
                         ),
                       _buildPriceRow(
                         _trSafe(
@@ -1157,6 +1220,30 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
   String _resolveStoreName(String businessName) {
     final normalized = businessName.trim();
     return normalized.isEmpty ? 'Store' : normalized;
+  }
+
+  String _formatOfferTarget(OrderItem item) {
+    final type = (item.offerTargetType ?? '').trim().toLowerCase();
+    final name = (item.offerTargetName ?? '').trim();
+
+    String typeLabel;
+    switch (type) {
+      case 'category':
+        typeLabel = _trSafe('order.offer_target_category', fallback: 'Category');
+        break;
+      case 'listing':
+        typeLabel = _trSafe('order.offer_target_listing', fallback: 'Product');
+        break;
+      case 'owner':
+        typeLabel = _trSafe('order.offer_target_owner', fallback: 'Store');
+        break;
+      default:
+        typeLabel = _trSafe('order.offer_applied', fallback: 'Offer applied');
+        break;
+    }
+
+    if (name.isEmpty) return typeLabel;
+    return '$typeLabel: $name';
   }
 
   Widget _buildStoreSectionCard({
@@ -1577,16 +1664,30 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      _trSafe(
-                        'order.offer_applied',
-                        fallback: 'Offer Applied',
-                      ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.red.shade700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _trSafe(
+                            'order.offer_applied',
+                            fallback: 'Offer Applied',
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.red.shade700,
+                          ),
+                        ),
+                        if ((item.offerTargetName?.trim().isNotEmpty ?? false) ||
+                            (item.offerTargetType?.trim().isNotEmpty ?? false))
+                          Text(
+                            _formatOfferTarget(item),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.red.shade600,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1920,6 +2021,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     bool isAssignedToMe,
   ) {
     final businesses = _getUniqueBusinesses(order);
+    final int previewCount =
+        order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
 
     // Check if order is recent (less than 5 minutes old)
     final isLikelyNew =
@@ -2266,6 +2369,23 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
             const SizedBox(height: 8),
 
+            Row(
+              children: [
+                Icon(Icons.shopping_bag_outlined, size: 14, color: Colors.grey),
+                const SizedBox(width: 4),
+                Text(
+                  '$previewCount ${previewCount > 1 ? _trSafe('order.items', fallback: 'Items') : _trSafe('common.items', fallback: 'Item')}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
             // Order Items - SAME STYLING FOR ALL ORDERS
             if (order.items.isNotEmpty) ...[
               ...order.itemsList
@@ -2330,13 +2450,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                     ),
                   )
                   .toList(),
-              if (order.items.length > 2)
+              if (previewCount > 2)
                 Text(
                   _trSafe(
                     'available_orders_page.more_items',
                     fallback:
-                        '+ ${(order.items.length - 2).toString()} more items',
-                    namedArgs: {'count': (order.items.length - 2).toString()},
+                        '+ ${(previewCount - 2).toString()} more items',
+                    namedArgs: {'count': (previewCount - 2).toString()},
                   ),
                   style: TextStyle(
                     fontSize: 12,

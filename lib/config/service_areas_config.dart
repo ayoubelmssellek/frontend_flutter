@@ -108,7 +108,6 @@ class ServiceAreasConfig {
       // final areas = await repository.fetchServiceAreas();
       // if (areas.isNotEmpty) {
       //   _availableAreas = areas;
-      //   print('✅ [ServiceAreas] Loaded ${areas.length} areas from API');
       // }
       
     } catch (e) {

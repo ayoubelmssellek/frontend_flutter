@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/core/image_helper.dart'; // ADDED: Import ImageHelper
-import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/widgets/home_page/client_order_details_page.dart';
 import 'package:food_app/widgets/home_page/order_helpers.dart' as order_home;
 
@@ -387,7 +385,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
 
   Widget _buildModernOrderCard(ClientOrder order) {
     final purchasedItems = _getPurchasedLineItems(order);
-    final itemCount = purchasedItems.length;
+    final itemCount = order.itemCount > 0 ? order.itemCount : purchasedItems.length;
     final firstItem = purchasedItems.isNotEmpty ? purchasedItems.first : null;
     final uniqueStores = _getUniqueStores(order);
     final hasMultipleStores = uniqueStores.length > 1;

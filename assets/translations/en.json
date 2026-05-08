@@ -1212,6 +1212,9 @@
     "included_in_pack": "Included in pack",
     "store_total": "Store total",
     "offer_applied": "Offer applied",
+    "offer_target_category": "Category",
+    "offer_target_listing": "Product",
+    "offer_target_owner": "Store",
     "help_page": {
       "title": "Order Help",
       "header": "Need help with this order?",
@@ -1836,7 +1839,7 @@
     "service_fee": "Service Fee:",
     "total": "Total",
     "total_amount_label": "Total:",
-    "accepted_date": "Accepted Date:",
+    "accepted_date": "Accepted Date",
     "pack_label": "Pack",
     "pack_items_count": "{count} items",
     "included_products": "Included products",

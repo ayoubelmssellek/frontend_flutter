@@ -37,6 +37,11 @@
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification" />
 
+        <!-- Optional: default notification color -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/ic_launcher_background" />
+
  
 
         <activity
@@ -68,34 +73,36 @@
             </intent-filter>
 
             <!-- ✅ HTTPS App Links: Instagram story links open the app directly -->
-            <!-- Handles: https://uniqque.online/s/{id}[/offers|/pack/{packId}] -->
+            <!-- Handles: https://website-redirect-inky.vercel.app/s/{id}[/offers|/pack/{packId}] -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https"
-                      android:host="uniqque.online"
+                      android:host="website-redirect-inky.vercel.app"
                       android:pathPrefix="/s" />
             </intent-filter>
 
-            <!-- Handles: https://uniqque.online/promo/{code} -->
+            <!-- Handles: https://website-redirect-inky.vercel.app/promo/{code} -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https"
-                      android:host="uniqque.online"
+                      android:host="website-redirect-inky.vercel.app"
                       android:pathPrefix="/promo" />
             </intent-filter>
 
-            <!-- ✅ Custom scheme: used by the redirect website (Intent URL fallback) -->
-            <!-- Handles: uniqque://s/{id}  uniqque://promo/{code}  etc. -->
-            <intent-filter>
+            <!-- Handles: https://website-redirect-inky.vercel.app/open -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="uniqque" />
+                <data android:scheme="https"
+                      android:host="website-redirect-inky.vercel.app"
+                      android:pathPrefix="/open" />
             </intent-filter>
+
         </activity>
         
         <!-- Add this service for FCM -->

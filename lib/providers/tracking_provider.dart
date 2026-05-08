@@ -17,6 +17,7 @@ final trackingControllerProvider =
 class TrackingController extends StateNotifier<Set<int>> {
   final TrackingRepository _repository;
   final Map<int, StreamSubscription<Position>> _subscriptions = {};
+  StreamSubscription<ServiceStatus>? _serviceStatusSubscription;
   final Map<int, Timer> _pollers = {};
   final Map<int, _TrackedPoint> _lastSentPointByOrder = {};
   final Map<int, DateTime> _lastSentAtByOrder = {};
@@ -35,7 +36,24 @@ class TrackingController extends StateNotifier<Set<int>> {
   static const double _normalSpeedMps = 6.0;
   static const Duration _streamStaleThreshold = Duration(seconds: 12);
 
-  TrackingController(this._repository) : super(<int>{});
+  TrackingController(this._repository) : super(<int>{}) {
+    _initLocationServiceWatcher();
+  }
+
+  void _initLocationServiceWatcher() {
+    try {
+      _serviceStatusSubscription = Geolocator.getServiceStatusStream().listen(
+        (status) {
+          if (status == ServiceStatus.disabled && state.isNotEmpty) {
+            // If GPS is disabled while actively tracking, stop all sessions to
+            // immediately tear down foreground tracking and stale writes.
+            unawaited(stopAllTracking(clearRemote: true));
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+  }
 
   Stream<DriverTrackingPoint?> trackingStreamForOrder(int orderId) {
     return _repository.listenTracking(orderId);
@@ -187,6 +205,10 @@ class TrackingController extends StateNotifier<Set<int>> {
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Driver tracking active',
         notificationText: 'Sharing live location for delivery',
+        notificationIcon: AndroidResource(
+          name: 'ic_notification',
+          defType: 'drawable',
+        ),
         enableWakeLock: true,
       ),
     );
@@ -219,6 +241,13 @@ class TrackingController extends StateNotifier<Set<int>> {
     next.remove(orderId);
     state = next;
 
+  }
+
+  Future<void> stopAllTracking({bool clearRemote = false}) async {
+    final trackedOrderIds = state.toList(growable: false);
+    for (final trackedOrderId in trackedOrderIds) {
+      await stopTrackingForOrder(trackedOrderId, clearRemote: clearRemote);
+    }
   }
 
   bool _shouldSendUpdate(int orderId, Position pos, DateTime now) {
@@ -290,6 +319,9 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   @override
   void dispose() {
+    _serviceStatusSubscription?.cancel();
+    _serviceStatusSubscription = null;
+
     for (final timer in _pollers.values) {
       timer.cancel();
     }

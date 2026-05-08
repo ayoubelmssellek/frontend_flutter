@@ -10,6 +10,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_profile_widgets/admin_profile_header.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_profile_widgets/admin_profile_sections.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/providers/tracking_provider.dart';
 
 class AdminProfileContent extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -56,6 +58,13 @@ class AdminProfileContent extends StatelessWidget {
                         setState(() => isLoading = true);
                         
                         try {
+                          await ref
+                              .read(trackingControllerProvider.notifier)
+                              .stopAllTracking(clearRemote: true);
+
+                          ref.read(myOrdersProvider.notifier).state = [];
+                          ref.read(availableOrdersProvider.notifier).state = [];
+
                           final authRepo = ref.read(authRepositoryProvider);
                           final result = await authRepo.logout();
                           

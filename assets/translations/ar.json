@@ -1225,6 +1225,9 @@
     "included_in_pack": "مضمن في الباقة",
     "store_total": "إجمالي المتجر",
     "offer_applied": "تم تطبيق العرض",
+    "offer_target_category": "الفئة",
+    "offer_target_listing": "المنتج",
+    "offer_target_owner": "المتجر",
     "help_page": {
       "title": "مساعدة الطلب",
       "header": "هل تحتاج مساعدة بخصوص هذا الطلب؟",
@@ -1852,7 +1855,7 @@
     "service_fee": "رسوم الخدمة:",
     "total": "الإجمالي",
     "total_amount_label": "الإجمالي:",
-    "accepted_date": "تاريخ القبول:",
+    "accepted_date": "تاريخ القبول",
     "pack_label": "الباقة",
     "pack_items_count": "{count} عناصر",
     "included_products": "المنتجات المضمنة",

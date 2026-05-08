@@ -146,12 +146,6 @@ class NotificationService {
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
       final bool useBigPictureStyle =
           downloadedImagePath != null && normalizedBody.length <= 110;
-      debugPrint(
-        '[NotificationService] showNotification '
-        'title=$normalizedTitle body=$normalizedBody '
-        'imageUrl=$imageUrl downloadedImagePath=$downloadedImagePath '
-        'useBigPictureStyle=$useBigPictureStyle',
-      );
       final StyleInformation styleInformation = useBigPictureStyle
           ? BigPictureStyleInformation(
               FilePathAndroidBitmap(downloadedImagePath),
@@ -412,28 +406,21 @@ class NotificationService {
   Future<String?> _downloadImageToFile(String? imageUrl) async {
     try {
       if (imageUrl == null || imageUrl.trim().isEmpty) {
-        debugPrint('[NotificationService] image download skipped: empty imageUrl');
         return null;
       }
 
       final uri = Uri.tryParse(imageUrl.trim());
       if (uri == null ||
           (uri.scheme != 'http' && uri.scheme != 'https')) {
-        debugPrint('[NotificationService] image download rejected: invalid url $imageUrl');
         return null;
       }
 
       final response = await http.get(uri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint(
-          '[NotificationService] image download failed: '
-          'status=${response.statusCode} url=$imageUrl',
-        );
         return null;
       }
 
       if (response.bodyBytes.isEmpty) {
-        debugPrint('[NotificationService] image download failed: empty body $imageUrl');
         return null;
       }
 
@@ -443,10 +430,8 @@ class NotificationService {
 
       final file = File(filePath);
       await file.writeAsBytes(response.bodyBytes, flush: true);
-      debugPrint('[NotificationService] image downloaded to $filePath');
       return file.path;
     } catch (e) {
-      debugPrint('[NotificationService] image download exception: $e');
       return null;
     }
   }

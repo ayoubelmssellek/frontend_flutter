@@ -56,16 +56,6 @@ class FCMManager {
       final data = message.data;
       final extractedImageUrl = _extractImageUrl(message);
 
-      debugPrint(
-        '[FCM] onMessage id=${message.messageId} '
-        'title=${notification?.title ?? data['title']} '
-        'body=${notification?.body ?? data['body']} '
-        'data=$data '
-        'androidImage=${message.notification?.android?.imageUrl} '
-        'appleImage=${message.notification?.apple?.imageUrl} '
-        'extractedImage=$extractedImageUrl',
-      );
-
       final bool isSilent = data['silent'] == 'true';
 
       final String title =

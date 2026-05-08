@@ -1,6 +1,8 @@
 // lib/pages/cart/step3_order_confirmation_page.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/providers/order_providers.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -11,14 +13,55 @@ String _tr(String key, String fallback) {
   }
 }
 
-class Step3OrderConfirmationPage extends StatelessWidget {
+class Step3OrderConfirmationPage extends ConsumerStatefulWidget {
   final Map<String, dynamic> orderData;
 
   const Step3OrderConfirmationPage({super.key, required this.orderData});
 
   @override
+  ConsumerState<Step3OrderConfirmationPage> createState() =>
+      _Step3OrderConfirmationPageState();
+}
+
+class _Step3OrderConfirmationPageState
+    extends ConsumerState<Step3OrderConfirmationPage> {
+  bool _orderStateSynced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncOrderState();
+    });
+  }
+
+  Future<void> _syncOrderState() async {
+    if (_orderStateSynced || !mounted) return;
+    _orderStateSynced = true;
+
+    final createdOrder = extractClientOrderFromCreateResponse(widget.orderData);
+    if (createdOrder != null) {
+      ref.read(clientOrdersProvider.notifier).upsertOrder(createdOrder);
+      ref.read(activeClientOrdersProvider.notifier).upsertOrder(createdOrder);
+    }
+
+    final clientId = ref.read(clientIdProvider);
+    if (clientId != 0) {
+      await ref
+          .read(clientOrdersProvider.notifier)
+          .refreshClientOrders(clientId, caller: 'order_confirmation.init');
+      await ref
+          .read(activeClientOrdersProvider.notifier)
+          .refreshActiveClientOrders(
+            clientId,
+            caller: 'order_confirmation.init',
+          );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final order = _extractOrder(orderData);
+    final order = _extractOrder(widget.orderData);
     final pricing = order['pricing'] is Map
         ? Map<String, dynamic>.from(order['pricing'] as Map)
         : const <String, dynamic>{};

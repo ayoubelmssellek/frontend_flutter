@@ -371,6 +371,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
   Widget _buildDriverCard() {
     final driver = _currentOrder.deliveryDriver!;
+    final avatarUrl = _resolveImageUrl(driver.avatar);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -387,10 +388,25 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               color: Colors.green.withOpacity(0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              Icons.delivery_dining_rounded,
-              color: Colors.green.shade700,
-              size: 24,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: avatarUrl.isNotEmpty
+                  ? Image.network(
+                      avatarUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Icon(
+                          Icons.delivery_dining_rounded,
+                          color: Colors.green.shade700,
+                          size: 24,
+                        );
+                      },
+                    )
+                  : Icon(
+                      Icons.delivery_dining_rounded,
+                      color: Colors.green.shade700,
+                      size: 24,
+                    ),
             ),
           ),
           const SizedBox(width: 12),
@@ -539,6 +555,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 
   Widget _buildItemsCard() {
+    final itemCount = _currentOrder.itemCount > 0
+        ? _currentOrder.itemCount
+        : _currentOrder.topLevelItemCount;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -548,13 +568,34 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            orderTr('order.items', 'Items'),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: black,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                orderTr('order.items', 'Items'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: black,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: greyBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: lightGrey),
+                ),
+                child: Text(
+                  '$itemCount',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: black,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           ..._buildOrderItemsWithPacks(),
@@ -826,6 +867,25 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (item.hasOfferTarget) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.green.withOpacity(0.18)),
+                        ),
+                        child: Text(
+                          _formatOfferTarget(item),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.green.shade700,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1044,6 +1104,30 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         ],
       ),
     );
+  }
+
+  String _formatOfferTarget(ClientOrderItem item) {
+    final type = (item.offerTargetType ?? '').trim().toLowerCase();
+    final name = (item.offerTargetName ?? '').trim();
+
+    String typeLabel;
+    switch (type) {
+      case 'category':
+        typeLabel = orderTr('order.offer_target_category', 'Category');
+        break;
+      case 'listing':
+        typeLabel = orderTr('order.offer_target_listing', 'Product');
+        break;
+      case 'owner':
+        typeLabel = orderTr('order.offer_target_owner', 'Store');
+        break;
+      default:
+        typeLabel = orderTr('order.offer_applied', 'Offer applied');
+        break;
+    }
+
+    if (name.isEmpty) return '${orderTr('order.offer_applied', 'Offer applied')} • $typeLabel';
+    return '${orderTr('order.offer_applied', 'Offer applied')} • $typeLabel: $name';
   }
 
   Widget _buildSummaryRow(

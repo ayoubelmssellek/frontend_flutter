@@ -466,10 +466,8 @@ class _Step2PaymentReviewPageState
       final orderResult = await ref.read(createOrderProvider(orderData).future);
 
       if (orderResult['success'] == true) {
-        await cartService.clearCart();
-
         final apiResponse = orderResult['data'] ?? orderResult;
-        final totalItems = cartService.totalItems;
+        await cartService.clearCart();
 
         Navigator.of(context).pop(); // Close loading
 

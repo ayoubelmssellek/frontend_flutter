@@ -6,6 +6,8 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_header.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_sections.dart';
+import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/providers/tracking_provider.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -55,6 +57,13 @@ class DeliveryProfileContent extends StatelessWidget {
                         setState(() => isLoading = true);
 
                         try {
+                          await ref
+                              .read(trackingControllerProvider.notifier)
+                              .stopAllTracking(clearRemote: true);
+
+                          ref.read(myOrdersProvider.notifier).state = [];
+                          ref.read(availableOrdersProvider.notifier).state = [];
+
                           final authRepo = ref.read(authRepositoryProvider);
                           await authRepo.logout();
 

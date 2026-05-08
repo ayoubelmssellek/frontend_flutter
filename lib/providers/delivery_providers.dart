@@ -102,6 +102,7 @@ class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriv
 // Order Providers
 final availableOrdersProvider = StateProvider<List<Order>>((ref) => []);
 final myOrdersProvider = StateProvider<List<Order>>((ref) => []);
+final myOrdersReloadTickProvider = StateProvider<int>((ref) => 0);
 
 // Delivery Status Providers
 enum DeliveryManStatus { online, offline, busy }

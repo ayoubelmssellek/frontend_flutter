@@ -204,7 +204,10 @@ class Order {
         acceptedDate: json['accepted_date'] != null
             ? DateTime.parse(json['accepted_date'])
             : null,
-        itemCount: _parseInt(json['item_count'] ?? items.length),
+        itemCount: _parseInt(
+          json['item_count'] ??
+              items.values.where((item) => item.sourceType != 'pack_item').length,
+        ),
         notes: _parseString(json['notes']).trim().isNotEmpty
             ? json['notes']?.toString()
             : null, // ✅ NEW: Parse notes
@@ -277,11 +280,10 @@ class Order {
             : null,
         itemCount: _parseInt(
           json['item_count'] ??
-              (json['items'] != null
-                  ? (json['items'] is List
-                        ? (json['items'] as List).length
-                        : (json['items'] as Map).length)
-                  : 0),
+              _parseOrderItems(json['items'])
+                  .values
+                  .where((item) => item.sourceType != 'pack_item')
+                  .length,
         ),
         notes: _parseString(json['notes']).trim().isNotEmpty
             ? json['notes']?.toString()
@@ -419,6 +421,9 @@ class Order {
     });
     return total;
   }
+
+  int get topLevelItemCount =>
+      items.values.where((item) => item.sourceType != 'pack_item').length;
 
   String get firstProductName {
     if (items.isEmpty) return 'No items';
@@ -589,11 +594,19 @@ class Order {
               // Pack entries contain nested `items`; flatten them for UI lists.
               if (itemData['source_type'] == 'pack' &&
                   itemData['items'] is List) {
+                final packQuantity = _parseInt(itemData['quantity'] ?? 1);
+                final packUnitPrice = _parseDouble(itemData['pack_price'] ?? 0);
+                final packTotalPrice = _parseDouble(
+                  itemData['pack_total_price'] ??
+                      (packUnitPrice * (packQuantity > 0 ? packQuantity : 1)),
+                );
                 final normalizedPack = <String, dynamic>{
                   'order_item_id': itemData['pack_id'] ?? 0,
                   'pack_id': itemData['pack_id'],
                   'pack_name': itemData['pack_name'],
                   'source_type': 'pack',
+                  'offer_target_type': itemData['offer_target_type'],
+                  'offer_target_name': itemData['offer_target_name'],
                   'product_id': itemData['pack_id'] ?? 0,
                   'product_name': itemData['pack_name'] ?? 'Pack',
                   'product_image': itemData['pack_image'] ?? '',
@@ -607,12 +620,12 @@ class Order {
                     itemData['business_logo'] ??
                     itemData['businessLogo'] ??
                     '',
-                  'quantity': 1,
-                  'base_unit_price': itemData['pack_price'] ?? 0,
-                  'final_unit_price': itemData['pack_price'] ?? 0,
-                  'unit_price': itemData['pack_price'] ?? 0,
-                  'price': itemData['pack_price'] ?? 0,
-                  'total_price': itemData['pack_price'] ?? 0,
+                  'quantity': packQuantity > 0 ? packQuantity : 1,
+                  'base_unit_price': packUnitPrice,
+                  'final_unit_price': packUnitPrice,
+                  'unit_price': packUnitPrice,
+                  'price': packTotalPrice,
+                  'total_price': packTotalPrice,
                 };
 
                 final packItem = OrderItem.fromJson(normalizedPack);
@@ -673,6 +686,8 @@ class OrderItem {
   final int? packId;
   final String? packName;
   final String sourceType;
+  final String? offerTargetType;
+  final String? offerTargetName;
   final int productId;
   final String productName;
   final String productImage;
@@ -695,6 +710,8 @@ class OrderItem {
     this.packId,
     this.packName,
     this.sourceType = 'product',
+    this.offerTargetType,
+    this.offerTargetName,
     required this.productId,
     required this.productName,
     required this.productImage,
@@ -722,6 +739,8 @@ class OrderItem {
       packId: null,
       packName: null,
       sourceType: 'product',
+      offerTargetType: null,
+      offerTargetName: null,
       productId: 0,
       productName: '',
       productImage: '',
@@ -787,6 +806,8 @@ class OrderItem {
         sourceType: (json['source_type']?.toString().trim().isNotEmpty ?? false)
             ? json['source_type'].toString().trim()
             : 'product',
+        offerTargetType: Order._parseNullableString(json['offer_target_type']),
+        offerTargetName: Order._parseNullableString(json['offer_target_name']),
         productId: Order._parseInt(json['product_id'] ?? 0),
         productName: json['product_name']?.toString() ?? 'Unknown Product',
         productImage: json['product_image']?.toString() ?? '',
@@ -846,6 +867,8 @@ class OrderItem {
       'pack_id': packId,
       'pack_name': packName,
       'source_type': sourceType,
+      'offer_target_type': offerTargetType,
+      'offer_target_name': offerTargetName,
       'product_id': productId,
       'product_name': productName,
       'product_image': productImage,

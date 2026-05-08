@@ -6,14 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
-/// Handles deep links from:
-///   Custom scheme :  uniqque://s/{id}
-///                    uniqque://s/{id}/offers
-///                    uniqque://s/{id}/pack/{packId}
-///                    uniqque://promo/{code}
-///   HTTPS (App/App Links on device):
-///                    https://uniqque.online/s/{id}[/offers|/pack/{packId}]
-///                    https://uniqque.online/promo/{code}
+/// Handles HTTPS App/Universal links from:
+///                    https://website-redirect-inky.vercel.app/s/{id}[/offers|/pack/{packId}]
+///                    https://website-redirect-inky.vercel.app/promo/{code}
+///                    https://website-redirect-inky.vercel.app/open
 class DeepLinkService {
   final WidgetRef ref;
   final GlobalKey<NavigatorState> navigatorKey;
@@ -75,16 +71,14 @@ class DeepLinkService {
       _openPromo(code);
       return;
     }
+
+    // /open => open app only, keep current/home screen.
+    if (segs[0] == 'open') {
+      return;
+    }
   }
 
   List<String> _extractSegments(Uri uri) {
-    // Custom scheme links like uniqque://s/12/offers put "s" in uri.host.
-    if (uri.scheme == 'uniqque') {
-      final parts = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-      if (uri.host.isEmpty) return parts;
-      return [uri.host, ...parts];
-    }
-
     return uri.pathSegments.where((s) => s.isNotEmpty).toList();
   }
 

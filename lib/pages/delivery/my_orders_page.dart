@@ -25,11 +25,18 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   bool _isLoading = false;
   bool _hasHandledTokenNavigation = false;
   final Set<int> _updatingOrderIds = {};
+  ProviderSubscription<int>? _reloadTickSub;
 
   @override
   void initState() {
     super.initState();
     _loadMyOrders();
+
+    _reloadTickSub = ref.listenManual<int>(myOrdersReloadTickProvider, (previous, next) {
+      if (previous != next && mounted) {
+        _loadMyOrders();
+      }
+    });
   }
 
   void _navigateToTokenExpiredPage([String? customMessage]) {
@@ -58,6 +65,41 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     }
   }
 
+  void _setOrdersAndSync(List<Order> orders) {
+    ref.read(myOrdersProvider.notifier).state = orders;
+    _syncTrackingForAcceptedOrders(orders);
+  }
+
+  List<Order> _mergeFetchedWithLocalAccepted(List<Order> fetchedOrders) {
+    final localOrders = ref.read(myOrdersProvider);
+    if (localOrders.isEmpty) return fetchedOrders;
+
+    final mergedById = <int, Order>{
+      for (final order in fetchedOrders) order.id: order,
+    };
+
+    final now = DateTime.now();
+    for (final local in localOrders) {
+      final orderTime =
+          local.acceptedDate ?? local.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final isRecent = now.difference(orderTime).inMinutes <= 3;
+      if (local.status == OrderStatus.accepted && isRecent) {
+        mergedById.putIfAbsent(local.id, () => local);
+      }
+    }
+
+    final merged = mergedById.values.toList()
+      ..sort((a, b) {
+        final aTime =
+            a.acceptedDate ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime =
+            b.acceptedDate ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bTime.compareTo(aTime);
+      });
+
+    return merged;
+  }
+
   Future<void> _loadMyOrders() async {
     if (_isLoading) return;
 
@@ -78,8 +120,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
           // Data is already List<Order> - use it directly
           final List<Order> orders = data;
 
-          ref.read(myOrdersProvider.notifier).state = orders;
-          _syncTrackingForAcceptedOrders(orders);
+          _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
 
         } else if (data is List) {
           // Data is List<dynamic> - check what's inside
@@ -88,8 +129,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
             // Check if items are already Order objects
             if (data.first is Order) {
               final orders = data.cast<Order>().toList();
-              ref.read(myOrdersProvider.notifier).state = orders;
-              _syncTrackingForAcceptedOrders(orders);
+              _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
             } else if (data.first is Map<String, dynamic>) {
               // Convert Map to Order
               final List<Order> orders = data
@@ -97,16 +137,15 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                   .map((json) => Order.fromJson(json))
                   .toList();
 
-              ref.read(myOrdersProvider.notifier).state = orders;
-              _syncTrackingForAcceptedOrders(orders);
+              _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
             } else {
-              ref.read(myOrdersProvider.notifier).state = [];
+              _setOrdersAndSync(_mergeFetchedWithLocalAccepted([]));
             }
           } else {
-            ref.read(myOrdersProvider.notifier).state = [];
+            _setOrdersAndSync(_mergeFetchedWithLocalAccepted([]));
           }
         } else {
-          ref.read(myOrdersProvider.notifier).state = [];
+          _setOrdersAndSync(_mergeFetchedWithLocalAccepted([]));
         }
       } else {
         // ✅ Show error from backend
@@ -116,7 +155,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
           errorKey ?? 'my_orders_page.failed_load_orders',
         );
 
-        ref.read(myOrdersProvider.notifier).state = [];
+        _setOrdersAndSync([]);
       }
     } catch (e) {
       _handleTokenError(e);
@@ -132,7 +171,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         }
       }
 
-      ref.read(myOrdersProvider.notifier).state = [];
+      _setOrdersAndSync([]);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -200,11 +239,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     return '${businesses.length} ${'my_orders_page.stores'.tr()}';
   }
 
-  // ✅ NEW: Calculate total extras count for an order
+  // ✅ NEW: Calculate total extras count for an order (top-level items only)
   int _getTotalExtrasCount(Order order) {
     int totalExtras = 0;
     for (final item in order.itemsList) {
-      totalExtras += item.extras?.length ?? 0;
+      if (item.sourceType != 'pack_item') {
+        totalExtras += item.extras?.length ?? 0;
+      }
     }
     return totalExtras;
   }
@@ -424,7 +465,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _formatOrderTime(order.createdAt),
+                          '${'order_details_page.created'.tr()}: ${_formatOrderTime(order.createdAt)}',
                           style: const TextStyle(
                             fontSize: 12,
                             color: Colors.grey,
@@ -432,7 +473,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         ),
                         if (order.acceptedDate != null)
                           Text(
-                            '✓ ${_formatOrderTime(order.acceptedDate)}',
+                            '✓ ${'order_details_page.accepted_date'.tr()}: ${_formatOrderTime(order.acceptedDate)}',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Colors.green,
@@ -715,8 +756,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   }
 
   Widget _buildOrderItemsPreview(Order order) {
-    final totalItems = order.itemsList.length;
-    final previewItems = order.itemsList.take(2).toList();
+    // Use top-level count only (excludes pack_item children) so the "+N more"
+    // text matches the item_count the API sends.
+    final topLevelItems = order.itemsList
+        .where((item) => item.sourceType != 'pack_item')
+        .toList();
+    final totalItems = topLevelItems.length;
+    final previewItems = topLevelItems.take(2).toList();
     final totalExtrasCount = _getTotalExtrasCount(order);
 
     return Column(
@@ -1107,6 +1153,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
   @override
   void dispose() {
+    _reloadTickSub?.close();
     _hasHandledTokenNavigation = false;
     _updatingOrderIds.clear();
     super.dispose();

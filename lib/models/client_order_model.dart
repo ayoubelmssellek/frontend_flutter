@@ -151,11 +151,16 @@ class ClientOrder {
               final packId = int.tryParse((itemData['pack_id'] ?? '').toString());
               final packName = itemData['pack_name']?.toString() ?? 'Pack';
               final packItems = itemData['items'] as List<dynamic>;
+              final packQuantity =
+                  int.tryParse((itemData['quantity'] ?? itemData['pack_quantity'] ?? 1).toString()) ?? 1;
 
               final packPrice = double.tryParse(
                     (itemData['pack_price'] ?? itemData['price'])?.toString() ?? '',
                   ) ??
                   0.0;
+              final packTotalPrice =
+                  double.tryParse((itemData['pack_total_price'] ?? '').toString()) ??
+                  (packPrice * packQuantity);
 
               final parentKey = 'pack_parent_${packId ?? i}';
               items[parentKey] = ClientOrderItem(
@@ -167,13 +172,12 @@ class ClientOrder {
                     int.tryParse((itemData['business_owner_id'] ?? '').toString()) ?? 0,
                 businessName: itemData['business_name']?.toString() ?? 'N/A',
                 businessLogo: _parseShopAvatar(itemData['shop_avatar']),
-                quantity:
-                  int.tryParse((itemData['quantity'] ?? itemData['pack_quantity'] ?? 1).toString()) ?? 1,
+                quantity: packQuantity,
                 baseUnitPrice: packPrice,
                 finalUnitPrice: packPrice,
                 lineDiscountAmount: 0,
                 unitPrice: packPrice,
-                price: packPrice,
+                price: packTotalPrice,
                 sourceType: 'pack',
                 packId: packId,
                 packName: packName,
@@ -320,7 +324,10 @@ class ClientOrder {
           0.0,
         promoCode: (pricing['promo_code'] ?? json['promo_code'])?.toString(),
         restaurantName: restaurantName,
-        itemCount: _parseInt(json['item_count'], fallback: items.length),
+        itemCount: _parseInt(
+          json['item_count'],
+          fallback: items.values.where((item) => item.sourceType != 'pack_item').length,
+        ),
         notes: notes, // ✅ ADDED: Include notes
       );
 
@@ -447,6 +454,9 @@ class ClientOrder {
     });
     return total;
   }
+
+  int get topLevelItemCount =>
+      items.values.where((item) => item.sourceType != 'pack_item').length;
 
   // Get first product name for display
   String get firstProductName {
@@ -579,6 +589,8 @@ class ClientOrderItem {
   final String sourceType;
   final int? packId;
   final String? packName;
+  final String? offerTargetType;
+  final String? offerTargetName;
 
   const ClientOrderItem({
     required this.orderItemId,
@@ -598,9 +610,14 @@ class ClientOrderItem {
     this.sourceType = 'product',
     this.packId,
     this.packName,
+    this.offerTargetType,
+    this.offerTargetName,
   });
 
   bool get isPackItem => sourceType == 'pack' || sourceType == 'pack_item';
+  bool get hasOfferTarget =>
+      (offerTargetType?.trim().isNotEmpty ?? false) ||
+      (offerTargetName?.trim().isNotEmpty ?? false);
 
   String get packGroupKey {
     if (packId != null) return 'pack_$packId';
@@ -654,14 +671,15 @@ class ClientOrderItem {
           : null;
 
       final item = ClientOrderItem(
-        orderItemId: json['order_item_id'] as int? ?? 0,
-        productId: json['product_id'] as int? ?? 0,
-        productName: json['product_name'] as String? ?? 'Unknown Product',
-        productImage: json['product_image'] as String? ?? '',
-        businessOwnerId: json['business_owner_id'] as int? ?? 0,
-        businessName: (json['business_name'] as String?) ?? '',
+        orderItemId: ClientOrder._parseInt(json['order_item_id']),
+        productId: ClientOrder._parseInt(json['product_id']),
+        productName:
+            ClientOrder._parseNullableString(json['product_name']) ?? 'Unknown Product',
+        productImage: ClientOrder._parseNullableString(json['product_image']) ?? '',
+        businessOwnerId: ClientOrder._parseInt(json['business_owner_id']),
+        businessName: ClientOrder._parseNullableString(json['business_name']) ?? '',
         businessLogo: _parseShopAvatar(json['shop_avatar']),
-        quantity: int.tryParse((json['quantity'] ?? 1).toString()) ?? 1,
+        quantity: ClientOrder._parseInt(json['quantity'], fallback: 1),
         baseUnitPrice:
           double.tryParse(json['base_unit_price']?.toString() ?? '0') ??
           0.0,
@@ -690,6 +708,8 @@ class ClientOrderItem {
         sourceType: sourceType,
         packId: packId,
         packName: packName,
+        offerTargetType: ClientOrder._parseNullableString(json['offer_target_type']),
+        offerTargetName: ClientOrder._parseNullableString(json['offer_target_name']),
       );
 
       return item;
@@ -711,6 +731,8 @@ class ClientOrderItem {
         price: 0.0,
         extras: null,
         sourceType: 'product',
+        offerTargetType: null,
+        offerTargetName: null,
       );
     }
   }
@@ -732,6 +754,8 @@ class ClientOrderItem {
     'source_type': sourceType,
     'pack_id': packId,
     'pack_name': packName,
+    'offer_target_type': offerTargetType,
+    'offer_target_name': offerTargetName,
   };
 
   // Calculate item subtotal including extras
@@ -769,6 +793,8 @@ class ClientOrderItem {
     String? sourceType,
     int? packId,
     String? packName,
+    String? offerTargetType,
+    String? offerTargetName,
   }) {
     return ClientOrderItem(
       orderItemId: orderItemId ?? this.orderItemId,
@@ -788,6 +814,8 @@ class ClientOrderItem {
       sourceType: sourceType ?? this.sourceType,
       packId: packId ?? this.packId,
       packName: packName ?? this.packName,
+      offerTargetType: offerTargetType ?? this.offerTargetType,
+      offerTargetName: offerTargetName ?? this.offerTargetName,
     );
   }
 }
@@ -820,11 +848,12 @@ class ClientOrderExtra {
 
   factory ClientOrderExtra.fromJson(Map<String, dynamic> json) {
     return ClientOrderExtra(
-      orderItemId: json['order_item_id'] as int? ?? 0,
-      productId: json['product_id'] as int? ?? 0,
-      productName: json['product_name'] as String? ?? 'Unknown Extra',
-      productImage: json['product_image'] as String? ?? '',
-      quantity: json['quantity'] as int? ?? 0,
+      orderItemId: ClientOrder._parseInt(json['order_item_id']),
+      productId: ClientOrder._parseInt(json['product_id']),
+      productName:
+          ClientOrder._parseNullableString(json['product_name']) ?? 'Unknown Extra',
+      productImage: ClientOrder._parseNullableString(json['product_image']) ?? '',
+      quantity: ClientOrder._parseInt(json['quantity']),
         baseUnitPrice:
           double.tryParse(json['base_unit_price']?.toString() ?? '0') ?? 0.0,
         finalUnitPrice:
@@ -933,8 +962,8 @@ class DeliveryDriver {
       name: json['name']?.toString() ?? 'N/A',
       phone: json['phone']?.toString() ?? json['number_phone']?.toString(),
       isActive: isActive,
-      avatar: json['avatar'] as String?,
-      isRated: json['is_rated'] as bool? ?? false,
+      avatar: ClientOrder._parseNullableString(json['avatar']),
+      isRated: ClientOrder._parseBool(json['is_rated']),
     );
   }
 

@@ -29,7 +29,6 @@ import GoogleMaps
     UNUserNotificationCenter.current().requestAuthorization(
       options: [.alert, .badge, .sound]
     ) { granted, error in
-      print("Permission granted: \(granted)")
     }
     
     application.registerForRemoteNotifications()
