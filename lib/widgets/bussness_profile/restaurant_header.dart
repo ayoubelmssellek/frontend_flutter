@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
+import 'package:share_plus/share_plus.dart';
 
 class RestaurantHeader extends StatelessWidget {
   final Shop shop;
@@ -16,6 +17,16 @@ class RestaurantHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _buildCoverSection(context);
+  }
+
+  String _buildStoreShareUrl() {
+    return 'https://uniqque.online/open/${shop.id}';
+  }
+
+  Future<void> _shareStore() async {
+    final shareUrl = _buildStoreShareUrl();
+    final shareText = '${shop.name}\n$shareUrl';
+    await Share.share(shareText, subject: shop.name);
   }
 
   Widget _buildCoverSection(BuildContext context) {
@@ -70,6 +81,28 @@ class RestaurantHeader extends StatelessWidget {
               ),
               padding: EdgeInsets.zero,
               onPressed: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 8,
+          right: 16,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.6),
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              icon: const Icon(
+                Icons.share,
+                color: Colors.white,
+                size: 22,
+              ),
+              padding: EdgeInsets.zero,
+              onPressed: _shareStore,
             ),
           ),
         ),

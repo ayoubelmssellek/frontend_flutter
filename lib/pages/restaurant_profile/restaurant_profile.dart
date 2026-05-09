@@ -11,6 +11,7 @@ import 'package:food_app/widgets/bussness_profile/restaurant_info.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/widgets/bussness_profile/product_card.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:share_plus/share_plus.dart';
 
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
@@ -137,6 +138,16 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         builder: (context) => ProductModal(product: product, shop: widget.shop),
       );
     }
+  }
+
+  String _buildStoreShareUrl() {
+    return 'https://uniqque.online/open/${widget.shop.id}';
+  }
+
+  Future<void> _shareStore() async {
+    final shareUrl = _buildStoreShareUrl();
+    final shareText = '${widget.shop.name}\n$shareUrl';
+    await Share.share(shareText, subject: widget.shop.name);
   }
 
   @override
@@ -297,13 +308,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   ),
                 ),
 
-                // // Search icon
-                // IconButton(
-                //   icon: const Icon(Icons.search, color: Colors.black),
-                //   onPressed: () {
-                //     // Add search functionality here
-                //   },
-                // ),
+                IconButton(
+                  tooltip: _tr('common.share', 'Share'),
+                  icon: const Icon(Icons.share, color: Colors.black),
+                  onPressed: _shareStore,
+                ),
 
                 // // Share icon
                 // IconButton(

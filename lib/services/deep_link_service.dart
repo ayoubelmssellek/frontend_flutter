@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
 /// Handles HTTPS App/Universal links from:
-///                    https://website-redirect-inky.vercel.app/s/{id}[/offers|/pack/{packId}]
-///                    https://website-redirect-inky.vercel.app/promo/{code}
-///                    https://website-redirect-inky.vercel.app/open
+///                    https://uniqque.online/open
+///                    https://uniqque.online/open/{storeId}
+///                    https://uniqque.online/open/{storeId}/offers
+///                    https://uniqque.online/open/{storeId}/pack/{packId}
+///                    https://uniqque.online/open/promo/{code}
 class DeepLinkService {
   final WidgetRef ref;
   final GlobalKey<NavigatorState> navigatorKey;
@@ -48,13 +50,34 @@ class DeepLinkService {
     final segs = _extractSegments(uri);
     if (segs.isEmpty) return;
 
-    // /s/{storeId} or /s/{storeId}/offers or /s/{storeId}/pack/{packId}
-    if (segs[0] == 's' && segs.length >= 2) {
+    // All routes start with /open
+    if (segs[0] != 'open') return;
+
+    // /open only - just open app, keep current screen
+    if (segs.length == 1) {
+      return;
+    }
+
+    // /open/promo/{code}
+    if (segs.length >= 3 && segs[1] == 'promo') {
+      final code = segs[2];
+      _openPromo(code);
+      return;
+    }
+
+    // /open/{storeId} or /open/{storeId}/offers or /open/{storeId}/pack/{packId}
+    if (segs.length >= 2) {
       final storeId = int.tryParse(segs[1]);
       if (storeId == null) return;
       if (!context.mounted) return;
+
+      // Check for /pack/{packId}
       final isPackLink = segs.length >= 3 && segs[2] == 'pack';
       final initialPackId = segs.length >= 4 ? segs[3] : null;
+
+      // Check for /offers
+      final openOffers = segs.length >= 3 && segs[2] == 'offers';
+
       await openStoreProfileById(
         context: context,
         ref: ref,
@@ -64,18 +87,6 @@ class DeepLinkService {
       );
       return;
     }
-
-    // /promo/{code}
-    if (segs[0] == 'promo' && segs.length >= 2) {
-      final code = segs[1];
-      _openPromo(code);
-      return;
-    }
-
-    // /open => open app only, keep current/home screen.
-    if (segs[0] == 'open') {
-      return;
-    }
   }
 
   List<String> _extractSegments(Uri uri) {
@@ -83,8 +94,6 @@ class DeepLinkService {
   }
 
   void _openPromo(String code) {
-    // Navigate to cart page with promo code pre-filled.
-    // Adjust route name to whatever your cart/checkout route is called.
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
     Navigator.of(context).pushNamed('/cart', arguments: {'promo_code': code});
