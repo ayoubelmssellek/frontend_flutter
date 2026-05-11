@@ -18,6 +18,13 @@
   "checkout.invalid_promo": "رمز التخفيض غير صالح أو منتهي الصلاحية",
   "checkout.promo_removed": "تمت إزالة رمز التخفيض",
   "checkout.promo_empty": "أدخل رمز التخفيض أولاً",
+  "promo_deeplink": {
+    "title": "رمز التخفيض جاهز",
+    "description": "استخدم رمز التخفيض هذا عند إنشاء طلبك للحصول على خصم.",
+    "copy": "نسخ",
+    "copied": "تم نسخ رمز التخفيض",
+    "close": "إغلاق"
+  },
   "common": {
         "currency": "درهم",
     "discount": "خصم",

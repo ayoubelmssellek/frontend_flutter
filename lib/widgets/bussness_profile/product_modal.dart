@@ -1,10 +1,15 @@
 // lib/pages/restaurant_profile/widgets/product_modal.dart
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:http/http.dart' as http;
 
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
@@ -523,6 +528,78 @@ class _ProductModalState extends ConsumerState<ProductModal>
     }
   }
 
+  String _buildProductShareUrl() {
+    final productId = widget.product['id']?.toString() ?? '';
+    return 'https://uniqque.online/open/${widget.shop.id}/product/$productId';
+  }
+
+  Future<XFile?> _downloadShareImage({
+    required String? rawPath,
+    required String fallbackName,
+  }) async {
+    final normalized = rawPath?.trim();
+    if (normalized == null || normalized.isEmpty) return null;
+
+    try {
+      final imageUrl = ImageHelper.getImageUrl(normalized);
+      final uri = Uri.tryParse(imageUrl);
+      if (uri == null) return null;
+
+      final response = await http.get(uri);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+
+      final bytes = response.bodyBytes;
+      if (bytes.isEmpty) return null;
+
+      final mime =
+          response.headers['content-type']?.split(';').first.trim().isNotEmpty ==
+              true
+          ? response.headers['content-type']!.split(';').first.trim()
+          : 'image/jpeg';
+
+      return XFile.fromData(
+        Uint8List.fromList(bytes),
+        mimeType: mime,
+        name: fallbackName,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _shareProduct() async {
+    final productId = widget.product['id']?.toString() ?? '';
+    if (productId.isEmpty) return;
+
+    final productName =
+        widget.product['product_name']?.toString() ??
+        widget.product['name']?.toString() ??
+        tr('product_modal.product');
+    final shareUrl = _buildProductShareUrl();
+    final shareText = '$productName\n${widget.shop.name}\n$shareUrl';
+
+    final imageRawPath =
+        widget.product['product_image']?.toString() ??
+        widget.product['image']?.toString();
+    final imageFile = await _downloadShareImage(
+      rawPath: imageRawPath,
+      fallbackName: 'product_${widget.shop.id}_$productId.jpg',
+    );
+
+    if (imageFile != null) {
+      await Share.shareXFiles(
+        [imageFile],
+        text: shareText,
+        subject: productName,
+      );
+      return;
+    }
+
+    await Share.share(shareText, subject: productName);
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasExtras = _hasExtras();
@@ -579,6 +656,16 @@ class _ProductModalState extends ConsumerState<ProductModal>
                           IconButton(
                             icon: const Icon(Icons.close, size: 22),
                             onPressed: () => Navigator.pop(context),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: tr('common.share'),
+                            icon: const Icon(Icons.share, size: 20),
+                            onPressed: _shareProduct,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
                               minWidth: 36,

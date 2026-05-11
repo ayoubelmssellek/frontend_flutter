@@ -1,4 +1,6 @@
 ﻿// lib/pages/restaurant_profile/restaurant_profile.dart
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -12,6 +14,8 @@ import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/widgets/bussness_profile/product_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:http/http.dart' as http;
 
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
@@ -125,17 +129,37 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   void _openProductModal(String productId) {
-    final product = _products.firstWhere(
-      (p) => p['id'].toString() == productId,
-      orElse: () => null,
-    );
+    Map<String, dynamic>? product;
+    for (final p in _products) {
+      if (p is! Map) continue;
+      final map = Map<String, dynamic>.from(p);
+      final id = map['id']?.toString();
+      if (id == productId) {
+        product = map;
+        break;
+      }
+    }
 
     if (product != null && mounted) {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
-        builder: (context) => ProductModal(product: product, shop: widget.shop),
+        builder: (context) => ProductModal(product: product!, shop: widget.shop),
+      );
+      return;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _tr(
+              'common.product_not_available_anymore',
+              'This product is no longer available.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -144,10 +168,162 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     return 'https://uniqque.online/open/${widget.shop.id}';
   }
 
+  String _buildPackShareUrl(String packId) {
+    return 'https://uniqque.online/open/${widget.shop.id}/pack/$packId';
+  }
+
+  String? _pickNonEmptyString(Iterable<dynamic> values) {
+    for (final value in values) {
+      final text = value?.toString().trim();
+      if (text != null && text.isNotEmpty) {
+        return text;
+      }
+    }
+    return null;
+  }
+
+  String? _pickFromMap(Map<String, dynamic> map, List<String> keys) {
+    for (final key in keys) {
+      final text = map[key]?.toString().trim();
+      if (text != null && text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
+  List<String> _resolveStoreShareImageCandidates() {
+    final candidates = <String>[];
+    void addCandidate(String? value) {
+      final text = value?.trim();
+      if (text != null && text.isNotEmpty && !candidates.contains(text)) {
+        candidates.add(text);
+      }
+    }
+
+    addCandidate(widget.shop.coverImage);
+    addCandidate(widget.shop.avatarImage);
+
+    final commonKeys = <String>[
+      'shop_cover',
+      'shop_avatar',
+      'cover_image',
+      'avatar',
+      'business_cover',
+      'business_avatar',
+      'cover',
+      'logo',
+      'image',
+    ];
+
+    for (final entry in _packs) {
+      if (entry is! Map) continue;
+      final map = Map<String, dynamic>.from(entry);
+      addCandidate(_pickFromMap(map, commonKeys));
+    }
+
+    for (final entry in _products) {
+      if (entry is! Map) continue;
+      final map = Map<String, dynamic>.from(entry);
+      addCandidate(_pickFromMap(map, commonKeys));
+    }
+
+    return candidates;
+  }
+
+  Future<XFile?> _downloadFirstAvailableImage({
+    required List<String> rawPaths,
+    required String fallbackName,
+  }) async {
+    for (final rawPath in rawPaths) {
+      final file = await _downloadShareImage(
+        rawPath: rawPath,
+        fallbackName: fallbackName,
+      );
+      if (file != null) return file;
+    }
+    return null;
+  }
+
+  Future<XFile?> _downloadShareImage({
+    required String? rawPath,
+    required String fallbackName,
+  }) async {
+    final normalized = rawPath?.trim();
+    if (normalized == null || normalized.isEmpty) return null;
+
+    try {
+      final imageUrl = ImageHelper.getImageUrl(normalized);
+      final uri = Uri.tryParse(imageUrl);
+      if (uri == null) return null;
+
+      final response = await http.get(uri);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return null;
+      }
+
+      final bytes = response.bodyBytes;
+      if (bytes.isEmpty) return null;
+
+      final mime =
+          response.headers['content-type']?.split(';').first.trim().isNotEmpty ==
+              true
+          ? response.headers['content-type']!.split(';').first.trim()
+          : 'image/jpeg';
+
+      return XFile.fromData(
+        Uint8List.fromList(bytes),
+        mimeType: mime,
+        name: fallbackName,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _shareStore() async {
     final shareUrl = _buildStoreShareUrl();
     final shareText = '${widget.shop.name}\n$shareUrl';
+    final imageFile = await _downloadFirstAvailableImage(
+      rawPaths: _resolveStoreShareImageCandidates(),
+      fallbackName: 'store_${widget.shop.id}.jpg',
+    );
+
+    if (imageFile != null) {
+      await Share.shareXFiles(
+        [imageFile],
+        text: shareText,
+        subject: widget.shop.name,
+      );
+      return;
+    }
+
     await Share.share(shareText, subject: widget.shop.name);
+  }
+
+  Future<void> _sharePack(Map<String, dynamic> pack) async {
+    final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
+    if (packId.isEmpty) return;
+
+    final packName =
+        (pack['pack_name'] ?? pack['name'] ?? _tr('common.pack', 'Pack'))
+            .toString();
+    final shareUrl = _buildPackShareUrl(packId);
+    final shareText = '$packName\n${widget.shop.name}\n$shareUrl';
+
+    final imageFile = await _downloadShareImage(
+      rawPath: _resolvePackOfferImage(pack),
+      fallbackName: 'pack_${widget.shop.id}_$packId.jpg',
+    );
+
+    if (imageFile != null) {
+      await Share.shareXFiles(
+        [imageFile],
+        text: shareText,
+        subject: packName,
+      );
+      return;
+    }
+
+    await Share.share(shareText, subject: packName);
   }
 
   @override
@@ -1153,6 +1329,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final itemsRaw = (pack['items'] ?? pack['products'] ?? pack['pack_items']);
     final items = itemsRaw is List ? itemsRaw : const [];
     final offerImage = _resolvePackOfferImage(pack);
+    Future<void> sharePack() async {
+      await _sharePack(pack);
+    }
 
     Future<void> addPack() async {
       final payload = {
@@ -1234,6 +1413,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             Text('${items.length} ${_tr('common.items', 'items')}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        onPressed: sharePack,
+                        icon: const Icon(Icons.share, size: 20),
+                        tooltip: _tr('common.share', 'Share'),
                       ),
                       if (hasOffer)
                         Container(

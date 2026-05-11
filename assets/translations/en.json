@@ -18,6 +18,13 @@
   "checkout.invalid_promo": "Promo code is invalid or expired",
   "checkout.promo_removed": "Promo code removed",
   "checkout.promo_empty": "Enter a promo code first",
+  "promo_deeplink": {
+    "title": "Promo Code Ready",
+    "description": "Use this promo code when you create your order to get a discount.",
+    "copy": "Copy",
+    "copied": "Promo code copied",
+    "close": "Close"
+  },
   "common": {
     "currency": "MAD",
     "discount": "Discount",

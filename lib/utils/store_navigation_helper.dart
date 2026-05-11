@@ -12,6 +12,7 @@ Future<void> openStoreProfileById({
   required WidgetRef ref,
   required int storeId,
   bool openPacksSection = false,
+  String? initialProductId,
   String? initialPackId,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -57,6 +58,7 @@ Future<void> openStoreProfileById({
             shop: shop,
             business: null,
             initialSection: openPacksSection ? 1 : 0,
+            initialProductId: initialProductId,
             initialPackId: initialPackId,
           ),
         ),

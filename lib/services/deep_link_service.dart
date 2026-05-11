@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
 /// Handles HTTPS App/Universal links from:
@@ -11,6 +13,7 @@ import 'package:food_app/utils/store_navigation_helper.dart';
 ///                    https://uniqque.online/open/{storeId}
 ///                    https://uniqque.online/open/{storeId}/offers
 ///                    https://uniqque.online/open/{storeId}/pack/{packId}
+///                    https://uniqque.online/open/{storeId}/product/{productId}
 ///                    https://uniqque.online/open/promo/{code}
 class DeepLinkService {
   final WidgetRef ref;
@@ -20,6 +23,15 @@ class DeepLinkService {
 
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _sub;
+
+  String _tr(String key, String fallback) {
+    try {
+      final translation = key.tr();
+      return translation == key ? fallback : translation;
+    } catch (_) {
+      return fallback;
+    }
+  }
 
   /// Call once after the app UI is rendered (from _postInitTasks in main.dart).
   Future<void> init() async {
@@ -65,7 +77,8 @@ class DeepLinkService {
       return;
     }
 
-    // /open/{storeId} or /open/{storeId}/offers or /open/{storeId}/pack/{packId}
+    // /open/{storeId} or /open/{storeId}/offers or
+    // /open/{storeId}/pack/{packId} or /open/{storeId}/product/{productId}
     if (segs.length >= 2) {
       final storeId = int.tryParse(segs[1]);
       if (storeId == null) return;
@@ -78,11 +91,16 @@ class DeepLinkService {
       // Check for /offers
       final openOffers = segs.length >= 3 && segs[2] == 'offers';
 
+      // Check for /product/{productId}
+      final isProductLink = segs.length >= 3 && segs[2] == 'product';
+      final initialProductId = segs.length >= 4 ? segs[3] : null;
+
       await openStoreProfileById(
         context: context,
         ref: ref,
         storeId: storeId,
         openPacksSection: isPackLink,
+        initialProductId: isProductLink ? initialProductId : null,
         initialPackId: initialPackId,
       );
       return;
@@ -96,6 +114,78 @@ class DeepLinkService {
   void _openPromo(String code) {
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    Navigator.of(context).pushNamed('/cart', arguments: {'promo_code': code});
+    final promoCode = code.trim().toUpperCase();
+    if (promoCode.isEmpty) return;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            _tr('promo_deeplink.title', 'Promo Code Ready'),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _tr(
+                  'promo_deeplink.description',
+                  'Use this promo code when you create your order to get a discount.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4F4F4),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  promoCode,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                _tr('promo_deeplink.close', 'Close'),
+              ),
+            ),
+            ElevatedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: promoCode));
+                if (!dialogContext.mounted) return;
+                Navigator.of(dialogContext).pop();
+                final messenger = ScaffoldMessenger.maybeOf(context);
+                messenger?.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _tr('promo_deeplink.copied', 'Promo code copied'),
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.copy, size: 18),
+              label: Text(
+                _tr('promo_deeplink.copy', 'Copy'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
