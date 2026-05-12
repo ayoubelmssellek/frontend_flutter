@@ -118,8 +118,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       });
 
       _removeOrderImmediately(orderId);
-
-      _showOrderTakenNotification(orderId);
     }
   }
 
@@ -758,16 +756,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
     if (mounted) {
       setState(() {});
-    }
-  }
-
-  void _showOrderTakenNotification(int orderId) {
-    if (mounted) {
-      MessageHandler.showMessage(
-        context,
-        'available_orders_page.warning.order_accepted_by_other_driver',
-        namedArgs: {'id': orderId.toString()},
-      );
     }
   }
 

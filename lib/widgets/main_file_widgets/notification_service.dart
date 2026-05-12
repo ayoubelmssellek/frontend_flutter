@@ -31,6 +31,12 @@ class NotificationService {
   // Store notification response callback
   static Function(NotificationResponse)? _onNotificationTapped;
 
+  bool _isOrderAcceptedRemovalData(Map<String, dynamic>? data) {
+    final type = data?['type']?.toString();
+    final action = data?['action']?.toString();
+    return type == 'order_accepted' || action == 'remove_order';
+  }
+
   Future<void> initialize({Function(NotificationResponse)? onNotificationTapped}) async {
     if (_isInitialized) return;
     
@@ -133,6 +139,9 @@ class NotificationService {
     String? imageUrl,
   }) async {
     try {
+      if (_isOrderAcceptedRemovalData(data)) {
+        return;
+      }
 
       // Check permission before showing notification (especially for Android 13+)
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
@@ -266,6 +275,9 @@ class NotificationService {
     Map<String, dynamic>? data,
   }) async {
     try {
+      if (_isOrderAcceptedRemovalData(data)) {
+        return;
+      }
 
       // Check permission before showing notification
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();

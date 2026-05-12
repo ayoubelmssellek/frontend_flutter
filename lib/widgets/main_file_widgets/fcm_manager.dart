@@ -14,6 +14,12 @@ final fcmManagerProvider = Provider<FCMManager>((ref) {
   return FCMManager(notificationService);
 });
 
+bool _isOrderAcceptedRemovalMessage(Map<String, dynamic> data) {
+  final type = data['type']?.toString();
+  final action = data['action']?.toString();
+  return type == 'order_accepted' || action == 'remove_order';
+}
+
 class FCMManager {
   static bool _listenersRegistered = false;
 
@@ -54,6 +60,9 @@ class FCMManager {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
       final notification = message.notification;
       final data = message.data;
+      if (_isOrderAcceptedRemovalMessage(data)) {
+        return;
+      }
       final extractedImageUrl = _extractImageUrl(message);
 
       final bool isSilent = data['silent'] == 'true';
@@ -193,6 +202,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
 
   final data = message.data;
+  if (_isOrderAcceptedRemovalMessage(data)) {
+    return;
+  }
 
   // Data-only messages carry title/body inside the data map.
   final String title = data['title']?.toString() ?? 'Uniqque';

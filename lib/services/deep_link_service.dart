@@ -23,6 +23,9 @@ class DeepLinkService {
 
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _sub;
+  bool _isHandlingLink = false;
+  String? _lastHandledSignature;
+  DateTime? _lastHandledAt;
 
   String _tr(String key, String fallback) {
     try {
@@ -54,61 +57,90 @@ class DeepLinkService {
   void dispose() => _sub?.cancel();
 
   Future<void> _handle(Uri uri) async {
-    final context = navigatorKey.currentContext;
-    if (context == null) {
+    final signature = _normalizeUriSignature(uri);
+    final now = DateTime.now();
+
+    // App-links may arrive twice on startup (initial link + stream event).
+    // Ignore duplicate deliveries of the same link in a short window.
+    if (_isHandlingLink && _lastHandledSignature == signature) {
+      return;
+    }
+    if (_lastHandledSignature == signature &&
+        _lastHandledAt != null &&
+        now.difference(_lastHandledAt!) < const Duration(seconds: 3)) {
       return;
     }
 
-    final segs = _extractSegments(uri);
-    if (segs.isEmpty) return;
+    _isHandlingLink = true;
+    _lastHandledSignature = signature;
+    _lastHandledAt = now;
 
-    // All routes start with /open
-    if (segs[0] != 'open') return;
+    try {
+      final context = navigatorKey.currentContext;
+      if (context == null) {
+        return;
+      }
 
-    // /open only - just open app, keep current screen
-    if (segs.length == 1) {
-      return;
-    }
+      final segs = _extractSegments(uri);
+      if (segs.isEmpty) return;
 
-    // /open/promo/{code}
-    if (segs.length >= 3 && segs[1] == 'promo') {
-      final code = segs[2];
-      _openPromo(code);
-      return;
-    }
+      // All routes start with /open
+      if (segs[0] != 'open') return;
 
-    // /open/{storeId} or /open/{storeId}/offers or
-    // /open/{storeId}/pack/{packId} or /open/{storeId}/product/{productId}
-    if (segs.length >= 2) {
-      final storeId = int.tryParse(segs[1]);
-      if (storeId == null) return;
-      if (!context.mounted) return;
+      // /open only - just open app, keep current screen
+      if (segs.length == 1) {
+        return;
+      }
 
-      // Check for /pack/{packId}
-      final isPackLink = segs.length >= 3 && segs[2] == 'pack';
-      final initialPackId = segs.length >= 4 ? segs[3] : null;
+      // /open/promo/{code}
+      if (segs.length >= 3 && segs[1] == 'promo') {
+        final code = segs[2];
+        _openPromo(code);
+        return;
+      }
 
-      // Check for /offers
-      final openOffers = segs.length >= 3 && segs[2] == 'offers';
+      // /open/{storeId} or /open/{storeId}/offers or
+      // /open/{storeId}/pack/{packId} or /open/{storeId}/product/{productId}
+      if (segs.length >= 2) {
+        final storeId = int.tryParse(segs[1]);
+        if (storeId == null) return;
+        if (!context.mounted) return;
 
-      // Check for /product/{productId}
-      final isProductLink = segs.length >= 3 && segs[2] == 'product';
-      final initialProductId = segs.length >= 4 ? segs[3] : null;
+        // Check for /pack/{packId}
+        final isPackLink = segs.length >= 3 && segs[2] == 'pack';
+        final initialPackId = segs.length >= 4 ? segs[3] : null;
 
-      await openStoreProfileById(
-        context: context,
-        ref: ref,
-        storeId: storeId,
-        openPacksSection: isPackLink,
-        initialProductId: isProductLink ? initialProductId : null,
-        initialPackId: initialPackId,
-      );
-      return;
+        // Check for /offers
+        final openOffers = segs.length >= 3 && segs[2] == 'offers';
+
+        // Check for /product/{productId}
+        final isProductLink = segs.length >= 3 && segs[2] == 'product';
+        final initialProductId = segs.length >= 4 ? segs[3] : null;
+
+        await openStoreProfileById(
+          context: context,
+          ref: ref,
+          storeId: storeId,
+          openPacksSection: isPackLink,
+          initialProductId: isProductLink ? initialProductId : null,
+          initialPackId: initialPackId,
+        );
+        return;
+      }
+    } finally {
+      _isHandlingLink = false;
     }
   }
 
   List<String> _extractSegments(Uri uri) {
     return uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  }
+
+  String _normalizeUriSignature(Uri uri) {
+    final host = uri.host.toLowerCase();
+    final path = uri.path.toLowerCase().replaceAll(RegExp(r'/+$'), '');
+    final query = uri.query.toLowerCase();
+    return '$host$path?$query';
   }
 
   void _openPromo(String code) {
@@ -122,9 +154,7 @@ class DeepLinkService {
       barrierDismissible: true,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(
-            _tr('promo_deeplink.title', 'Promo Code Ready'),
-          ),
+          title: Text(_tr('promo_deeplink.title', 'Promo Code Ready')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,9 +190,7 @@ class DeepLinkService {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(
-                _tr('promo_deeplink.close', 'Close'),
-              ),
+              child: Text(_tr('promo_deeplink.close', 'Close')),
             ),
             ElevatedButton.icon(
               onPressed: () async {
@@ -179,9 +207,7 @@ class DeepLinkService {
                 );
               },
               icon: const Icon(Icons.copy, size: 18),
-              label: Text(
-                _tr('promo_deeplink.copy', 'Copy'),
-              ),
+              label: Text(_tr('promo_deeplink.copy', 'Copy')),
             ),
           ],
         );

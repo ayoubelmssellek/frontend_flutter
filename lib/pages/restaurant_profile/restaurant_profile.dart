@@ -59,6 +59,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   List<dynamic> _products = [];
   bool _hasOpenedInitialModal = false;
   bool _hasOpenedInitialPackModal = false;
+  bool _hasShownInitialPackMissingMessage = false;
   int _activeSection = 0; // 0=Products/All, 1=Packs
 
   List<dynamic> _packs = [];
@@ -145,7 +146,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
-        builder: (context) => ProductModal(product: product!, shop: widget.shop),
+        builder: (context) =>
+            ProductModal(product: product!, shop: widget.shop),
       );
       return;
     }
@@ -189,46 +191,57 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }
     return null;
   }
-
-  List<String> _resolveStoreShareImageCandidates() {
+List<String> _resolveStoreShareImageCandidates() {
     final candidates = <String>[];
-    void addCandidate(String? value) {
-      final text = value?.trim();
-      if (text != null && text.isNotEmpty && !candidates.contains(text)) {
-        candidates.add(text);
+
+    void addCandidate(dynamic value) {
+      final text = value?.toString().trim();
+      if (text == null ||
+          text.isEmpty ||
+          text.toLowerCase() == 'null' ||
+          text.toLowerCase() == 'undefined') return;
+      final resolved = text.startsWith('http')
+          ? text
+          : ImageHelper.getImageUrl(text);
+      if (!candidates.contains(resolved)) {
+        candidates.add(resolved);
       }
     }
 
+    // 1. Shop model fields
     addCandidate(widget.shop.coverImage);
     addCandidate(widget.shop.avatarImage);
 
-    final commonKeys = <String>[
-      'shop_cover',
-      'shop_avatar',
-      'cover_image',
-      'avatar',
-      'business_cover',
-      'business_avatar',
-      'cover',
-      'logo',
-      'image',
-    ];
-
-    for (final entry in _packs) {
-      if (entry is! Map) continue;
-      final map = Map<String, dynamic>.from(entry);
-      addCandidate(_pickFromMap(map, commonKeys));
+    // 2. Raw business payload — all common image keys
+    if (widget.business != null) {
+      addCandidate(widget.business!['cover_image']);
+      addCandidate(widget.business!['avatar']);
+      addCandidate(widget.business!['image']);
+      addCandidate(widget.business!['logo']);
+      addCandidate(widget.business!['cover']);
+      addCandidate(widget.business!['profile_image']);
     }
 
+    // 3. Fallback: first pack image
+    for (final entry in _packs) {
+      if (entry is! Map) continue;
+      final img = _resolvePackOfferImage(Map<String, dynamic>.from(entry));
+      if (img != null && !candidates.contains(img)) {
+        candidates.add(img);
+      }
+      if (candidates.length >= 5) break;
+    }
+
+    // 4. Fallback: first product image
     for (final entry in _products) {
       if (entry is! Map) continue;
       final map = Map<String, dynamic>.from(entry);
-      addCandidate(_pickFromMap(map, commonKeys));
+      addCandidate(map['image'] ?? map['product_image']);
+      if (candidates.length >= 6) break;
     }
 
     return candidates;
   }
-
   Future<XFile?> _downloadFirstAvailableImage({
     required List<String> rawPaths,
     required String fallbackName,
@@ -238,7 +251,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         rawPath: rawPath,
         fallbackName: fallbackName,
       );
-      if (file != null) return file;
+      if (file != null) {
+        return file;
+      }
     }
     return null;
   }
@@ -248,12 +263,16 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     required String fallbackName,
   }) async {
     final normalized = rawPath?.trim();
-    if (normalized == null || normalized.isEmpty) return null;
+    if (normalized == null || normalized.isEmpty) {
+      return null;
+    }
 
     try {
       final imageUrl = ImageHelper.getImageUrl(normalized);
       final uri = Uri.tryParse(imageUrl);
-      if (uri == null) return null;
+      if (uri == null) {
+        return null;
+      }
 
       final response = await http.get(uri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -261,19 +280,26 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       }
 
       final bytes = response.bodyBytes;
-      if (bytes.isEmpty) return null;
+      if (bytes.isEmpty) {
+        return null;
+      }
 
       final mime =
-          response.headers['content-type']?.split(';').first.trim().isNotEmpty ==
+          response.headers['content-type']
+                  ?.split(';')
+                  .first
+                  .trim()
+                  .isNotEmpty ==
               true
           ? response.headers['content-type']!.split(';').first.trim()
           : 'image/jpeg';
 
-      return XFile.fromData(
+      final file = XFile.fromData(
         Uint8List.fromList(bytes),
         mimeType: mime,
         name: fallbackName,
       );
+      return file;
     } catch (_) {
       return null;
     }
@@ -282,8 +308,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   Future<void> _shareStore() async {
     final shareUrl = _buildStoreShareUrl();
     final shareText = '${widget.shop.name}\n$shareUrl';
+    final candidates = _resolveStoreShareImageCandidates();
+
     final imageFile = await _downloadFirstAvailableImage(
-      rawPaths: _resolveStoreShareImageCandidates(),
+      rawPaths: candidates,
       fallbackName: 'store_${widget.shop.id}.jpg',
     );
 
@@ -315,11 +343,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     );
 
     if (imageFile != null) {
-      await Share.shareXFiles(
-        [imageFile],
-        text: shareText,
-        subject: packName,
-      );
+      await Share.shareXFiles([imageFile], text: shareText, subject: packName);
       return;
     }
 
@@ -356,11 +380,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
     final offersResult = offersAsync.asData?.value;
     final List<dynamic> offers =
-      (offersResult != null &&
-        offersResult['success'] == true &&
-        offersResult['data'] is List)
-      ? (offersResult['data'] as List<dynamic>)
-      : <dynamic>[];
+        (offersResult != null &&
+            offersResult['success'] == true &&
+            offersResult['data'] is List)
+        ? (offersResult['data'] as List<dynamic>)
+        : <dynamic>[];
 
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
@@ -387,18 +411,18 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (widget.initialProductId != null &&
                     mounted &&
-                    !_hasOpenedInitialModal &&
-                    products.isNotEmpty) {
+                    !_hasOpenedInitialModal) {
                   _hasOpenedInitialModal = true;
                   _openProductModal(widget.initialProductId!);
                 }
 
                 // If a pack deep link includes a pack id, open its details once.
+                final packsLoaded = packsAsync.hasValue;
                 if (widget.initialPackId != null &&
                     widget.initialPackId!.isNotEmpty &&
                     mounted &&
                     !_hasOpenedInitialPackModal &&
-                    packs.isNotEmpty) {
+                    packsLoaded) {
                   Map<String, dynamic>? targetPack;
                   for (final p in packs) {
                     if (p is! Map) continue;
@@ -413,6 +437,18 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   if (targetPack != null) {
                     _hasOpenedInitialPackModal = true;
                     _showPackDetails(targetPack);
+                  } else if (!_hasShownInitialPackMissingMessage) {
+                    _hasShownInitialPackMissingMessage = true;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          _tr(
+                            'common.pack_not_available_anymore',
+                            'This pack is no longer available.',
+                          ),
+                        ),
+                      ),
+                    );
                   }
                 }
               });
@@ -535,7 +571,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   Widget _buildSkeletonLoading() {
     return Column(
       children: [
-        RestaurantHeader(shop: widget.shop, showHeader: true),
+        RestaurantHeader(shop: widget.shop, showHeader: true, onShare: _shareStore),
         RestaurantInfo(
           shop: widget.shop,
           showHeader: true,
@@ -664,7 +700,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   Widget _buildErrorState(String error) {
     return Column(
       children: [
-        RestaurantHeader(shop: widget.shop, showHeader: true),
+        RestaurantHeader(shop: widget.shop, showHeader: true, onShare: _shareStore),
         RestaurantInfo(
           shop: widget.shop,
           showHeader: true,
@@ -726,7 +762,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     );
   }
 
-  Widget _buildContent(List<dynamic> products, List<dynamic> packs, List<dynamic> offers) {
+  Widget _buildContent(
+    List<dynamic> products,
+    List<dynamic> packs,
+    List<dynamic> offers,
+  ) {
     final hasPacks = packs.isNotEmpty;
 
     // Reset active section if packs are no longer available.
@@ -744,7 +784,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         SliverToBoxAdapter(
           child: Column(
             children: [
-              RestaurantHeader(shop: widget.shop, showHeader: true),
+              RestaurantHeader(shop: widget.shop, showHeader: true, onShare: _shareStore),
               RestaurantInfo(
                 shop: widget.shop,
                 showHeader: true,
@@ -759,23 +799,16 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
         // Section tabs — only shown when there are packs
         if (hasPacks)
-          SliverToBoxAdapter(
-            child: _buildSectionsRow(hasPacks: hasPacks),
-          ),
+          SliverToBoxAdapter(child: _buildSectionsRow(hasPacks: hasPacks)),
 
         // Section 1: Products with categories
         if (_activeSection == 0)
-          SliverToBoxAdapter(
-            child: _buildCategoriesContent(products),
-          ),
-        if (_activeSection == 0)
-          _buildProductsSliver(products),
+          SliverToBoxAdapter(child: _buildCategoriesContent(products)),
+        if (_activeSection == 0) _buildProductsSliver(products),
 
         // Section 2: Packs only
         if (_activeSection == 1)
-          SliverToBoxAdapter(
-            child: _buildPacksSection(packs),
-          ),
+          SliverToBoxAdapter(child: _buildPacksSection(packs)),
 
         const SliverToBoxAdapter(child: SizedBox(height: 14)),
       ],
@@ -895,25 +928,35 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   Widget _buildOfferCard(Map<String, dynamic> offer) {
-    final offerName = (offer['name'] ?? _tr('common.offers', 'Offer')).toString();
+    final offerName = (offer['name'] ?? _tr('common.offers', 'Offer'))
+        .toString();
     final offerType = (offer['type'] ?? '').toString();
     final offerValue = double.tryParse(offer['value']?.toString() ?? '0') ?? 0;
-    final targets = offer['targets'] is List ? offer['targets'] as List : const [];
+    final targets = offer['targets'] is List
+        ? offer['targets'] as List
+        : const [];
 
     String subtitle;
     if (offerType == 'percent') {
-      subtitle = '${offerValue.toStringAsFixed(0)}% ${_tr('common.discount', 'discount')}';
+      subtitle =
+          '${offerValue.toStringAsFixed(0)}% ${_tr('common.discount', 'discount')}';
     } else if (offerType == 'fixed') {
-      subtitle = '${offerValue.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')} ${_tr('common.discount', 'discount')}';
+      subtitle =
+          '${offerValue.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')} ${_tr('common.discount', 'discount')}';
     } else {
-      subtitle = offerType.isNotEmpty ? offerType : _tr('common.special_offer', 'Special offer');
+      subtitle = offerType.isNotEmpty
+          ? offerType
+          : _tr('common.special_offer', 'Special offer');
     }
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFC63232).withOpacity(0.35), width: 1.2),
+        border: Border.all(
+          color: const Color(0xFFC63232).withOpacity(0.35),
+          width: 1.2,
+        ),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFFC63232).withOpacity(0.08),
@@ -933,7 +976,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 color: const Color(0xFFC63232).withOpacity(0.10),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.local_offer_rounded, color: Color(0xFFC63232)),
+              child: const Icon(
+                Icons.local_offer_rounded,
+                color: Color(0xFFC63232),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1018,7 +1064,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   Widget _buildPacksSection(List<dynamic> packs) {
-    final typedPacks = packs.whereType<Map>().map((p) => Map<String, dynamic>.from(p)).toList();
+    final typedPacks = packs
+        .whereType<Map>()
+        .map((p) => Map<String, dynamic>.from(p))
+        .toList();
 
     if (typedPacks.isEmpty) {
       return const SizedBox.shrink();
@@ -1096,17 +1145,27 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
     if (packId.isEmpty) return const SizedBox.shrink();
 
-    final businessOwnerId =
-        (pack['business_owner_id'] ?? widget.shop.id).toString();
+    final businessOwnerId = (pack['business_owner_id'] ?? widget.shop.id)
+        .toString();
     final uniqueKey = 'pack_${packId}_$businessOwnerId';
     final qty = cartService.getPackQuantity(packId, businessOwnerId);
     final effectiveQty = qty > 0 ? qty : 1;
 
     final packName = (pack['pack_name'] ?? pack['name'] ?? 'Pack').toString();
     final finalPrice =
-        double.tryParse((pack['pack_price'] ?? pack['final_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+        double.tryParse(
+          (pack['pack_price'] ?? pack['final_price'] ?? pack['price'])
+                  ?.toString() ??
+              '0',
+        ) ??
+        0.0;
     final basePrice =
-        double.tryParse((pack['base_price'] ?? pack['pack_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+        double.tryParse(
+          (pack['base_price'] ?? pack['pack_price'] ?? pack['price'])
+                  ?.toString() ??
+              '0',
+        ) ??
+        0.0;
     final hasOffer = basePrice > finalPrice;
     final displayedFinalPrice = finalPrice * effectiveQty;
     final displayedBasePrice = basePrice * effectiveQty;
@@ -1176,7 +1235,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             imageUrl: offerImage,
                             fit: BoxFit.cover,
                             placeholder: 'default',
-                            errorBuilder: (_, __, ___) => _buildPackImageFallback(),
+                            errorBuilder: (_, __, ___) =>
+                                _buildPackImageFallback(),
                           )
                         : _buildPackImageFallback(),
                   ),
@@ -1198,7 +1258,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     ),
                     if (hasOffer)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFC63232),
                           borderRadius: BorderRadius.circular(8),
@@ -1255,14 +1318,21 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     qty > 0
                         ? Row(
                             children: [
-                              _qtyButton(Icons.remove, isBusinessOpen
-                                  ? () async {
-                                      await cartService.decreaseQuantity(uniqueKey);
-                                      if (mounted) setState(() {});
-                                    }
-                                  : null),
+                              _qtyButton(
+                                Icons.remove,
+                                isBusinessOpen
+                                    ? () async {
+                                        await cartService.decreaseQuantity(
+                                          uniqueKey,
+                                        );
+                                        if (mounted) setState(() {});
+                                      }
+                                    : null,
+                              ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                                 child: Text(
                                   '$qty',
                                   style: const TextStyle(
@@ -1272,26 +1342,35 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                                   ),
                                 ),
                               ),
-                              _qtyButton(Icons.add, isBusinessOpen
-                                  ? () async {
-                                      await cartService.increaseQuantity(uniqueKey);
-                                      if (mounted) setState(() {});
-                                    }
-                                  : null),
+                              _qtyButton(
+                                Icons.add,
+                                isBusinessOpen
+                                    ? () async {
+                                        await cartService.increaseQuantity(
+                                          uniqueKey,
+                                        );
+                                        if (mounted) setState(() {});
+                                      }
+                                    : null,
+                              ),
                             ],
                           )
                         : Container(
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: isBusinessOpen ? const Color(0xFFC63232) : Colors.grey.shade300,
+                              color: isBusinessOpen
+                                  ? const Color(0xFFC63232)
+                                  : Colors.grey.shade300,
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: IconButton(
                               icon: Icon(
                                 Icons.add,
                                 size: 18,
-                                color: isBusinessOpen ? Colors.white : Colors.grey.shade500,
+                                color: isBusinessOpen
+                                    ? Colors.white
+                                    : Colors.grey.shade500,
                               ),
                               onPressed: isBusinessOpen ? addPack : null,
                               padding: EdgeInsets.zero,
@@ -1313,15 +1392,25 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final packId = (pack['id'] ?? pack['pack_id'])?.toString() ?? '';
     if (packId.isEmpty) return;
 
-    final businessOwnerId =
-        (pack['business_owner_id'] ?? widget.shop.id).toString();
+    final businessOwnerId = (pack['business_owner_id'] ?? widget.shop.id)
+        .toString();
     final uniqueKey = 'pack_${packId}_$businessOwnerId';
     final packName = (pack['pack_name'] ?? pack['name'] ?? 'Pack').toString();
     final description = (pack['description'] ?? '').toString();
     final finalPrice =
-        double.tryParse((pack['pack_price'] ?? pack['final_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+        double.tryParse(
+          (pack['pack_price'] ?? pack['final_price'] ?? pack['price'])
+                  ?.toString() ??
+              '0',
+        ) ??
+        0.0;
     final basePrice =
-        double.tryParse((pack['base_price'] ?? pack['pack_price'] ?? pack['price'])?.toString() ?? '0') ?? 0.0;
+        double.tryParse(
+          (pack['base_price'] ?? pack['pack_price'] ?? pack['price'])
+                  ?.toString() ??
+              '0',
+        ) ??
+        0.0;
     final hasOffer = basePrice > finalPrice;
     final discountPct = hasOffer && basePrice > 0
         ? (((basePrice - finalPrice) / basePrice) * 100).round()
@@ -1383,7 +1472,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                           height: 160,
                           color: const Color(0xFFF8F2E6),
                           child: const Center(
-                            child: Icon(Icons.inventory_2_rounded, size: 40, color: Color(0xFFCFC000)),
+                            child: Icon(
+                              Icons.inventory_2_rounded,
+                              size: 40,
+                              color: Color(0xFFCFC000),
+                            ),
                           ),
                         ),
                       ),
@@ -1397,7 +1490,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Center(
-                        child: Icon(Icons.inventory_2_rounded, size: 40, color: Color(0xFFCFC000)),
+                        child: Icon(
+                          Icons.inventory_2_rounded,
+                          size: 40,
+                          color: Color(0xFFCFC000),
+                        ),
                       ),
                     ),
                   const SizedBox(height: 16),
@@ -1409,8 +1506,20 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(packName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                            Text('${items.length} ${_tr('common.items', 'items')}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                            Text(
+                              packName,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              '${items.length} ${_tr('common.items', 'items')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1421,38 +1530,88 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                       ),
                       if (hasOffer)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFC63232),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text('-$discountPct%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                          child: Text(
+                            '-$discountPct%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Text('${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFFC63232))),
+                      Text(
+                        '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFC63232),
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       if (hasOffer)
-                        Text('${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}', style: const TextStyle(fontSize: 11, color: Colors.grey, decoration: TextDecoration.lineThrough)),
+                        Text(
+                          '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
                     ],
                   ),
                   if (description.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Text(description, style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.5)),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade600,
+                        height: 1.5,
+                      ),
+                    ),
                   ],
                   if (items.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(_tr('common.pack_contains', 'What this pack contains'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    Text(
+                      _tr('common.pack_contains', 'What this pack contains'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     ...items.map<Widget>((item) {
                       if (item is! Map) return const SizedBox.shrink();
-                      final listing = item['listing'] is Map ? item['listing'] as Map : null;
-                      final product = listing?['product'] is Map ? listing!['product'] as Map : null;
-                      final name = (product?['name'] ?? item['product_name'] ?? item['name'] ?? _tr('common.item', 'Item')).toString();
-                      final image = (product?['image'] ?? item['product_image'] ?? item['image'])?.toString();
+                      final listing = item['listing'] is Map
+                          ? item['listing'] as Map
+                          : null;
+                      final product = listing?['product'] is Map
+                          ? listing!['product'] as Map
+                          : null;
+                      final name =
+                          (product?['name'] ??
+                                  item['product_name'] ??
+                                  item['name'] ??
+                                  _tr('common.item', 'Item'))
+                              .toString();
+                      final image =
+                          (product?['image'] ??
+                                  item['product_image'] ??
+                                  item['image'])
+                              ?.toString();
                       final imageUrl = ImageHelper.getImageUrl(image);
                       final qtyItem = (item['quantity'] ?? 1).toString();
                       return Padding(
@@ -1462,14 +1621,47 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             Container(
                               width: 36,
                               height: 36,
-                              decoration: BoxDecoration(color: const Color(0xFFFFF5D3), borderRadius: BorderRadius.circular(8)),
-                                child: imageUrl.isNotEmpty
-                                  ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.fastfood_rounded, color: Color(0xFFCFC000), size: 18)))
-                                  : const Icon(Icons.fastfood_rounded, color: Color(0xFFCFC000), size: 18),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF5D3),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: imageUrl.isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        imageUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                              Icons.fastfood_rounded,
+                                              color: Color(0xFFCFC000),
+                                              size: 18,
+                                            ),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.fastfood_rounded,
+                                      color: Color(0xFFCFC000),
+                                      size: 18,
+                                    ),
                             ),
                             const SizedBox(width: 10),
-                            Expanded(child: Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                            Text('x$qtyItem', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'x$qtyItem',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
                           ],
                         ),
                       );
@@ -1482,14 +1674,63 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     child: qty > 0
                         ? Row(
                             children: [
-                              Expanded(child: Text('${finalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFFC63232)))),
+                              Expanded(
+                                child: Text(
+                                  '${finalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFC63232),
+                                  ),
+                                ),
+                              ),
                               Container(
-                                decoration: BoxDecoration(color: const Color(0xFFC63232), borderRadius: BorderRadius.circular(6)),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFC63232),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
                                 child: Row(
                                   children: [
-                                    IconButton(icon: const Icon(Icons.remove, size: 14, color: Colors.white), onPressed: () { cartService.decreaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); }, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
-                                    Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                                    IconButton(icon: const Icon(Icons.add, size: 14, color: Colors.white), onPressed: isBusinessOpen ? () { cartService.increaseQuantity(uniqueKey); setSheetState(() {}); if (mounted) setState(() {}); } : null, padding: const EdgeInsets.all(2), constraints: const BoxConstraints()),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.remove,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed: () {
+                                        cartService.decreaseQuantity(uniqueKey);
+                                        setSheetState(() {});
+                                        if (mounted) setState(() {});
+                                      },
+                                      padding: const EdgeInsets.all(2),
+                                      constraints: const BoxConstraints(),
+                                    ),
+                                    Text(
+                                      '$qty',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.add,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed: isBusinessOpen
+                                          ? () {
+                                              cartService.increaseQuantity(
+                                                uniqueKey,
+                                              );
+                                              setSheetState(() {});
+                                              if (mounted) setState(() {});
+                                            }
+                                          : null,
+                                      padding: const EdgeInsets.all(2),
+                                      constraints: const BoxConstraints(),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1497,13 +1738,26 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                           )
                         : ElevatedButton.icon(
                             icon: const Icon(Icons.add_shopping_cart, size: 16),
-                            label: Text(_tr('common.add_to_cart', 'Add to cart'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFC63232), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
-                            onPressed: isBusinessOpen ? () async {
-                              await addPack();
-                              setSheetState(() {});
-                              if (mounted) setState(() {});
-                            } : null,
+                            label: Text(
+                              _tr('common.add_to_cart', 'Add to cart'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFC63232),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            onPressed: isBusinessOpen
+                                ? () async {
+                                    await addPack();
+                                    setSheetState(() {});
+                                    if (mounted) setState(() {});
+                                  }
+                                : null,
                           ),
                   ),
                   const SizedBox(height: 16),
@@ -1606,7 +1860,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                       boxShadow: sel
                           ? [
                               BoxShadow(
-                                color: const Color(0xFFC63232).withOpacity(0.35),
+                                color: const Color(
+                                  0xFFC63232,
+                                ).withOpacity(0.35),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
@@ -1687,9 +1943,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     color: sel ? const Color(0xFFC63232) : Colors.transparent,
                   ),
                   child: Text(
-                    cat == 'All'
-                        ? _tr('common.all_categories', 'All')
-                        : cat,
+                    cat == 'All' ? _tr('common.all_categories', 'All') : cat,
                     style: TextStyle(
                       color: sel ? Colors.white : Colors.grey.shade700,
                       fontWeight: FontWeight.w600,
@@ -1832,7 +2086,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         ...products.map(
           (p) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: ProductCard(product: p, shop: widget.shop, activeOffers: _offers),
+            child: ProductCard(
+              product: p,
+              shop: widget.shop,
+              activeOffers: _offers,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -1866,32 +2124,29 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }
 
     return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (context, index) {
-          final item = flatItems[index];
-          if (item == null) return const SizedBox(height: 16);
-          if (item is String && item.startsWith('h:')) {
-            final label = item.substring(2);
-            return _buildCategoryHeader(
-              label,
-              // count = number of product items before the next header/spacer
-              flatItems
-                  .skip(index + 1)
-                  .takeWhile((e) => e is! String && e != null)
-                  .length,
-            );
-          }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: ProductCard(
-              product: item,
-              shop: widget.shop,
-              activeOffers: _offers,
-            ),
+      delegate: SliverChildBuilderDelegate((context, index) {
+        final item = flatItems[index];
+        if (item == null) return const SizedBox(height: 16);
+        if (item is String && item.startsWith('h:')) {
+          final label = item.substring(2);
+          return _buildCategoryHeader(
+            label,
+            // count = number of product items before the next header/spacer
+            flatItems
+                .skip(index + 1)
+                .takeWhile((e) => e is! String && e != null)
+                .length,
           );
-        },
-        childCount: flatItems.length,
-      ),
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: ProductCard(
+            product: item,
+            shop: widget.shop,
+            activeOffers: _offers,
+          ),
+        );
+      }, childCount: flatItems.length),
     );
   }
 
@@ -1937,20 +2192,28 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       final normalized = flag.toLowerCase().trim();
       return normalized == '1' || normalized == 'true' || normalized == 'yes';
     }
-    final discount = double.tryParse(product['discount_amount']?.toString() ?? '0') ?? 0.0;
+    final discount =
+        double.tryParse(product['discount_amount']?.toString() ?? '0') ?? 0.0;
     return discount > 0;
   }
 
   Widget _buildOfferProductCard(dynamic product) {
     if (product is! Map<String, dynamic>) {
-      return ProductCard(product: product, shop: widget.shop, activeOffers: _offers);
+      return ProductCard(
+        product: product,
+        shop: widget.shop,
+        activeOffers: _offers,
+      );
     }
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFC63232).withOpacity(0.35), width: 1.2),
+        border: Border.all(
+          color: const Color(0xFFC63232).withOpacity(0.35),
+          width: 1.2,
+        ),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFFC63232).withOpacity(0.1),
@@ -1982,7 +2245,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: ProductCard(product: product, shop: widget.shop, activeOffers: _offers),
+            child: ProductCard(
+              product: product,
+              shop: widget.shop,
+              activeOffers: _offers,
+            ),
           ),
         ],
       ),

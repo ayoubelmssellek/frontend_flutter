@@ -7,11 +7,13 @@ import 'package:share_plus/share_plus.dart';
 class RestaurantHeader extends StatelessWidget {
   final Shop shop;
   final bool showHeader;
+  final VoidCallback? onShare;
 
   const RestaurantHeader({
     super.key,
     required this.shop,
     required this.showHeader,
+    this.onShare,
   });
 
   @override
@@ -24,6 +26,11 @@ class RestaurantHeader extends StatelessWidget {
   }
 
   Future<void> _shareStore() async {
+    if (onShare != null) {
+      onShare!();
+      return;
+    }
+
     final shareUrl = _buildStoreShareUrl();
     final shareText = '${shop.name}\n$shareUrl';
     await Share.share(shareText, subject: shop.name);

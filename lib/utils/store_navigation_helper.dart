@@ -7,6 +7,15 @@ import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/auth_providers.dart';
 
+String _trWithFallback(String key, String fallback) {
+  try {
+    final t = key.tr();
+    return t == key ? fallback : t;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 Future<void> openStoreProfileById({
   required BuildContext context,
   required WidgetRef ref,
@@ -71,6 +80,16 @@ Future<void> openStoreProfileById({
       messenger?.hideCurrentSnackBar();
     }
     if (!context.mounted) return;
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          _trWithFallback(
+            'common.store_not_available_anymore',
+            'This store is no longer available.',
+          ),
+        ),
+      ),
+    );
     return;
   } catch (_) {
     loadingTimer.cancel();
