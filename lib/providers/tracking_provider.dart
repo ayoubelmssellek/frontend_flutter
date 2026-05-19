@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../repositories/tracking_repository.dart';
+import '../services/location/location_permission_handler.dart';
+import '../services/tracking/tracking_foreground_service.dart';
 
 final trackingRepositoryProvider = Provider<TrackingRepository>((ref) {
   return TrackingRepository();
@@ -15,17 +19,26 @@ final trackingControllerProvider =
     });
 
 class TrackingController extends StateNotifier<Set<int>> {
+  TrackingController(this._repository) : super(<int>{}) {
+    _initLocationServiceWatcher();
+  }
+
   final TrackingRepository _repository;
-  final Map<int, StreamSubscription<Position>> _subscriptions = {};
+  final StreamController<Position> _positionController =
+      StreamController<Position>.broadcast();
+  StreamSubscription<Position>? _sharedPositionSub;
   StreamSubscription<ServiceStatus>? _serviceStatusSubscription;
-  final Map<int, Timer> _pollers = {};
+  Timer? _iosFallbackPoller;
+
+  int? _activeOrderId;
+  int? _activeDriverId;
+  bool _androidUsesCustomForeground = false;
+
   final Map<int, _TrackedPoint> _lastSentPointByOrder = {};
   final Map<int, DateTime> _lastSentAtByOrder = {};
   final Map<int, DateTime> _lastStreamEventAtByOrder = {};
   final Set<int> _writeDeniedOrders = <int>{};
 
-  // Adaptive write policy similar to large delivery apps:
-  // fast driving -> tighter updates, slow/idle -> relaxed updates.
   static const Duration _fastWriteInterval = Duration(seconds: 5);
   static const double _fastWriteDistanceMeters = 12;
   static const Duration _normalWriteInterval = Duration(seconds: 8);
@@ -36,8 +49,13 @@ class TrackingController extends StateNotifier<Set<int>> {
   static const double _normalSpeedMps = 6.0;
   static const Duration _streamStaleThreshold = Duration(seconds: 12);
 
-  TrackingController(this._repository) : super(<int>{}) {
-    _initLocationServiceWatcher();
+  Stream<Position> get positionUpdates => _positionController.stream;
+
+  bool isTrackingOrder(int orderId) =>
+      _activeOrderId == orderId && _sharedPositionSub != null;
+
+  Stream<DriverTrackingPoint?> trackingStreamForOrder(int orderId) {
+    return _repository.listenTracking(orderId);
   }
 
   void _initLocationServiceWatcher() {
@@ -45,8 +63,6 @@ class TrackingController extends StateNotifier<Set<int>> {
       _serviceStatusSubscription = Geolocator.getServiceStatusStream().listen(
         (status) {
           if (status == ServiceStatus.disabled && state.isNotEmpty) {
-            // If GPS is disabled while actively tracking, stop all sessions to
-            // immediately tear down foreground tracking and stale writes.
             unawaited(stopAllTracking(clearRemote: true));
           }
         },
@@ -55,18 +71,10 @@ class TrackingController extends StateNotifier<Set<int>> {
     } catch (_) {}
   }
 
-  Stream<DriverTrackingPoint?> trackingStreamForOrder(int orderId) {
-    return _repository.listenTracking(orderId);
-  }
-
   Future<bool> startTrackingForOrder({
     required int orderId,
     required int driverId,
   }) async {
-    if (_subscriptions.containsKey(orderId)) {
-      return true;
-    }
-
     if (_writeDeniedOrders.contains(orderId)) {
       return false;
     }
@@ -74,9 +82,22 @@ class TrackingController extends StateNotifier<Set<int>> {
     final hasAccess = await _ensureLocationAccess();
     if (!hasAccess) return false;
 
+    _activeOrderId = orderId;
+    _activeDriverId = driverId;
+
+    if (_sharedPositionSub != null) {
+      await _pushPositionToFirebase(orderId, driverId);
+      state = {orderId};
+      return true;
+    }
+
+    await _startAndroidForegroundNotification();
+
     try {
       final initial = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
       final now = DateTime.now();
       await _repository.updateTracking(
@@ -88,86 +109,31 @@ class TrackingController extends StateNotifier<Set<int>> {
       _markSent(orderId, initial.latitude, initial.longitude, now);
     } on TrackingPermissionDeniedException catch (_) {
       _writeDeniedOrders.add(orderId);
+      _activeOrderId = null;
+      _activeDriverId = null;
       return false;
     } catch (_) {
+      _activeOrderId = null;
+      _activeDriverId = null;
+      await TrackingForegroundService.stop();
+      _androidUsesCustomForeground = false;
       return false;
     }
 
-    final stream = Geolocator.getPositionStream(
-      locationSettings: _buildLiveTrackingSettings(),
-    );
-
-    final sub = stream.listen((pos) async {
-      final now = DateTime.now();
-      _lastStreamEventAtByOrder[orderId] = now;
-
-      if (!_shouldSendUpdate(orderId, pos, now)) {
-        return;
-      }
-
-      try {
-        await _repository.updateTracking(
-          orderId: orderId,
-          driverId: driverId,
-          lat: pos.latitude,
-          lng: pos.longitude,
-        );
-        _markSent(orderId, pos.latitude, pos.longitude, now);
-      } on TrackingPermissionDeniedException catch (_) {
-        _writeDeniedOrders.add(orderId);
-        unawaited(stopTrackingForOrder(orderId, clearRemote: false));
-      } catch (_) {
-      }
-    });
-
-    _subscriptions[orderId] = sub;
-
-    // Keep a fallback poller for iOS only. Android already has a reliable
-    // foreground stream and enabling both increases duplicate writes/cost.
-    _pollers[orderId]?.cancel();
-    if (Platform.isIOS) {
-      _pollers[orderId] = Timer.periodic(const Duration(seconds: 5), (
-        timer,
-      ) async {
-        if (!_subscriptions.containsKey(orderId)) {
-          timer.cancel();
-          return;
-        }
-
-        final lastStreamAt = _lastStreamEventAtByOrder[orderId];
-        if (lastStreamAt != null &&
-            DateTime.now().difference(lastStreamAt) < _streamStaleThreshold) {
-          return;
-        }
-
-        try {
-          final pos = await Geolocator.getCurrentPosition(
-            desiredAccuracy: LocationAccuracy.high,
-            timeLimit: const Duration(seconds: 8),
-          );
-
-          final now = DateTime.now();
-          if (!_shouldSendUpdate(orderId, pos, now)) {
-            return;
-          }
-
-          await _repository.updateTracking(
-            orderId: orderId,
-            driverId: driverId,
-            lat: pos.latitude,
-            lng: pos.longitude,
-          );
-          _markSent(orderId, pos.latitude, pos.longitude, now);
-        } on TrackingPermissionDeniedException catch (_) {
-          _writeDeniedOrders.add(orderId);
-          unawaited(stopTrackingForOrder(orderId, clearRemote: false));
-        } catch (_) {
-        }
-      });
+    await _startSharedPositionStream();
+    if (_sharedPositionSub == null) {
+      _activeOrderId = null;
+      _activeDriverId = null;
+      return false;
     }
 
-    state = {...state, orderId};
+    state = {orderId};
     return true;
+  }
+
+  /// Stops this delivery session only; keeps disclosure consent for next order.
+  Future<void> stopAllTrackingByUser({bool clearRemote = true}) async {
+    await stopAllTracking(clearRemote: clearRemote);
   }
 
   Future<bool> switchActiveTrackingToOrder({
@@ -178,13 +144,111 @@ class TrackingController extends StateNotifier<Set<int>> {
     final trackedOrderIds = state.toList(growable: false);
     for (final trackedOrderId in trackedOrderIds) {
       if (trackedOrderId == orderId) continue;
-      await stopTrackingForOrder(
-        trackedOrderId,
-        clearRemote: clearRemoteForOthers,
-      );
+      if (clearRemoteForOthers) {
+        try {
+          await _repository.clearTracking(trackedOrderId);
+        } catch (_) {}
+      }
     }
 
     return startTrackingForOrder(orderId: orderId, driverId: driverId);
+  }
+
+  Future<void> _startSharedPositionStream() async {
+    if (_sharedPositionSub != null) return;
+
+    final stream = Geolocator.getPositionStream(
+      locationSettings: _buildLiveTrackingSettings(),
+    );
+
+    _sharedPositionSub = stream.listen(
+      (pos) => unawaited(_onPosition(pos)),
+      onError: (_) {},
+      onDone: () => unawaited(_tearDownPositionStream(clearRemote: false)),
+    );
+
+    if (Platform.isIOS) {
+      _iosFallbackPoller?.cancel();
+      _iosFallbackPoller = Timer.periodic(const Duration(seconds: 5), (
+        timer,
+      ) async {
+        if (_sharedPositionSub == null) {
+          timer.cancel();
+          return;
+        }
+
+        final orderId = _activeOrderId;
+        final driverId = _activeDriverId;
+        if (orderId == null || driverId == null) return;
+
+        final lastStreamAt = _lastStreamEventAtByOrder[orderId];
+        if (lastStreamAt != null &&
+            DateTime.now().difference(lastStreamAt) < _streamStaleThreshold) {
+          return;
+        }
+
+        try {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          await _onPosition(pos);
+        } catch (_) {}
+      });
+    }
+  }
+
+  Future<void> _onPosition(Position pos) async {
+    final orderId = _activeOrderId;
+    final driverId = _activeDriverId;
+    if (orderId == null || driverId == null) return;
+
+    final now = DateTime.now();
+    _lastStreamEventAtByOrder[orderId] = now;
+
+    if (!_positionController.isClosed) {
+      _positionController.add(pos);
+    }
+
+    if (!_shouldSendUpdate(orderId, pos, now)) {
+      return;
+    }
+
+    try {
+      await _repository.updateTracking(
+        orderId: orderId,
+        driverId: driverId,
+        lat: pos.latitude,
+        lng: pos.longitude,
+      );
+      _markSent(orderId, pos.latitude, pos.longitude, now);
+    } on TrackingPermissionDeniedException catch (_) {
+      _writeDeniedOrders.add(orderId);
+      unawaited(stopAllTracking(clearRemote: false));
+    } catch (_) {}
+  }
+
+  Future<void> _pushPositionToFirebase(int orderId, int driverId) async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      final now = DateTime.now();
+      await _repository.updateTracking(
+        orderId: orderId,
+        driverId: driverId,
+        lat: pos.latitude,
+        lng: pos.longitude,
+      );
+      _markSent(orderId, pos.latitude, pos.longitude, now);
+      if (!_positionController.isClosed) {
+        _positionController.add(pos);
+      }
+    } catch (_) {}
   }
 
   LocationSettings _buildLiveTrackingSettings() {
@@ -198,55 +262,119 @@ class TrackingController extends StateNotifier<Set<int>> {
       );
     }
 
+    // Custom FGS notification when available; otherwise Geolocator shows its own.
     return AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
       distanceFilter: 0,
       intervalDuration: const Duration(seconds: 5),
-      foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Driver tracking active',
-        notificationText: 'Sharing live location for delivery',
-        notificationIcon: AndroidResource(
-          name: 'ic_notification',
-          defType: 'drawable',
-        ),
-        enableWakeLock: true,
-      ),
+      foregroundNotificationConfig: _androidUsesCustomForeground
+          ? null
+          : ForegroundNotificationConfig(
+              notificationTitle: _tr(
+                'tracking.notification_title',
+                'Driver tracking active',
+              ),
+              notificationText: _tr(
+                'tracking.notification_text',
+                'Sharing live location for delivery',
+              ),
+              notificationIcon: const AndroidResource(
+                name: 'ic_notification',
+                defType: 'drawable',
+              ),
+              enableWakeLock: true,
+              setOngoing: true,
+            ),
     );
+  }
+
+  Future<void> _startAndroidForegroundNotification() async {
+    if (!Platform.isAndroid) return;
+
+    await _ensureNotificationPermission();
+
+    _androidUsesCustomForeground = await TrackingForegroundService.start(
+      title: _tr('tracking.notification_title', 'Driver tracking active'),
+      text: _tr(
+        'tracking.notification_text',
+        'Sharing live location for delivery',
+      ),
+      stopLabel: _tr('tracking.notification_stop', 'Stop tracking'),
+    );
+  }
+
+  Future<void> _ensureNotificationPermission() async {
+    if (!Platform.isAndroid) return;
+    if (await ph.Permission.notification.isGranted) return;
+    await ph.Permission.notification.request();
   }
 
   Future<void> stopTrackingForOrder(
     int orderId, {
     bool clearRemote = false,
   }) async {
-    final poller = _pollers.remove(orderId);
-    poller?.cancel();
-
-    final sub = _subscriptions.remove(orderId);
-    await sub?.cancel();
-
-    _lastSentPointByOrder.remove(orderId);
-    _lastSentAtByOrder.remove(orderId);
-    _lastStreamEventAtByOrder.remove(orderId);
-
     if (clearRemote) {
       try {
         await _repository.clearTracking(orderId);
       } on TrackingPermissionDeniedException {
         _writeDeniedOrders.add(orderId);
-      } catch (_) {
-      }
+      } catch (_) {}
     }
 
-    final next = {...state};
-    next.remove(orderId);
+    _lastSentPointByOrder.remove(orderId);
+    _lastSentAtByOrder.remove(orderId);
+    _lastStreamEventAtByOrder.remove(orderId);
+
+    final next = {...state}..remove(orderId);
     state = next;
 
+    if (_activeOrderId == orderId) {
+      await _tearDownPositionStream(clearRemote: false);
+    }
   }
 
   Future<void> stopAllTracking({bool clearRemote = false}) async {
     final trackedOrderIds = state.toList(growable: false);
-    for (final trackedOrderId in trackedOrderIds) {
-      await stopTrackingForOrder(trackedOrderId, clearRemote: clearRemote);
+    for (final orderId in trackedOrderIds) {
+      if (clearRemote) {
+        try {
+          await _repository.clearTracking(orderId);
+        } on TrackingPermissionDeniedException {
+          _writeDeniedOrders.add(orderId);
+        } catch (_) {}
+      }
+    }
+
+    _lastSentPointByOrder.clear();
+    _lastSentAtByOrder.clear();
+    _lastStreamEventAtByOrder.clear();
+
+    state = <int>{};
+    await _tearDownPositionStream(clearRemote: false);
+  }
+
+  Future<void> _tearDownPositionStream({required bool clearRemote}) async {
+    _activeOrderId = null;
+    _activeDriverId = null;
+
+    _iosFallbackPoller?.cancel();
+    _iosFallbackPoller = null;
+
+    final sub = _sharedPositionSub;
+    _sharedPositionSub = null;
+    if (sub != null) {
+      await sub.cancel();
+    }
+
+    await TrackingForegroundService.stop();
+    _androidUsesCustomForeground = false;
+
+    if (clearRemote && state.isNotEmpty) {
+      for (final orderId in state) {
+        try {
+          await _repository.clearTracking(orderId);
+        } catch (_) {}
+      }
     }
   }
 
@@ -268,7 +396,6 @@ class TrackingController extends StateNotifier<Set<int>> {
       pos.longitude,
     );
 
-    // Send when enough time has passed or enough movement happened.
     return elapsed >= policy.minInterval || movedMeters >= policy.minDistance;
   }
 
@@ -301,41 +428,24 @@ class TrackingController extends StateNotifier<Set<int>> {
   }
 
   Future<bool> _ensureLocationAccess() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) return false;
+    return LocationPermissionHandler().ensureDriverTrackingLocationAccess();
+  }
 
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
+  String _tr(String key, String fallback) {
+    try {
+      final value = key.tr();
+      return value == key ? fallback : value;
+    } catch (_) {
+      return fallback;
     }
-
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      return false;
-    }
-
-    return true;
   }
 
   @override
   void dispose() {
     _serviceStatusSubscription?.cancel();
     _serviceStatusSubscription = null;
-
-    for (final timer in _pollers.values) {
-      timer.cancel();
-    }
-    _pollers.clear();
-
-    for (final sub in _subscriptions.values) {
-      sub.cancel();
-    }
-    _subscriptions.clear();
-
-    _lastSentPointByOrder.clear();
-    _lastSentAtByOrder.clear();
-    _lastStreamEventAtByOrder.clear();
-    _writeDeniedOrders.clear();
+    unawaited(_tearDownPositionStream(clearRemote: false));
+    unawaited(_positionController.close());
     super.dispose();
   }
 }

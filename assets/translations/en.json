@@ -338,7 +338,24 @@
     "android_step1": "Tap \"Open settings\" below",
     "android_step2": "Choose \"Permissions\"",
     "android_step3": "Choose \"Location\"",
-    "android_step4": "Enable \"Allow only while using the app\""
+    "android_step4": "Enable \"Allow only while using the app\"",
+    "decline": "Not now",
+    "foreground_title": "Location access",
+    "foreground_body": "Uniqque uses your location to set your delivery address, estimate delivery times, and show nearby businesses. Location is collected only while you use the app.",
+    "foreground_agree": "Continue",
+    "background_title": "Location while you deliver",
+    "background_body": "When you accept an order, Uniqque needs background location to send your live position to the customer's tracking map and to update your delivery route on the map while you drive—even if you switch apps or lock your phone. Tracking stops when you mark the order delivered.",
+    "background_agree": "I agree",
+    "background_required_title": "Location required",
+    "background_required_message": "To keep the customer's live map and your delivery route updated while you drive, allow location \"All the time\" in app settings.",
+    "background_permanently_denied_message": "Location is blocked. Allow \"All the time\" in app settings so customers can see you on the map during deliveries.",
+    "ios_step3_always": "Select \"Always\"",
+    "android_step4_always": "Select \"Allow all the time\""
+  },
+  "tracking": {
+    "notification_title": "Driver tracking active",
+    "notification_text": "Sharing live location for delivery",
+    "notification_stop": "Stop tracking"
   },
   "location_search": {
     "hint": "Search for a location",

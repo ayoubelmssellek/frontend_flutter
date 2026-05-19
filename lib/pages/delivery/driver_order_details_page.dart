@@ -6,7 +6,6 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/delivery_providers.dart';
-import 'package:food_app/providers/tracking_provider.dart';
 import '../../models/order_model.dart';
 import 'order_map_page.dart';
 
@@ -141,6 +140,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     double? latitude,
     double? longitude,
   }) {
+    final currentDriverId = ref.read(currentDeliveryManIdProvider);
+    final effectiveDriverId = order.deliveryDriverId ?? currentDriverId;
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => OrderMapPage(
@@ -148,6 +150,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           title: title,
           latitude: latitude,
           longitude: longitude,
+          orderId: order.id,
+          driverId: effectiveDriverId,
         ),
       ),
     );
@@ -250,26 +254,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       latitude: order.latitude,
       longitude: order.longitude,
     );
-  }
-
-  Future<void> _activateTrackingForCurrentOrder() async {
-    if (order.status != OrderStatus.accepted) {
-      return;
-    }
-
-    final currentDriverId = ref.read(currentDeliveryManIdProvider);
-    final effectiveDriverId = order.deliveryDriverId ?? currentDriverId;
-    if (effectiveDriverId == null) {
-      return;
-    }
-
-    await ref
-        .read(trackingControllerProvider.notifier)
-        .switchActiveTrackingToOrder(
-          orderId: order.id,
-          driverId: effectiveDriverId,
-          clearRemoteForOthers: true,
-        );
   }
 
   // Build order item with extras displayed in compact format
@@ -1138,8 +1122,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             );
                             return;
                           }
-                          await _activateTrackingForCurrentOrder();
-                          if (!mounted) return;
                           _openMaps(
                             context,
                             order.address,

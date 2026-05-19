@@ -386,9 +386,10 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         }
         final effectiveDriverId = o.deliveryDriverId ?? currentDriverId;
         if (effectiveDriverId != null) {
-          tracker.startTrackingForOrder(
+          tracker.switchActiveTrackingToOrder(
             orderId: o.id,
             driverId: effectiveDriverId,
+            clearRemoteForOthers: true,
           );
         } else {
           // If accepted but missing driver id, avoid stale location visibility.

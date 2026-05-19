@@ -6,19 +6,23 @@ import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:food_app/config/google_maps_config.dart';
+import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 
-class OrderMapPage extends StatefulWidget {
+class OrderMapPage extends ConsumerStatefulWidget {
   final String address;
   final String title;
   final double? latitude; // ✅ Pre-resolved coordinates (skip geocoding)
   final double? longitude; // ✅ Pre-resolved coordinates (skip geocoding)
+  final int? orderId;
+  final int? driverId;
 
   const OrderMapPage({
     super.key,
@@ -26,16 +30,18 @@ class OrderMapPage extends StatefulWidget {
     required this.title,
     this.latitude,
     this.longitude,
+    this.orderId,
+    this.driverId,
   });
 
   /// Whether the caller provided GPS coordinates
   bool get hasCoordinates => latitude != null && longitude != null;
 
   @override
-  State<OrderMapPage> createState() => _OrderMapPageState();
+  ConsumerState<OrderMapPage> createState() => _OrderMapPageState();
 }
 
-class _OrderMapPageState extends State<OrderMapPage>
+class _OrderMapPageState extends ConsumerState<OrderMapPage>
     with WidgetsBindingObserver {
   GoogleMapController? _mapController;
   StreamSubscription<Position>? _liveLocationSub;
@@ -98,8 +104,25 @@ class _OrderMapPageState extends State<OrderMapPage>
     // so the widget tree & context are fully ready before showing dialogs
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_prepareMarkerIcons());
-      _requestLocationAndInit();
+      unawaited(_bootstrapMap());
     });
+  }
+
+  Future<void> _bootstrapMap() async {
+    await _activateTrackingForThisOrder();
+    await _requestLocationAndInit();
+  }
+
+  Future<void> _activateTrackingForThisOrder() async {
+    final orderId = widget.orderId;
+    final driverId = widget.driverId;
+    if (orderId == null || driverId == null) return;
+
+    await ref.read(trackingControllerProvider.notifier).switchActiveTrackingToOrder(
+      orderId: orderId,
+      driverId: driverId,
+      clearRemoteForOthers: true,
+    );
   }
 
   @override
@@ -121,30 +144,55 @@ class _OrderMapPageState extends State<OrderMapPage>
     }
   }
 
-  /// Same pattern as google_maps_picker._checkAndFetchLocation
+  /// After returning from system settings — do not re-show GPS dialog if already on.
   Future<void> _checkAndFetchLocation() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!mounted) return;
+    if (!await Geolocator.isLocationServiceEnabled()) return;
 
-    if (serviceEnabled && mounted) {
-      _isWaitingForGPS = false;
+    _isWaitingForGPS = false;
 
-      // GPS is now on — fetch driver position
-      final pos = await _fetchGPS();
+    final permission = await Geolocator.checkPermission();
+    final hasPermission = permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse;
 
-      if (pos != null && mounted) {
-        _myLocation = pos;
-        _updateDriverMarker(pos);
-        _startLiveLocationUpdates();
+    if (!hasPermission) {
+      final result =
+          await _permissionHandler.requestDriverTrackingLocationAccess(context);
+      if (result != LocationPermissionResult.granted || !mounted) {
+        return;
+      }
+    } else {
+      await _activateTrackingForThisOrder();
+    }
 
-        // Draw the route now that we have both points
-        if (_destination != null) {
-          final routeOk = await _fetchRoute(pos, _destination!);
-          if (!routeOk && mounted) {
-            _showRouteUnavailableMessage();
-          }
+    await _applyDriverLocationUpdate(fetchRoute: true, fitCamera: true);
+  }
+
+  Future<void> _applyDriverLocationUpdate({
+    bool fetchRoute = false,
+    bool fitCamera = false,
+  }) async {
+    final pos = await _fetchGPS();
+    if (pos == null || !mounted) return;
+
+    _myLocation = pos;
+    _updateDriverMarker(pos);
+    _startLiveLocationUpdates();
+
+    if (_destination != null) {
+      if (fetchRoute) {
+        final routeOk = await _fetchRoute(pos, _destination!);
+        if (!routeOk && mounted) {
+          _showRouteUnavailableMessage();
         }
+      }
+      _driverHeading = _bearingBetween(pos, _destination!);
+      _hasDriverHeading = true;
+    }
 
-        if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      if (fitCamera) {
         _fitCamera();
       }
     }
@@ -159,19 +207,22 @@ class _OrderMapPageState extends State<OrderMapPage>
     setState(() => _isWaitingForGPS = true);
 
     // ✅ Step 2: Request location permission (shows dialogs for GPS off, denied, etc.)
-    final result = await _permissionHandler.requestLocationAccess(context);
+    final result =
+        await _permissionHandler.requestDriverTrackingLocationAccess(context);
 
     LatLng? driverPos;
 
-    if (result != LocationPermissionResult.granted) {
-      // ✅ Keep _isWaitingForGPS = true so we can auto-fetch when they return
-      // Exactly like google_maps_picker: just return from GPS part, but still
-      // proceed to show the destination on the map
-    } else {
-      // ✅ Permission granted — fetch GPS
+    if (result == LocationPermissionResult.serviceDisabled) {
+      // User cancelled GPS or left it off — retry when app resumes.
+    } else if (result != LocationPermissionResult.granted) {
       _isWaitingForGPS = false;
+    } else {
+      _isWaitingForGPS = false;
+      await _activateTrackingForThisOrder();
       driverPos = await _fetchGPS();
-      _startLiveLocationUpdates();
+      if (driverPos != null) {
+        _startLiveLocationUpdates();
+      }
     }
 
     if (!mounted) return;
@@ -257,97 +308,98 @@ class _OrderMapPageState extends State<OrderMapPage>
   Future<void> _onMyLocationPressed() async {
     setState(() => _isWaitingForGPS = true);
 
-    final result = await _permissionHandler.requestLocationAccess(context);
+    final result =
+        await _permissionHandler.requestDriverTrackingLocationAccess(context);
 
+    if (result == LocationPermissionResult.serviceDisabled) {
+      return;
+    }
     if (result != LocationPermissionResult.granted) {
-      // User denied or went to settings — keep _isWaitingForGPS = true
-      // so didChangeAppLifecycleState can auto-retry when they return
+      _isWaitingForGPS = false;
       return;
     }
 
-    // Permission granted — fetch GPS
     _isWaitingForGPS = false;
-    final pos = await _fetchGPS();
-
-    if (pos != null && mounted) {
-      _myLocation = pos;
-      if (_destination != null) {
-        _driverHeading = _bearingBetween(pos, _destination!);
-        _hasDriverHeading = true;
-      }
-      _updateDriverMarker(pos);
-      _startLiveLocationUpdates();
-
-      // Fetch / refresh the directions route
-      if (_destination != null) {
-        final routeOk = await _fetchRoute(pos, _destination!);
-        if (!routeOk && mounted) {
-          _showRouteUnavailableMessage();
-        }
-      }
-
-      setState(() {});
-      _isFollowingDriver = true;
-      _animateDriverPerspectiveCamera();
-    }
+    await _activateTrackingForThisOrder();
+    await _applyDriverLocationUpdate(fetchRoute: true, fitCamera: false);
+    if (!mounted) return;
+    setState(() {});
+    _isFollowingDriver = true;
+    _animateDriverPerspectiveCamera();
   }
 
   void _startLiveLocationUpdates() {
     _liveLocationSub?.cancel();
 
-    _liveLocationSub =
-        Geolocator.getPositionStream(
-          locationSettings: _buildLiveMapSettings(),
-        ).listen((pos) async {
-          if (!mounted) return;
+    final orderId = widget.orderId;
+    final tracker = ref.read(trackingControllerProvider.notifier);
+    if (orderId != null && tracker.isTrackingOrder(orderId)) {
+      _liveLocationSub =
+          tracker.positionUpdates.listen(_handlePositionUpdate);
+      return;
+    }
 
-          final previous = _myLocation;
-          final current = LatLng(pos.latitude, pos.longitude);
-          double? targetHeading;
-          if (pos.heading.isFinite && pos.heading >= 0) {
-            targetHeading = _normalizeBearing(pos.heading);
-          } else if (previous != null) {
-            targetHeading = _bearingBetween(previous, current);
-          } else if (_destination != null) {
-            targetHeading = _bearingBetween(current, _destination!);
-          }
-
-          if (targetHeading != null) {
-            _driverHeading = _smoothBearing(
-              current: _driverHeading,
-              target: targetHeading,
-              maxStepDegrees: 22,
-            );
-            _hasDriverHeading = true;
-          }
-
-          _myLocation = current;
-          _updateDriverMarker(current);
-
-          if (_destination != null && _shouldRefreshRoute(current)) {
-            final routeOk = await _fetchRoute(current, _destination!);
-            if (routeOk) {
-              _lastRouteRefreshAt = DateTime.now();
-              _lastRouteOrigin = current;
-            }
-          }
-
-          if (_isFollowingDriver) {
-            _animateDriverPerspectiveCamera();
-          }
-
-          if (mounted) setState(() {});
-        });
+    // Fallback: in-app map only (no second foreground notification).
+    _liveLocationSub = Geolocator.getPositionStream(
+      locationSettings: _buildForegroundMapSettings(),
+    ).listen(_handlePositionUpdate);
   }
 
-  LocationSettings _buildLiveMapSettings() {
+  void _handlePositionUpdate(Position pos) {
+    if (!mounted) return;
+
+    final previous = _myLocation;
+    final current = LatLng(pos.latitude, pos.longitude);
+    double? targetHeading;
+    if (pos.heading.isFinite && pos.heading >= 0) {
+      targetHeading = _normalizeBearing(pos.heading);
+    } else if (previous != null) {
+      targetHeading = _bearingBetween(previous, current);
+    } else if (_destination != null) {
+      targetHeading = _bearingBetween(current, _destination!);
+    }
+
+    if (targetHeading != null) {
+      _driverHeading = _smoothBearing(
+        current: _driverHeading,
+        target: targetHeading,
+        maxStepDegrees: 22,
+      );
+      _hasDriverHeading = true;
+    }
+
+    _myLocation = current;
+    _updateDriverMarker(current);
+
+    if (_destination != null && _shouldRefreshRoute(current)) {
+      unawaited(_refreshRouteForPosition(current));
+    }
+
+    if (_isFollowingDriver) {
+      _animateDriverPerspectiveCamera();
+    }
+
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _refreshRouteForPosition(LatLng current) async {
+    if (_destination == null) return;
+    final routeOk = await _fetchRoute(current, _destination!);
+    if (routeOk && mounted) {
+      _lastRouteRefreshAt = DateTime.now();
+      _lastRouteOrigin = current;
+      setState(() {});
+    }
+  }
+
+  /// Map UI only while app is open — tracking service owns background + notification.
+  LocationSettings _buildForegroundMapSettings() {
     if (Platform.isIOS) {
       return AppleSettings(
         accuracy: LocationAccuracy.bestForNavigation,
         distanceFilter: 3,
         activityType: ActivityType.automotiveNavigation,
         pauseLocationUpdatesAutomatically: false,
-        showBackgroundLocationIndicator: true,
       );
     }
 
@@ -355,15 +407,6 @@ class _OrderMapPageState extends State<OrderMapPage>
       accuracy: LocationAccuracy.bestForNavigation,
       distanceFilter: 3,
       intervalDuration: const Duration(seconds: 5),
-      foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Driver map is active',
-        notificationText: 'Updating your location for navigation',
-        notificationIcon: AndroidResource(
-          name: 'ic_notification',
-          defType: 'drawable',
-        ),
-        enableWakeLock: true,
-      ),
     );
   }
 

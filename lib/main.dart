@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
 import 'package:food_app/services/deep_link_service.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
+import 'package:food_app/widgets/tracking/tracking_stop_listener.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
@@ -308,7 +309,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
       // ✅ CHANGED: Direct to home page (no location wrapper)
-      home: _appInitResult!.initialPage,
+      home: TrackingStopListener(child: _appInitResult!.initialPage),
     );
   }
 }

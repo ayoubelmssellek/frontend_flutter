@@ -600,7 +600,11 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
     await ref
         .read(trackingControllerProvider.notifier)
-        .startTrackingForOrder(orderId: order.id, driverId: deliveryManId);
+        .switchActiveTrackingToOrder(
+          orderId: order.id,
+          driverId: deliveryManId,
+          clearRemoteForOthers: true,
+        );
 
     ref.read(myOrdersReloadTickProvider.notifier).state++;
 

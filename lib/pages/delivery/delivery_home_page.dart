@@ -214,7 +214,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   bool _hasHandledTokenNavigation = false;
   bool _isCheckingStatus = false;
   bool _hasProcessedFromNotApproved = false;
-
   // MODIFIED: Simplified network service
   final DeliveryNetworkService _networkService = DeliveryNetworkService();
   StreamSubscription<bool>? _connectionSubscription;
@@ -376,7 +375,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     final state = ref.read(deliveryHomeStateProvider);
     if (state.hasSetInitialStatus) return;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) {
         try {
           final userDataMap = userData['data'] as Map<String, dynamic>?;
@@ -389,11 +388,9 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               : DeliveryManStatus.offline;
 
           if (!isActive) {
-            unawaited(
-              ref
-                  .read(trackingControllerProvider.notifier)
-                  .stopAllTracking(clearRemote: true),
-            );
+            await ref
+                .read(trackingControllerProvider.notifier)
+                .stopAllTracking(clearRemote: true);
           }
 
           ref

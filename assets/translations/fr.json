@@ -317,7 +317,24 @@
     "android_step1": "Appuyez sur \"Ouvrir les paramètres\" ci-dessous",
     "android_step2": "Choisissez \"Autorisations\"",
     "android_step3": "Choisissez \"Localisation\"",
-    "android_step4": "Activez \"Autoriser uniquement lorsque l'app est utilisée\""
+    "android_step4": "Activez \"Autoriser uniquement lorsque l'app est utilisée\"",
+    "decline": "Plus tard",
+    "foreground_title": "Accès à la localisation",
+    "foreground_body": "Uniqque utilise votre position pour définir l'adresse de livraison, estimer les délais et afficher les commerces à proximité. La position est collectée uniquement lorsque vous utilisez l'application.",
+    "foreground_agree": "Continuer",
+    "background_title": "Localisation pendant la livraison",
+    "background_body": "Quand vous acceptez une commande, Uniqque a besoin de votre position en arrière-plan pour envoyer votre position en direct sur la carte de suivi du client et mettre à jour votre itinéraire de livraison pendant que vous conduisez, même si vous quittez l'app ou verrouillez le téléphone. Le suivi s'arrête quand vous marquez la commande livrée.",
+    "background_agree": "J'accepte",
+    "background_required_title": "Localisation requise",
+    "background_required_message": "Pour garder la carte du client et votre itinéraire à jour pendant la route, autorisez la localisation « Tout le temps » dans les paramètres.",
+    "background_permanently_denied_message": "La localisation est bloquée. Autorisez « Tout le temps » dans les paramètres pour que le client vous voie sur la carte pendant la livraison.",
+    "ios_step3_always": "Sélectionnez « Toujours »",
+    "android_step4_always": "Sélectionnez « Autoriser tout le temps »"
+  },
+  "tracking": {
+    "notification_title": "Suivi de livraison actif",
+    "notification_text": "Partage de votre position en direct",
+    "notification_stop": "Arrêter le suivi"
   },
   "location_search": {
     "hint": "Rechercher un lieu",
