@@ -15,6 +15,24 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:food_app/config/google_maps_config.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
+import 'package:food_app/utils/map_marker_assets.dart';
+
+class _RouteSnap {
+  final LatLng point;
+  /// Segment spans `route[segmentIndex]` → `route[segmentIndex + 1]`.
+  final int segmentIndex;
+  /// Interpolation on that segment (0–1).
+  final double t;
+
+  const _RouteSnap({
+    required this.point,
+    required this.segmentIndex,
+    required this.t,
+  });
+}
+
+/// Which destination pin to show on the map.
+enum OrderMapDestinationKind { customer, store }
 
 class OrderMapPage extends ConsumerStatefulWidget {
   final String address;
@@ -23,6 +41,7 @@ class OrderMapPage extends ConsumerStatefulWidget {
   final double? longitude; // ✅ Pre-resolved coordinates (skip geocoding)
   final int? orderId;
   final int? driverId;
+  final OrderMapDestinationKind destinationKind;
 
   const OrderMapPage({
     super.key,
@@ -32,6 +51,7 @@ class OrderMapPage extends ConsumerStatefulWidget {
     this.longitude,
     this.orderId,
     this.driverId,
+    this.destinationKind = OrderMapDestinationKind.customer,
   });
 
   /// Whether the caller provided GPS coordinates
@@ -55,6 +75,8 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
   // Route info
   Set<Polyline> _polylines = {};
+  /// Last overview polyline from Directions API (roads only — no stitched GPS).
+  List<LatLng> _decodedRoadPoints = [];
   String? _routeDistance;
   String? _routeDuration;
   bool _hasRoute = false;
@@ -64,14 +86,19 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   bool _hasDriverHeading = false;
   bool _isFollowingDriver = true;
 
+  /// Throttle jittery GPS: only move nav camera when we actually moved / turned.
+  LatLng? _lastNavCameraAnchor;
+  double? _lastAppliedNavBearingDeg;
+
+  static const double _navCameraIdleMinMoveM = 14;
+  static const double _navCameraIdleMinTurnDeg = 12;
+  static const double _navMovingMinSpeedMps = 1.15;
+
   final Set<Marker> _markers = {};
   final LocationPermissionHandler _permissionHandler =
       LocationPermissionHandler();
   BitmapDescriptor? _driverMarkerIcon;
   BitmapDescriptor? _destinationMarkerIcon;
-  List<BitmapDescriptor> _driverPulseFrames = [];
-  int _driverPulseFrame = 0;
-  Timer? _pulseTimer;
 
   static const int _routeRefreshSeconds = 25;
   static const double _routeRefreshMeters = 60;
@@ -80,6 +107,13 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   static const Color _yellow = Color(0xFFCFC000);
   static const Color _black = Color(0xFF000000);
   static const Color _routeColor = Color(0xFF1565C0); // professional route blue
+  static const double _walkingConnectorDashMetersMin = 3.5;
+
+  /// Dotted connector (driver ↔ road, road ↔ destination) — Google Maps style.
+  static final List<PatternItem> _routeWalkingConnectorPattern = <PatternItem>[
+    PatternItem.dash(24),
+    PatternItem.gap(14),
+  ];
 
   void _showRouteUnavailableMessage() {
     if (!mounted) return;
@@ -103,14 +137,8 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     // ✅ Use addPostFrameCallback exactly like google_maps_picker
     // so the widget tree & context are fully ready before showing dialogs
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_prepareMarkerIcons());
-      unawaited(_bootstrapMap());
+      unawaited(_requestLocationAndInit());
     });
-  }
-
-  Future<void> _bootstrapMap() async {
-    await _activateTrackingForThisOrder();
-    await _requestLocationAndInit();
   }
 
   Future<void> _activateTrackingForThisOrder() async {
@@ -127,7 +155,6 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
   @override
   void dispose() {
-    _pulseTimer?.cancel();
     _liveLocationSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _mapController?.dispose();
@@ -193,86 +220,122 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (mounted) {
       setState(() {});
       if (fitCamera) {
-        _fitCamera();
+        _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
       }
     }
   }
 
-  // ─── Main init: permission → GPS → geocode → route ────────────────────────
-  /// Follows the exact same pattern as google_maps_picker._getCurrentLocation
+  // ─── Main init: show map fast; route + tracking in background ───────────────
   Future<void> _requestLocationAndInit() async {
     if (mounted) setState(() => _isLoading = true);
-
-    // ✅ Step 1: Set _isWaitingForGPS = true BEFORE requesting (same as picker)
     setState(() => _isWaitingForGPS = true);
 
-    // ✅ Step 2: Request location permission (shows dialogs for GPS off, denied, etc.)
+    final markersReady = _ensureMarkerIconsReady();
+
     final result =
         await _permissionHandler.requestDriverTrackingLocationAccess(context);
 
     LatLng? driverPos;
+    if (result == LocationPermissionResult.granted) {
+      _isWaitingForGPS = false;
+      final destFuture = _resolveDestination();
+      final driverFuture = _resolveDriverLocationQuick();
+      await markersReady;
+      if (!mounted) return;
 
-    if (result == LocationPermissionResult.serviceDisabled) {
-      // User cancelled GPS or left it off — retry when app resumes.
-    } else if (result != LocationPermissionResult.granted) {
-      _isWaitingForGPS = false;
-    } else {
-      _isWaitingForGPS = false;
-      await _activateTrackingForThisOrder();
-      driverPos = await _fetchGPS();
+      final dest = await destFuture;
+      driverPos = await driverFuture;
+
+      if (dest == null) {
+        _hasGeocodingError = true;
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      _destination = dest;
+      _myLocation = driverPos;
+      _setDestinationMarker(dest);
+
       if (driverPos != null) {
+        _driverHeading = _bearingBetween(driverPos, dest);
+        _hasDriverHeading = true;
+        _updateDriverMarker(driverPos);
         _startLiveLocationUpdates();
       }
-    }
 
-    if (!mounted) return;
+      if (mounted) setState(() => _isLoading = false);
+      _scheduleInitialCamera(driverPos);
 
-    // ✅ Step 3: Resolve destination — use coordinates if provided, otherwise geocode
-    LatLng? dest;
-    if (widget.hasCoordinates) {
-      // Coordinates sent from backend — no geocoding needed (fast + free)
-      dest = LatLng(widget.latitude!, widget.longitude!);
-    } else {
-      // Fallback: geocode the address string (for old orders without coords)
-      dest = await _geocodeAddress(widget.address);
-    }
-
-    if (!mounted) return;
-
-    if (dest == null) {
-      _hasGeocodingError = true;
-      setState(() => _isLoading = false);
-      return;
-    }
-
-    _destination = dest;
-    _myLocation = driverPos;
-
-    // Build destination marker
-    _setDestinationMarker(dest);
-
-    // Build driver marker + draw route (only if we got GPS)
-    if (driverPos != null) {
-      _driverHeading = _bearingBetween(driverPos, dest);
-      _updateDriverMarker(driverPos);
-
-      // ✅ Step 4: Try in-app route via Directions API
-      final routeOk = await _fetchRoute(driverPos, dest);
-
-      // ✅ Step 5: If Directions API failed, keep user in-app and show a message
-      if (!routeOk && mounted) {
-        _showRouteUnavailableMessage();
-      }
-    }
-
-    if (mounted) setState(() => _isLoading = false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_activateTrackingForThisOrder());
       if (driverPos != null) {
-        _animateDriverPerspectiveCamera();
+        unawaited(_fetchRouteInBackground(driverPos, dest));
+      }
+    } else if (result != LocationPermissionResult.serviceDisabled) {
+      _isWaitingForGPS = false;
+      await markersReady;
+      if (!mounted) return;
+      final dest = await _resolveDestination();
+      if (dest == null) {
+        _hasGeocodingError = true;
+      } else {
+        _destination = dest;
+        _setDestinationMarker(dest);
+      }
+      if (mounted) setState(() => _isLoading = false);
+      _scheduleInitialCamera(null);
+    }
+  }
+
+  Future<LatLng?> _resolveDestination() async {
+    if (widget.hasCoordinates) {
+      return LatLng(widget.latitude!, widget.longitude!);
+    }
+    return _geocodeAddress(widget.address);
+  }
+
+  /// Last known position first (instant), then fresh GPS with a short cap.
+  Future<LatLng?> _resolveDriverLocationQuick() async {
+    try {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null) {
+        return LatLng(last.latitude, last.longitude);
+      }
+    } catch (_) {}
+
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 4),
+        ),
+      );
+      return LatLng(pos.latitude, pos.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _scheduleInitialCamera(LatLng? driverPos) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (driverPos != null) {
+        _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
       } else {
         _fitCamera();
       }
     });
+  }
+
+  Future<void> _fetchRouteInBackground(LatLng origin, LatLng destination) async {
+    final routeOk = await _fetchRoute(origin, destination);
+    if (!mounted) return;
+    setState(() {});
+    if (!routeOk) {
+      _showRouteUnavailableMessage();
+    }
+    if (_isFollowingDriver && _myLocation != null) {
+      _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
+    }
   }
 
   // ─── Geocoding ─────────────────────────────────────────────────────────────
@@ -325,7 +388,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (!mounted) return;
     setState(() {});
     _isFollowingDriver = true;
-    _animateDriverPerspectiveCamera();
+    _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
   }
 
   void _startLiveLocationUpdates() {
@@ -350,22 +413,34 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
     final previous = _myLocation;
     final current = LatLng(pos.latitude, pos.longitude);
-    double? targetHeading;
-    if (pos.heading.isFinite && pos.heading >= 0) {
-      targetHeading = _normalizeBearing(pos.heading);
-    } else if (previous != null) {
-      targetHeading = _bearingBetween(previous, current);
-    } else if (_destination != null) {
-      targetHeading = _bearingBetween(current, _destination!);
-    }
+    final dest = _destination;
 
-    if (targetHeading != null) {
-      _driverHeading = _smoothBearing(
-        current: _driverHeading,
-        target: targetHeading,
-        maxStepDegrees: 22,
-      );
-      _hasDriverHeading = true;
+    final bool movingQuickly =
+        pos.speed.isFinite && pos.speed >= _navMovingMinSpeedMps;
+
+    double? targetHeading;
+    if (dest != null) {
+      if (!movingQuickly) {
+        // Sitting still / walking slowly: bearing = direction to destination (stable).
+        _driverHeading = _bearingBetween(current, dest);
+        _hasDriverHeading = true;
+      } else if (pos.heading.isFinite && pos.heading >= 0) {
+        targetHeading = _normalizeBearing(pos.heading);
+        _driverHeading = _smoothBearing(
+          current: _driverHeading,
+          target: targetHeading,
+          maxStepDegrees: 22,
+        );
+        _hasDriverHeading = true;
+      } else if (previous != null) {
+        targetHeading = _bearingBetween(previous, current);
+        _driverHeading = _smoothBearing(
+          current: _driverHeading,
+          target: targetHeading,
+          maxStepDegrees: 22,
+        );
+        _hasDriverHeading = true;
+      }
     }
 
     _myLocation = current;
@@ -373,10 +448,14 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
     if (_destination != null && _shouldRefreshRoute(current)) {
       unawaited(_refreshRouteForPosition(current));
+    } else if (_hasRoute &&
+        _decodedRoadPoints.length >= 2 &&
+        dest != null) {
+      _rebuildRoutePolylines(driver: current, destination: dest);
     }
 
     if (_isFollowingDriver) {
-      _animateDriverPerspectiveCamera();
+      _applyNavigationCameraIfNeeded(forceUpdate: false);
     }
 
     if (mounted) setState(() {});
@@ -397,7 +476,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (Platform.isIOS) {
       return AppleSettings(
         accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 3,
+        distanceFilter: 8,
         activityType: ActivityType.automotiveNavigation,
         pauseLocationUpdatesAutomatically: false,
       );
@@ -405,7 +484,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
     return AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 3,
+      distanceFilter: 8,
       intervalDuration: const Duration(seconds: 5),
     );
   }
@@ -432,10 +511,14 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
   // ─── Driver GPS ────────────────────────────────────────────────────────────
   Future<LatLng?> _fetchGPS() async {
+    final quick = await _resolveDriverLocationQuick();
+    if (quick != null) return quick;
     try {
       final pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 8),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 6),
+        ),
       );
       return LatLng(pos.latitude, pos.longitude);
     } catch (_) {
@@ -454,6 +537,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
         anchor: const Offset(0.5, 0.5),
         flat: true,
+        rotation: _hasDriverHeading ? _driverHeading : 0,
         zIndex: 2,
       ),
     );
@@ -461,6 +545,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
   void _setDestinationMarker(LatLng destination) {
     _markers.removeWhere((m) => m.markerId.value == 'destination');
+    final isStore = widget.destinationKind == OrderMapDestinationKind.store;
     _markers.add(
       Marker(
         markerId: const MarkerId('destination'),
@@ -469,155 +554,38 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
         icon:
             _destinationMarkerIcon ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
-        anchor: const Offset(0.5, 0.5),
+        anchor: isStore ? const Offset(0.5, 0.5) : const Offset(0.5, 0.92),
+        flat: false,
         zIndex: 1,
       ),
     );
   }
 
-  Future<void> _prepareMarkerIcons() async {
+  Future<void> _ensureMarkerIconsReady() async {
+    if (_driverMarkerIcon != null && _destinationMarkerIcon != null) {
+      return;
+    }
     try {
-      // Pre-render scale frames for a Google-like pulsing blue dot.
-      _driverPulseFrames = await Future.wait([
-        _buildGoogleNavMarker(1.00),
-        _buildGoogleNavMarker(1.08),
-        _buildGoogleNavMarker(1.16),
-        _buildGoogleNavMarker(1.26),
-        _buildGoogleNavMarker(1.18),
-        _buildGoogleNavMarker(1.08),
+      final isStore = widget.destinationKind == OrderMapDestinationKind.store;
+      final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio;
+      final results = await Future.wait([
+        MapMarkerAssets.loadDriverNavigationBadge(
+          logicalSize: 46,
+          devicePixelRatio: dpr,
+        ),
+        MapMarkerAssets.load(
+          isStore ? MapMarkerAssets.distance : MapMarkerAssets.personPin,
+          logicalSize: isStore ? 64 : 68,
+          tint: isStore ? _black : MapMarkerAssets.clientRed,
+          devicePixelRatio: dpr,
+        ),
       ]);
-
-      if (_driverPulseFrames.isNotEmpty) {
-        _driverMarkerIcon = _driverPulseFrames[0];
-      }
-
-      _destinationMarkerIcon = await _buildIconMarker(
-        icon: Icons.location_on_rounded,
-        backgroundColor: Colors.deepOrange,
-      );
-
+      _driverMarkerIcon = results[0];
+      _destinationMarkerIcon = results[1];
       if (!mounted) return;
       if (_destination != null) _setDestinationMarker(_destination!);
       if (_myLocation != null) _updateDriverMarker(_myLocation!);
-      setState(() {});
-
-      // Start pulse animation
-      _pulseTimer = Timer.periodic(const Duration(milliseconds: 160), (_) {
-        if (!mounted || _driverPulseFrames.isEmpty) return;
-        _driverPulseFrame = (_driverPulseFrame + 1) % _driverPulseFrames.length;
-        _driverMarkerIcon = _driverPulseFrames[_driverPulseFrame];
-        if (_myLocation != null) {
-          _updateDriverMarker(_myLocation!);
-          setState(() {});
-        }
-      });
-    } catch (e) {}
-  }
-
-  Future<BitmapDescriptor> _buildGoogleNavMarker(double scale) async {
-    final double dpr =
-        MediaQuery.maybeOf(context)?.devicePixelRatio ??
-        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-
-    final double baseDotRadius = 18 * dpr;
-    final double dotRadius = baseDotRadius * (0.96 + ((scale - 1.0) * 0.30));
-    final double borderWidth = 4.5 * dpr;
-    // Canvas large enough so the outer ring never gets clipped.
-    final double canvasHalf = (dotRadius + borderWidth) * 2.6;
-    final int size = (canvasHalf * 2).ceil();
-    final Offset center = Offset(canvasHalf, canvasHalf);
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-
-    // Outer translucent pulse ring — no blur (avoids canvas rendering failures).
-    final double pulseRadius = (dotRadius + borderWidth) * (1.5 + (scale - 1.0) * 1.6);
-    final double pulseOpacity =
-        (0.15 + (scale - 1.0) * 0.25).clamp(0.15, 0.35);
-    canvas.drawCircle(
-      center,
-      pulseRadius,
-      Paint()..color = const Color(0xFF4285F4).withOpacity(pulseOpacity),
-    );
-
-    // White border ring.
-    canvas.drawCircle(
-      center,
-      dotRadius + borderWidth,
-      Paint()..color = Colors.white,
-    );
-
-    // Blue filled dot.
-    canvas.drawCircle(
-      center,
-      dotRadius,
-      Paint()..color = const Color(0xFF4285F4),
-    );
-
-    final image = await recorder.endRecording().toImage(size, size);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) throw Exception('toByteData returned null');
-    return BitmapDescriptor.fromBytes(byteData.buffer.asUint8List());
-  }
-
-  Future<BitmapDescriptor> _buildIconMarker({
-    required IconData icon,
-    required Color backgroundColor,
-  }) async {
-    final double dpr =
-        MediaQuery.maybeOf(context)?.devicePixelRatio ??
-        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
-    final int size = (48 * dpr).round();
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final center = Offset(size / 2, size / 2);
-
-    canvas.drawCircle(
-      Offset(center.dx, center.dy + (2 * dpr)),
-      size * 0.25,
-      Paint()..color = Colors.black.withOpacity(0.22),
-    );
-
-    canvas.drawCircle(
-      center,
-      size * 0.23,
-      Paint()..color = backgroundColor,
-    );
-
-    canvas.drawCircle(
-      center,
-      size * 0.23,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(2, dpr * 1.8)
-        ..color = Colors.white,
-    );
-
-    final textPainter = TextPainter(textDirection: ui.TextDirection.ltr)
-      ..text = TextSpan(
-        text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(
-          fontSize: size * 0.22,
-          fontFamily: icon.fontFamily,
-          package: icon.fontPackage,
-          color: Colors.white,
-        ),
-      )
-      ..layout();
-
-    textPainter.paint(
-      canvas,
-      Offset(
-        center.dx - (textPainter.width / 2),
-        center.dy - (textPainter.height / 2),
-      ),
-    );
-
-    final image = await recorder.endRecording().toImage(size, size);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    final bytes = byteData?.buffer.asUint8List() ?? Uint8List(0);
-    return BitmapDescriptor.fromBytes(bytes);
+    } catch (_) {}
   }
 
   double _normalizeBearing(double value) {
@@ -659,26 +627,246 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     return LatLng(lat2 * 180 / math.pi, lon2 * 180 / math.pi);
   }
 
-  void _animateDriverPerspectiveCamera() {
-    if (_mapController == null || _myLocation == null) return;
+  double _navigationBearing() {
+    if (_myLocation == null) return 0;
+    if (_hasDriverHeading) return _driverHeading;
+    if (_destination != null) {
+      return _bearingBetween(_myLocation!, _destination!);
+    }
+    return 0;
+  }
 
-    final double fallbackBearing = _destination != null
-        ? _bearingBetween(_myLocation!, _destination!)
-      : 0.0;
-    final double bearing =
-      _hasDriverHeading ? _driverHeading : fallbackBearing;
-    final target = _projectForward(_myLocation!, bearing, 75);
+  double _bearingDeltaDegrees(double bearingA, double bearingB) {
+    final a = _normalizeBearing(bearingA);
+    final b = _normalizeBearing(bearingB);
+    return (((b - a) + 540) % 360) - 180;
+  }
 
-    _mapController!.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: target,
-          zoom: 17,
-          tilt: 55,
-          bearing: bearing,
-        ),
+  CameraPosition? _navigationCameraPosition() {
+    if (_myLocation == null) return null;
+    final bearing = _navigationBearing();
+    return CameraPosition(
+      target: _projectForward(_myLocation!, bearing, 75),
+      zoom: 17,
+      tilt: 55,
+      bearing: bearing,
+    );
+  }
+
+  /// Navigation camera: when idle, move only after real movement / turn — not on GPS jitter.
+  void _applyNavigationCameraIfNeeded({
+    required bool forceUpdate,
+    bool immediate = false,
+  }) {
+    final position = _navigationCameraPosition();
+    if (!_isFollowingDriver || _mapController == null || position == null) {
+      return;
+    }
+
+    if (!forceUpdate && !immediate) {
+      final anchor = _lastNavCameraAnchor;
+      final lastBear = _lastAppliedNavBearingDeg;
+      if (anchor != null &&
+          lastBear != null &&
+          _myLocation != null) {
+        final moved = _metersBetween(anchor, _myLocation!);
+        final turn =
+            _bearingDeltaDegrees(lastBear, position.bearing).abs();
+        if (moved < _navCameraIdleMinMoveM &&
+            turn < _navCameraIdleMinTurnDeg) {
+          return;
+        }
+      }
+    }
+
+    final update = CameraUpdate.newCameraPosition(position);
+    if (immediate) {
+      _mapController!.moveCamera(update);
+    } else {
+      _mapController!.animateCamera(update);
+    }
+
+    _lastNavCameraAnchor = _myLocation;
+    _lastAppliedNavBearingDeg = position.bearing;
+  }
+
+  double _metersBetween(LatLng a, LatLng b) {
+    return Geolocator.distanceBetween(
+      a.latitude,
+      a.longitude,
+      b.latitude,
+      b.longitude,
+    );
+  }
+
+  List<double> _routeCumulativeMeters(List<LatLng> route) {
+    final cum = <double>[0];
+    for (var i = 1; i < route.length; i++) {
+      cum.add(cum.last + _metersBetween(route[i - 1], route[i]));
+    }
+    return cum;
+  }
+
+  double _snapPathMeters(List<LatLng> route, List<double> cum, _RouteSnap s) {
+    final i = s.segmentIndex;
+    if (route.length < 2 || i >= route.length - 1) {
+      return cum.last;
+    }
+    final segEdge = cum[i + 1] - cum[i];
+    return cum[i] + s.t.clamp(0.0, 1.0) * segEdge;
+  }
+
+  /// Local flat projection for closest-point math (fine for neighbourhood scale).
+  ({double x, double y}) _lngLatPlane(LatLng p, double lonScale) =>
+      (x: p.longitude * lonScale, y: p.latitude);
+
+  ({LatLng point, double t}) _nearestOnSegment(LatLng a, LatLng b, LatLng p) {
+    final latRefDeg = (a.latitude + b.latitude + p.latitude) / 3;
+    final k = math.cos(latRefDeg * math.pi / 180);
+    final pa = _lngLatPlane(a, k);
+    final pb = _lngLatPlane(b, k);
+    final pp = _lngLatPlane(p, k);
+    final abx = pb.x - pa.x;
+    final aby = pb.y - pa.y;
+    final apx = pp.x - pa.x;
+    final apy = pp.y - pa.y;
+    final abLen2 = abx * abx + aby * aby;
+    final double t =
+        abLen2 < 1e-14
+            ? 0.0
+            : (((apx * abx + apy * aby) / abLen2).clamp(0.0, 1.0));
+    final lat = pa.y + t * aby;
+    final lng = (pa.x + t * abx) / k;
+    return (
+      point: LatLng(lat, lng),
+      t: t,
+    );
+  }
+
+  _RouteSnap _closestSnapOnRoute(LatLng p, List<LatLng> route) {
+    if (route.isEmpty) {
+      return _RouteSnap(point: p, segmentIndex: 0, t: 0);
+    }
+    if (route.length == 1) {
+      return _RouteSnap(point: route.first, segmentIndex: 0, t: 0);
+    }
+
+    LatLng best = route.first;
+    var bestDist = double.infinity;
+    var segI = 0;
+    var bestT = 0.0;
+
+    for (var i = 0; i < route.length - 1; i++) {
+      final proj = _nearestOnSegment(route[i], route[i + 1], p);
+      final d = _metersBetween(proj.point, p);
+      if (d < bestDist) {
+        bestDist = d;
+        best = proj.point;
+        segI = i;
+        bestT = proj.t;
+      }
+    }
+
+    return _RouteSnap(point: best, segmentIndex: segI, t: bestT);
+  }
+
+  List<LatLng> _sliceRoadAlongRoute(List<LatLng> route, _RouteSnap start, _RouteSnap end) {
+    final points = <LatLng>[start.point];
+
+    if (start.segmentIndex == end.segmentIndex) {
+      if (_metersBetween(start.point, end.point) >= _walkingConnectorDashMetersMin) {
+        points.add(end.point);
+      }
+      return points;
+    }
+
+    for (var idx = start.segmentIndex + 1; idx <= end.segmentIndex; idx++) {
+      points.add(route[idx]);
+    }
+
+    if (_metersBetween(points.last, end.point) > _walkingConnectorDashMetersMin) {
+      points.add(end.point);
+    } else {
+      points[points.length - 1] = end.point;
+    }
+
+    return points;
+  }
+
+  /// Roads-only middle segment + dashed off-road tails (Maps-like).
+  void _rebuildRoutePolylines({
+    required LatLng driver,
+    required LatLng destination,
+  }) {
+    final route = _decodedRoadPoints;
+    final polylines = <Polyline>{};
+
+    if (route.length < 2 || !mounted) {
+      _polylines = {};
+      return;
+    }
+
+    final snapD = _closestSnapOnRoute(driver, route);
+    final snapC = _closestSnapOnRoute(destination, route);
+    final cum = _routeCumulativeMeters(route);
+    final ordD = _snapPathMeters(route, cum, snapD);
+    final ordC = _snapPathMeters(route, cum, snapC);
+
+    late final List<LatLng> roadPoints;
+    if (ordD <= ordC) {
+      roadPoints = _sliceRoadAlongRoute(route, snapD, snapC);
+    } else {
+      // Rare: snapped order reversed (noise / looping). Draw full overview on roads.
+      roadPoints = route;
+    }
+
+    polylines.add(
+      Polyline(
+        polylineId: const PolylineId('route_mid_road'),
+        points: roadPoints,
+        color: _routeColor,
+        width: 6,
+        geodesic: false,
+        jointType: JointType.round,
+        startCap: Cap.roundCap,
+        endCap: Cap.roundCap,
+        zIndex: 4,
       ),
     );
+
+    if (_metersBetween(driver, snapD.point) >= _walkingConnectorDashMetersMin) {
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('route_connector_driver'),
+          points: [driver, snapD.point],
+          patterns: _routeWalkingConnectorPattern,
+          color: _routeColor.withOpacity(0.85),
+          width: 7,
+          geodesic: false,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          zIndex: 3,
+        ),
+      );
+    }
+
+    if (_metersBetween(snapC.point, destination) >= _walkingConnectorDashMetersMin) {
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('route_connector_dest'),
+          points: [snapC.point, destination],
+          patterns: _routeWalkingConnectorPattern,
+          color: _routeColor.withOpacity(0.85),
+          width: 7,
+          geodesic: false,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          zIndex: 3,
+        ),
+      );
+    }
+
+    _polylines = polylines;
   }
 
   double _smoothBearing({
@@ -710,18 +898,23 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
         '&mode=driving'
         '&key=${GoogleMapsConfig.apiKey}',
       );
-      final response = await http.get(url).timeout(const Duration(seconds: 12));
+      final response = await http.get(url).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
+        _decodedRoadPoints = [];
         return false;
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['status'] != 'OK') {
+        _decodedRoadPoints = [];
         return false;
       }
 
       final routes = data['routes'] as List;
-      if (routes.isEmpty) return false;
+      if (routes.isEmpty) {
+        _decodedRoadPoints = [];
+        return false;
+      }
 
       final route = routes[0] as Map<String, dynamic>;
       final leg = (route['legs'] as List)[0] as Map<String, dynamic>;
@@ -730,23 +923,20 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
       _routeDuration = leg['duration']['text'] as String?;
 
       final encodedPolyline = route['overview_polyline']['points'] as String;
-      final points = _decodePolyline(encodedPolyline);
+      final decoded = _decodePolyline(encodedPolyline);
+      if (decoded.length < 2) {
+        _decodedRoadPoints = [];
+        return false;
+      }
 
-      _polylines = {
-        Polyline(
-          polylineId: const PolylineId('route'),
-          points: points,
-          color: _routeColor,
-          width: 5,
-          startCap: Cap.roundCap,
-          endCap: Cap.roundCap,
-          jointType: JointType.round,
-        ),
-      };
+      _decodedRoadPoints = decoded;
+      _rebuildRoutePolylines(driver: origin, destination: destination);
 
       _hasRoute = true;
       return true;
     } catch (_) {
+      _decodedRoadPoints = [];
+      _polylines = {};
       return false;
     }
   }
@@ -971,10 +1161,9 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
           child: Stack(
             children: [
               GoogleMap(
-                initialCameraPosition: CameraPosition(
-                  target: _destination!,
-                  zoom: 14,
-                ),
+                initialCameraPosition:
+                    _navigationCameraPosition() ??
+                    CameraPosition(target: _destination!, zoom: 14),
                 markers: _markers,
                 polylines: _polylines,
                 myLocationEnabled: false,
@@ -986,7 +1175,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                 onMapCreated: (controller) {
                   _mapController = controller;
                   if (_myLocation != null) {
-                    _animateDriverPerspectiveCamera();
+                    _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
                   } else {
                     _fitCamera();
                   }

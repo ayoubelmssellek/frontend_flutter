@@ -181,6 +181,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               builder: (_) => DriverTrackingMapPage(
                 orderId: _currentOrder.id,
                 orderLabel: '#${_currentOrder.displayOrderId}',
+                expectedDriverId: _currentOrder.deliveryDriver?.id,
                 driverName: _currentOrder.deliveryDriver?.name,
                 driverPhone: _currentOrder.deliveryDriver?.phone,
                 destinationLabel: _currentOrder.locationName,

@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/google_maps_config.dart';
 import '../../providers/tracking_provider.dart';
+import '../../utils/map_marker_assets.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -36,11 +37,14 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
   final String? storeLabel;
   final double? destinationLat;
   final double? destinationLng;
+  /// Assigned driver for this order — used to ignore stale/wrong Firebase nodes.
+  final int? expectedDriverId;
 
   const DriverTrackingMapPage({
     super.key,
     required this.orderId,
     required this.orderLabel,
+    this.expectedDriverId,
     this.driverName,
     this.driverPhone,
     this.destinationLabel,
@@ -75,6 +79,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   bool _initialCenterResolved = false;
   String? _routeDuration;
   int? _lastKnownTrackingTimestamp;
+  bool _everReceivedLiveTracking = false;
   BitmapDescriptor _driverMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
     BitmapDescriptor.hueAzure,
   );
@@ -114,91 +119,35 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
   Future<void> _initMarkerIcons() async {
     try {
-      final driver = await _bitmapFromIcon(
-        icon: Icons.delivery_dining_rounded,
-        bgColor: const Color(0xFF1E88E5),
-        topLabel: _tr('driver_tracking_page.your_order', 'Your order'),
-      );
-      final client = await _bitmapFromIcon(
-        icon: Icons.person_rounded,
-        bgColor: const Color(0xFFE53935),
-      );
-      final store = await _bitmapFromIcon(
-        icon: Icons.storefront_rounded,
-        bgColor: const Color(0xFFFF9800),
-      );
+      final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio;
+      final results = await Future.wait([
+        MapMarkerAssets.loadDriverNavigationBadge(
+          logicalSize: 46,
+          devicePixelRatio: dpr,
+        ),
+        MapMarkerAssets.load(
+          MapMarkerAssets.personPin,
+          logicalSize: 68,
+          tint: MapMarkerAssets.clientRed,
+          devicePixelRatio: dpr,
+        ),
+        MapMarkerAssets.load(
+          MapMarkerAssets.distance,
+          logicalSize: 64,
+          tint: Colors.black,
+          devicePixelRatio: dpr,
+        ),
+      ]);
 
       if (!mounted) return;
       setState(() {
-        _driverMarkerIcon = driver;
-        _clientMarkerIcon = client;
-        _storeMarkerIcon = store;
+        _driverMarkerIcon = results[0];
+        _clientMarkerIcon = results[1];
+        _storeMarkerIcon = results[2];
       });
     } catch (_) {
-      // Keep default marker icons if custom generation fails.
+      // Keep default marker icons if asset load fails.
     }
-  }
-
-  Future<BitmapDescriptor> _bitmapFromIcon({
-    required IconData icon,
-    required Color bgColor,
-    String? topLabel,
-  }) async {
-    const width = 220.0;
-    const height = 170.0;
-    const circleCenter = Offset(110, 106);
-    const circleRadius = 38.0;
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final paint = Paint()..color = bgColor;
-
-    if (topLabel != null && topLabel.trim().isNotEmpty) {
-      final labelRect = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(50, 10, 120, 38),
-        const Radius.circular(16),
-      );
-      canvas.drawRRect(labelRect, Paint()..color = const Color(0xCC000000));
-
-      final labelParagraph =
-          ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: TextAlign.center))
-            ..pushStyle(
-              ui.TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            )
-            ..addText(topLabel);
-
-      final lp = labelParagraph.build()
-        ..layout(const ui.ParagraphConstraints(width: 120));
-      canvas.drawParagraph(lp, const Offset(50, 18));
-    }
-
-    canvas.drawCircle(circleCenter, circleRadius, paint);
-
-    final paragraphBuilder =
-        ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: TextAlign.center))
-          ..pushStyle(
-            ui.TextStyle(
-              color: Colors.white,
-              fontSize: 48,
-              fontFamily: icon.fontFamily,
-            ),
-          )
-          ..addText(String.fromCharCode(icon.codePoint));
-
-    final paragraph = paragraphBuilder.build()
-      ..layout(const ui.ParagraphConstraints(width: width));
-    canvas.drawParagraph(paragraph, const Offset(0, 72));
-
-    final img = await recorder.endRecording().toImage(
-      width.toInt(),
-      height.toInt(),
-    );
-    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
   }
 
   Future<void> _resolveClientPosition() async {
@@ -313,10 +262,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             .trackingStreamForOrder(widget.orderId),
         builder: (context, snapshot) {
           final tracking = snapshot.data;
-          if (tracking != null) {
-            _lastKnownTrackingTimestamp = tracking.timestamp;
-          }
-          final hasDriverLocation = tracking != null;
+          _syncTrackingSnapshot(tracking);
+
+          final wrongDriver = tracking != null &&
+              widget.expectedDriverId != null &&
+              tracking.driverId != widget.expectedDriverId;
+          final hasDriverLocation = tracking != null && !wrongDriver;
           final rawDriverPos = hasDriverLocation
               ? LatLng(tracking!.lat, tracking.lng)
               : null;
@@ -374,7 +325,8 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                       '${_tr('driver_tracking_page.driver', 'Driver')} #${tracking!.driverId}',
                 ),
                 icon: _driverMarkerIcon,
-                anchor: const Offset(0.5, 0.62),
+                anchor: const Offset(0.5, 0.5),
+                flat: true,
               ),
             );
           }
@@ -388,7 +340,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                   title: _tr('driver_tracking_page.client', 'Client'),
                 ),
                 icon: _clientMarkerIcon,
-                anchor: const Offset(0.5, 0.5),
+                anchor: const Offset(0.5, 0.92),
               ),
             );
           }
@@ -440,72 +392,25 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             }
           }
 
-          String? bannerMessage;
-          Color bannerColor = const Color(0xFF1E88E5);
-          final nowMs = DateTime.now().millisecondsSinceEpoch;
-          final lastUpdateMs =
-              tracking?.timestamp ?? _lastKnownTrackingTimestamp;
-          final ageSeconds = lastUpdateMs != null
-              ? ((nowMs - lastUpdateMs) / 1000).floor()
-              : null;
-          final hasArrived =
-              driverPos != null &&
-              arrivalClientPos != null &&
-              Geolocator.distanceBetween(
-                    driverPos.latitude,
-                    driverPos.longitude,
-                    arrivalClientPos.latitude,
-                    arrivalClientPos.longitude,
-                  ) <=
-                  _arrivedBannerMeters;
-
-          if (snapshot.hasError) {
-            bannerMessage = _tr(
-              'driver_tracking_page.tracking_unavailable',
-              'Unable to load live tracking at the moment. Please try again shortly.',
-            );
-            bannerColor = const Color(0xFFFF8F00);
-          } else if (hasArrived) {
-            bannerMessage = _tr(
-              'driver_tracking_page.driver_arrived',
-              'Driver has arrived at your location.',
-            );
-            bannerColor = const Color(0xFF25A565);
-          } else if (!hasDriverLocation) {
-            if (ageSeconds != null && ageSeconds >= _veryStaleUpdateSeconds) {
-              bannerMessage = _tr(
-                'driver_tracking_page.driver_location_paused',
-                'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
-              );
-              bannerColor = const Color(0xFFD32F2F);
-            } else if (ageSeconds != null &&
-                ageSeconds >= _staleUpdateSeconds) {
-              bannerMessage = _tr(
-                'driver_tracking_page.last_update_ago',
-                'Last update: {ago} ago. Driver may be in low signal area.',
-              ).replaceAll('{ago}', _formatElapsedAge(ageSeconds));
-              bannerColor = const Color(0xFFFF8F00);
-            } else {
-              bannerMessage = _tr(
-                'driver_tracking_page.driver_on_another_delivery',
-                'Your driver is currently handling another delivery. Please check back in a moment.',
-              );
-              bannerColor = const Color(0xFFFF8F00);
-            }
-          } else if (ageSeconds != null &&
-              ageSeconds >= _veryStaleUpdateSeconds) {
-            bannerMessage = _tr(
-              'driver_tracking_page.driver_location_paused',
-              'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
-            );
-            bannerColor = const Color(0xFFD32F2F);
-          } else if (ageSeconds != null && ageSeconds >= _staleUpdateSeconds) {
-            bannerMessage = _tr(
-              'driver_tracking_page.last_update_ago',
-              'Last update: {ago} ago. Driver may be in low signal area.',
-            ).replaceAll('{ago}', _formatElapsedAge(ageSeconds));
-            bannerColor = const Color(0xFFFF8F00);
-          }
+          final banner = _resolveTrackingBanner(
+            snapshotHasError: snapshot.hasError,
+            wrongDriver: wrongDriver,
+            hasDriverLocation: hasDriverLocation,
+            hasArrived:
+                driverPos != null &&
+                arrivalClientPos != null &&
+                Geolocator.distanceBetween(
+                      driverPos.latitude,
+                      driverPos.longitude,
+                      arrivalClientPos.latitude,
+                      arrivalClientPos.longitude,
+                    ) <=
+                    _arrivedBannerMeters,
+            liveTimestampMs: hasDriverLocation ? tracking!.timestamp : null,
+          );
+          final bannerMessage = banner.message;
+          final bannerColor = banner.color;
+          final isLiveTracking = banner.isLive;
 
           return Stack(
             children: [
@@ -553,10 +458,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                 ),
               _buildTrackingSummarySection(
                 driverPos,
+                isLiveTracking: isLiveTracking,
                 shouldHideEta:
                     snapshot.hasError ||
-                    !hasDriverLocation ||
-                    (ageSeconds != null && ageSeconds >= _staleUpdateSeconds),
+                    !isLiveTracking,
               ),
             ],
           );
@@ -565,8 +470,133 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     );
   }
 
+  void _syncTrackingSnapshot(DriverTrackingPoint? tracking) {
+    if (tracking != null &&
+        widget.expectedDriverId != null &&
+        tracking.driverId != widget.expectedDriverId) {
+      return;
+    }
+
+    if (tracking != null) {
+      _everReceivedLiveTracking = true;
+      _lastKnownTrackingTimestamp = tracking.timestamp;
+    }
+  }
+
+  _TrackingBanner _resolveTrackingBanner({
+    required bool snapshotHasError,
+    required bool wrongDriver,
+    required bool hasDriverLocation,
+    required bool hasArrived,
+    required int? liveTimestampMs,
+  }) {
+    const liveColor = Color(0xFF1E88E5);
+    const warnColor = Color(0xFFFF8F00);
+    const errorColor = Color(0xFFD32F2F);
+    const okColor = Color(0xFF25A565);
+
+    if (snapshotHasError) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.tracking_unavailable',
+          'Unable to load live tracking at the moment. Please try again shortly.',
+        ),
+        color: warnColor,
+      );
+    }
+
+    if (hasArrived) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.driver_arrived',
+          'Driver has arrived at your location.',
+        ),
+        color: okColor,
+      );
+    }
+
+    if (wrongDriver) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.driver_on_another_delivery',
+          'Your driver is currently handling another delivery. Please check back in a moment.',
+        ),
+        color: warnColor,
+      );
+    }
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final lastUpdateMs = liveTimestampMs ?? _lastKnownTrackingTimestamp;
+    final ageSeconds = lastUpdateMs != null
+        ? ((nowMs - lastUpdateMs) / 1000).floor()
+        : null;
+
+    if (!hasDriverLocation) {
+      if (!_everReceivedLiveTracking && lastUpdateMs == null) {
+        return _TrackingBanner(
+          message: _tr(
+            'driver_tracking_page.waiting_updates',
+            'Waiting for driver location updates...',
+          ),
+          color: liveColor,
+        );
+      }
+
+      if (ageSeconds != null && ageSeconds >= _veryStaleUpdateSeconds) {
+        return _TrackingBanner(
+          message: _tr(
+            'driver_tracking_page.driver_location_paused',
+            'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
+          ),
+          color: errorColor,
+        );
+      }
+
+      if (ageSeconds != null && ageSeconds >= _staleUpdateSeconds) {
+        return _TrackingBanner(
+          message: _tr(
+            'driver_tracking_page.last_update_ago',
+            'Last update: {ago} ago. Driver may be in low signal area.',
+          ).replaceAll('{ago}', _formatElapsedAge(ageSeconds)),
+          color: warnColor,
+        );
+      }
+
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.location_not_sharing',
+          'Your driver is not sharing live location for this order right now.',
+        ),
+        color: warnColor,
+      );
+    }
+
+    if (ageSeconds != null && ageSeconds >= _veryStaleUpdateSeconds) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.driver_location_paused',
+          'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
+        ),
+        color: errorColor,
+      );
+    }
+
+    if (ageSeconds != null && ageSeconds >= _staleUpdateSeconds) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.last_update_ago',
+          'Last update: {ago} ago. Driver may be in low signal area.',
+        ).replaceAll('{ago}', _formatElapsedAge(ageSeconds)),
+        color: warnColor,
+      );
+    }
+
+    return const _TrackingBanner(isLive: true);
+  }
+
   Widget _buildTrackingSummarySection(
     LatLng? driverPos, {
+    required bool isLiveTracking,
     required bool shouldHideEta,
   }) {
     final title = widget.driverName?.trim().isNotEmpty == true
@@ -574,10 +604,15 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         : _tr('driver_tracking_page.your_driver', 'Your driver');
     final subtitle = widget.driverPhone?.trim().isNotEmpty == true
         ? widget.driverPhone!.trim()
-        : _tr(
-            'driver_tracking_page.live_tracking_active',
-            'Live tracking active',
-          );
+        : isLiveTracking
+            ? _tr(
+                'driver_tracking_page.live_tracking_active',
+                'Live tracking active',
+              )
+            : _tr(
+                'driver_tracking_page.waiting_updates',
+                'Waiting for driver location updates...',
+              );
     final etaText = shouldHideEta
         ? _tr(
             'driver_tracking_page.eta_temporarily_unavailable',
@@ -1155,4 +1190,16 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
     return '$hours h $remMin min';
   }
+}
+
+class _TrackingBanner {
+  final String? message;
+  final Color color;
+  final bool isLive;
+
+  const _TrackingBanner({
+    this.message,
+    this.color = const Color(0xFF1E88E5),
+    this.isLive = false,
+  });
 }

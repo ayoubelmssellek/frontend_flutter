@@ -255,12 +255,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
     // Stop tracking immediately when driver marks delivered to avoid any
     // extra updates while the API request is in-flight.
-    if (newStatus == OrderStatus.delivered) {
-      await ref
-          .read(trackingControllerProvider.notifier)
-          .stopTrackingForOrder(order.id, clearRemote: false);
-    }
-
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
       final result = await deliveryRepo.updateOrderStatus(order.id, newStatus);

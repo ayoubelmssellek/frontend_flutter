@@ -139,6 +139,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     String title, {
     double? latitude,
     double? longitude,
+    OrderMapDestinationKind destinationKind = OrderMapDestinationKind.customer,
   }) {
     final currentDriverId = ref.read(currentDeliveryManIdProvider);
     final effectiveDriverId = order.deliveryDriverId ?? currentDriverId;
@@ -152,6 +153,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           longitude: longitude,
           orderId: order.id,
           driverId: effectiveDriverId,
+          destinationKind: destinationKind,
         ),
       ),
     );
@@ -201,6 +203,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         title,
         latitude: coords.lat,
         longitude: coords.lng,
+        destinationKind: OrderMapDestinationKind.store,
       );
       return;
     }
@@ -242,6 +245,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         title,
         latitude: coords.lat,
         longitude: coords.lng,
+        destinationKind: OrderMapDestinationKind.store,
       );
     }
   }

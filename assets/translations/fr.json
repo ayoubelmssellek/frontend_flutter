@@ -2287,6 +2287,7 @@
     "driver_arrived": "Le livreur est arrive a votre emplacement.",
     "waiting_updates": "En attente des mises a jour de localisation du livreur...",
     "driver_on_another_delivery": "Votre livreur est actuellement sur une autre livraison. Veuillez revenir dans un instant.",
+    "location_not_sharing": "Votre livreur ne partage pas sa position en direct pour cette commande pour le moment.",
     "driver_location_paused": "La localisation en direct est temporairement interrompue (GPS desactive ou signal faible). Veuillez reessayer bientot.",
     "last_update_ago": "Derniere mise a jour : il y a {ago}. Le livreur est peut-etre dans une zone de faible reseau.",
     "your_driver": "Votre livreur",

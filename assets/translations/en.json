@@ -2298,6 +2298,7 @@
     "driver_arrived": "Driver has arrived at your location.",
     "waiting_updates": "Waiting for driver location updates...",
     "driver_on_another_delivery": "Your driver is currently handling another delivery. Please check back in a moment.",
+    "location_not_sharing": "Your driver is not sharing live location for this order right now.",
     "driver_location_paused": "Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.",
     "last_update_ago": "Last update: {ago} ago. Driver may be in low signal area.",
     "your_driver": "Your driver",
