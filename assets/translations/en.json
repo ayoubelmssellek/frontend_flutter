@@ -172,6 +172,7 @@
     "title": "Price breakdown",
     "subtotal": "Subtotal",
     "delivery": "Delivery fee",
+    "delivery_fee": "Delivery fee",
     "service_fee": "Service fee",
     "total": "Total",
     "estimated_total": "Estimated total",

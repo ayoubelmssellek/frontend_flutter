@@ -12,7 +12,6 @@ class AuthRepository {
   final FlutterSecureStorage storage = const FlutterSecureStorage();
   Future<Map<String, dynamic>>? _inFlightGetCurrentUser;
 
-
   String? _extractRoleName(Map<String, dynamic>? user) {
     if (user == null) return null;
 
@@ -640,12 +639,18 @@ class AuthRepository {
   }
 
   Future<Map<String, dynamic>> getSubcategoriesByBusinessType(
-    int typeId,
-  ) async {
+    int typeId, {
+    String? languageCode,
+  }) async {
     try {
-      final res = await ApiClient.dio.get(
-        '/business-types/$typeId/subcategories',
+      final options = Options(
+        headers: languageCode != null && languageCode.isNotEmpty
+            ? {'Accept-Language': languageCode}
+            : null,
       );
+      final endpoint = '/business-types/$typeId/subcategories';
+
+      final res = await ApiClient.dio.get(endpoint, options: options);
       final data = res.data;
 
       if (data is Map<String, dynamic>) {
@@ -756,9 +761,13 @@ class AuthRepository {
     }
   }
 
-  Future<Map<String, dynamic>> getBusinessActiveOffers(String businessId) async {
+  Future<Map<String, dynamic>> getBusinessActiveOffers(
+    String businessId,
+  ) async {
     try {
-      final res = await ApiClient.dio.get('/business/$businessId/active-offers');
+      final res = await ApiClient.dio.get(
+        '/business/$businessId/active-offers',
+      );
       final responseData = res.data as Map<String, dynamic>;
 
       return {

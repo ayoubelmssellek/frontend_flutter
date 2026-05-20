@@ -139,7 +139,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           const SizedBox(height: 10),
 
           _buildPriceRow(
-            label: _tr('price_breakdown.delivery', 'رسوم التوصيل'),
+            label: _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
             amount: widget.deliveryFee,
             icon: Icons.delivery_dining,
           ),

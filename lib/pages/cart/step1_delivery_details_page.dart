@@ -498,7 +498,7 @@ class _Step1DeliveryDetailsPageState
                 ),
                 const SizedBox(height: 6),
                 _buildSummaryRow(
-                  _tr('price_breakdown.delivery', 'رسوم التوصيل'),
+                  _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
                   deliveryFee,
                 ),
                 const SizedBox(height: 6),

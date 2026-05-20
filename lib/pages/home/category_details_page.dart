@@ -51,7 +51,8 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialSubcategoryId != null && widget.initialSubcategoryId! > 0) {
+    if (widget.initialSubcategoryId != null &&
+        widget.initialSubcategoryId! > 0) {
       _selectedSubcategoryId = widget.initialSubcategoryId;
     }
   }
@@ -67,6 +68,13 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     return '';
   }
 
+  SubcategoriesByTypeArgs _subcategoriesArgs() {
+    return SubcategoriesByTypeArgs(
+      typeId: widget.businessTypeId,
+      languageCode: context.locale.languageCode,
+    );
+  }
+
   void _navigateToShopPage(BuildContext context, Shop shop) {
     Navigator.push(
       context,
@@ -79,21 +87,31 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   // ✅ ADDED: Translate category name
   String _translateCategoryName(String categoryName) {
     final lowerName = categoryName.toLowerCase();
-    
+
     // Your specific categories
-    if (lowerName.contains('restaurant') || lowerName.contains('food') || lowerName.contains('meal')) {
+    if (lowerName.contains('restaurant') ||
+        lowerName.contains('food') ||
+        lowerName.contains('meal')) {
       return _tr('categories.restaurants', 'مطاعم');
-    } else if (lowerName.contains('shop') || lowerName.contains('store') || lowerName.contains('boutique')) {
+    } else if (lowerName.contains('shop') ||
+        lowerName.contains('store') ||
+        lowerName.contains('boutique')) {
       return _tr('categories.shop', 'متجر');
-    } else if (lowerName.contains('electronic') || lowerName.contains('electronics') || lowerName.contains('tech')) {
+    } else if (lowerName.contains('electronic') ||
+        lowerName.contains('electronics') ||
+        lowerName.contains('tech')) {
       return _tr('categories.electronics', 'إلكترونيات');
-    } else if (lowerName.contains('supermarket') || lowerName.contains('grocery') || lowerName.contains('groceries')) {
+    } else if (lowerName.contains('supermarket') ||
+        lowerName.contains('grocery') ||
+        lowerName.contains('groceries')) {
       return _tr('categories.supermarket', 'سوبرماركت');
     } else if (lowerName.contains('gift') || lowerName.contains('present')) {
       return _tr('categories.gifts', 'هدايا');
-    } else if (lowerName.contains('para') || lowerName.contains('parapharmacy') || 
-               lowerName.contains('beauty') || lowerName.contains('beuty') ||
-               lowerName.contains('cosmetic')) {
+    } else if (lowerName.contains('para') ||
+        lowerName.contains('parapharmacy') ||
+        lowerName.contains('beauty') ||
+        lowerName.contains('beuty') ||
+        lowerName.contains('cosmetic')) {
       return _tr('categories.parapharmacy_beauty', ' صحة وجمال  ');
     } else {
       // If no specific translation, return original name
@@ -104,7 +122,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   _PageVisualTheme _pageVisualTheme() {
     final name = widget.categoryName.toLowerCase();
 
-    if (name.contains('restaurant') || name.contains('food') || name.contains('meal')) {
+    if (name.contains('restaurant') ||
+        name.contains('food') ||
+        name.contains('meal')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFFFF4E8), Color(0xFFFFE2CF)],
         appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
@@ -128,7 +148,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
       );
     }
 
-    if (name.contains('electronic') || name.contains('electronics') || name.contains('tech')) {
+    if (name.contains('electronic') ||
+        name.contains('electronics') ||
+        name.contains('tech')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFF0F6FF), Color(0xFFD9E8FF)],
         appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
@@ -136,7 +158,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
       );
     }
 
-    if (name.contains('beauty') || name.contains('cosmetic') || name.contains('para')) {
+    if (name.contains('beauty') ||
+        name.contains('cosmetic') ||
+        name.contains('para')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFFFF1F5), Color(0xFFFFDEEA)],
         appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
@@ -234,8 +258,12 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   }
 
   List<IconData> _repeatIcons(List<IconData> icons, int total) {
-    if (icons.isEmpty) return List<IconData>.filled(total, Icons.circle_rounded);
-    return List<IconData>.generate(total, (index) => icons[index % icons.length]);
+    if (icons.isEmpty)
+      return List<IconData>.filled(total, Icons.circle_rounded);
+    return List<IconData>.generate(
+      total,
+      (index) => icons[index % icons.length],
+    );
   }
 
   Widget _buildPageBackground(_PageVisualTheme theme) {
@@ -320,7 +348,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final subcategoriesAsync = ref.watch(
-      subcategoriesProvider(widget.businessTypeId),
+      localizedSubcategoriesProvider(_subcategoriesArgs()),
     );
 
     return Scaffold(
@@ -352,7 +380,6 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         elevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: black),
-      
       ),
       body: subcategoriesAsync.when(
         loading: () => _buildModernLoadingState(),
@@ -372,7 +399,8 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             );
           }
 
-          final subcategories = subcategoriesResult['data'] as List<dynamic>? ?? [];
+          final subcategories =
+              subcategoriesResult['data'] as List<dynamic>? ?? [];
           if (subcategories.isEmpty) {
             return _buildModernEmptyState();
           }
@@ -420,7 +448,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                 children: [
                   _buildSubcategoriesSection(
                     subcategories,
-                    selectedName: _subcategoryNameById(subcategories, selectedId),
+                    selectedName: _subcategoryNameById(
+                      subcategories,
+                      selectedId,
+                    ),
                   ),
                   Expanded(
                     child: shops.isEmpty
@@ -445,31 +476,44 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         gradientColors: [const Color(0xFF6B3F2A), const Color(0xFFA0522D)],
         textColor: white,
       );
-    } else if (n.contains('street') || n.contains('fast') || n.contains('burger') || n.contains('شارع')) {
+    } else if (n.contains('street') ||
+        n.contains('fast') ||
+        n.contains('burger') ||
+        n.contains('شارع')) {
       return _SubcategoryTheme(
         icon: '🌮',
         gradientColors: [const Color(0xFFB85C00), const Color(0xFFE07B39)],
         textColor: white,
       );
-    } else if (n.contains('snack') || n.contains('sweet') || n.contains('dessert') || n.contains('حلو')) {
+    } else if (n.contains('snack') ||
+        n.contains('sweet') ||
+        n.contains('dessert') ||
+        n.contains('حلو')) {
       return _SubcategoryTheme(
         icon: '🍿',
         gradientColors: [const Color(0xFF5D2E8C), const Color(0xFF9B5DCC)],
         textColor: white,
       );
-    } else if (n.contains('pizza') || n.contains('pasta') || n.contains('italian')) {
+    } else if (n.contains('pizza') ||
+        n.contains('pasta') ||
+        n.contains('italian')) {
       return _SubcategoryTheme(
         icon: '🍕',
         gradientColors: [const Color(0xFFC0392B), const Color(0xFFE74C3C)],
         textColor: white,
       );
-    } else if (n.contains('sushi') || n.contains('asian') || n.contains('japanese')) {
+    } else if (n.contains('sushi') ||
+        n.contains('asian') ||
+        n.contains('japanese')) {
       return _SubcategoryTheme(
         icon: '🍱',
         gradientColors: [const Color(0xFF1A535C), const Color(0xFF4ECDC4)],
         textColor: white,
       );
-    } else if (n.contains('grill') || n.contains('bbq') || n.contains('meat') || n.contains('لحم')) {
+    } else if (n.contains('grill') ||
+        n.contains('bbq') ||
+        n.contains('meat') ||
+        n.contains('لحم')) {
       return _SubcategoryTheme(
         icon: '🥩',
         gradientColors: [const Color(0xFF7D2B2B), const Color(0xFFC0392B)],
@@ -531,107 +575,80 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                 mainAxisSpacing: 12,
                 childAspectRatio: 0.88,
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final card = cards[index];
-                  final id = card['id'] as int;
-                  final rawName = (card['name'] as String).isEmpty
-                      ? _tr('common.all', 'الكل')
-                      : card['name'] as String;
-                    final name = rawName;
-                  final image = card['image'] as String?;
-                  final theme = _subcategoryTheme(rawName);
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final card = cards[index];
+                final id = card['id'] as int;
+                final rawName = (card['name'] as String).isEmpty
+                    ? _tr('common.all', 'الكل')
+                    : card['name'] as String;
+                final name = rawName;
+                final image = card['image'] as String?;
+                final theme = _subcategoryTheme(rawName);
 
-                  return GestureDetector(
-                    onTap: () {
-                      if (!mounted) return;
-                      setState(() => _selectedSubcategoryId = id);
-                    },
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          // Background: real image or themed gradient
-                          image != null && image.isNotEmpty
-                              ? CustomNetworkImage(
+                return GestureDetector(
+                  onTap: () {
+                    if (!mounted) return;
+                    setState(() => _selectedSubcategoryId = id);
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Background: real image or themed gradient
+                        image != null && image.isNotEmpty
+                            ? CustomNetworkImage(
                                 imageUrl: image,
                                 fit: BoxFit.cover,
                                 placeholder: 'default',
                                 errorBuilder: (_, __, ___) =>
-                                  _subcategoryFallback(theme),
-                                )
-                              : _subcategoryFallback(theme),
+                                    _subcategoryFallback(theme),
+                              )
+                            : _subcategoryFallback(theme),
 
-                          // Dark gradient overlay at bottom
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.black.withOpacity(0.18),
-                                    Colors.black.withOpacity(0.68),
-                                  ],
-                                  stops: const [0.35, 0.6, 1.0],
-                                ),
+                        // Dark gradient overlay at bottom
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withOpacity(0.18),
+                                  Colors.black.withOpacity(0.68),
+                                ],
+                                stops: const [0.35, 0.6, 1.0],
                               ),
                             ),
                           ),
+                        ),
 
-                          // Name + arrow overlaid at bottom
-                          Positioned(
-                            left: 12,
-                            right: 12,
-                            bottom: 12,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: white,
-                                      height: 1.2,
-                                      shadows: [
-                                        Shadow(
-                                          color: Colors.black54,
-                                          blurRadius: 4,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: const BoxDecoration(
-                                    color: white,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 14,
-                                    color: black,
-                                  ),
-                                ),
+                        // Name overlaid at bottom without covering the image artwork.
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 12,
+                          child: Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: white,
+                              height: 1.2,
+                              shadows: [
+                                Shadow(color: Colors.black54, blurRadius: 4),
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  );
-                },
-                childCount: cards.length,
-              ),
+                  ),
+                );
+              }, childCount: cards.length),
             ),
           ),
         ],
@@ -649,10 +666,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         ),
       ),
       child: Center(
-        child: Text(
-          theme.icon,
-          style: const TextStyle(fontSize: 52),
-        ),
+        child: Text(theme.icon, style: const TextStyle(fontSize: 52)),
       ),
     );
   }
@@ -733,7 +747,6 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ),
             ],
           ),
-      
         ),
 
         // Businesses list
@@ -742,7 +755,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             backgroundColor: primaryYellow,
             color: white,
             onRefresh: () async {
-              ref.invalidate(subcategoriesProvider(widget.businessTypeId));
+              ref.invalidate(
+                localizedSubcategoriesProvider(_subcategoriesArgs()),
+              );
               if (_selectedSubcategoryId != null) {
                 ref.invalidate(
                   ownersBySubcategoryProvider(
@@ -938,7 +953,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             ),
             const SizedBox(height: 24),
             Text(
-              _tr("category_details_page.Something_went_wrong", "Something went wrong"),
+              _tr(
+                "category_details_page.Something_went_wrong",
+                "Something went wrong",
+              ),
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -948,17 +966,15 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             const SizedBox(height: 12),
             Text(
               error,
-              style: TextStyle(
-                fontSize: 14,
-                color: greyText,
-                height: 1.4,
-              ),
+              style: TextStyle(fontSize: 14, color: greyText, height: 1.4),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () {
-                ref.invalidate(subcategoriesProvider(widget.businessTypeId));
+                ref.invalidate(
+                  localizedSubcategoriesProvider(_subcategoriesArgs()),
+                );
                 if (_selectedSubcategoryId != null) {
                   ref.invalidate(
                     ownersBySubcategoryProvider(
@@ -985,7 +1001,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ),
               child: Text(
                 _tr("category_details_page.Try_Again", "Try Again"),
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                ),
               ),
             ),
           ],
@@ -1008,17 +1027,18 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                 color: lightGrey,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                Icons.search_off_rounded,
-                size: 50,
-                color: greyText,
-              ),
+              child: Icon(Icons.search_off_rounded, size: 50, color: greyText),
             ),
             const SizedBox(height: 24),
             // ✅ UPDATED: Use translated category name in empty state message
             Text(
-              _tr("category_details_page.no_category_found", "لم يتم العثور على {category}")
-                .replaceAll('{category}', _translateCategoryName(widget.categoryName)),
+              _tr(
+                "category_details_page.no_category_found",
+                "لم يتم العثور على {category}",
+              ).replaceAll(
+                '{category}',
+                _translateCategoryName(widget.categoryName),
+              ),
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
@@ -1027,17 +1047,19 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             ),
             const SizedBox(height: 12),
             Text(
-              _tr("category_details_page.We_couldn't_find_any_businesses_in_this_category", "We couldn't find any businesses in this category."),
-              style: TextStyle(
-                fontSize: 15,
-                color: greyText,
-                height: 1.4,
+              _tr(
+                "category_details_page.We_couldn't_find_any_businesses_in_this_category",
+                "We couldn't find any businesses in this category.",
               ),
+              style: TextStyle(fontSize: 15, color: greyText, height: 1.4),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              _tr("category_details_page.Please_check_back_later", "Please check back later."),
+              _tr(
+                "category_details_page.Please_check_back_later",
+                "Please check back later.",
+              ),
               style: TextStyle(fontSize: 14, color: greyText),
             ),
             const SizedBox(height: 32),
@@ -1058,7 +1080,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ),
               child: Text(
                 _tr("category_details_page.Go_Back", "Go Back"),
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                ),
               ),
             ),
           ],

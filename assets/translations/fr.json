@@ -151,6 +151,7 @@
     "title": "Détail des prix",
     "subtotal": "Sous-total",
     "delivery": "Frais de livraison",
+    "delivery_fee": "Frais de livraison",
     "service_fee": "Frais de service",
     "total": "Total",
     "estimated_total": "Total estimé",
