@@ -1,4 +1,4 @@
-﻿// lib/pages/restaurant_profile/restaurant_profile.dart
+// lib/pages/restaurant_profile/restaurant_profile.dart
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -22,6 +22,7 @@ class RestaurantProfile extends ConsumerStatefulWidget {
   final String? initialProductId;
   final int? initialSection;
   final String? initialPackId;
+  final bool initialOpenOffers;
   final Map<String, dynamic>? business;
 
   const RestaurantProfile({
@@ -30,6 +31,7 @@ class RestaurantProfile extends ConsumerStatefulWidget {
     this.initialProductId,
     this.initialSection,
     this.initialPackId,
+    this.initialOpenOffers = false,
     this.business,
   });
 
@@ -59,7 +61,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   List<dynamic> _products = [];
   bool _hasOpenedInitialModal = false;
   bool _hasOpenedInitialPackModal = false;
-  bool _hasShownInitialPackMissingMessage = false;
+  bool _hasAppliedInitialOffersFilter = false;
+  bool _hasHandledInitialDeepLink = false;
   int _activeSection = 0; // 0=Products/All, 1=Packs
 
   List<dynamic> _packs = [];
@@ -148,20 +151,6 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         backgroundColor: Colors.transparent,
         builder: (context) =>
             ProductModal(product: product!, shop: widget.shop),
-      );
-      return;
-    }
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _tr(
-              'common.product_not_available_anymore',
-              'This product is no longer available.',
-            ),
-          ),
-        ),
       );
     }
   }
@@ -407,20 +396,30 @@ List<String> _resolveStoreShareImageCandidates() {
               _packs = packs;
               _offers = offers;
 
-              // Open modal if initialProductId is provided - ONLY ONCE
               WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted || _hasHandledInitialDeepLink) return;
+                _hasHandledInitialDeepLink = true;
+
                 if (widget.initialProductId != null &&
-                    mounted &&
+                    widget.initialProductId!.isNotEmpty &&
                     !_hasOpenedInitialModal) {
                   _hasOpenedInitialModal = true;
                   _openProductModal(widget.initialProductId!);
+                  return;
                 }
 
-                // If a pack deep link includes a pack id, open its details once.
+                if (widget.initialOpenOffers && !_hasAppliedInitialOffersFilter) {
+                  _hasAppliedInitialOffersFilter = true;
+                  if (_storeHasOffers) {
+                    setState(() => _selectedCategory = _offersFilterKey);
+                  }
+                  return;
+                }
+
+                // Pack deep link only — skip entirely when this is a product link.
                 final packsLoaded = packsAsync.hasValue;
                 if (widget.initialPackId != null &&
                     widget.initialPackId!.isNotEmpty &&
-                    mounted &&
                     !_hasOpenedInitialPackModal &&
                     packsLoaded) {
                   Map<String, dynamic>? targetPack;
@@ -437,18 +436,6 @@ List<String> _resolveStoreShareImageCandidates() {
                   if (targetPack != null) {
                     _hasOpenedInitialPackModal = true;
                     _showPackDetails(targetPack);
-                  } else if (!_hasShownInitialPackMissingMessage) {
-                    _hasShownInitialPackMissingMessage = true;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          _tr(
-                            'common.pack_not_available_anymore',
-                            'This pack is no longer available.',
-                          ),
-                        ),
-                      ),
-                    );
                   }
                 }
               });

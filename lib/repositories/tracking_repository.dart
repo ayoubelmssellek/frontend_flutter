@@ -25,13 +25,21 @@ class DriverTrackingPoint {
   final double lat;
   final double lng;
   final int timestamp;
+  final bool sharing;
+  final bool stoppedByDriver;
+  final int? stoppedAt;
 
   const DriverTrackingPoint({
     required this.driverId,
     required this.lat,
     required this.lng,
     required this.timestamp,
+    this.sharing = true,
+    this.stoppedByDriver = false,
+    this.stoppedAt,
   });
+
+  bool get isActivelySharing => sharing && !stoppedByDriver;
 
   factory DriverTrackingPoint.fromJson(Map<dynamic, dynamic> json) {
     return DriverTrackingPoint(
@@ -39,6 +47,9 @@ class DriverTrackingPoint {
       lat: _toDouble(json['lat']),
       lng: _toDouble(json['lng']),
       timestamp: _toInt(json['timestamp']),
+      sharing: _toBool(json['sharing'], fallback: true),
+      stoppedByDriver: _toBool(json['stoppedByDriver']),
+      stoppedAt: json['stoppedAt'] != null ? _toInt(json['stoppedAt']) : null,
     );
   }
 
@@ -54,6 +65,17 @@ class DriverTrackingPoint {
     if (v is int) return v.toDouble();
     if (v is String) return double.tryParse(v) ?? 0.0;
     return 0.0;
+  }
+
+  static bool _toBool(dynamic v, {bool fallback = false}) {
+    if (v is bool) return v;
+    if (v is int) return v != 0;
+    if (v is String) {
+      final lower = v.toLowerCase();
+      if (lower == 'true' || lower == '1') return true;
+      if (lower == 'false' || lower == '0') return false;
+    }
+    return fallback;
   }
 }
 
@@ -93,15 +115,41 @@ class TrackingRepository {
     required double lng,
     int? timestamp,
   }) async {
+    final ts = timestamp ?? DateTime.now().millisecondsSinceEpoch;
     try {
       await _trackingRef(orderId).set({
         'driverId': driverId,
         'lat': lat,
         'lng': lng,
-        'timestamp': timestamp ?? DateTime.now().millisecondsSinceEpoch,
+        'timestamp': ts,
+        'sharing': true,
+        'stoppedByDriver': false,
       });
     } on FirebaseException catch (e) {
       _logAndRethrowFirebaseError('updateTracking', orderId, e);
+    }
+  }
+
+  /// Driver tapped "Stop tracking" — client sees a clear stopped message.
+  Future<void> markTrackingStoppedByDriver({
+    required int orderId,
+    required int driverId,
+    required double lat,
+    required double lng,
+  }) async {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    try {
+      await _trackingRef(orderId).set({
+        'driverId': driverId,
+        'lat': lat,
+        'lng': lng,
+        'timestamp': ts,
+        'sharing': false,
+        'stoppedByDriver': true,
+        'stoppedAt': ts,
+      });
+    } on FirebaseException catch (e) {
+      _logAndRethrowFirebaseError('markTrackingStoppedByDriver', orderId, e);
     }
   }
 

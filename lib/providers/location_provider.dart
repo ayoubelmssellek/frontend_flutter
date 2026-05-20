@@ -78,6 +78,19 @@ class LocationActions {
   
   LocationActions(this.ref);
   
+  /// After the user returns from system settings (client home / map).
+  Future<bool> tryResumeAfterSettings() async {
+    final handler = LocationPermissionHandler();
+    if (handler.isPermissionFlowInProgress) return false;
+    if (!await handler.recheckAfterResume()) return false;
+    try {
+      await ref.read(locationServiceProvider).getCurrentLocation();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ✅ NEW: Request permission with smart dialogs (for UI)
   Future<LocationPermissionStatus> requestPermissionWithDialogs(BuildContext context) async {
     final handler = LocationPermissionHandler();

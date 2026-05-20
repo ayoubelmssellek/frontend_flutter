@@ -68,7 +68,7 @@ class DeliveryProfileContent extends StatelessWidget {
                           await authRepo.logout();
 
                           if (context.mounted) {
-                            Navigator.pop(context); // Close dialog
+                            Navigator.pop(context);
                             Navigator.pushAndRemoveUntil(
                               context,
                               MaterialPageRoute(
@@ -77,21 +77,18 @@ class DeliveryProfileContent extends StatelessWidget {
                               (route) => false,
                             );
                           }
-
-                        }catch (e) {
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                          
-                          // ✅ Use ErrorMapper for error handling
-                          if (e is DioException) {
-                            final errorKey = ErrorMapper.handleDioError(e);
-                            MessageHandler.showMessage(context, errorKey);
-                          } else {
-                            final errorKey = ErrorMapper.handleGenericError(e);
-                            MessageHandler.showMessage(context, errorKey);
+                        } catch (e) {
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            if (e is DioException) {
+                              final errorKey = ErrorMapper.handleDioError(e);
+                              MessageHandler.showMessage(context, errorKey);
+                            } else {
+                              final errorKey = ErrorMapper.handleGenericError(e);
+                              MessageHandler.showMessage(context, errorKey);
+                            }
                           }
                         }
-                      }
                       },
                       child: Text('delivery_profile_page.logout'.tr()),
                     ),
@@ -113,15 +110,10 @@ class DeliveryProfileContent extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                // Profile Header
                 DeliveryProfileHeader(userData: userData),
                 const SizedBox(height: 16),
-
-                // Profile Sections
                 DeliveryProfileSections(userData: userData, ref: ref),
                 const SizedBox(height: 16),
-
-                // Logout Button
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SizedBox(
@@ -139,8 +131,6 @@ class DeliveryProfileContent extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // Pull to refresh hint
                 if (isRefreshing)
                   Center(
                     child: Padding(
@@ -148,12 +138,12 @@ class DeliveryProfileContent extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Text(
                             'delivery_profile_page.refreshing'.tr(),
                             style: const TextStyle(
@@ -174,9 +164,9 @@ class DeliveryProfileContent extends StatelessWidget {
                         Icon(
                           Icons.arrow_downward,
                           size: 16,
-                          color: Colors.grey,
+                          color: Colors.grey.shade600,
                         ),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Text(
                           'delivery_profile_page.pull_to_refresh'.tr(),
                           style: const TextStyle(

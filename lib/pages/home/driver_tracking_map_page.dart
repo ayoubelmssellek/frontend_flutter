@@ -80,6 +80,8 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   String? _routeDuration;
   int? _lastKnownTrackingTimestamp;
   bool _everReceivedLiveTracking = false;
+  /// Keeps last pin + "stopped sharing" banner when RTDB node is removed later.
+  DriverTrackingPoint? _stoppedSnapshot;
   BitmapDescriptor _driverMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
     BitmapDescriptor.hueAzure,
   );
@@ -267,12 +269,26 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           final wrongDriver = tracking != null &&
               widget.expectedDriverId != null &&
               tracking.driverId != widget.expectedDriverId;
-          final hasDriverLocation = tracking != null && !wrongDriver;
-          final rawDriverPos = hasDriverLocation
-              ? LatLng(tracking!.lat, tracking.lng)
+          final stoppedByDriver = !wrongDriver &&
+              ((tracking != null && tracking.stoppedByDriver) ||
+                  (tracking == null && _stoppedSnapshot != null));
+          final trackingEnded = tracking == null &&
+              _stoppedSnapshot == null &&
+              _everReceivedLiveTracking &&
+              !wrongDriver;
+          final isActivelySharing =
+              tracking != null && !wrongDriver && tracking.isActivelySharing;
+          final hasDriverLocation = isActivelySharing;
+          final displayPoint = wrongDriver
+              ? null
+              : (tracking ?? _stoppedSnapshot);
+          final rawDriverPos = displayPoint != null
+              ? LatLng(displayPoint.lat, displayPoint.lng)
               : null;
-          // Render marker using raw live stream so it always moves in real-time.
-          final driverPos = rawDriverPos;
+          // Live updates only while sharing; after stop, keep last known pin.
+          final driverPos = isActivelySharing ? rawDriverPos : null;
+          final lastKnownDriverPos =
+              stoppedByDriver ? rawDriverPos : driverPos;
           // Keep snapped points for route quality only.
           final routeDriverPos = _effectiveRouteDriverPosition(rawDriverPos);
           final clientPos = _clientPosition;
@@ -303,11 +319,11 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             });
           }
 
-          if (driverPos == null && !_initialCenterResolved) {
+          if (lastKnownDriverPos == null && !_initialCenterResolved) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (rawDriverPos != null) {
+          if (rawDriverPos != null && isActivelySharing) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               _snapDriverLocationIfNeeded(rawDriverPos);
             });
@@ -315,14 +331,19 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
           final markers = <Marker>{};
 
-          if (driverPos != null) {
+          final markerPos = driverPos ?? lastKnownDriverPos;
+          if (markerPos != null && displayPoint != null) {
             markers.add(
               Marker(
                 markerId: const MarkerId('driver'),
-                position: driverPos,
+                position: markerPos,
                 infoWindow: InfoWindow(
-                  title:
-                      '${_tr('driver_tracking_page.driver', 'Driver')} #${tracking!.driverId}',
+                  title: stoppedByDriver
+                      ? _tr(
+                          'driver_tracking_page.driver_stopped_marker',
+                          'Driver (live tracking stopped)',
+                        )
+                      : '${_tr('driver_tracking_page.driver', 'Driver')} #${displayPoint.driverId}',
                 ),
                 icon: _driverMarkerIcon,
                 anchor: const Offset(0.5, 0.5),
@@ -395,18 +416,20 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           final banner = _resolveTrackingBanner(
             snapshotHasError: snapshot.hasError,
             wrongDriver: wrongDriver,
+            stoppedByDriver: stoppedByDriver,
+            trackingEnded: trackingEnded,
             hasDriverLocation: hasDriverLocation,
             hasArrived:
-                driverPos != null &&
+                markerPos != null &&
                 arrivalClientPos != null &&
                 Geolocator.distanceBetween(
-                      driverPos.latitude,
-                      driverPos.longitude,
+                      markerPos.latitude,
+                      markerPos.longitude,
                       arrivalClientPos.latitude,
                       arrivalClientPos.longitude,
                     ) <=
                     _arrivedBannerMeters,
-            liveTimestampMs: hasDriverLocation ? tracking!.timestamp : null,
+            liveTimestampMs: tracking?.timestamp,
           );
           final bannerMessage = banner.message;
           final bannerColor = banner.color;
@@ -416,17 +439,18 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
             children: [
               GoogleMap(
                 initialCameraPosition: CameraPosition(
-                  target: driverPos ?? _initialCenter ?? _fallbackCenter,
+                  target: markerPos ?? _initialCenter ?? _fallbackCenter,
                   zoom: 15,
                 ),
                 markers: markers,
-                polylines: _polylines,
+                polylines: stoppedByDriver ? {} : _polylines,
                 myLocationEnabled: false,
                 myLocationButtonEnabled: false,
                 zoomControlsEnabled: false,
                 onMapCreated: (controller) {
                   _controller = controller;
-                  final target = driverPos ?? _initialCenter ?? _fallbackCenter;
+                  final target =
+                      markerPos ?? _initialCenter ?? _fallbackCenter;
                   controller.animateCamera(
                     CameraUpdate.newLatLngZoom(target, 15),
                   );
@@ -457,7 +481,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                   ),
                 ),
               _buildTrackingSummarySection(
-                driverPos,
+                markerPos,
                 isLiveTracking: isLiveTracking,
                 shouldHideEta:
                     snapshot.hasError ||
@@ -478,14 +502,21 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
 
     if (tracking != null) {
-      _everReceivedLiveTracking = true;
       _lastKnownTrackingTimestamp = tracking.timestamp;
+      if (tracking.isActivelySharing) {
+        _everReceivedLiveTracking = true;
+        _stoppedSnapshot = null;
+      } else if (tracking.stoppedByDriver) {
+        _stoppedSnapshot = tracking;
+      }
     }
   }
 
   _TrackingBanner _resolveTrackingBanner({
     required bool snapshotHasError,
     required bool wrongDriver,
+    required bool stoppedByDriver,
+    required bool trackingEnded,
     required bool hasDriverLocation,
     required bool hasArrived,
     required int? liveTimestampMs,
@@ -522,6 +553,26 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           'Your driver is currently handling another delivery. Please check back in a moment.',
         ),
         color: warnColor,
+      );
+    }
+
+    if (stoppedByDriver) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.driver_stopped_sharing',
+          'Your driver stopped live location sharing. The map will update when they start sharing again.',
+        ),
+        color: warnColor,
+      );
+    }
+
+    if (trackingEnded) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.tracking_ended',
+          'Live tracking has ended for this order.',
+        ),
+        color: okColor,
       );
     }
 

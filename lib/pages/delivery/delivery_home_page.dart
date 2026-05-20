@@ -11,6 +11,7 @@ import 'package:food_app/services/error_handler_service.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/tracking_provider.dart';
+import '../../services/delivery/delivery_orders_bootstrap.dart';
 import 'available_orders_page.dart';
 import 'my_orders_page.dart';
 import 'delivery_profile_page.dart';
@@ -48,6 +49,7 @@ class DeliveryHomeState {
   final String? errorMessage;
   final bool hasTokenError;
   final bool hasSetInitialStatus;
+  final bool hasBootstrappedOrders;
 
   const DeliveryHomeState({
     this.isLoading = true,
@@ -56,6 +58,7 @@ class DeliveryHomeState {
     this.errorMessage,
     this.hasTokenError = false,
     this.hasSetInitialStatus = false,
+    this.hasBootstrappedOrders = false,
   });
 
   DeliveryHomeState copyWith({
@@ -65,6 +68,7 @@ class DeliveryHomeState {
     String? errorMessage,
     bool? hasTokenError,
     bool? hasSetInitialStatus,
+    bool? hasBootstrappedOrders,
   }) {
     return DeliveryHomeState(
       isLoading: isLoading ?? this.isLoading,
@@ -73,6 +77,8 @@ class DeliveryHomeState {
       errorMessage: errorMessage ?? this.errorMessage,
       hasTokenError: hasTokenError ?? this.hasTokenError,
       hasSetInitialStatus: hasSetInitialStatus ?? this.hasSetInitialStatus,
+      hasBootstrappedOrders:
+          hasBootstrappedOrders ?? this.hasBootstrappedOrders,
     );
   }
 }
@@ -85,12 +91,15 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
       if (next == true) {
         _loadUserData();
       } else {
+        ref.read(deliveryOrdersBootstrappedProvider.notifier).state = false;
+        ref.read(myOrdersLoadRequestProvider.notifier).state = 0;
         state = state.copyWith(
           isLoggedIn: false,
           userData: null,
           isLoading: false,
           hasTokenError: false,
           hasSetInitialStatus: false,
+          hasBootstrappedOrders: false,
         );
       }
     });
@@ -133,12 +142,17 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
       final result = await ref.read(currentUserProvider.future);
 
       if (result['success'] == true && result['data'] != null) {
+        DeliveryOrdersBootstrap.applyDriverSessionFromProfile(ref, result);
+        await DeliveryOrdersBootstrap.prefetchOrders(ref);
+        ref.read(deliveryOrdersBootstrappedProvider.notifier).state = true;
         state = state.copyWith(
           userData: result,
           isLoading: false,
           errorMessage: null,
           isLoggedIn: true,
           hasTokenError: false,
+          hasSetInitialStatus: true,
+          hasBootstrappedOrders: true,
         );
       } else {
         final message = result['message'] ?? '';
@@ -229,7 +243,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialTab;
-  
 
     _initConnectivity();
 
@@ -371,50 +384,15 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     }
   }
 
-  void _setInitialStatus(Map<String, dynamic> userData) {
-    final state = ref.read(deliveryHomeStateProvider);
-    if (state.hasSetInitialStatus) return;
+  int? _readDeliveryManId(Map<String, dynamic> userData) {
+    final cached = ref.read(currentDeliveryManIdProvider);
+    if (cached != null) return cached;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted) {
-        try {
-          final userDataMap = userData['data'] as Map<String, dynamic>?;
-          final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
-          final isActive = deliveryDriver['is_active'] == 1;
-
-
-          ref.read(deliveryManStatusProvider.notifier).state = isActive
-              ? DeliveryManStatus.online
-              : DeliveryManStatus.offline;
-
-          if (!isActive) {
-            await ref
-                .read(trackingControllerProvider.notifier)
-                .stopAllTracking(clearRemote: true);
-          }
-
-          ref
-              .read(deliveryHomeStateProvider.notifier)
-              .setInitialStatusCompleted();
-
-        } catch (e) {
-          }
-      }
-    });
-  }
-
-  int? _getDeliveryManId(Map<String, dynamic> userData) {
     final userDataMap = userData['data'] as Map<String, dynamic>?;
     final deliveryDriverId = userDataMap?['delivery_driver_id'];
-
+    if (deliveryDriverId is int) return deliveryDriverId;
     if (deliveryDriverId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(currentDeliveryManIdProvider.notifier).state =
-              deliveryDriverId;
-        }
-      });
-      return deliveryDriverId;
+      return int.tryParse(deliveryDriverId.toString());
     }
     return null;
   }
@@ -551,7 +529,6 @@ Future<void> _toggleStatus() async {
 
   @override
   Widget build(BuildContext context) {
-
     final userAsync = ref.watch(currentUserProvider);
     final homeState = ref.watch(deliveryHomeStateProvider);
 
@@ -583,9 +560,10 @@ Future<void> _toggleStatus() async {
     if (widget.fromNotApproved &&
         userAsync.hasValue &&
         userAsync.value != null &&
-        userAsync.value!['success'] == true) {
-      final userData = userAsync.value!;
-      return _buildMainContent(userData, homeState);
+        userAsync.value!['success'] == true &&
+        homeState.hasBootstrappedOrders &&
+        homeState.userData != null) {
+      return _buildMainContent(homeState.userData!, homeState);
     }
 
     // Normal flow for other cases
@@ -602,13 +580,7 @@ Future<void> _toggleStatus() async {
     Map<String, dynamic> userData,
     DeliveryHomeState state,
   ) {
-    // Set initial status if not set yet
-    if (!state.hasSetInitialStatus) {
-      _setInitialStatus(userData);
-    }
-
-    // Get delivery driver ID
-    final deliveryManId = _getDeliveryManId(userData);
+    final deliveryManId = _readDeliveryManId(userData);
 
     String? status;
 
@@ -710,6 +682,9 @@ Future<void> _toggleStatus() async {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
+          if (index == 1 && ref.read(myOrdersLoadRequestProvider) == 0) {
+            ref.read(myOrdersLoadRequestProvider.notifier).state = 1;
+          }
           if (mounted) {
             setState(() => _currentIndex = index);
           }
@@ -746,7 +721,7 @@ Future<void> _toggleStatus() async {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 16),
-            Text('delivery_home_page.loading_profile'.tr()),
+            Text('delivery_home_page.loading_dashboard'.tr()),
           ],
         ),
       ),

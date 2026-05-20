@@ -15,7 +15,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/tracking_provider.dart';
+import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../services/error_handler_service.dart';
@@ -40,8 +40,11 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
   @override
   void initState() {
     super.initState();
-    _loadCurrentUserId(); // Load user ID first
-    _loadAvailableOrders();
+    _loadCurrentUserId();
+    final bootstrapped = ref.read(deliveryOrdersBootstrappedProvider);
+    if (!bootstrapped) {
+      _loadAvailableOrders();
+    }
     _setupFirebaseMessaging();
   }
 
@@ -560,10 +563,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     Order order,
     int deliveryManId,
   ) async {
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-
     if (mounted) {
       setState(() {
         _acceptedOrderIds.add(order.id);
@@ -598,23 +597,30 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       return merged;
     });
 
-    await ref
-        .read(trackingControllerProvider.notifier)
-        .switchActiveTrackingToOrder(
-          orderId: order.id,
-          driverId: deliveryManId,
-          clearRemoteForOthers: true,
-        );
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+
+    if (mounted) {
+      DriverClientTrackingFlow.onDeliveryActionAfterFrame(
+        context,
+        ref: ref,
+        orderId: order.id,
+        driverId: deliveryManId,
+      );
+    }
 
     ref.read(myOrdersReloadTickProvider.notifier).state++;
 
     unawaited(_refreshMyOrdersAfterAccept(updatedOrder));
 
-    MessageHandler.showMessage(
-      context,
-      'available_orders_page.success.order_accepted',
-      namedArgs: {'id': order.displayId.toString()},
-    );
+    if (mounted) {
+      MessageHandler.showMessage(
+        context,
+        'available_orders_page.success.order_accepted',
+        namedArgs: {'id': order.displayId.toString()},
+      );
+    }
   }
 
   Future<void> _refreshMyOrdersAfterAccept(Order optimisticOrder) async {

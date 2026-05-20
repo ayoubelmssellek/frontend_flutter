@@ -1,0 +1,165 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/providers/tracking_provider.dart';
+import 'package:food_app/services/delivery/driver_client_tracking_pause_state.dart';
+import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
+import 'package:food_app/services/location/location_permission_handler.dart';
+import 'package:food_app/widgets/delivery/driver_client_tracking_snackbar.dart';
+import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+
+/// Delivery actions show a reminder snackbar. The full disclosure opens only
+/// after the driver taps the snackbar action.
+class DriverClientTrackingFlow {
+  DriverClientTrackingFlow._();
+
+  static BuildContext? _aliveContext(BuildContext context) {
+    if (context.mounted) return context;
+    final root = AppInitializationService.navigatorKey?.currentContext;
+    if (root != null && root.mounted) return root;
+    return null;
+  }
+
+  static int? _lastHandledOrderId;
+  static DateTime? _lastHandledAt;
+  static const Duration _actionDebounce = Duration(seconds: 4);
+
+  static bool _isActivelySharing(WidgetRef? ref, int? orderId) {
+    if (ref == null || orderId == null) return false;
+    final tracker = ref.read(trackingControllerProvider.notifier);
+    return tracker.isTrackingOrder(orderId) || tracker.hasActiveOrder(orderId);
+  }
+
+  static bool _shouldDebounce(int? orderId) {
+    if (orderId == null) return false;
+    final lastAt = _lastHandledAt;
+    if (_lastHandledOrderId != orderId || lastAt == null) return false;
+    return DateTime.now().difference(lastAt) < _actionDebounce;
+  }
+
+  static void _markHandled(int? orderId) {
+    _lastHandledOrderId = orderId;
+    _lastHandledAt = DateTime.now();
+  }
+
+  static Future<void> onDeliveryAction(
+    BuildContext context, {
+    WidgetRef? ref,
+    int? orderId,
+    int? driverId,
+    bool bypassDebounce = false,
+  }) async {
+    if (_isActivelySharing(ref, orderId) ||
+        (!bypassDebounce && _shouldDebounce(orderId))) {
+      return;
+    }
+    _markHandled(orderId);
+
+    final handler = LocationPermissionHandler();
+    final declined = await handler.hasDriverBackgroundDisclosureDeclined();
+    final accepted = await handler.hasDriverBackgroundDisclosureAccepted();
+
+    if (!accepted) {
+      final screen = _aliveContext(context);
+      if (screen == null) return;
+      await DriverClientTrackingReminder.showReminder(
+        screen,
+        ref: ref,
+        orderId: orderId,
+        driverId: driverId,
+        pausedByUser: false,
+      );
+      return;
+    }
+
+    if (accepted && !declined) {
+      final pausedByUser =
+          await DriverClientTrackingPauseState.isPausedByUser();
+      if (pausedByUser) {
+        final screen = _aliveContext(context);
+        if (screen == null) return;
+        await DriverClientTrackingReminder.showReminder(
+          screen,
+          ref: ref,
+          orderId: orderId,
+          driverId: driverId,
+          pausedByUser: true,
+        );
+        return;
+      }
+
+      await _startTrackingIfPossible(ref, orderId, driverId);
+      return;
+    }
+
+    if (declined) return;
+  }
+
+  /// Run after UI transitions (e.g. accept-order dialog closed).
+  static void onDeliveryActionAfterFrame(
+    BuildContext context, {
+    WidgetRef? ref,
+    int? orderId,
+    int? driverId,
+  }) {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final screen = _aliveContext(context);
+      if (screen == null) return;
+      onDeliveryAction(screen, ref: ref, orderId: orderId, driverId: driverId);
+    });
+  }
+
+  /// Called when the driver taps "Stop tracking" on the notification.
+  static Future<void> onStoppedFromNotification() async {
+    await DriverClientTrackingPauseState.markPausedByUser();
+    DriverClientTrackingReminder.clearDismissedForOrder();
+  }
+
+  /// Snackbar "Enable" — disclosure if needed, then start tracking.
+  static Future<void> showDisclosureAndEnable(
+    BuildContext context, {
+    WidgetRef? ref,
+    int? orderId,
+    int? driverId,
+  }) async {
+    final screen = _aliveContext(context);
+    if (screen == null) return;
+
+    final handler = LocationPermissionHandler();
+    if (await handler.hasDriverBackgroundDisclosureAccepted()) {
+      await _startTrackingIfPossible(ref, orderId, driverId);
+      return;
+    }
+
+    final consented = await handler.ensureDriverBackgroundDisclosureAccepted(
+      screen,
+    );
+    final afterDialog = _aliveContext(screen);
+    if (afterDialog == null) return;
+
+    if (consented) {
+      await _startTrackingIfPossible(ref, orderId, driverId);
+    }
+  }
+
+  static Future<void> _startTrackingIfPossible(
+    WidgetRef? ref,
+    int? orderId,
+    int? driverId,
+  ) async {
+    if (ref == null || orderId == null || driverId == null) return;
+    if (!await DriverLiveTrackingPreferences.canShareWithClient()) return;
+
+    final started = await ref
+        .read(trackingControllerProvider.notifier)
+        .switchActiveTrackingToOrder(
+          orderId: orderId,
+          driverId: driverId,
+          clearRemoteForOthers: true,
+        );
+    if (started) {
+      await DriverClientTrackingPauseState.clearPausedByUser();
+      DriverClientTrackingReminder.hideIfVisible();
+    }
+  }
+}

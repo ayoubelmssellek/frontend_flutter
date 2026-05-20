@@ -7,7 +7,6 @@ import 'package:easy_localization/easy_localization.dart';
 class DeliveryProfileSections extends StatelessWidget {
   final Map<String, dynamic> userData;
   final WidgetRef ref;
-
   const DeliveryProfileSections({
     super.key,
     required this.userData,

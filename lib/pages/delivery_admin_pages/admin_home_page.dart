@@ -9,6 +9,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/services/delivery/delivery_orders_bootstrap.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'pending_delivery_men_page.dart';
@@ -50,6 +51,7 @@ class AdminHomeState {
   final String? errorMessage;
   final bool hasTokenError;
   final bool hasSetInitialStatus;
+  final bool hasBootstrappedOrders;
 
   const AdminHomeState({
     this.isLoading = true,
@@ -58,6 +60,7 @@ class AdminHomeState {
     this.errorMessage,
     this.hasTokenError = false,
     this.hasSetInitialStatus = false,
+    this.hasBootstrappedOrders = false,
   });
 
   AdminHomeState copyWith({
@@ -67,6 +70,7 @@ class AdminHomeState {
     String? errorMessage,
     bool? hasTokenError,
     bool? hasSetInitialStatus,
+    bool? hasBootstrappedOrders,
   }) {
     return AdminHomeState(
       isLoading: isLoading ?? this.isLoading,
@@ -75,6 +79,8 @@ class AdminHomeState {
       errorMessage: errorMessage ?? this.errorMessage,
       hasTokenError: hasTokenError ?? this.hasTokenError,
       hasSetInitialStatus: hasSetInitialStatus ?? this.hasSetInitialStatus,
+      hasBootstrappedOrders:
+          hasBootstrappedOrders ?? this.hasBootstrappedOrders,
     );
   }
 }
@@ -87,12 +93,15 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
       if (next == true) {
         _loadUserData();
       } else {
+        ref.read(deliveryOrdersBootstrappedProvider.notifier).state = false;
+        ref.read(myOrdersLoadRequestProvider.notifier).state = 0;
         state = state.copyWith(
           isLoggedIn: false,
           userData: null,
           isLoading: false,
           hasTokenError: false,
           hasSetInitialStatus: false,
+          hasBootstrappedOrders: false,
         );
       }
     });
@@ -135,12 +144,17 @@ class AdminHomeStateNotifier extends StateNotifier<AdminHomeState> {
       final result = await ref.read(authRepositoryProvider).getCurrentUser();
 
       if (result['success'] == true && result['data'] != null) {
+        DeliveryOrdersBootstrap.applyDriverSessionFromProfile(ref, result);
+        await DeliveryOrdersBootstrap.prefetchOrders(ref);
+        ref.read(deliveryOrdersBootstrappedProvider.notifier).state = true;
         state = state.copyWith(
           userData: result,
           isLoading: false,
           errorMessage: null,
           isLoggedIn: true,
           hasTokenError: false,
+          hasSetInitialStatus: true,
+          hasBootstrappedOrders: true,
         );
       } else {
         final message = result['message'] ?? '';
@@ -272,38 +286,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   }
 
   static Widget _DeliverySectionWidget() {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        body: Column(
-          children: [
-            Container(
-              color: Colors.deepOrange,
-              child: TabBar(
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white70,
-                indicatorColor: Colors.white,
-                tabs: [
-                  Tab(
-                    icon: const Icon(Icons.pending_actions),
-                    text: 'admin_home_page.available'.tr(),
-                  ),
-                  Tab(
-                    icon: const Icon(Icons.list_alt),
-                    text: 'admin_home_page.my_orders'.tr(),
-                  ),
-                ],
-              ),
-            ),
-            const Expanded(
-              child: TabBarView(
-                children: [AvailableOrdersPage(), MyOrdersPage()],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return const _AdminDeliveryOrdersSection();
   }
 
   @override
@@ -390,33 +373,6 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
         ),
       ),
     );
-  }
-
-  // Set initial status based on user data - EXACTLY like DeliveryHomePage
-  void _setInitialStatus(Map<String, dynamic> userData) {
-    final state = ref.read(adminHomeStateProvider);
-    if (state.hasSetInitialStatus) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        try {
-          // Extract nested data - EXACTLY like DeliveryHomePage
-          final userDataMap = userData['data'] as Map<String, dynamic>?;
-          final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
-          final isActive = deliveryDriver['is_active'] == 1;
-
-          ref.read(deliveryManStatusProvider.notifier).state = isActive
-              ? DeliveryManStatus.online
-              : DeliveryManStatus.offline;
-
-          ref.read(adminHomeStateProvider.notifier).setInitialStatusCompleted();
-        } catch (e) {
-          // Set default status
-          ref.read(deliveryManStatusProvider.notifier).state =
-              DeliveryManStatus.online;
-        }
-      }
-    });
   }
 
   Future<void> _toggleStatus() async {
@@ -598,16 +554,6 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
     AdminHomeState state,
     DeliveryManStatus deliveryStatus,
   ) {
-    // Set initial status if not set yet - EXACTLY like DeliveryHomePage
-    if (!state.hasSetInitialStatus) {
-      _setInitialStatus(userData);
-    }
-
-    // Extract user data for debugging
-    final userDataMap = userData['data'] as Map<String, dynamic>?;
-    final deliveryDriver = userDataMap?['delivery_driver'] ?? {};
-    final isActiveFromData = deliveryDriver['is_active'] == 1;
-
     // Check if admin is offline and show offline page
     if (deliveryStatus == DeliveryManStatus.offline) {
       return _buildGlobalOfflineState();
@@ -689,7 +635,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 16),
-            Text('admin_home_page.loading_admin_profile'.tr()),
+            Text('admin_home_page.loading_dashboard'.tr()),
           ],
         ),
       ),
@@ -865,5 +811,76 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
       default:
         return Colors.blue.shade700;
     }
+  }
+}
+
+/// Lazy-loads [MyOrdersPage] when the admin opens the My orders sub-tab.
+class _AdminDeliveryOrdersSection extends ConsumerStatefulWidget {
+  const _AdminDeliveryOrdersSection();
+
+  @override
+  ConsumerState<_AdminDeliveryOrdersSection> createState() =>
+      _AdminDeliveryOrdersSectionState();
+}
+
+class _AdminDeliveryOrdersSectionState
+    extends ConsumerState<_AdminDeliveryOrdersSection>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (_tabController.indexIsChanging) return;
+    if (_tabController.index == 1 && ref.read(myOrdersLoadRequestProvider) == 0) {
+      ref.read(myOrdersLoadRequestProvider.notifier).state = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_onTabChanged);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(
+        children: [
+          Container(
+            color: Colors.deepOrange,
+            child: TabBar(
+              controller: _tabController,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              indicatorColor: Colors.white,
+              tabs: [
+                Tab(
+                  icon: const Icon(Icons.pending_actions),
+                  text: 'admin_home_page.available'.tr(),
+                ),
+                Tab(
+                  icon: const Icon(Icons.list_alt),
+                  text: 'admin_home_page.my_orders'.tr(),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: const [AvailableOrdersPage(), MyOrdersPage()],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

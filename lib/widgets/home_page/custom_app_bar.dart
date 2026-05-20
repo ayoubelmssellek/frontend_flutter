@@ -35,16 +35,18 @@ class LocationAppBar extends ConsumerStatefulWidget {
   ConsumerState<LocationAppBar> createState() => _LocationAppBarState();
 }
 
-class _LocationAppBarState extends ConsumerState<LocationAppBar> with WidgetsBindingObserver {
-  final LocationPermissionHandler _permissionHandler = LocationPermissionHandler();
+class _LocationAppBarState extends ConsumerState<LocationAppBar>
+    with WidgetsBindingObserver {
+  final LocationPermissionHandler _permissionHandler =
+      LocationPermissionHandler();
   bool _hasShownInitialDialog = false;
-  bool _isWaitingForGPS = false;  // ✅ NEW
+  bool _isWaitingForGPS = false; // ✅ NEW
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);  // ✅ NEW
-    
+    WidgetsBinding.instance.addObserver(this); // ✅ NEW
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _autoFetchLocationIfNeeded();
     });
@@ -54,61 +56,59 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar> with WidgetsBin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    
+
     if (state == AppLifecycleState.resumed && _isWaitingForGPS) {
       // User returned, check if GPS is now on
       _checkAndFetchLocation();
     }
   }
 
-  // ✅ NEW: Check GPS and fetch location
   Future<void> _checkAndFetchLocation() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    
-    if (serviceEnabled && mounted) {
-      _isWaitingForGPS = false;
-      
-      // GPS is now on, fetch location
+    if (!mounted) return;
+
+    if (_permissionHandler.isPermissionFlowInProgress) return;
+
+    final result = await _permissionHandler.resumeAfterGpsSettings(context);
+    _isWaitingForGPS = false;
+
+    if (result == LocationPermissionResult.granted && mounted) {
       try {
         await ref.read(locationActionsProvider).getCurrentLocation();
-      } catch (e) {
-        // Fail silently
-      }
+      } catch (_) {}
     }
   }
 
-Future<void> _autoFetchLocationIfNeeded() async {
-  if (_hasShownInitialDialog) return;
-  
-  final lastKnown = ref.read(lastKnownLocationProvider);
-  final selectedLocation = ref.read(selectedLocationProvider);
-  
-  // ✅ ALWAYS try to auto-fetch if no location exists
-  if (lastKnown != null || selectedLocation != null) {
-    return;
-  }
-  
-  _hasShownInitialDialog = true;
-  _isWaitingForGPS = true;
-  
-  final result = await _permissionHandler.requestLocationAccess(context);
-  
-  if (result == LocationPermissionResult.granted && mounted) {
-    _isWaitingForGPS = false;
-    try {
-      await ref.read(locationActionsProvider).getCurrentLocation();
-    } catch (e) {
-      // Fail silently
+  Future<void> _autoFetchLocationIfNeeded() async {
+    if (_hasShownInitialDialog) return;
+
+    final lastKnown = ref.read(lastKnownLocationProvider);
+    final selectedLocation = ref.read(selectedLocationProvider);
+
+    if (lastKnown != null || selectedLocation != null) {
+      return;
     }
-  } else {
-    // User denied - stop for now
-    _isWaitingForGPS = false;
+
+    _hasShownInitialDialog = true;
+    _isWaitingForGPS = true;
+
+    final result = await _permissionHandler.requestLocationAccess(context);
+
+    if (!mounted) return;
+
+    if (result == LocationPermissionResult.granted) {
+      _isWaitingForGPS = false;
+      try {
+        await ref.read(locationActionsProvider).getCurrentLocation();
+      } catch (_) {}
+    } else {
+      // Do not keep resume polling after denied/settings-guide flows.
+      _isWaitingForGPS = false;
+    }
   }
-}
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);  // ✅ NEW
+    WidgetsBinding.instance.removeObserver(this); // ✅ NEW
     super.dispose();
   }
 
@@ -116,13 +116,13 @@ Future<void> _autoFetchLocationIfNeeded() async {
   Widget build(BuildContext context) {
     // Watch current location from stream
     final locationAsync = ref.watch(currentLocationProvider);
-    
+
     // Get last known location
     final lastKnown = ref.watch(lastKnownLocationProvider);
-    
+
     // Watch selected location (for checkout)
     final selectedLocation = ref.watch(selectedLocationProvider);
-    
+
     // Watch service area status
     final serviceArea = ref.watch(currentServiceAreaProvider);
     final isInServiceArea = serviceArea?.isAvailable ?? true;
@@ -130,7 +130,7 @@ Future<void> _autoFetchLocationIfNeeded() async {
     // Priority: selectedLocation > currentLocation > lastKnown > default
     String displayText = _tr('maps.select_location', 'اختر الموقع');
     bool showLoading = false;
-    
+
     // Check selected location first
     if (selectedLocation != null) {
       displayText = selectedLocation.fullAddress;
@@ -204,7 +204,9 @@ Future<void> _autoFetchLocationIfNeeded() async {
                             height: 12,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: isInServiceArea ? secondaryRed : Colors.orange,
+                              color: isInServiceArea
+                                  ? secondaryRed
+                                  : Colors.orange,
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -244,17 +246,16 @@ Future<void> _autoFetchLocationIfNeeded() async {
               icon: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(
-                    Icons.notifications_rounded,
-                    color: black,
-                    size: 24,
-                  ),
+                  Icon(Icons.notifications_rounded, color: black, size: 24),
                   if (unreadCount > 0)
                     Positioned(
                       top: -4,
                       right: -4,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: secondaryRed,
                           borderRadius: BorderRadius.circular(10),
@@ -281,7 +282,7 @@ Future<void> _autoFetchLocationIfNeeded() async {
   Future<void> _openLocationOptions(BuildContext context) async {
     // Check if user has saved addresses
     final savedAddresses = await ref.read(savedAddressesProvider.future);
-    
+
     if (savedAddresses.isEmpty) {
       // No saved addresses, go straight to map
       _openMapPicker(context);
@@ -314,7 +315,7 @@ Future<void> _autoFetchLocationIfNeeded() async {
                 ),
               ),
               const SizedBox(height: 16),
-              
+
               // Title
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -326,9 +327,9 @@ Future<void> _autoFetchLocationIfNeeded() async {
                   ),
                 ),
               ),
-              
+
               const SizedBox(height: 16),
-              
+
               // Option 1: Saved addresses
               ListTile(
                 leading: Container(
@@ -340,16 +341,20 @@ Future<void> _autoFetchLocationIfNeeded() async {
                   ),
                   child: Icon(Icons.bookmark, color: primaryYellow, size: 22),
                 ),
-                title: Text(_tr('location_options.saved_addresses', 'العناوين المحفوظة')),
+                title: Text(
+                  _tr('location_options.saved_addresses', 'العناوين المحفوظة'),
+                ),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () async {
                   Navigator.pop(context);
-                  
+
                   final selected = await AddressSelectionSheet.show(context);
-                  
+
                   if (selected != null) {
-                    ref.read(locationActionsProvider).selectLocation(selected.location);
-                    
+                    ref
+                        .read(locationActionsProvider)
+                        .selectLocation(selected.location);
+
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -366,9 +371,9 @@ Future<void> _autoFetchLocationIfNeeded() async {
                   }
                 },
               ),
-              
+
               const Divider(height: 1),
-              
+
               // Option 2: Add new address
               ListTile(
                 leading: Container(
@@ -378,16 +383,22 @@ Future<void> _autoFetchLocationIfNeeded() async {
                     color: secondaryRed.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.add_location_alt, color: secondaryRed, size: 22),
+                  child: Icon(
+                    Icons.add_location_alt,
+                    color: secondaryRed,
+                    size: 22,
+                  ),
                 ),
-                title: Text(_tr('location_options.add_new', 'إضافة عنوان جديد')),
+                title: Text(
+                  _tr('location_options.add_new', 'إضافة عنوان جديد'),
+                ),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () {
                   Navigator.pop(context);
                   _openMapPicker(context);
                 },
               ),
-              
+
               const SizedBox(height: 16),
             ],
           ),
@@ -397,15 +408,15 @@ Future<void> _autoFetchLocationIfNeeded() async {
   }
 
   Future<void> _openMapPicker(BuildContext context) async {
-    final currentLocation = ref.read(selectedLocationProvider) ?? 
-                           ref.read(lastKnownLocationProvider);
-    
+    final currentLocation =
+        ref.read(selectedLocationProvider) ??
+        ref.read(lastKnownLocationProvider);
+
     final selectedLocation = await Navigator.push<LocationModel>(
       context,
       MaterialPageRoute(
-        builder: (context) => GoogleMapsLocationPicker(
-          initialLocation: currentLocation,
-        ),
+        builder: (context) =>
+            GoogleMapsLocationPicker(initialLocation: currentLocation),
       ),
     );
 

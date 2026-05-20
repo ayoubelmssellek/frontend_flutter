@@ -14,13 +14,15 @@ class TrackingForegroundService {
   );
 
   static bool _handlerInstalled = false;
+  static TrackingStopCallback? _onStop;
 
   static void installStopHandler(TrackingStopCallback onStop) {
+    _onStop = onStop;
     if (_handlerInstalled) return;
     _handlerInstalled = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onStopTracking') {
-        await onStop();
+        await _onStop?.call();
       }
     });
   }

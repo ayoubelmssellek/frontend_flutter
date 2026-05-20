@@ -123,6 +123,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 final item = items[index];
                 return _NotificationCard(
                   item: item,
+                  isClickable: item.storeId != null,
                   onTap: () {
                     if (!item.isRead) {
                       ref
@@ -174,9 +175,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
 class _NotificationCard extends StatelessWidget {
   final NotificationItem item;
+  final bool isClickable;
   final VoidCallback onTap;
 
-  const _NotificationCard({required this.item, required this.onTap});
+  const _NotificationCard({
+    required this.item,
+    required this.isClickable,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -278,15 +284,42 @@ class _NotificationCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (!item.isRead) ...[
+                  if (!item.isRead || isClickable) ...[
                     const SizedBox(width: 8),
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!item.isRead)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        if (!item.isRead && isClickable)
+                          const SizedBox(height: 10),
+                        if (isClickable)
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFCFC000).withOpacity(0.14),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(
+                                  0xFFCFC000,
+                                ).withOpacity(0.35),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 16,
+                              color: Color(0xFFC63232),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],

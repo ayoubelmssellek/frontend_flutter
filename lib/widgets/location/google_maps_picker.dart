@@ -49,6 +49,8 @@ class _GoogleMapsLocationPickerState
   bool _isLoadingAddress = false;
   ServiceAreaResult? _currentServiceArea;
   bool _isWaitingForGPS = false;
+  bool _locationRequestInProgress = false;
+  int _googleMapGeneration = 0;
 
   final GooglePlacesService _placesService = GooglePlacesService();
   final LocationPermissionHandler _permissionHandler =
@@ -118,38 +120,65 @@ class _GoogleMapsLocationPickerState
     super.didChangeAppLifecycleState(state);
 
     if (state == AppLifecycleState.resumed && _isWaitingForGPS) {
-      // User returned from settings, check if GPS is now enabled
-      _checkAndFetchLocation();
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        if (_locationRequestInProgress) return;
+        setState(() {
+          _googleMapGeneration++;
+          _mapController = null;
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        if (!mounted) return;
+        await _checkAndFetchLocation();
+      });
     }
   }
 
   Future<void> _checkAndFetchLocation() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!mounted) return;
 
-    if (serviceEnabled && mounted) {
-      _isWaitingForGPS = false;
+    if (_permissionHandler.isPermissionFlowInProgress) return;
 
-      // GPS is now on, fetch location
-      final locationService = ref.read(locationServiceProvider);
-      final location = await locationService.getCurrentLocation();
+    final result = await _permissionHandler.resumeAfterGpsSettings(context);
+    _isWaitingForGPS = false;
 
-      if (location != null && mounted) {
-        final newPosition = LatLng(location.latitude, location.longitude);
-        if (!_isValidMapPoint(newPosition)) return;
-
-        // Animate map to user location
-        _mapController?.animateCamera(
-          CameraUpdate.newLatLngZoom(newPosition, 16),
-        );
-
-        _currentServiceArea = ServiceAreasConfig.checkLocation(location);
-
-        setState(() {
-          _currentPosition = newPosition;
-          _currentAddress = location.fullAddress;
-        });
+    if (result == LocationPermissionResult.granted && mounted) {
+      try {
+        await ref.read(locationActionsProvider).getCurrentLocation();
+      } catch (_) {}
+      final location = ref.read(lastKnownLocationProvider);
+      if (location != null) {
+        _applyLocationOnMap(location);
       }
+      return;
     }
+
+    if (!await Geolocator.isLocationServiceEnabled()) return;
+
+    final permission = await Geolocator.checkPermission();
+    if (permission != LocationPermission.always &&
+        permission != LocationPermission.whileInUse) {
+      return;
+    }
+    final locationService = ref.read(locationServiceProvider);
+    final location = await locationService.getCurrentLocation();
+    if (location != null && mounted) {
+      _applyLocationOnMap(location);
+    }
+  }
+
+  void _applyLocationOnMap(LocationModel location) {
+    final newPosition = LatLng(location.latitude, location.longitude);
+    if (!_isValidMapPoint(newPosition)) return;
+
+    _mapController?.animateCamera(CameraUpdate.newLatLngZoom(newPosition, 16));
+
+    _currentServiceArea = ServiceAreasConfig.checkLocation(location);
+
+    setState(() {
+      _currentPosition = newPosition;
+      _currentAddress = location.fullAddress;
+    });
   }
 
   void _onCameraMove(CameraPosition position) {
@@ -205,36 +234,37 @@ class _GoogleMapsLocationPickerState
   }
 
   Future<void> _getCurrentLocation() async {
-    setState(() => _isWaitingForGPS = true);
+    if (_locationRequestInProgress) return;
 
-    final result = await _permissionHandler.requestLocationAccess(context);
+    final wasGpsDisabled = !await Geolocator.isLocationServiceEnabled();
+    if (mounted) {
+      setState(() => _isWaitingForGPS = wasGpsDisabled);
+    }
+    if (!mounted) return;
 
-    if (result != LocationPermissionResult.granted) {
-      // User will go to settings or denied
-      // Keep _isWaitingForGPS = true so we can auto-fetch when they return
+    _locationRequestInProgress = true;
+    final LocationPermissionResult result;
+    try {
+      result = await _permissionHandler.requestLocationAccess(context);
+    } finally {
+      _locationRequestInProgress = false;
+    }
+
+    if (!mounted) return;
+
+    if (result == LocationPermissionResult.granted) {
+      _isWaitingForGPS = false;
+      final locationService = ref.read(locationServiceProvider);
+      final location = await locationService.getCurrentLocation();
+      if (location != null && mounted) {
+        _applyLocationOnMap(location);
+      }
       return;
     }
 
-    // Permission granted, get location
-    _isWaitingForGPS = false;
-    final locationService = ref.read(locationServiceProvider);
-    final location = await locationService.getCurrentLocation();
-
-    if (location != null && mounted) {
-      final newPosition = LatLng(location.latitude, location.longitude);
-      if (!_isValidMapPoint(newPosition)) return;
-
-      _mapController?.animateCamera(
-        CameraUpdate.newLatLngZoom(newPosition, 16),
-      );
-
-      _currentServiceArea = ServiceAreasConfig.checkLocation(location);
-
-      setState(() {
-        _currentPosition = newPosition;
-        _currentAddress = location.fullAddress;
-      });
-    }
+    // Denied, denied-forever, and settings-guide cancel are finished flows.
+    // Keeping this true lets map lifecycle resumes re-open the same dialog.
+    setState(() => _isWaitingForGPS = false);
   }
 
   Future<void> _confirmLocation() async {
@@ -335,6 +365,7 @@ class _GoogleMapsLocationPickerState
         children: [
           // Google Map
           GoogleMap(
+            key: ValueKey('maps_picker_$_googleMapGeneration'),
             initialCameraPosition: CameraPosition(
               target: _currentPosition,
               zoom: 16,

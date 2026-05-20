@@ -7,7 +7,6 @@ import 'package:food_app/pages/delivery_admin_pages/admin_profile_widgets/admin_
 class AdminProfileSections extends StatelessWidget {
   final Map<String, dynamic> userData;
   final WidgetRef ref;
-
   const AdminProfileSections({
     super.key,
     required this.userData,

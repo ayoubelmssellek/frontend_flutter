@@ -106,24 +106,28 @@ class DeepLinkService {
         if (storeId == null) return;
         if (!context.mounted) return;
 
-        // Check for /pack/{packId}
-        final isPackLink = segs.length >= 3 && segs[2] == 'pack';
-        final initialPackId = segs.length >= 4 ? segs[3] : null;
-
-        // Check for /offers
-        final openOffers = segs.length >= 3 && segs[2] == 'offers';
-
-        // Check for /product/{productId}
-        final isProductLink = segs.length >= 3 && segs[2] == 'product';
-        final initialProductId = segs.length >= 4 ? segs[3] : null;
+        final third = segs.length >= 3 ? segs[2] : null;
+        final isPackLink = third == 'pack';
+        final isProductLink = third == 'product';
+        final openOffers = third == 'offers';
+        // Legacy/dashboard: /open/{storeId}/{productId}
+        final legacyProductId = third != null &&
+                third != 'pack' &&
+                third != 'product' &&
+                third != 'offers'
+            ? third
+            : null;
 
         await openStoreProfileById(
           context: context,
           ref: ref,
           storeId: storeId,
           openPacksSection: isPackLink,
-          initialProductId: isProductLink ? initialProductId : null,
-          initialPackId: initialPackId,
+          openOffers: openOffers,
+          initialProductId: isProductLink && segs.length >= 4
+              ? segs[3]
+              : legacyProductId,
+          initialPackId: isPackLink && segs.length >= 4 ? segs[3] : null,
         );
         return;
       }

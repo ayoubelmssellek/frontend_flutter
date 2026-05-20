@@ -507,7 +507,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
             Text('driver_details_page.performance_statistics'.tr(),
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
             const SizedBox(height: 16),
-            _buildPeriodCard('Totals', const Color(0xFF5C6BC0), driverStats.totals),
+            _buildPeriodCard('driver_details_page.totals'.tr(), const Color(0xFF5C6BC0), driverStats.totals),
             const SizedBox(height: 16),
             _buildPeriodCard('driver_details_page.today'.tr(), Colors.blue, driverStats.today),
             const SizedBox(height: 16),
@@ -515,7 +515,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
             const SizedBox(height: 16),
             _buildPeriodCard('driver_details_page.this_month'.tr(), Colors.orange, driverStats.thisMonth),
             const SizedBox(height: 16),
-            _buildPeriodCard('This Year', Colors.purple, driverStats.thisYear),
+            _buildPeriodCard('driver_details_page.this_year'.tr(), Colors.purple, driverStats.thisYear),
             const SizedBox(height: 24),
             _buildReviewsFromProvider(reviewsAsync),
           ],
@@ -561,9 +561,14 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
           const SizedBox(height: 10),
           _buildStatRow('driver_details_page.delivered_orders'.tr(), stats.deliveredOrders.toString(), Icons.local_shipping, Colors.blue),
           const SizedBox(height: 10),
-          _buildStatRow('Cancelled', stats.cancelledOrders.toString(), Icons.cancel_outlined, Colors.red),
+          _buildStatRow('driver_details_page.cancelled_orders'.tr(), stats.cancelledOrders.toString(), Icons.cancel_outlined, Colors.red),
           const SizedBox(height: 10),
-          _buildStatRow('Earnings', '${stats.earnings.toStringAsFixed(2)} MAD', Icons.attach_money, Colors.teal),
+          _buildStatRow(
+            'driver_details_page.earnings'.tr(),
+            'driver_details_page.earnings_amount'.tr(namedArgs: {'amount': stats.earnings.toStringAsFixed(2)}),
+            Icons.attach_money,
+            Colors.teal,
+          ),
           if (stats.cancelledByDriver.count > 0) ...[
             const SizedBox(height: 10),
             _buildCancelledByDriverSection(stats.cancelledByDriver, color),
@@ -587,15 +592,21 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
           Row(children: [
             const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 16),
             const SizedBox(width: 6),
-            Text('Cancelled by driver: ${cbd.count}',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.red)),
+            Text(
+              'driver_details_page.cancelled_by_driver'.tr(namedArgs: {'count': cbd.count.toString()}),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.red),
+            ),
           ]),
           if (cbd.reasons.isNotEmpty) ...[
             const SizedBox(height: 8),
             ...cbd.reasons.map((r) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text('• ${r.reason} (${r.count}×)',
-                  style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+              child: Text(
+                'driver_details_page.cancellation_reason_entry'.tr(
+                  namedArgs: {'reason': r.reason, 'count': r.count.toString()},
+                ),
+                style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+              ),
             )),
           ],
         ],

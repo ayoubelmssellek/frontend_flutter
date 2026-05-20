@@ -104,6 +104,12 @@ final availableOrdersProvider = StateProvider<List<Order>>((ref) => []);
 final myOrdersProvider = StateProvider<List<Order>>((ref) => []);
 final myOrdersReloadTickProvider = StateProvider<int>((ref) => 0);
 
+/// Increment when the driver opens the My orders tab (lazy load).
+final myOrdersLoadRequestProvider = StateProvider<int>((ref) => 0);
+
+/// True after driver or delivery-admin home finishes profile + available-orders prefetch.
+final deliveryOrdersBootstrappedProvider = StateProvider<bool>((ref) => false);
+
 // Delivery Status Providers
 enum DeliveryManStatus { online, offline, busy }
 final deliveryManStatusProvider = StateProvider<DeliveryManStatus>((ref) => DeliveryManStatus.offline);

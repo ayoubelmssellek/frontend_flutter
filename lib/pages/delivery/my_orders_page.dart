@@ -1,4 +1,6 @@
 // pages/delivery/my_orders_page.dart (Updated with extras display)
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:food_app/core/message_handler.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/tracking_provider.dart';
+import '../../services/location/location_permission_handler.dart';
 import '../../providers/feature_flags_provider.dart';
 import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
@@ -30,7 +33,12 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   @override
   void initState() {
     super.initState();
-    _loadMyOrders();
+
+    ref.listenManual<int>(myOrdersLoadRequestProvider, (previous, next) {
+      if (previous != next && mounted) {
+        _loadMyOrders();
+      }
+    });
 
     _reloadTickSub = ref.listenManual<int>(myOrdersReloadTickProvider, (previous, next) {
       if (previous != next && mounted) {
@@ -286,7 +294,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         if (newStatus == OrderStatus.delivered) {
           await ref
               .read(trackingControllerProvider.notifier)
-              .stopTrackingForOrder(order.id, clearRemote: true);
+              .removeTrackingForFinishedOrder(order.id);
         }
       } else {
         // ✅ Show error from backend
@@ -344,7 +352,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
       await ref
           .read(trackingControllerProvider.notifier)
-          .stopTrackingForOrder(order.id, clearRemote: true);
+          .removeTrackingForFinishedOrder(order.id);
     }
   }
 
@@ -352,7 +360,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     final flags = ref.read(featureFlagsProvider).valueOrNull;
     final trackingEnabled = flags?.showTrackOrder ?? true;
     final tracker = ref.read(trackingControllerProvider.notifier);
-    final currentDriverId = ref.read(currentDeliveryManIdProvider);
 
     final acceptedOrders =
         orders.where((o) => o.status == OrderStatus.accepted).toList()
@@ -374,23 +381,10 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     for (final o in orders) {
       if (trackingEnabled && o.status == OrderStatus.accepted) {
         if (o.id != activeAcceptedOrderId) {
-          // Keep only one active accepted order tracked and clear stale nodes.
-          tracker.stopTrackingForOrder(o.id, clearRemote: true);
-          continue;
-        }
-        final effectiveDriverId = o.deliveryDriverId ?? currentDriverId;
-        if (effectiveDriverId != null) {
-          tracker.switchActiveTrackingToOrder(
-            orderId: o.id,
-            driverId: effectiveDriverId,
-            clearRemoteForOthers: true,
-          );
-        } else {
-          // If accepted but missing driver id, avoid stale location visibility.
           tracker.stopTrackingForOrder(o.id, clearRemote: true);
         }
       } else {
-        tracker.stopTrackingForOrder(o.id, clearRemote: true);
+        unawaited(tracker.removeTrackingForFinishedOrder(o.id));
       }
     }
   }
