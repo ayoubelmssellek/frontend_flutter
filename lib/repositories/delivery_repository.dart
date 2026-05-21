@@ -1,7 +1,6 @@
 // repositories/delivery_repository.dart
 // ignore_for_file: empty_catches
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -186,14 +185,7 @@ class DeliveryRepository {
   Future<Map<String, dynamic>> getAvailableOrders() async {
     const endpoint = '/delivery-driver/pending-orders';
     try {
-      print(
-        '[PendingOrders API] GET ${ApiClient.dio.options.baseUrl}$endpoint',
-      );
       final response = await ApiClient.dio.get(endpoint);
-      print('[PendingOrders API] status: ${response.statusCode}');
-      print(
-        '[PendingOrders API] raw response: ${_prettyPayload(response.data)}',
-      );
       _logApiPayload(endpoint, response.data);
 
       if (response.statusCode == 200) {
@@ -206,13 +198,9 @@ class DeliveryRepository {
             if (item is Map<String, dynamic>) {
               try {
                 orders.add(Order.fromJson(item));
-              } catch (e) {
-                print('[PendingOrders API] parse item failed: $e');
-                print('[PendingOrders API] bad item: ${_prettyPayload(item)}');
-              }
+              } catch (_) {}
             }
           }
-          _debugPrintOrders('[PendingOrders API] parsed orders', orders);
           return {
             'success': true,
             'message_key': 'delivery.success.available_orders_fetched',
@@ -235,13 +223,9 @@ class DeliveryRepository {
             if (item is Map<String, dynamic>) {
               try {
                 orders.add(Order.fromJson(item));
-              } catch (e) {
-                print('[PendingOrders API] parse item failed: $e');
-                print('[PendingOrders API] bad item: ${_prettyPayload(item)}');
-              }
+              } catch (_) {}
             }
           }
-          _debugPrintOrders('[PendingOrders API] parsed orders', orders);
 
           return {
             'success': data['success'] ?? true,
@@ -273,11 +257,6 @@ class DeliveryRepository {
       }
     } on DioException catch (e) {
       final errorKey = ErrorMapper.handleDioError(e);
-      print('[PendingOrders API] Dio error status: ${e.response?.statusCode}');
-      print('[PendingOrders API] Dio error key: $errorKey');
-      print(
-        '[PendingOrders API] Dio error response: ${_prettyPayload(e.response?.data)}',
-      );
       return {
         'success': false,
         'error_key': errorKey,
@@ -285,33 +264,9 @@ class DeliveryRepository {
         'data': e.response?.data,
       };
     } on SocketException {
-      print('[PendingOrders API] SocketException: no internet');
       return {'success': false, 'error_key': 'error.no_internet'};
-    } catch (e) {
-      print('[PendingOrders API] unexpected error: $e');
-      return {'success': false, 'error_key': 'error.unknown'};
-    }
-  }
-
-  String _prettyPayload(dynamic payload) {
-    try {
-      return const JsonEncoder.withIndent('  ').convert(payload);
     } catch (_) {
-      return payload.toString();
-    }
-  }
-
-  void _debugPrintOrders(String label, List<Order> orders) {
-    print('$label count=${orders.length}');
-    for (final order in orders.take(12)) {
-      print(
-        '$label item: id=${order.id}, orderNumber=${order.orderNumber}, '
-        'status=${order.status.name}, driverId=${order.deliveryDriverId}, '
-        'createdAt=${order.createdAt}, total=${order.totalPrice}',
-      );
-    }
-    if (orders.length > 12) {
-      print('$label ... +${orders.length - 12} more');
+      return {'success': false, 'error_key': 'error.unknown'};
     }
   }
 

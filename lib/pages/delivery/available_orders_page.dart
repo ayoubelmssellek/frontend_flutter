@@ -8,7 +8,6 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -121,16 +120,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   void _setupRealtimeOrderEvents() {
     if (FirebaseAuth.instance.currentUser != null) {
-      _logOrderRealtime('auth ready, starting RTDB listener');
       _startRealtimeOrderEvents();
       return;
     }
 
-    _logOrderRealtime('waiting for FirebaseAuth before RTDB listener');
     _firebaseAuthSub?.cancel();
     _firebaseAuthSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (user != null) {
-        _logOrderRealtime('FirebaseAuth ready from authStateChanges');
         _startRealtimeOrderEvents();
       }
     });
@@ -143,11 +139,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       if (FirebaseAuth.instance.currentUser == null) {
         await FirebaseAuth.instance.signInAnonymously();
       }
-      _logOrderRealtime('FirebaseAuth ready from anonymous sign-in');
       _startRealtimeOrderEvents();
-    } catch (e) {
-      _logOrderRealtime('FirebaseAuth sign-in failed: $e');
-    }
+    } catch (_) {}
   }
 
   void _startRealtimeOrderEvents() {
@@ -160,17 +153,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       databaseURL: FirebaseDatabaseConfig.databaseUrl,
     ).ref('delivery_order_events');
 
-    _logOrderRealtime(
-      'listening path=delivery_order_events url=${FirebaseDatabaseConfig.databaseUrl}',
-    );
-
     _orderEventAddedSub = eventsRef.onChildAdded.listen(
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildAdded'),
-      onError: (error) => _logOrderRealtime('onChildAdded error: $error'),
+      onError: (_) {},
     );
     _orderEventChangedSub = eventsRef.onChildChanged.listen(
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildChanged'),
-      onError: (error) => _logOrderRealtime('onChildChanged error: $error'),
+      onError: (_) {},
     );
   }
 
@@ -181,9 +170,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     try {
       final value = event.snapshot.value;
       if (value is! Map) {
-        _logOrderRealtime(
-          '$stream ignored key=${event.snapshot.key} value=$value',
-        );
         return;
       }
 
@@ -197,15 +183,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           int.tryParse(event.snapshot.key ?? '');
 
       if (_isOldRealtimeEvent(updatedAt)) {
-        _logOrderRealtime(
-          '$stream old event ignored key=${event.snapshot.key} order=$orderId updatedAt=$updatedAt',
-        );
         return;
       }
-
-      _logOrderRealtime(
-        '$stream event key=${event.snapshot.key} order=$orderId status=$status action=$action',
-      );
 
       if (orderId == null) {
         return;
@@ -214,11 +193,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       if (status == 'accepted' ||
           action == 'remove_order' ||
           action == 'remove_available_order') {
-        _handleOrderAcceptedByOtherDriver(orderId, source: 'rtdb');
+        _handleOrderAcceptedByOtherDriver(orderId);
       }
-    } catch (e) {
-      _logOrderRealtime('$stream parse failed: $e');
-    }
+    } catch (_) {}
   }
 
   int? _parseRealtimeEventTimestamp(Map<dynamic, dynamic> data) {
@@ -267,24 +244,20 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           action == 'remove_order' ||
           action == 'remove_available_order' ||
           action == 'order_accepted') {
-        _handleOrderAcceptedByOtherDriver(orderId, source: 'fcm');
+        _handleOrderAcceptedByOtherDriver(orderId);
       } else if (type == 'new_order' || action == 'add_order') {
         _handleNewOrderNotification(message, orderId);
       }
     } catch (e) {}
   }
 
-  void _handleOrderAcceptedByOtherDriver(
-    int orderId, {
-    required String source,
-  }) {
+  void _handleOrderAcceptedByOtherDriver(int orderId) {
     if (mounted) {
-      _logOrderHideAttempt(orderId, '$source:message_received');
       setState(() {
         _acceptedOrderIds.add(orderId);
       });
 
-      _removeOrderImmediately(orderId, source: source);
+      _removeOrderImmediately(orderId);
     }
   }
 
@@ -296,7 +269,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       _acceptedOrderIds.addAll(orderIds);
     });
     for (final orderId in orderIds) {
-      _removeOrderImmediately(orderId, source: 'queued_fcm_background');
+      _removeOrderImmediately(orderId);
     }
   }
 
@@ -702,7 +675,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               _acceptedOrderIds.add(order.id);
             });
           }
-          _removeOrderImmediately(order.id, source: 'accept_result_taken');
+          _removeOrderImmediately(order.id);
         } else {
           MessageHandler.showMessage(
             context,
@@ -741,7 +714,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       });
     }
 
-    _removeOrderImmediately(order.id, source: 'accept_flow_current_driver');
+    _removeOrderImmediately(order.id);
 
     final updatedOrder = order.copyWith(
       status: OrderStatus.accepted,
@@ -907,7 +880,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               _acceptedOrderIds.add(order.id);
             });
           }
-          _removeOrderImmediately(order.id, source: 'dio_order_taken');
+          _removeOrderImmediately(order.id);
           return;
         }
       }
@@ -923,7 +896,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           _acceptedOrderIds.add(order.id);
         });
       }
-      _removeOrderImmediately(order.id, source: 'string_order_taken');
+      _removeOrderImmediately(order.id);
     } else {
       if (mounted) {
         MessageHandler.showMessage(
@@ -963,46 +936,17 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     });
   }
 
-  void _removeOrderImmediately(int orderId, {required String source}) {
+  void _removeOrderImmediately(int orderId) {
     final currentState = ref.read(availableOrdersProvider);
     final newState = currentState
         .where((o) => o.id != orderId && o.orderNumber != orderId)
         .toList();
-
-    _logOrderHideAttempt(
-      orderId,
-      source,
-      beforeCount: currentState.length,
-      afterCount: newState.length,
-    );
 
     ref.read(availableOrdersProvider.notifier).state = newState;
 
     if (mounted) {
       setState(() {});
     }
-  }
-
-  void _logOrderHideAttempt(
-    int orderId,
-    String source, {
-    int? beforeCount,
-    int? afterCount,
-  }) {
-    if (!kDebugMode) return;
-    final removed =
-        beforeCount != null && afterCount != null && beforeCount != afterCount;
-    debugPrint(
-      '[AvailableOrders] hide order=$orderId source=$source'
-      '${beforeCount == null ? '' : ' before=$beforeCount'}'
-      '${afterCount == null ? '' : ' after=$afterCount'}'
-      '${beforeCount == null ? '' : ' removed=$removed'}',
-    );
-  }
-
-  void _logOrderRealtime(String message) {
-    if (!kDebugMode) return;
-    debugPrint('[AvailableOrders][RTDB] $message');
   }
 
   // void _showNewOrderNotification(int orderId) {
