@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/repositories/delivery_repository.dart';
+import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/home_feed_cache.dart';
 import '../models/order_model.dart';
 import '../models/delivery_driver_model.dart';
@@ -16,14 +17,19 @@ final deliveryRepositoryProvider = Provider<DeliveryRepository>((ref) {
 });
 
 // Delivery Drivers Provider
-final deliveryDriversProvider = StateNotifierProvider<DeliveryDriversNotifier, AsyncValue<List<DeliveryDriver>>>((ref) {
-  return DeliveryDriversNotifier(ref);
-});
+final deliveryDriversProvider =
+    StateNotifierProvider<
+      DeliveryDriversNotifier,
+      AsyncValue<List<DeliveryDriver>>
+    >((ref) {
+      return DeliveryDriversNotifier(ref);
+    });
 
-class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriver>>> {
+class DeliveryDriversNotifier
+    extends StateNotifier<AsyncValue<List<DeliveryDriver>>> {
   final Ref ref;
   bool _hasAttemptedInitialLoad = false;
-  
+
   DeliveryDriversNotifier(this.ref) : super(const AsyncValue.loading());
 
   Future<void> ensureLoaded() async {
@@ -43,7 +49,10 @@ class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriv
       if (cached != null && cached.data is List) {
         cachedDrivers = (cached.data as List)
             .whereType<Map>()
-            .map((item) => DeliveryDriver.fromJson(Map<String, dynamic>.from(item)))
+            .map(
+              (item) =>
+                  DeliveryDriver.fromJson(Map<String, dynamic>.from(item)),
+            )
             .toList();
 
         if (cachedDrivers.isNotEmpty) {
@@ -62,7 +71,7 @@ class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriv
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
       final result = await deliveryRepo.getDeliveryDrivers(); // Returns Map
-      
+
       if (result['success'] == true) {
         final dynamic data = result['data'];
         if (data is List) {
@@ -75,7 +84,10 @@ class DeliveryDriversNotifier extends StateNotifier<AsyncValue<List<DeliveryDriv
         } else {
           // If data is not a List, use empty list
           state = AsyncValue.data([]);
-          await HomeFeedCache.write(HomeFeedCache.driversKey, <Map<String, dynamic>>[]);
+          await HomeFeedCache.write(
+            HomeFeedCache.driversKey,
+            <Map<String, dynamic>>[],
+          );
         }
       } else {
         // Repository returned error
@@ -112,36 +124,40 @@ final deliveryOrdersBootstrappedProvider = StateProvider<bool>((ref) => false);
 
 // Delivery Status Providers
 enum DeliveryManStatus { online, offline, busy }
-final deliveryManStatusProvider = StateProvider<DeliveryManStatus>((ref) => DeliveryManStatus.offline);
 
-final driverCommentsProvider =
-    FutureProvider.family<Map<String, dynamic>, int>((ref, driverId) async {
-      final deliveryRepo = ref.read(deliveryRepositoryProvider);
-      final result = await deliveryRepo
-          .getDriverComments(driverId)
-          .timeout(
-            const Duration(seconds: 12),
-            onTimeout: () => {
-              'success': false,
-              'error_key': 'error.request_timeout',
-              'driver_id': driverId,
-              'comments': <dynamic>[],
-              'rating_breakdown': <dynamic>[],
-            },
-          );
+final deliveryManStatusProvider = StateProvider<DeliveryManStatus>(
+  (ref) => DeliveryManStatus.offline,
+);
 
-      return result;
-    });
+final driverCommentsProvider = FutureProvider.family<Map<String, dynamic>, int>(
+  (ref, driverId) async {
+    final deliveryRepo = ref.read(deliveryRepositoryProvider);
+    final result = await deliveryRepo
+        .getDriverComments(driverId)
+        .timeout(
+          const Duration(seconds: 12),
+          onTimeout: () => {
+            'success': false,
+            'error_key': 'error.request_timeout',
+            'driver_id': driverId,
+            'comments': <dynamic>[],
+            'rating_breakdown': <dynamic>[],
+          },
+        );
+
+    return result;
+  },
+);
 
 // Current User ID Provider (for backend calls that need user ID)
 final currentDeliveryManIdProvider = StateProvider<int?>((ref) {
   final userData = ref.watch(currentUserProvider);
-  
+
   return userData.when(
     data: (data) {
-      if (data['success'] == true && data['id'] != null) {
-        final userId = data['id'] as int;
-        return userId;
+      if (data['success'] == true) {
+        final userDataMap = data['data'] as Map<String, dynamic>?;
+        return DeliveryDriverIdResolver.fromUserData(userDataMap);
       }
       return null;
     },
@@ -154,40 +170,41 @@ final currentDeliveryManIdProvider = StateProvider<int?>((ref) {
   );
 });
 
-final updateDeliveryProfileProvider = FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((ref, profileData) async {  
-  try {
-    final authRepo = ref.read(authRepositoryProvider);
-    
-    final name = profileData['name'] as String;
-    final avatar = profileData['avatar'] as File?;
-    
-    final result = await authRepo.updateDeliveryProfile(
-      name: name,
-      avatar: avatar,
-    );
-    
-    if (result['success'] == true && result['data'] != null) {
-      final currentState = ref.read(deliveryProfileStateProvider);
-      if (currentState.userData != null) {
-        final newUserData = Map<String, dynamic>.from(result['data']);
-        final updatedUserData = {...currentState.userData!, ...newUserData};
-        ref.read(deliveryProfileStateProvider.notifier).updateUserData(updatedUserData);
-      } else {
-        ref.read(deliveryProfileStateProvider.notifier).updateUserData(Map<String, dynamic>.from(result['data']));
+final updateDeliveryProfileProvider =
+    FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((
+      ref,
+      profileData,
+    ) async {
+      try {
+        final authRepo = ref.read(authRepositoryProvider);
+
+        final name = profileData['name'] as String;
+        final avatar = profileData['avatar'] as File?;
+
+        final result = await authRepo.updateDeliveryProfile(
+          name: name,
+          avatar: avatar,
+        );
+
+        if (result['success'] == true && result['data'] != null) {
+          final currentState = ref.read(deliveryProfileStateProvider);
+          if (currentState.userData != null) {
+            final newUserData = Map<String, dynamic>.from(result['data']);
+            final updatedUserData = {...currentState.userData!, ...newUserData};
+            ref
+                .read(deliveryProfileStateProvider.notifier)
+                .updateUserData(updatedUserData);
+          } else {
+            ref
+                .read(deliveryProfileStateProvider.notifier)
+                .updateUserData(Map<String, dynamic>.from(result['data']));
+          }
+        }
+
+        return result;
+      } on SocketException {
+        return {'success': false, 'error_key': 'error.no_internet'};
+      } catch (e) {
+        return {'success': false, 'error_key': 'error.unknown'};
       }
-    }
-    
-    return result;
-    
-  } on SocketException {
-    return {
-      'success': false,
-      'error_key': 'error.no_internet',
-    };
-  } catch (e) {
-    return {
-      'success': false,
-      'error_key': 'error.unknown',
-    };
-  }
-});
+    });

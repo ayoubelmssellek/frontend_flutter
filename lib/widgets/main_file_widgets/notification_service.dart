@@ -25,9 +25,9 @@ class NotificationService {
 
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
-  
+
   static bool _isInitialized = false;
-  
+
   // Store notification response callback
   static Function(NotificationResponse)? _onNotificationTapped;
 
@@ -37,11 +37,12 @@ class NotificationService {
     return type == 'order_accepted' || action == 'remove_order';
   }
 
-  Future<void> initialize({Function(NotificationResponse)? onNotificationTapped}) async {
+  Future<void> initialize({
+    Function(NotificationResponse)? onNotificationTapped,
+  }) async {
     if (_isInitialized) return;
-    
-    try {
 
+    try {
       // Store the callback if provided
       if (onNotificationTapped != null) {
         _onNotificationTapped = onNotificationTapped;
@@ -54,19 +55,16 @@ class NotificationService {
       // iOS settings - Correct for version 19.5.0
       const DarwinInitializationSettings iosSettings =
           DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
-        defaultPresentAlert: true,
-        defaultPresentBadge: true,
-        defaultPresentSound: true,
-      );
+            requestAlertPermission: true,
+            requestBadgePermission: true,
+            requestSoundPermission: true,
+            defaultPresentAlert: true,
+            defaultPresentBadge: true,
+            defaultPresentSound: true,
+          );
 
       const InitializationSettings initializationSettings =
-          InitializationSettings(
-        android: androidSettings,
-        iOS: iosSettings,
-      );
+          InitializationSettings(android: androidSettings, iOS: iosSettings);
 
       // Initialize with handlers
       await _notificationsPlugin.initialize(
@@ -78,17 +76,14 @@ class NotificationService {
       await _createNotificationChannel();
 
       _isInitialized = true;
-
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Notification response handler
   static void _onDidReceiveNotificationResponse(NotificationResponse response) {
-    
     // Handle notification tap here
     _handleNotificationTap(response);
-    
+
     // Call the external callback if set
     if (_onNotificationTapped != null) {
       _onNotificationTapped!(response);
@@ -101,8 +96,7 @@ class NotificationService {
       try {
         final data = json.decode(payload);
         // You can navigate to specific page based on payload here
-      } catch (e) {
-      }
+      } catch (e) {}
     }
   }
 
@@ -121,12 +115,10 @@ class NotificationService {
 
       await _notificationsPlugin
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.createNotificationChannel(channel);
-      
-
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Show notification with SYSTEM DEFAULT sound
@@ -145,13 +137,17 @@ class NotificationService {
 
       // Check permission before showing notification (especially for Android 13+)
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
-      
+
       if (!canShowNotification) {
         return;
       }
 
-      final String normalizedTitle = title.trim().isEmpty ? _appName : title.trim();
-      final String normalizedBody = body.trim().isEmpty ? title.trim() : body.trim();
+      final String normalizedTitle = title.trim().isEmpty
+          ? _appName
+          : title.trim();
+      final String normalizedBody = body.trim().isEmpty
+          ? title.trim()
+          : body.trim();
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
       final bool useBigPictureStyle =
           downloadedImagePath != null && normalizedBody.length <= 110;
@@ -167,50 +163,49 @@ class NotificationService {
       // Android notification details - USE SYSTEM DEFAULT SOUND
       final AndroidNotificationDetails androidPlatformChannelSpecifics =
           AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDescription,
-        icon: 'ic_notification',
-        importance: Importance.high,
-        priority: Priority.high,
-        showWhen: true,
-        styleInformation: styleInformation,
-        playSound: playSound,
-        // DON'T set sound parameter - this will use SYSTEM DEFAULT
-        enableVibration: true,
-        channelShowBadge: true,
-        autoCancel: true,
-        enableLights: true,
-        ledColor: const Color(0xFFFF5722),
-        ledOnMs: 1000,
-        ledOffMs: 500,
-      );
+            _channelId,
+            _channelName,
+            channelDescription: _channelDescription,
+            icon: 'ic_notification',
+            importance: Importance.high,
+            priority: Priority.high,
+            showWhen: true,
+            styleInformation: styleInformation,
+            playSound: playSound,
+            // DON'T set sound parameter - this will use SYSTEM DEFAULT
+            enableVibration: true,
+            channelShowBadge: true,
+            autoCancel: true,
+            enableLights: true,
+            ledColor: const Color(0xFFFF5722),
+            ledOnMs: 1000,
+            ledOffMs: 500,
+          );
 
       // iOS notification details - SIMPLIFIED version
       // In version 19.5.0, for default system sound, we can just set presentSound: true
       final DarwinNotificationDetails iosPlatformChannelSpecifics =
           DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: true,
-        presentSound: playSound,
-        threadIdentifier: 'orders',
-        subtitle: title,
-        attachments: downloadedImagePath == null
-            ? null
-            : <DarwinNotificationAttachment>[
-                DarwinNotificationAttachment(downloadedImagePath),
-              ],
-        // For default system sound, don't set the 'sound' parameter
-        // Only set 'sound' if you have a custom sound file
-      );
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: playSound,
+            threadIdentifier: 'orders',
+            attachments: downloadedImagePath == null
+                ? null
+                : <DarwinNotificationAttachment>[
+                    DarwinNotificationAttachment(downloadedImagePath),
+                  ],
+            // For default system sound, don't set the 'sound' parameter
+            // Only set 'sound' if you have a custom sound file
+          );
 
       final NotificationDetails platformChannelSpecifics = NotificationDetails(
         android: androidPlatformChannelSpecifics,
         iOS: iosPlatformChannelSpecifics,
       );
 
-      final int notificationId =
-          DateTime.now().millisecondsSinceEpoch.remainder(100000);
+      final int notificationId = DateTime.now().millisecondsSinceEpoch
+          .remainder(100000);
       final String payloadJson = json.encode({
         'orderId': orderId,
         'type': 'new_order',
@@ -231,18 +226,18 @@ class NotificationService {
         // Safety net: guaranteed to work — no largeIcon, no image, no resource lookups.
         const AndroidNotificationDetails androidFallbackSpecifics =
             AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: _channelDescription,
-          icon: 'ic_notification',
-          importance: Importance.high,
-          priority: Priority.high,
-          showWhen: true,
-          playSound: true,
-          enableVibration: true,
-          channelShowBadge: true,
-          autoCancel: true,
-        );
+              _channelId,
+              _channelName,
+              channelDescription: _channelDescription,
+              icon: 'ic_notification',
+              importance: Importance.high,
+              priority: Priority.high,
+              showWhen: true,
+              playSound: true,
+              enableVibration: true,
+              channelShowBadge: true,
+              autoCancel: true,
+            );
 
         const NotificationDetails fallbackPlatformDetails = NotificationDetails(
           android: androidFallbackSpecifics,
@@ -261,10 +256,7 @@ class NotificationService {
           payload: payloadJson,
         );
       }
-
-
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Show silent notification (no sound)
@@ -281,31 +273,31 @@ class NotificationService {
 
       // Check permission before showing notification
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
-      
+
       if (!canShowNotification) {
         return;
       }
 
       const AndroidNotificationDetails androidPlatformChannelSpecifics =
           AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDescription,
-        icon: 'ic_notification',
-        importance: Importance.high,
-        priority: Priority.defaultPriority,
-        playSound: false,
-        enableVibration: false,
-        channelShowBadge: true,
-        autoCancel: true,
-      );
+            _channelId,
+            _channelName,
+            channelDescription: _channelDescription,
+            icon: 'ic_notification',
+            importance: Importance.high,
+            priority: Priority.defaultPriority,
+            playSound: false,
+            enableVibration: false,
+            channelShowBadge: true,
+            autoCancel: true,
+          );
 
       const DarwinNotificationDetails iosPlatformChannelSpecifics =
           DarwinNotificationDetails(
-        presentAlert: true,
-        presentBadge: false,
-        presentSound: false,
-      );
+            presentAlert: true,
+            presentBadge: false,
+            presentSound: false,
+          );
 
       const NotificationDetails platformChannelSpecifics = NotificationDetails(
         android: androidPlatformChannelSpecifics,
@@ -324,10 +316,7 @@ class NotificationService {
           ...?data,
         }),
       );
-
-
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Check and request permission if needed
@@ -336,12 +325,11 @@ class NotificationService {
       if (Platform.isAndroid) {
         // For Android, check notification permission
         final status = await Permission.notification.status;
-        
-        
+
         if (status.isDenied) {
           // Request permission
           final newStatus = await Permission.notification.request();
-          
+
           return newStatus.isGranted;
         } else if (status.isPermanentlyDenied) {
           return false;
@@ -354,7 +342,7 @@ class NotificationService {
         return settings.authorizationStatus == AuthorizationStatus.authorized ||
             settings.authorizationStatus == AuthorizationStatus.provisional;
       }
-      
+
       return false;
     } catch (e) {
       return false;
@@ -365,23 +353,17 @@ class NotificationService {
   Future<void> requestAndroidNotificationPermission() async {
     try {
       if (Platform.isAndroid) {
-        
         final status = await Permission.notification.status;
-        
+
         if (status.isDenied) {
           final newStatus = await Permission.notification.request();
-          
+
           if (newStatus.isGranted) {
-          } else if (newStatus.isPermanentlyDenied) {
-          
-          }
+          } else if (newStatus.isPermanentlyDenied) {}
         } else if (status.isGranted) {
-        } else if (status.isPermanentlyDenied) {
-        
-        }
+        } else if (status.isPermanentlyDenied) {}
       }
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Check if notifications are enabled
@@ -422,8 +404,7 @@ class NotificationService {
       }
 
       final uri = Uri.tryParse(imageUrl.trim());
-      if (uri == null ||
-          (uri.scheme != 'http' && uri.scheme != 'https')) {
+      if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
         return null;
       }
 
@@ -487,7 +468,12 @@ class NotificationService {
 
       final srcLeft = (sourceImage.width - side) / 2.0;
       final srcTop = (sourceImage.height - side) / 2.0;
-      final srcRect = Rect.fromLTWH(srcLeft, srcTop, side.toDouble(), side.toDouble());
+      final srcRect = Rect.fromLTWH(
+        srcLeft,
+        srcTop,
+        side.toDouble(),
+        side.toDouble(),
+      );
       final dstRect = Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble());
 
       canvas.save();
@@ -496,7 +482,9 @@ class NotificationService {
       canvas.restore();
 
       final roundedImage = await recorder.endRecording().toImage(side, side);
-      final byteData = await roundedImage.toByteData(format: ImageByteFormat.png);
+      final byteData = await roundedImage.toByteData(
+        format: ImageByteFormat.png,
+      );
       if (byteData == null) return null;
 
       final filePath =
@@ -521,8 +509,7 @@ class NotificationService {
   Future<void> clearAllNotifications() async {
     try {
       await _notificationsPlugin.cancelAll();
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // iOS specific: Request notification permissions
@@ -530,18 +517,17 @@ class NotificationService {
     try {
       final iOSPlugin = _notificationsPlugin
           .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>();
-      
+            IOSFlutterLocalNotificationsPlugin
+          >();
+
       if (iOSPlugin != null) {
         final bool? result = await iOSPlugin.requestPermissions(
           alert: true,
           badge: true,
           sound: true,
         );
-        
       }
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Check Android notification permission status
@@ -550,8 +536,9 @@ class NotificationService {
       if (Platform.isAndroid) {
         final androidPlugin = _notificationsPlugin
             .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>();
-        
+              AndroidFlutterLocalNotificationsPlugin
+            >();
+
         if (androidPlugin != null) {
           final granted = await androidPlugin.areNotificationsEnabled();
           return granted;
@@ -568,9 +555,7 @@ class NotificationService {
     try {
       // In version 19.5.0, we need to use requestPermissions to check status
       await requestIOSPermissions();
-      
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Register notification tapped callback

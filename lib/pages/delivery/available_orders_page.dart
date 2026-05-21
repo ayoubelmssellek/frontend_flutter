@@ -15,6 +15,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
@@ -62,7 +63,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     final userData = ref.read(currentUserProvider);
     if (userData.hasValue && userData.value != null) {
       final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-      _currentUserId = userDataMap?['delivery_driver_id'] as int?;
+      _currentUserId = DeliveryDriverIdResolver.fromUserData(userDataMap);
     }
 
     // If not found, try adminHomeStateProvider
@@ -71,7 +72,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       if (adminState.userData != null) {
         final userDataMap =
             adminState.userData!['data'] as Map<String, dynamic>?;
-        _currentUserId = userDataMap?['id'] as int?;
+        _currentUserId = DeliveryDriverIdResolver.fromUserData(userDataMap);
       }
     }
 
@@ -81,7 +82,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       if (deliveryState.userData != null) {
         final userDataMap =
             deliveryState.userData!['data'] as Map<String, dynamic>?;
-        _currentUserId = userDataMap?['id'] as int?;
+        _currentUserId = DeliveryDriverIdResolver.fromUserData(userDataMap);
       }
     }
   }
@@ -107,15 +108,22 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   void _handleFcmOrderMessage(RemoteMessage message) {
     try {
       final data = message.data;
-      final orderId = int.tryParse(data['order_id']?.toString() ?? '');
-      final type = data['type'];
-      final action = data['action'];
+      final orderId =
+          int.tryParse(data['order_id']?.toString() ?? '') ??
+          int.tryParse(data['orderId']?.toString() ?? '') ??
+          int.tryParse(data['id']?.toString() ?? '');
+      final type = data['type']?.toString().toLowerCase().trim();
+      final action = data['action']?.toString().toLowerCase().trim();
 
       if (orderId == null) {
         return;
       }
 
-      if (type == 'order_accepted' || action == 'remove_order') {
+      if (type == 'order_accepted' ||
+          type == 'delivery_order_accepted' ||
+          action == 'remove_order' ||
+          action == 'remove_available_order' ||
+          action == 'order_accepted') {
         _handleOrderAcceptedByOtherDriver(orderId);
       } else if (type == 'new_order' || action == 'add_order') {
         _handleNewOrderNotification(message, orderId);

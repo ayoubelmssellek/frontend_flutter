@@ -12,6 +12,7 @@ import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/update_providers.dart';
+import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/widgets/update_dialog.dart';
 
 class AppInitializationService {
@@ -21,7 +22,6 @@ class AppInitializationService {
   static GlobalKey<NavigatorState>? navigatorKey;
 
   AppInitializationService(this.ref);
-
 
   Future<AppInitializationResult> initializeApp({
     GlobalKey<NavigatorState>? navKey,
@@ -115,11 +115,13 @@ class AppInitializationService {
     try {
       final authRepo = ref.read(authRepositoryProvider);
       final userResult = await authRepo
-          .getCurrentUser(caller: 'appInitializationService._refreshUserInBackground')
+          .getCurrentUser(
+            caller: 'appInitializationService._refreshUserInBackground',
+          )
           .timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => {'success': false, 'error_key': 'error.timeout'},
-      );
+            const Duration(seconds: 8),
+            onTimeout: () => {'success': false, 'error_key': 'error.timeout'},
+          );
 
       if (userResult['success'] == true) {
         final userData = userResult['data'];
@@ -132,21 +134,21 @@ class AppInitializationService {
         }
 
         await _storeUserData(userData);
-      } else {
-      }
-    } catch (e) {
-    }
+      } else {}
+    } catch (e) {}
   }
 
   Future<AuthenticationResult> _loadUserAndDetermineRoute() async {
     try {
       final authRepo = ref.read(authRepositoryProvider);
       final userResult = await authRepo
-          .getCurrentUser(caller: 'appInitializationService._loadUserAndDetermineRoute')
+          .getCurrentUser(
+            caller: 'appInitializationService._loadUserAndDetermineRoute',
+          )
           .timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => {'success': false, 'error_key': 'error.timeout'},
-      );
+            const Duration(seconds: 6),
+            onTimeout: () => {'success': false, 'error_key': 'error.timeout'},
+          );
 
       if (userResult['success'] == true) {
         final userData = userResult['data'];
@@ -253,7 +255,7 @@ class AppInitializationService {
   }
 
   void _setDeliveryManId(Map<String, dynamic> userData) {
-    final deliveryDriverId = userData['delivery_driver_id'];
+    final deliveryDriverId = DeliveryDriverIdResolver.fromUserData(userData);
     if (deliveryDriverId != null) {
       ref.read(currentDeliveryManIdProvider.notifier).state = deliveryDriverId;
     }

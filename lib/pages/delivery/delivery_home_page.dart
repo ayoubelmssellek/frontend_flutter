@@ -11,6 +11,7 @@ import 'package:food_app/services/error_handler_service.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/tracking_provider.dart';
+import '../../services/delivery/delivery_driver_id_resolver.dart';
 import '../../services/delivery/delivery_orders_bootstrap.dart';
 import 'available_orders_page.dart';
 import 'my_orders_page.dart';
@@ -173,7 +174,6 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
         }
       }
     } catch (e) {
-
       if (ErrorHandlerService.isTokenError(e)) {
         state = state.copyWith(
           isLoading: false,
@@ -331,7 +331,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     setState(() => _isCheckingStatus = true);
 
     try {
-
       // Force refresh and wait for completion
       ref.invalidate(currentUserProvider);
       final result = await ref.read(currentUserProvider.future);
@@ -340,11 +339,9 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         return;
       }
 
-
       if (result['success'] == true && result['data'] != null) {
         final userData = result['data'];
         final newStatus = userData['status']?.toString().toLowerCase();
-
 
         // Only redirect if status is definitely NOT approved
         final unapprovedStatuses = [
@@ -354,7 +351,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           'banned',
         ];
         if (unapprovedStatuses.contains(newStatus)) {
-        
           if (mounted) {
             Navigator.of(context).pushReplacement(
               MaterialPageRoute(
@@ -366,9 +362,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
             );
             return;
           }
-        } else {
-        
-        }
+        } else {}
       } else {
         // Handle error case if needed
       }
@@ -389,115 +383,105 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     if (cached != null) return cached;
 
     final userDataMap = userData['data'] as Map<String, dynamic>?;
-    final deliveryDriverId = userDataMap?['delivery_driver_id'];
-    if (deliveryDriverId is int) return deliveryDriverId;
-    if (deliveryDriverId != null) {
-      return int.tryParse(deliveryDriverId.toString());
-    }
-    return null;
+    return DeliveryDriverIdResolver.fromUserData(userDataMap);
   }
 
-Future<void> _toggleStatus() async {
-  if (_isTogglingStatus) return;
-  
-  
-  if (!_hasInternet) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'error.no_internet');
-    }
-    return;
-  }
+  Future<void> _toggleStatus() async {
+    if (_isTogglingStatus) return;
 
-  int? userId;
-  final userData = ref.read(currentUserProvider);
-  
-  
-  if (userData.hasValue && userData.value != null) {
-    final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-    userId = userDataMap?['id'] as int?;
-  }
-
-  if (userId == null) {
-    final deliveryState = ref.read(deliveryHomeStateProvider);
-    
-    if (deliveryState.userData != null) {
-      final userDataMap = deliveryState.userData!['data'] as Map<String, dynamic>?;
-      userId = userDataMap?['id'] as int?;
-    }
-  }
-
-  if (userId == null) {
-    if (mounted) {
-      MessageHandler.showMessage(context, 'delivery.user_id_not_found');
-    }
-    return;
-  }
-
-  
-  if (!mounted) return;
-  setState(() => _isTogglingStatus = true);
-
-  try {
-    final repo = ref.read(deliveryRepositoryProvider);
-    final result = await repo.toggleDeliveryManStatus(userId);
-
-    
-    if (result['success'] == true) {
-      final isActive = result['data'] as bool? ?? false;
-  
-      // Update provider state
-      ref.read(deliveryManStatusProvider.notifier).state = isActive
-          ? DeliveryManStatus.online
-          : DeliveryManStatus.offline;
-
-        if (!isActive) {
-        await ref
-          .read(trackingControllerProvider.notifier)
-          .stopAllTracking(clearRemote: true);
-        }
-      
-      
-      // Force UI update
+    if (!_hasInternet) {
       if (mounted) {
-        setState(() {});
+        MessageHandler.showMessage(context, 'error.no_internet');
       }
-      
-      // Show success message
-      MessageHandler.showMessage(
-        context,
-        isActive ? 'delivery.success.now_online' : 'delivery.now_offline',
-      );
-
-    } else {
-      final errorKey = ErrorMapper.extractMessageKey(result);
-      MessageHandler.showMessage(
-        context,
-        errorKey ?? 'delivery.status_toggle_failed',
-      );
-    }
-  } catch (e) {
-
-    if (ErrorHandlerService.isTokenError(e)) {
-      _navigateToTokenExpiredPage('delivery.session_expired_toggle_status');
       return;
     }
 
-    if (mounted) {
-      // Handle other errors
-      if (e is DioException) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
-      } else {
-        final errorKey = ErrorMapper.handleGenericError(e);
-        MessageHandler.showMessage(context, errorKey);
+    int? userId;
+    final userData = ref.read(currentUserProvider);
+
+    if (userData.hasValue && userData.value != null) {
+      final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
+      userId = userDataMap?['id'] as int?;
+    }
+
+    if (userId == null) {
+      final deliveryState = ref.read(deliveryHomeStateProvider);
+
+      if (deliveryState.userData != null) {
+        final userDataMap =
+            deliveryState.userData!['data'] as Map<String, dynamic>?;
+        userId = userDataMap?['id'] as int?;
       }
     }
-  } finally {
-    if (mounted) {
-      setState(() => _isTogglingStatus = false);
+
+    if (userId == null) {
+      if (mounted) {
+        MessageHandler.showMessage(context, 'delivery.user_id_not_found');
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _isTogglingStatus = true);
+
+    try {
+      final repo = ref.read(deliveryRepositoryProvider);
+      final result = await repo.toggleDeliveryManStatus(userId);
+
+      if (result['success'] == true) {
+        final isActive = result['data'] as bool? ?? false;
+
+        // Update provider state
+        ref.read(deliveryManStatusProvider.notifier).state = isActive
+            ? DeliveryManStatus.online
+            : DeliveryManStatus.offline;
+
+        if (!isActive) {
+          await ref
+              .read(trackingControllerProvider.notifier)
+              .stopAllTracking(clearRemote: true);
+        }
+
+        // Force UI update
+        if (mounted) {
+          setState(() {});
+        }
+
+        // Show success message
+        MessageHandler.showMessage(
+          context,
+          isActive ? 'delivery.success.now_online' : 'delivery.now_offline',
+        );
+      } else {
+        final errorKey = ErrorMapper.extractMessageKey(result);
+        MessageHandler.showMessage(
+          context,
+          errorKey ?? 'delivery.status_toggle_failed',
+        );
+      }
+    } catch (e) {
+      if (ErrorHandlerService.isTokenError(e)) {
+        _navigateToTokenExpiredPage('delivery.session_expired_toggle_status');
+        return;
+      }
+
+      if (mounted) {
+        // Handle other errors
+        if (e is DioException) {
+          final errorKey = ErrorMapper.handleDioError(e);
+          MessageHandler.showMessage(context, errorKey);
+        } else {
+          final errorKey = ErrorMapper.handleGenericError(e);
+          MessageHandler.showMessage(context, errorKey);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingStatus = false);
+      }
     }
   }
-}
+
   void _navigateToTokenExpiredPage([String? customMessage]) {
     if (mounted) {
       Navigator.of(context).pushAndRemoveUntil(
@@ -587,7 +571,6 @@ Future<void> _toggleStatus() async {
     final userDataMap = userData['data'] as Map<String, dynamic>?;
     status = userDataMap?['status']?.toString().toLowerCase();
 
-
     // If we came from verification, trust the status we have
     if (widget.fromNotApproved) {
       if (status == 'approved') {
@@ -615,7 +598,6 @@ Future<void> _toggleStatus() async {
         'banned',
       ];
       if (unapprovedStatuses.contains(status)) {
-      
         return NotApprovedPage(
           status: status ?? 'unknown',
           user: userDataMap ?? {},
@@ -650,8 +632,6 @@ Future<void> _toggleStatus() async {
     DeliveryManStatus deliveryStatus,
     int deliveryManId,
   ) {
-   
-
     return Scaffold(
       appBar: AppBar(
         title: Text('delivery_home_page.delivery_partner'.tr()),
@@ -775,7 +755,6 @@ Future<void> _toggleStatus() async {
   }
 
   Widget _buildGlobalOfflineState() {
-
     return Scaffold(
       appBar: AppBar(
         title: Text('delivery_home_page.offline_title'.tr()),
@@ -864,5 +843,4 @@ Future<void> _toggleStatus() async {
       ),
     );
   }
-
 }

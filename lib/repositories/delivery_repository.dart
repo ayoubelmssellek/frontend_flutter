@@ -336,9 +336,10 @@ class DeliveryRepository {
 
   // Get my orders - UPDATED to Map pattern
   Future<Map<String, dynamic>> getMyOrders() async {
+    const endpoint = '/delivery-driver/orders';
     try {
-      final response = await ApiClient.dio.get('/delivery-driver/orders');
-      _logApiPayload('/delivery-driver/orders', response.data);
+      final response = await ApiClient.dio.get(endpoint);
+      _logApiPayload(endpoint, response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
@@ -407,7 +408,8 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+      final errorKey = ErrorMapper.handleDioError(e);
+      return {'success': false, 'error_key': errorKey};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {

@@ -3,6 +3,7 @@ import 'package:food_app/models/order_model.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/repositories/delivery_repository.dart';
+import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 
 /// Prefetches driver session data so the delivery home shows once, not in stages.
 class DeliveryOrdersBootstrap {
@@ -15,22 +16,7 @@ class DeliveryOrdersBootstrap {
     final userDataMap = userResult['data'] as Map<String, dynamic>?;
     if (userDataMap == null) return;
 
-    int? resolvedDriverId;
-    final deliveryDriverId = userDataMap['delivery_driver_id'];
-    if (deliveryDriverId is int) {
-      resolvedDriverId = deliveryDriverId;
-    } else if (deliveryDriverId != null) {
-      resolvedDriverId = int.tryParse(deliveryDriverId.toString());
-    }
-    // Delivery admins use user id for accept-order API calls.
-    if (resolvedDriverId == null) {
-      final userId = userDataMap['id'];
-      if (userId is int) {
-        resolvedDriverId = userId;
-      } else if (userId != null) {
-        resolvedDriverId = int.tryParse(userId.toString());
-      }
-    }
+    final resolvedDriverId = DeliveryDriverIdResolver.fromUserData(userDataMap);
     if (resolvedDriverId != null) {
       ref.read(currentDeliveryManIdProvider.notifier).state = resolvedDriverId;
     }

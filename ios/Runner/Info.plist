@@ -43,11 +43,11 @@
 	<key>GMSApiKey</key>
 	<string>AIzaSyDHTlEekWqNUpRNhevLfLNAqlQJ6JxUrW4</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>We use your location in the background to track your delivery in real-time so you can see where your order is even when the app is minimized.</string>
+	<string>For delivery drivers, Uniqque uses background location only during active deliveries to share live progress with the customer and keep the route updated when the app is minimized.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>We use your location in the background to track your delivery in real-time so you can see where your order is even when the app is minimized.</string>
+	<string>For delivery drivers, Uniqque uses background location only during active deliveries to share live progress with the customer and keep the route updated when the app is minimized.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We use your location to show nearby restaurants and set your delivery address automatically.</string>
+	<string>Uniqque uses your location while the app is open to help clients set a delivery address and find nearby stores, and to help drivers view pickup and delivery directions.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
