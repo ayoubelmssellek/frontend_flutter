@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
 
 typedef TrackingStopCallback = Future<void> Function();
@@ -12,8 +12,12 @@ class TrackingForegroundService {
   static const MethodChannel _channel = MethodChannel(
     'com.oramadev.uniqque/tracking',
   );
+  static const int _iosNotificationId = 8601;
+  static final FlutterLocalNotificationsPlugin _notificationsPlugin =
+      FlutterLocalNotificationsPlugin();
 
   static bool _handlerInstalled = false;
+  static bool _iosNotificationsInitialized = false;
   static TrackingStopCallback? _onStop;
 
   static void installStopHandler(TrackingStopCallback onStop) {
@@ -33,6 +37,10 @@ class TrackingForegroundService {
     required String text,
     required String stopLabel,
   }) async {
+    if (Platform.isIOS) {
+      await _showIosTrackingNotification(title: title, text: text);
+      return false;
+    }
     if (!Platform.isAndroid) return false;
     try {
       await _channel.invokeMethod<void>('startForeground', {
@@ -41,21 +49,63 @@ class TrackingForegroundService {
         'stopLabel': stopLabel,
       });
       return true;
-    } on PlatformException catch (e, st) {
-      debugPrint('[TrackingForegroundService] start failed: $e\n$st');
-      return false;
-    } catch (e, st) {
-      debugPrint('[TrackingForegroundService] start failed: $e\n$st');
+    } catch (_) {
       return false;
     }
   }
 
   static Future<void> stop() async {
+    if (Platform.isIOS) {
+      await _notificationsPlugin.cancel(_iosNotificationId);
+      return;
+    }
     if (!Platform.isAndroid) return;
     try {
       await _channel.invokeMethod<void>('stopForeground');
-    } catch (e, st) {
-      debugPrint('[TrackingForegroundService] stop failed: $e\n$st');
-    }
+    } catch (_) {}
+  }
+
+  static Future<void> _showIosTrackingNotification({
+    required String title,
+    required String text,
+  }) async {
+    await _ensureIosNotificationsInitialized();
+
+    await _notificationsPlugin.show(
+      _iosNotificationId,
+      title,
+      text,
+      const NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: false,
+          presentSound: false,
+          threadIdentifier: 'driver_live_tracking',
+        ),
+      ),
+      payload: 'driver_live_tracking',
+    );
+  }
+
+  static Future<void> _ensureIosNotificationsInitialized() async {
+    if (_iosNotificationsInitialized) return;
+
+    const settings = InitializationSettings(
+      iOS: DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+        defaultPresentAlert: true,
+        defaultPresentSound: false,
+      ),
+    );
+
+    await _notificationsPlugin.initialize(settings);
+    await _notificationsPlugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >()
+        ?.requestPermissions(alert: true, badge: false, sound: false);
+    _iosNotificationsInitialized = true;
   }
 }

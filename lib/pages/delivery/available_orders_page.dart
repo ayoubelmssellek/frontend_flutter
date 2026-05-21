@@ -5,10 +5,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/config/firebase_database_config.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
@@ -17,6 +20,7 @@ import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
+import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../services/error_handler_service.dart';
@@ -38,6 +42,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   bool _hasHandledTokenNavigation = false;
   final ScrollController _scrollController = ScrollController();
   int? _currentUserId; // Add this to store current user ID
+  StreamSubscription<DatabaseEvent>? _orderEventAddedSub;
+  StreamSubscription<DatabaseEvent>? _orderEventChangedSub;
 
   @override
   void initState() {
@@ -49,11 +55,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       _loadAvailableOrders();
     }
     _setupFirebaseMessaging();
+    _setupRealtimeOrderEvents();
+    unawaited(_drainQueuedAcceptedOrderRemovals());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_drainQueuedAcceptedOrderRemovals());
       _loadAvailableOrders();
     }
   }
@@ -105,6 +114,45 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     });
   }
 
+  void _setupRealtimeOrderEvents() {
+    final eventsRef = FirebaseDatabase.instanceFor(
+      app: Firebase.app(),
+      databaseURL: FirebaseDatabaseConfig.databaseUrl,
+    ).ref('delivery_order_events');
+
+    _orderEventAddedSub = eventsRef.onChildAdded.listen(
+      _handleRealtimeOrderEvent,
+      onError: (_) {},
+    );
+    _orderEventChangedSub = eventsRef.onChildChanged.listen(
+      _handleRealtimeOrderEvent,
+      onError: (_) {},
+    );
+  }
+
+  void _handleRealtimeOrderEvent(DatabaseEvent event) {
+    try {
+      final value = event.snapshot.value;
+      if (value is! Map) return;
+
+      final data = Map<dynamic, dynamic>.from(value);
+      final status = data['status']?.toString().toLowerCase().trim();
+      final action = data['action']?.toString().toLowerCase().trim();
+      final orderId =
+          int.tryParse(data['orderId']?.toString() ?? '') ??
+          int.tryParse(data['order_id']?.toString() ?? '') ??
+          int.tryParse(event.snapshot.key ?? '');
+
+      if (orderId == null) return;
+
+      if (status == 'accepted' ||
+          action == 'remove_order' ||
+          action == 'remove_available_order') {
+        _handleOrderAcceptedByOtherDriver(orderId);
+      }
+    } catch (_) {}
+  }
+
   void _handleFcmOrderMessage(RemoteMessage message) {
     try {
       final data = message.data;
@@ -137,6 +185,18 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         _acceptedOrderIds.add(orderId);
       });
 
+      _removeOrderImmediately(orderId);
+    }
+  }
+
+  Future<void> _drainQueuedAcceptedOrderRemovals() async {
+    final orderIds = await OrderAcceptedRemovalQueue.drain();
+    if (!mounted || orderIds.isEmpty) return;
+
+    setState(() {
+      _acceptedOrderIds.addAll(orderIds);
+    });
+    for (final orderId in orderIds) {
       _removeOrderImmediately(orderId);
     }
   }
@@ -2744,6 +2804,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _orderEventAddedSub?.cancel();
+    _orderEventChangedSub?.cancel();
     _scrollController.dispose();
     _hasHandledTokenNavigation = false;
     super.dispose();

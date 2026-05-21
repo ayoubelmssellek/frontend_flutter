@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/providers/delivery_providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -34,6 +35,32 @@ int? _parseMessageInt(Map<String, dynamic> data, List<String> keys) {
     if (parsed != null) return parsed;
   }
   return null;
+}
+
+class OrderAcceptedRemovalQueue {
+  OrderAcceptedRemovalQueue._();
+
+  static const String _prefsKey = 'pending_order_accepted_removals_v1';
+
+  static Future<void> addFromData(Map<String, dynamic> data) async {
+    final orderId = _parseMessageInt(data, const ['order_id', 'orderId', 'id']);
+    if (orderId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final ids = prefs.getStringList(_prefsKey) ?? <String>[];
+    final value = orderId.toString();
+    if (!ids.contains(value)) {
+      ids.add(value);
+      await prefs.setStringList(_prefsKey, ids);
+    }
+  }
+
+  static Future<Set<int>> drain() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids = prefs.getStringList(_prefsKey) ?? <String>[];
+    await prefs.remove(_prefsKey);
+    return ids.map(int.tryParse).whereType<int>().toSet();
+  }
 }
 
 class FCMManager {
@@ -263,6 +290,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
   final data = message.data;
   if (_isOrderAcceptedRemovalMessage(data)) {
+    await OrderAcceptedRemovalQueue.addFromData(data);
     return;
   }
 

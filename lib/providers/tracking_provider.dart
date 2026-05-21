@@ -103,7 +103,7 @@ class TrackingController extends StateNotifier<Set<int>> {
       return true;
     }
 
-    await _startAndroidForegroundNotification();
+    await _startTrackingSystemNotification();
 
     try {
       final initial = await Geolocator.getCurrentPosition(
@@ -346,9 +346,7 @@ class TrackingController extends StateNotifier<Set<int>> {
     );
   }
 
-  Future<void> _startAndroidForegroundNotification() async {
-    if (!Platform.isAndroid) return;
-
+  Future<void> _startTrackingSystemNotification() async {
     await _ensureNotificationPermission();
 
     _androidUsesCustomForeground = await TrackingForegroundService.start(

@@ -366,7 +366,8 @@
     "snackbar_message": "Your customer can't follow you on the map — enable live tracking for a better delivery experience.",
     "snackbar_message_paused": "You stopped live tracking — your customer can't follow you on the map. Tap Enable to share again.",
     "snackbar_action": "Enable",
-    "snackbar_close": "Close"
+    "snackbar_close": "Close",
+    "snackbar_active": "Live tracking is active. Your customer can follow your delivery on the map."
   },
   "tracking": {
     "notification_title": "Driver tracking active",

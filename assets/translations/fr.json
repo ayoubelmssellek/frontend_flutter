@@ -345,7 +345,8 @@
     "snackbar_message": "Votre client ne peut pas vous suivre sur la carte — activez le suivi en direct pour une meilleure expérience.",
     "snackbar_message_paused": "Vous avez arrêté le suivi en direct — votre client ne peut plus vous suivre sur la carte. Appuyez sur Activer pour repartager.",
     "snackbar_action": "Activer",
-    "snackbar_close": "Fermer"
+    "snackbar_close": "Fermer",
+    "snackbar_active": "Le suivi en direct est actif. Votre client peut suivre votre livraison sur la carte."
   },
   "tracking": {
     "notification_title": "Suivi de livraison actif",

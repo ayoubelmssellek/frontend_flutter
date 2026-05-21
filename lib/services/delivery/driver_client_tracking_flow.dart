@@ -20,6 +20,12 @@ class DriverClientTrackingFlow {
     return null;
   }
 
+  static BuildContext? _appContext() {
+    final root = AppInitializationService.navigatorKey?.currentContext;
+    if (root != null && root.mounted) return root;
+    return null;
+  }
+
   static int? _lastHandledOrderId;
   static DateTime? _lastHandledAt;
   static const Duration _actionDebounce = Duration(seconds: 4);
@@ -60,10 +66,7 @@ class DriverClientTrackingFlow {
     final accepted = await handler.hasDriverBackgroundDisclosureAccepted();
 
     if (!accepted) {
-      final screen = _aliveContext(context);
-      if (screen == null) return;
-      await DriverClientTrackingReminder.showReminder(
-        screen,
+      await DriverClientTrackingReminder.showReminderFromApp(
         ref: ref,
         orderId: orderId,
         driverId: driverId,
@@ -76,10 +79,7 @@ class DriverClientTrackingFlow {
       final pausedByUser =
           await DriverClientTrackingPauseState.isPausedByUser();
       if (pausedByUser) {
-        final screen = _aliveContext(context);
-        if (screen == null) return;
-        await DriverClientTrackingReminder.showReminder(
-          screen,
+        await DriverClientTrackingReminder.showReminderFromApp(
           ref: ref,
           orderId: orderId,
           driverId: driverId,
@@ -122,8 +122,7 @@ class DriverClientTrackingFlow {
     int? orderId,
     int? driverId,
   }) async {
-    final screen = _aliveContext(context);
-    if (screen == null) return;
+    if (_aliveContext(context) == null) return;
 
     final handler = LocationPermissionHandler();
     if (await handler.hasDriverBackgroundDisclosureAccepted()) {
@@ -131,11 +130,13 @@ class DriverClientTrackingFlow {
       return;
     }
 
+    final screen = _appContext();
+    if (screen == null) return;
+    // ignore: use_build_context_synchronously
     final consented = await handler.ensureDriverBackgroundDisclosureAccepted(
+      // ignore: use_build_context_synchronously
       screen,
     );
-    final afterDialog = _aliveContext(screen);
-    if (afterDialog == null) return;
 
     if (consented) {
       await _startTrackingIfPossible(ref, orderId, driverId);
@@ -160,6 +161,7 @@ class DriverClientTrackingFlow {
     if (started) {
       await DriverClientTrackingPauseState.clearPausedByUser();
       DriverClientTrackingReminder.hideIfVisible();
+      await DriverClientTrackingReminder.showTrackingActiveFromApp();
     }
   }
 }
