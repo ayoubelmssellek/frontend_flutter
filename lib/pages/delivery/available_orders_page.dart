@@ -5,8 +5,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -42,8 +44,11 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   bool _hasHandledTokenNavigation = false;
   final ScrollController _scrollController = ScrollController();
   int? _currentUserId; // Add this to store current user ID
+  StreamSubscription<User?>? _firebaseAuthSub;
   StreamSubscription<DatabaseEvent>? _orderEventAddedSub;
   StreamSubscription<DatabaseEvent>? _orderEventChangedSub;
+  bool _orderEventsListening = false;
+  int? _orderEventsListenStartedAtMs;
 
   @override
   void initState() {
@@ -115,42 +120,132 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   void _setupRealtimeOrderEvents() {
+    if (FirebaseAuth.instance.currentUser != null) {
+      _logOrderRealtime('auth ready, starting RTDB listener');
+      _startRealtimeOrderEvents();
+      return;
+    }
+
+    _logOrderRealtime('waiting for FirebaseAuth before RTDB listener');
+    _firebaseAuthSub?.cancel();
+    _firebaseAuthSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user != null) {
+        _logOrderRealtime('FirebaseAuth ready from authStateChanges');
+        _startRealtimeOrderEvents();
+      }
+    });
+
+    unawaited(_ensureFirebaseAuthForRealtimeEvents());
+  }
+
+  Future<void> _ensureFirebaseAuthForRealtimeEvents() async {
+    try {
+      if (FirebaseAuth.instance.currentUser == null) {
+        await FirebaseAuth.instance.signInAnonymously();
+      }
+      _logOrderRealtime('FirebaseAuth ready from anonymous sign-in');
+      _startRealtimeOrderEvents();
+    } catch (e) {
+      _logOrderRealtime('FirebaseAuth sign-in failed: $e');
+    }
+  }
+
+  void _startRealtimeOrderEvents() {
+    if (_orderEventsListening) return;
+    _orderEventsListening = true;
+    _orderEventsListenStartedAtMs = DateTime.now().millisecondsSinceEpoch;
+
     final eventsRef = FirebaseDatabase.instanceFor(
       app: Firebase.app(),
       databaseURL: FirebaseDatabaseConfig.databaseUrl,
     ).ref('delivery_order_events');
 
+    _logOrderRealtime(
+      'listening path=delivery_order_events url=${FirebaseDatabaseConfig.databaseUrl}',
+    );
+
     _orderEventAddedSub = eventsRef.onChildAdded.listen(
-      _handleRealtimeOrderEvent,
-      onError: (_) {},
+      (event) => _handleRealtimeOrderEvent(event, stream: 'onChildAdded'),
+      onError: (error) => _logOrderRealtime('onChildAdded error: $error'),
     );
     _orderEventChangedSub = eventsRef.onChildChanged.listen(
-      _handleRealtimeOrderEvent,
-      onError: (_) {},
+      (event) => _handleRealtimeOrderEvent(event, stream: 'onChildChanged'),
+      onError: (error) => _logOrderRealtime('onChildChanged error: $error'),
     );
   }
 
-  void _handleRealtimeOrderEvent(DatabaseEvent event) {
+  void _handleRealtimeOrderEvent(
+    DatabaseEvent event, {
+    required String stream,
+  }) {
     try {
       final value = event.snapshot.value;
-      if (value is! Map) return;
+      if (value is! Map) {
+        _logOrderRealtime(
+          '$stream ignored key=${event.snapshot.key} value=$value',
+        );
+        return;
+      }
 
       final data = Map<dynamic, dynamic>.from(value);
       final status = data['status']?.toString().toLowerCase().trim();
       final action = data['action']?.toString().toLowerCase().trim();
+      final updatedAt = _parseRealtimeEventTimestamp(data);
       final orderId =
           int.tryParse(data['orderId']?.toString() ?? '') ??
           int.tryParse(data['order_id']?.toString() ?? '') ??
           int.tryParse(event.snapshot.key ?? '');
 
-      if (orderId == null) return;
+      if (_isOldRealtimeEvent(updatedAt)) {
+        _logOrderRealtime(
+          '$stream old event ignored key=${event.snapshot.key} order=$orderId updatedAt=$updatedAt',
+        );
+        return;
+      }
+
+      _logOrderRealtime(
+        '$stream event key=${event.snapshot.key} order=$orderId status=$status action=$action',
+      );
+
+      if (orderId == null) {
+        return;
+      }
 
       if (status == 'accepted' ||
           action == 'remove_order' ||
           action == 'remove_available_order') {
-        _handleOrderAcceptedByOtherDriver(orderId);
+        _handleOrderAcceptedByOtherDriver(orderId, source: 'rtdb');
       }
-    } catch (_) {}
+    } catch (e) {
+      _logOrderRealtime('$stream parse failed: $e');
+    }
+  }
+
+  int? _parseRealtimeEventTimestamp(Map<dynamic, dynamic> data) {
+    final raw =
+        data['updatedAt'] ??
+        data['updated_at'] ??
+        data['timestamp'] ??
+        data['createdAt'] ??
+        data['created_at'];
+    if (raw == null) return null;
+
+    if (raw is int) return raw;
+    if (raw is double) return raw.toInt();
+
+    final text = raw.toString().trim();
+    final numeric = int.tryParse(text);
+    if (numeric != null) {
+      return numeric < 10000000000 ? numeric * 1000 : numeric;
+    }
+
+    return DateTime.tryParse(text)?.millisecondsSinceEpoch;
+  }
+
+  bool _isOldRealtimeEvent(int? updatedAtMs) {
+    final startedAt = _orderEventsListenStartedAtMs;
+    if (startedAt == null || updatedAtMs == null) return false;
+    return updatedAtMs < startedAt - const Duration(seconds: 30).inMilliseconds;
   }
 
   void _handleFcmOrderMessage(RemoteMessage message) {
@@ -172,20 +267,24 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           action == 'remove_order' ||
           action == 'remove_available_order' ||
           action == 'order_accepted') {
-        _handleOrderAcceptedByOtherDriver(orderId);
+        _handleOrderAcceptedByOtherDriver(orderId, source: 'fcm');
       } else if (type == 'new_order' || action == 'add_order') {
         _handleNewOrderNotification(message, orderId);
       }
     } catch (e) {}
   }
 
-  void _handleOrderAcceptedByOtherDriver(int orderId) {
+  void _handleOrderAcceptedByOtherDriver(
+    int orderId, {
+    required String source,
+  }) {
     if (mounted) {
+      _logOrderHideAttempt(orderId, '$source:message_received');
       setState(() {
         _acceptedOrderIds.add(orderId);
       });
 
-      _removeOrderImmediately(orderId);
+      _removeOrderImmediately(orderId, source: source);
     }
   }
 
@@ -197,7 +296,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       _acceptedOrderIds.addAll(orderIds);
     });
     for (final orderId in orderIds) {
-      _removeOrderImmediately(orderId);
+      _removeOrderImmediately(orderId, source: 'queued_fcm_background');
     }
   }
 
@@ -603,7 +702,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               _acceptedOrderIds.add(order.id);
             });
           }
-          _removeOrderImmediately(order.id);
+          _removeOrderImmediately(order.id, source: 'accept_result_taken');
         } else {
           MessageHandler.showMessage(
             context,
@@ -642,7 +741,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       });
     }
 
-    _removeOrderImmediately(order.id);
+    _removeOrderImmediately(order.id, source: 'accept_flow_current_driver');
 
     final updatedOrder = order.copyWith(
       status: OrderStatus.accepted,
@@ -808,7 +907,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               _acceptedOrderIds.add(order.id);
             });
           }
-          _removeOrderImmediately(order.id);
+          _removeOrderImmediately(order.id, source: 'dio_order_taken');
           return;
         }
       }
@@ -824,7 +923,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           _acceptedOrderIds.add(order.id);
         });
       }
-      _removeOrderImmediately(order.id);
+      _removeOrderImmediately(order.id, source: 'string_order_taken');
     } else {
       if (mounted) {
         MessageHandler.showMessage(
@@ -864,17 +963,46 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     });
   }
 
-  void _removeOrderImmediately(int orderId) {
+  void _removeOrderImmediately(int orderId, {required String source}) {
     final currentState = ref.read(availableOrdersProvider);
     final newState = currentState
         .where((o) => o.id != orderId && o.orderNumber != orderId)
         .toList();
+
+    _logOrderHideAttempt(
+      orderId,
+      source,
+      beforeCount: currentState.length,
+      afterCount: newState.length,
+    );
 
     ref.read(availableOrdersProvider.notifier).state = newState;
 
     if (mounted) {
       setState(() {});
     }
+  }
+
+  void _logOrderHideAttempt(
+    int orderId,
+    String source, {
+    int? beforeCount,
+    int? afterCount,
+  }) {
+    if (!kDebugMode) return;
+    final removed =
+        beforeCount != null && afterCount != null && beforeCount != afterCount;
+    debugPrint(
+      '[AvailableOrders] hide order=$orderId source=$source'
+      '${beforeCount == null ? '' : ' before=$beforeCount'}'
+      '${afterCount == null ? '' : ' after=$afterCount'}'
+      '${beforeCount == null ? '' : ' removed=$removed'}',
+    );
+  }
+
+  void _logOrderRealtime(String message) {
+    if (!kDebugMode) return;
+    debugPrint('[AvailableOrders][RTDB] $message');
   }
 
   // void _showNewOrderNotification(int orderId) {
@@ -2804,6 +2932,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _firebaseAuthSub?.cancel();
     _orderEventAddedSub?.cancel();
     _orderEventChangedSub?.cancel();
     _scrollController.dispose();
