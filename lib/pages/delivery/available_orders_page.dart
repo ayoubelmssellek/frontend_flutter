@@ -29,7 +29,8 @@ class AvailableOrdersPage extends ConsumerStatefulWidget {
       _AvailableOrdersPageState();
 }
 
-class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
+class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
+    with WidgetsBindingObserver {
   bool _isLoading = false;
   final Set<int> _acceptingOrderIds = {};
   final Set<int> _acceptedOrderIds = {};
@@ -40,12 +41,20 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadCurrentUserId();
     final bootstrapped = ref.read(deliveryOrdersBootstrappedProvider);
     if (!bootstrapped) {
       _loadAvailableOrders();
     }
     _setupFirebaseMessaging();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadAvailableOrders();
+    }
   }
 
   void _loadCurrentUserId() {
@@ -361,7 +370,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
           });
         }
 
-        ref.read(availableOrdersProvider.notifier).state = orders;
+        ref.read(availableOrdersProvider.notifier).state = orders
+            .where((order) => order.status != OrderStatus.accepted)
+            .toList();
 
         // // ✅ Show success message from backend if available
         // final messageKey = ErrorMapper.extractMessageKey(result);
@@ -516,13 +527,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
         // ✅ Show error message from backend if available
         final errorKey = ErrorMapper.extractMessageKey(result);
 
-        // Check if it's an "already accepted" error
-        final lowerError = errorKey?.toLowerCase() ?? '';
-        if (lowerError.contains('already') ||
-            lowerError.contains('taken') ||
-            lowerError.contains('مسبقاً') ||
-            lowerError.contains('already_accepted') ||
-            lowerError.contains('order.errors.already_accepted')) {
+        if (_isOrderTakenResult(result)) {
           // Show order taken dialog immediately
           await _showOrderTakenDialog();
           if (mounted) {
@@ -640,8 +645,19 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
         fetchedOrders = data.whereType<Order>().toList();
       }
 
+      final currentDriverId = _currentUserId;
+      final scopedFetchedOrders = currentDriverId == null
+          ? fetchedOrders
+          : fetchedOrders
+                .where(
+                  (order) =>
+                      order.deliveryDriverId == null ||
+                      order.deliveryDriverId == currentDriverId,
+                )
+                .toList();
+
       final mergedById = <int, Order>{
-        for (final order in fetchedOrders) order.id: order,
+        for (final order in scopedFetchedOrders) order.id: order,
       };
 
       final existing = mergedById[optimisticOrder.id];
@@ -668,6 +684,37 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     }
   }
 
+  bool _isOrderTakenResult(Map<String, dynamic> result) {
+    final statusCode = result['status_code'] is int
+        ? result['status_code'] as int
+        : int.tryParse(result['status_code']?.toString() ?? '');
+
+    return _isOrderTakenError(
+          ErrorMapper.extractMessageKey(result),
+          statusCode: statusCode,
+        ) ||
+        _isOrderTakenError(result['data']?.toString(), statusCode: statusCode);
+  }
+
+  bool _isOrderTakenError(String? value, {int? statusCode}) {
+    if (statusCode == 400 || statusCode == 404 || statusCode == 409) {
+      return true;
+    }
+
+    final lower = value?.toLowerCase() ?? '';
+    return lower.contains('already') ||
+        lower.contains('taken') ||
+        lower.contains('مسبقاً') ||
+        lower.contains('accepted') ||
+        lower.contains('already_accepted') ||
+        lower.contains('order.errors.already_accepted') ||
+        lower.contains('api.not_found') ||
+        lower.contains('not_found') ||
+        lower.contains('not available') ||
+        lower.contains('not_available') ||
+        lower.contains('no longer');
+  }
+
   Future<void> _handleAcceptOrderError(dynamic e, Order order) async {
     // Check if it's a DioException (API error)
     if (e is DioException) {
@@ -683,14 +730,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
       }
 
       if (errorMessage != null) {
-        final lowerError = errorMessage.toLowerCase();
-        if (lowerError.contains('already') ||
-            lowerError.contains('taken') ||
-            lowerError.contains('مسبقاً') ||
-            lowerError.contains('already_accepted') ||
-            lowerError.contains('accepted') ||
-            lowerError.contains('order.errors.already_accepted') ||
-            e.response?.statusCode == 400) {
+        if (_isOrderTakenError(
+          errorMessage,
+          statusCode: e.response?.statusCode,
+        )) {
           await _showOrderTakenDialog();
           if (mounted) {
             setState(() {
@@ -706,12 +749,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     // Check if it's a string error
     final errorString = e.toString();
 
-    if (errorString.contains('already') ||
-        errorString.contains('taken') ||
-        errorString.contains('مسبقاً') ||
-        errorString.contains('already_accepted') ||
-        errorString.contains('order.errors.already_accepted') ||
-        errorString.contains('400')) {
+    if (_isOrderTakenError(errorString)) {
       await _showOrderTakenDialog();
       if (mounted) {
         setState(() {
@@ -760,7 +798,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
   void _removeOrderImmediately(int orderId) {
     final currentState = ref.read(availableOrdersProvider);
-    final newState = currentState.where((o) => o.id != orderId).toList();
+    final newState = currentState
+        .where((o) => o.id != orderId && o.orderNumber != orderId)
+        .toList();
 
     ref.read(availableOrdersProvider.notifier).state = newState;
 
@@ -801,7 +841,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
   Widget _buildOrderDetailsSheet(Order order) {
     final businesses = _getUniqueBusinesses(order);
-    final itemCount = order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
+    final itemCount = order.itemCount > 0
+        ? order.itemCount
+        : order.topLevelItemCount;
     final isAssignedToMe =
         _currentUserId != null && order.deliveryDriverId == _currentUserId;
 
@@ -815,317 +857,320 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
         children: [
           // Drag handle
           Container(
-              margin: const EdgeInsets.only(top: 8, bottom: 8),
-              width: 40,
-              height: 5,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(8),
-              ),
+            margin: const EdgeInsets.only(top: 8, bottom: 8),
+            width: 40,
+            height: 5,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(8),
             ),
-            // Header
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Order ${order.displayId}',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+          ),
+          // Header
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Order ${order.displayId}',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    // In _buildOrderDetailsSheet method, update the price container:
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade100, // Same color for all
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${order.totalPrice.toStringAsFixed(2)} MAD',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.orange, // Same color for all
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          // Order details
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Store Information
+                  _buildDetailRow(
+                    icon: Icons.store,
+                    title: _trSafe(
+                      'available_orders_page.stores',
+                      fallback: 'Stores',
+                    ),
+                    value: _getBusinessesText(order),
+                  ),
+                  // Customer Info
+                  _buildDetailRow(
+                    icon: Icons.person,
+                    title: _trSafe(
+                      'available_orders_page.customer',
+                      fallback: 'Customer',
+                    ),
+                    value: order.customerName,
+                  ),
+                  // Customer Phone
+                  if (order.customerPhone.isNotEmpty &&
+                      order.customerPhone != 'Unknown')
+                    _buildDetailRow(
+                      icon: Icons.phone,
+                      title: _trSafe(
+                        'available_orders_page.phone',
+                        fallback: 'Phone',
+                      ),
+                      value: order.customerPhone,
+                    ),
+                  // Delivery Address
+                  _buildDetailRow(
+                    icon: Icons.location_on,
+                    title: _trSafe(
+                      'available_orders_page.delivery_address',
+                      fallback: 'Delivery Address',
+                    ),
+                    value: order.address,
+                  ),
+                  if (order.locationName != null ||
+                      order.buildingName != null ||
+                      order.floor != null)
+                    _buildDetailRow(
+                      icon: Icons.place_outlined,
+                      title: _trSafe(
+                        'available_orders_page.location_details',
+                        fallback: 'Location Details',
+                      ),
+                      value: [
+                        if (order.locationName != null) order.locationName!,
+                        if (order.buildingName != null)
+                          'Bldg: ${order.buildingName!}',
+                        if (order.floor != null) 'Fl: ${order.floor!}',
+                      ].join(' • '),
+                    ),
+                  // ✅ ADDED: Additional Notes (if available)
+                  if (order.hasNotes) ...[
+                    const SizedBox(height: 12),
+                    _buildDetailRow(
+                      icon: Icons.note,
+                      title: _trSafe(
+                        'available_orders_page.additional_notes',
+                        fallback: 'Additional Notes',
+                      ),
+                      value: order.notes!,
+                    ),
+                  ],
+                  if (order.locationNotes != null &&
+                      order.locationNotes!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _buildDetailRow(
+                      icon: Icons.info_outline,
+                      title: _trSafe(
+                        'available_orders_page.location_notes',
+                        fallback: 'Location Notes',
+                      ),
+                      value: order.locationNotes!,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  // Show business list for multiple stores
+                  if (businesses.length > 1) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _trSafe(
+                        'available_orders_page.stores_in_order',
+                        fallback: 'Stores in this order:',
+                      ),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ...businesses.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final business = entry.value;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: Colors.blue,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '${index + 1}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                business,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ],
+                  const SizedBox(height: 16),
+                  // Items List
+                  Row(
                     children: [
-                      // In _buildOrderDetailsSheet method, update the price container:
+                      Text(
+                        _trSafe(
+                          'available_orders_page.order_items',
+                          fallback: 'Order Items',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
+                          horizontal: 8,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.orange.shade100, // Same color for all
-                          borderRadius: BorderRadius.circular(8),
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.blue.shade100),
                         ),
                         child: Text(
-                          '${order.totalPrice.toStringAsFixed(2)} MAD',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.orange, // Same color for all
+                          '$itemCount',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.blue,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  // Show explicit pack groups so drivers can see pack ownership.
+                  ..._buildOrderItemsWithPacks(order),
+                  // Pricing breakdown
+                  if (order.subtotalPrice > 0) ...[
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    _buildPriceRow(
+                      _trSafe(
+                        'order_details_page.subtotal',
+                        fallback: 'Subtotal',
+                      ),
+                      '${order.subtotalPrice.toStringAsFixed(2)} MAD',
+                    ),
+                    if (order.discountAmount > 0)
+                      _buildPriceRow(
+                        _trSafe(
+                          'order_details_page.discount',
+                          fallback: 'Discount',
+                        ),
+                        '-${order.discountAmount.toStringAsFixed(2)} MAD',
+                        valueColor: Colors.green,
+                      ),
+                    if ((order.promoCode ?? '').trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _trSafe(
+                              'order.promo_code_used',
+                              fallback: 'Promo code used',
+                            ),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.green.shade700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    _buildPriceRow(
+                      _trSafe(
+                        'order_details_page.delivery_fee',
+                        fallback: 'Delivery Fee',
+                      ),
+                      '${order.deliveryFee.toStringAsFixed(2)} MAD',
+                    ),
+                    if (order.serviceFee > 0)
+                      _buildPriceRow(
+                        _trSafe(
+                          'order_details_page.service_fee',
+                          fallback: 'Service Fee',
+                        ),
+                        '${order.serviceFee.toStringAsFixed(2)} MAD',
+                      ),
+                    const Divider(),
+                    _buildPriceRow(
+                      _trSafe('order_details_page.total', fallback: 'Total'),
+                      '${order.totalPrice.toStringAsFixed(2)} MAD',
+                      bold: true,
+                      valueColor: Colors.deepOrange,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
-            // Order details
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Store Information
-                    _buildDetailRow(
-                      icon: Icons.store,
-                      title: _trSafe(
-                        'available_orders_page.stores',
-                        fallback: 'Stores',
-                      ),
-                      value: _getBusinessesText(order),
-                    ),
-                    // Customer Info
-                    _buildDetailRow(
-                      icon: Icons.person,
-                      title: _trSafe(
-                        'available_orders_page.customer',
-                        fallback: 'Customer',
-                      ),
-                      value: order.customerName,
-                    ),
-                    // Customer Phone
-                    if (order.customerPhone.isNotEmpty &&
-                        order.customerPhone != 'Unknown')
-                      _buildDetailRow(
-                        icon: Icons.phone,
-                        title: _trSafe(
-                          'available_orders_page.phone',
-                          fallback: 'Phone',
-                        ),
-                        value: order.customerPhone,
-                      ),
-                    // Delivery Address
-                    _buildDetailRow(
-                      icon: Icons.location_on,
-                      title: _trSafe(
-                        'available_orders_page.delivery_address',
-                        fallback: 'Delivery Address',
-                      ),
-                      value: order.address,
-                    ),
-                    if (order.locationName != null ||
-                        order.buildingName != null ||
-                        order.floor != null)
-                      _buildDetailRow(
-                        icon: Icons.place_outlined,
-                        title: _trSafe(
-                          'available_orders_page.location_details',
-                          fallback: 'Location Details',
-                        ),
-                        value: [
-                          if (order.locationName != null) order.locationName!,
-                          if (order.buildingName != null)
-                            'Bldg: ${order.buildingName!}',
-                          if (order.floor != null) 'Fl: ${order.floor!}',
-                        ].join(' • '),
-                      ),
-                    // ✅ ADDED: Additional Notes (if available)
-                    if (order.hasNotes) ...[
-                      const SizedBox(height: 12),
-                      _buildDetailRow(
-                        icon: Icons.note,
-                        title: _trSafe(
-                          'available_orders_page.additional_notes',
-                          fallback: 'Additional Notes',
-                        ),
-                        value: order.notes!,
-                      ),
-                    ],
-                    if (order.locationNotes != null &&
-                        order.locationNotes!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      _buildDetailRow(
-                        icon: Icons.info_outline,
-                        title: _trSafe(
-                          'available_orders_page.location_notes',
-                          fallback: 'Location Notes',
-                        ),
-                        value: order.locationNotes!,
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    // Show business list for multiple stores
-                    if (businesses.length > 1) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _trSafe(
-                          'available_orders_page.stores_in_order',
-                          fallback: 'Stores in this order:',
-                        ),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ...businesses.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final business = entry.value;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 20,
-                                height: 20,
-                                decoration: BoxDecoration(
-                                  color: Colors.blue,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    '${index + 1}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  business,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                    ],
-                    const SizedBox(height: 16),
-                    // Items List
-                    Row(
-                      children: [
-                        Text(
-                          _trSafe(
-                            'available_orders_page.order_items',
-                            fallback: 'Order Items',
-                          ),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.blue.shade100),
-                          ),
-                          child: Text(
-                            '$itemCount',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.blue,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    // Show explicit pack groups so drivers can see pack ownership.
-                    ..._buildOrderItemsWithPacks(order),
-                    // Pricing breakdown
-                    if (order.subtotalPrice > 0) ...[
-                      const SizedBox(height: 16),
-                      const Divider(),
-                      const SizedBox(height: 8),
-                      _buildPriceRow(
-                        _trSafe(
-                          'order_details_page.subtotal',
-                          fallback: 'Subtotal',
-                        ),
-                        '${order.subtotalPrice.toStringAsFixed(2)} MAD',
-                      ),
-                      if (order.discountAmount > 0)
-                        _buildPriceRow(
-                          _trSafe(
-                            'order_details_page.discount',
-                            fallback: 'Discount',
-                          ),
-                          '-${order.discountAmount.toStringAsFixed(2)} MAD',
-                          valueColor: Colors.green,
-                        ),
-                      if ((order.promoCode ?? '').trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              _trSafe('order.promo_code_used', fallback: 'Promo code used'),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.green.shade700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      _buildPriceRow(
-                        _trSafe(
-                          'order_details_page.delivery_fee',
-                          fallback: 'Delivery Fee',
-                        ),
-                        '${order.deliveryFee.toStringAsFixed(2)} MAD',
-                      ),
-                      if (order.serviceFee > 0)
-                        _buildPriceRow(
-                          _trSafe(
-                            'order_details_page.service_fee',
-                            fallback: 'Service Fee',
-                          ),
-                          '${order.serviceFee.toStringAsFixed(2)} MAD',
-                        ),
-                      const Divider(),
-                      _buildPriceRow(
-                        _trSafe('order_details_page.total', fallback: 'Total'),
-                        '${order.totalPrice.toStringAsFixed(2)} MAD',
-                        bold: true,
-                        valueColor: Colors.deepOrange,
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                  ],
-                ),
-              ),
+          ),
+          // Accept Button
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.grey.shade300),
             ),
-            // Accept Button
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: _buildOrderButton(
-                order,
-                _acceptedOrderIds.contains(order.id) ||
-                    order.status == OrderStatus.accepted,
-                _acceptingOrderIds.contains(order.id),
-                _currentUserId != null &&
-                    order.deliveryDriverId == _currentUserId,
-              ),
+            child: _buildOrderButton(
+              order,
+              _acceptedOrderIds.contains(order.id) ||
+                  order.status == OrderStatus.accepted,
+              _acceptingOrderIds.contains(order.id),
+              _currentUserId != null &&
+                  order.deliveryDriverId == _currentUserId,
             ),
-          ],
-        ),
-      );
-    }
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildPriceRow(
     String label,
@@ -1227,7 +1272,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     String typeLabel;
     switch (type) {
       case 'category':
-        typeLabel = _trSafe('order.offer_target_category', fallback: 'Category');
+        typeLabel = _trSafe(
+          'order.offer_target_category',
+          fallback: 'Category',
+        );
         break;
       case 'listing':
         typeLabel = _trSafe('order.offer_target_listing', fallback: 'Product');
@@ -1353,7 +1401,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     }) {
       storeChildren.putIfAbsent(storeName, () => <Widget>[]).add(child);
       storeTotals[storeName] = (storeTotals[storeName] ?? 0) + subtotal;
-      if ((storeLogos[storeName] ?? '').isEmpty && storeLogo.trim().isNotEmpty) {
+      if ((storeLogos[storeName] ?? '').isEmpty &&
+          storeLogo.trim().isNotEmpty) {
         storeLogos[storeName] = storeLogo;
       }
     }
@@ -1388,8 +1437,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
         storeName: _resolveStoreName(packParent.businessName),
         storeLogo: packParent.businessLogo,
         subtotal: packParent.subtotal,
-        child:
-        Container(
+        child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -1556,7 +1604,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    
+
                     // Quantity and Regular Price
                     if (showChildPricing)
                       Wrap(
@@ -1655,11 +1703,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.local_offer,
-                    size: 16,
-                    color: Colors.red.shade600,
-                  ),
+                  Icon(Icons.local_offer, size: 16, color: Colors.red.shade600),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -1676,7 +1720,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                             color: Colors.red.shade700,
                           ),
                         ),
-                        if ((item.offerTargetName?.trim().isNotEmpty ?? false) ||
+                        if ((item.offerTargetName?.trim().isNotEmpty ??
+                                false) ||
                             (item.offerTargetType?.trim().isNotEmpty ?? false))
                           Text(
                             _formatOfferTarget(item),
@@ -1761,7 +1806,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.green.shade100,
                     borderRadius: BorderRadius.circular(3),
@@ -1825,8 +1873,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                                     ? (((extra.baseUnitPrice -
                                                       extra.finalUnitPrice) /
                                                   extra.baseUnitPrice) *
-                                            100)
-                                        .round()
+                                              100)
+                                          .round()
                                     : 0;
 
                                 return Flexible(
@@ -1963,9 +2011,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
   @override
   Widget build(BuildContext context) {
     final availableOrders = ref.watch(availableOrdersProvider);
+    final visibleOrders = availableOrders.where((order) {
+      return order.status != OrderStatus.accepted &&
+          !_acceptedOrderIds.contains(order.id) &&
+          !_acceptedOrderIds.contains(order.orderNumber);
+    }).toList();
 
-    if (_isLoading && availableOrders.isEmpty) return _buildLoadingState();
-    if (availableOrders.isEmpty) return _buildEmptyState();
+    if (_isLoading && visibleOrders.isEmpty) return _buildLoadingState();
+    if (visibleOrders.isEmpty) return _buildEmptyState();
 
     return NotificationListener<ScrollNotification>(
       onNotification: (scrollNotification) {
@@ -1979,9 +2032,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
-          itemCount: availableOrders.length,
+          itemCount: visibleOrders.length,
           itemBuilder: (context, index) {
-            final order = availableOrders[index];
+            final order = visibleOrders[index];
 
             // Check if order is assigned to current user
             final isAssignedToMe =
@@ -2019,8 +2072,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
     bool isAssignedToMe,
   ) {
     final businesses = _getUniqueBusinesses(order);
-    final int previewCount =
-        order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
+    final int previewCount = order.itemCount > 0
+        ? order.itemCount
+        : order.topLevelItemCount;
 
     // Check if order is recent (less than 5 minutes old)
     final isLikelyNew =
@@ -2452,8 +2506,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
                 Text(
                   _trSafe(
                     'available_orders_page.more_items',
-                    fallback:
-                        '+ ${(previewCount - 2).toString()} more items',
+                    fallback: '+ ${(previewCount - 2).toString()} more items',
                     namedArgs: {'count': (previewCount - 2).toString()},
                   ),
                   style: TextStyle(
@@ -2682,6 +2735,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
     _hasHandledTokenNavigation = false;
     super.dispose();

@@ -92,7 +92,12 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(e),
+        'status_code': e.response?.statusCode,
+        'data': e.response?.data,
+      };
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
@@ -125,21 +130,21 @@ class DeliveryRepository {
               : !(data.containsKey('error_key') || data.containsKey('error'));
 
           final comments = data['comments'] is List
-            ? data['comments'] as List
-            : <dynamic>[];
+              ? data['comments'] as List
+              : <dynamic>[];
 
           final ratingBreakdown = data['rating_breakdown'] is List
-            ? data['rating_breakdown'] as List
-            : <dynamic>[];
+              ? data['rating_breakdown'] as List
+              : <dynamic>[];
 
           return {
             'success': success,
             'driver_id': data['driver_id'] ?? driverId,
-          'count': data['count'] ?? comments.length,
-          'comments': comments,
-          'rating_breakdown': ratingBreakdown,
-          'avg_rating': data['avg_rating'],
-          'total_reviews': data['total_reviews'],
+            'count': data['count'] ?? comments.length,
+            'comments': comments,
+            'rating_breakdown': ratingBreakdown,
+            'avg_rating': data['avg_rating'],
+            'total_reviews': data['total_reviews'],
             'error_key': data['error_key'],
           };
         }
@@ -164,7 +169,12 @@ class DeliveryRepository {
         ),
       };
     } on DioException catch (e) {
-      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(e),
+        'status_code': e.response?.statusCode,
+        'data': e.response?.data,
+      };
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
@@ -248,7 +258,12 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(e),
+        'status_code': e.response?.statusCode,
+        'data': e.response?.data,
+      };
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
@@ -306,7 +321,12 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(e),
+        'status_code': e.response?.statusCode,
+        'data': e.response?.data,
+      };
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
@@ -448,7 +468,12 @@ class DeliveryRepository {
         };
       }
     } on DioException catch (e) {
-      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(e),
+        'status_code': e.response?.statusCode,
+        'data': e.response?.data,
+      };
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {

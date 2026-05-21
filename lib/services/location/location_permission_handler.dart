@@ -134,20 +134,50 @@ class LocationPermissionHandler {
     return requestDriverTrackingLocationAccess(context);
   }
 
-  Future<void> _waitForAppResume() async {
+  Future<void> _waitForAppResume({
+    bool requireLifecycleRoundTrip = false,
+  }) async {
     final binding = WidgetsBinding.instance;
-    if (binding.lifecycleState == AppLifecycleState.resumed) {
+    if (!requireLifecycleRoundTrip &&
+        binding.lifecycleState == AppLifecycleState.resumed) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       return;
     }
 
-    final completer = Completer<void>();
-    final observer = _ResumeLifecycleObserver(() {
-      if (!completer.isCompleted) completer.complete();
+    final leftAppCompleter = Completer<void>();
+    final resumedCompleter = Completer<void>();
+    var leftApp = binding.lifecycleState != AppLifecycleState.resumed;
+    if (leftApp && !leftAppCompleter.isCompleted) {
+      leftAppCompleter.complete();
+    }
+
+    final observer = _ResumeLifecycleObserver((state) {
+      if (state != AppLifecycleState.resumed) {
+        leftApp = true;
+        if (!leftAppCompleter.isCompleted) {
+          leftAppCompleter.complete();
+        }
+        return;
+      }
+
+      if (!requireLifecycleRoundTrip || leftApp) {
+        if (!resumedCompleter.isCompleted) resumedCompleter.complete();
+      }
     });
     binding.addObserver(observer);
     try {
-      await completer.future.timeout(
+      if (requireLifecycleRoundTrip && !leftApp) {
+        await leftAppCompleter.future.timeout(
+          const Duration(seconds: 3),
+          onTimeout: () {},
+        );
+        if (!leftApp) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return;
+        }
+      }
+
+      await resumedCompleter.future.timeout(
         const Duration(minutes: 2),
         onTimeout: () {},
       );
@@ -159,13 +189,13 @@ class LocationPermissionHandler {
 
   Future<void> _openAppSettingsAndWait() async {
     await ph.openAppSettings();
-    await _waitForAppResume();
+    await _waitForAppResume(requireLifecycleRoundTrip: true);
     await _dismissStalePermissionOverlayIfOpen();
   }
 
   Future<void> _openLocationSettingsAndWait() async {
     await Geolocator.openLocationSettings();
-    await _waitForAppResume();
+    await _waitForAppResume(requireLifecycleRoundTrip: true);
     await _dismissStalePermissionOverlayIfOpen();
     if (await Geolocator.isLocationServiceEnabled()) {
       _preferSystemPermissionPrompt = true;
@@ -860,12 +890,10 @@ class LocationPermissionHandler {
 class _ResumeLifecycleObserver with WidgetsBindingObserver {
   _ResumeLifecycleObserver(this._onResumed);
 
-  final VoidCallback _onResumed;
+  final ValueChanged<AppLifecycleState> _onResumed;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _onResumed();
-    }
+    _onResumed(state);
   }
 }

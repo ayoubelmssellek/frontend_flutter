@@ -40,7 +40,10 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
       }
     });
 
-    _reloadTickSub = ref.listenManual<int>(myOrdersReloadTickProvider, (previous, next) {
+    _reloadTickSub = ref.listenManual<int>(myOrdersReloadTickProvider, (
+      previous,
+      next,
+    ) {
       if (previous != next && mounted) {
         _loadMyOrders();
       }
@@ -74,8 +77,21 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   }
 
   void _setOrdersAndSync(List<Order> orders) {
-    ref.read(myOrdersProvider.notifier).state = orders;
-    _syncTrackingForAcceptedOrders(orders);
+    final scopedOrders = _ordersForCurrentDriver(orders);
+    ref.read(myOrdersProvider.notifier).state = scopedOrders;
+    _syncTrackingForAcceptedOrders(scopedOrders);
+  }
+
+  List<Order> _ordersForCurrentDriver(List<Order> orders) {
+    final currentDriverId = ref.read(currentDeliveryManIdProvider);
+    if (currentDriverId == null || currentDriverId == 0) {
+      return orders;
+    }
+
+    return orders.where((order) {
+      final assignedDriverId = order.deliveryDriverId;
+      return assignedDriverId == null || assignedDriverId == currentDriverId;
+    }).toList();
   }
 
   List<Order> _mergeFetchedWithLocalAccepted(List<Order> fetchedOrders) {
@@ -89,7 +105,9 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     final now = DateTime.now();
     for (final local in localOrders) {
       final orderTime =
-          local.acceptedDate ?? local.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          local.acceptedDate ??
+          local.createdAt ??
+          DateTime.fromMillisecondsSinceEpoch(0);
       final isRecent = now.difference(orderTime).inMinutes <= 3;
       if (local.status == OrderStatus.accepted && isRecent) {
         mergedById.putIfAbsent(local.id, () => local);
@@ -99,9 +117,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     final merged = mergedById.values.toList()
       ..sort((a, b) {
         final aTime =
-            a.acceptedDate ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            a.acceptedDate ??
+            a.createdAt ??
+            DateTime.fromMillisecondsSinceEpoch(0);
         final bTime =
-            b.acceptedDate ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            b.acceptedDate ??
+            b.createdAt ??
+            DateTime.fromMillisecondsSinceEpoch(0);
         return bTime.compareTo(aTime);
       });
 
@@ -129,7 +151,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
           final List<Order> orders = data;
 
           _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
-
         } else if (data is List) {
           // Data is List<dynamic> - check what's inside
 
@@ -299,10 +320,18 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
       } else {
         // ✅ Show error from backend
         final errorKey = ErrorMapper.extractMessageKey(result);
-        MessageHandler.showMessage(
-          context,
-          errorKey ?? 'my_orders_page.failed_update_status',
-        );
+        if (_isStaleOrderResult(result)) {
+          _removeStaleOrder(order.id);
+          MessageHandler.showMessage(
+            context,
+            'available_orders_page.order_taken_by_driver_generic',
+          );
+        } else {
+          MessageHandler.showMessage(
+            context,
+            errorKey ?? 'my_orders_page.failed_update_status',
+          );
+        }
       }
     } catch (e) {
       if (ErrorHandlerService.isTokenError(e)) {
@@ -316,7 +345,19 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         // ✅ Handle other errors using ErrorMapper
         if (e is DioException) {
           final errorKey = ErrorMapper.handleDioError(e);
-          MessageHandler.showMessage(context, errorKey);
+          if (_isStaleOrderResult({
+            'error_key': errorKey,
+            'status_code': e.response?.statusCode,
+            'data': e.response?.data,
+          })) {
+            _removeStaleOrder(order.id);
+            MessageHandler.showMessage(
+              context,
+              'available_orders_page.order_taken_by_driver_generic',
+            );
+          } else {
+            MessageHandler.showMessage(context, errorKey);
+          }
         } else {
           final errorKey = ErrorMapper.handleGenericError(e);
           MessageHandler.showMessage(context, errorKey);
@@ -327,6 +368,37 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         setState(() => _updatingOrderIds.remove(order.id));
       }
     }
+  }
+
+  bool _isStaleOrderResult(Map<String, dynamic> result) {
+    final statusCode = result['status_code'] is int
+        ? result['status_code'] as int
+        : int.tryParse(result['status_code']?.toString() ?? '');
+    if (statusCode == 404 || statusCode == 409) return true;
+
+    final raw = [
+      ErrorMapper.extractMessageKey(result),
+      result['data']?.toString(),
+    ].whereType<String>().join(' ').toLowerCase();
+
+    return raw.contains('api.not_found') ||
+        raw.contains('not_found') ||
+        raw.contains('not available') ||
+        raw.contains('not_available') ||
+        raw.contains('no longer') ||
+        raw.contains('another driver');
+  }
+
+  void _removeStaleOrder(int orderId) {
+    ref
+        .read(myOrdersProvider.notifier)
+        .update(
+          (orders) => orders
+              .where(
+                (order) => order.id != orderId && order.orderNumber != orderId,
+              )
+              .toList(),
+        );
   }
 
   Future<void> _openDriverCancelPage(Order order) async {

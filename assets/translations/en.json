@@ -34,6 +34,7 @@
     "opening_store": "Opening store...",
     "could_not_open_store": "Could not open store.",
     "from": "From",
+    "share": "Share",
      "password_invalid_sql_pattern": "Password contains invalid pattern",
       "password_invalid_pattern": "Password contains invalid pattern",
     "extra": "Extra",

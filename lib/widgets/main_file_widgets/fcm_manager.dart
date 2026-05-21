@@ -3,21 +3,37 @@
 import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/providers/delivery_providers.dart';
 import 'notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 // Provider for FCM Manager
 final fcmManagerProvider = Provider<FCMManager>((ref) {
   final notificationService = ref.read(notificationServiceProvider);
-  return FCMManager(notificationService);
+  return FCMManager(notificationService, ref);
 });
 
 bool _isOrderAcceptedRemovalMessage(Map<String, dynamic> data) {
-  final type = data['type']?.toString();
-  final action = data['action']?.toString();
-  return type == 'order_accepted' || action == 'remove_order';
+  final type = data['type']?.toString().toLowerCase().trim() ?? '';
+  final action = data['action']?.toString().toLowerCase().trim() ?? '';
+  return type == 'order_accepted' ||
+      type == 'order accepted' ||
+      type == 'delivery_order_accepted' ||
+      action == 'remove_order' ||
+      action == 'remove_available_order' ||
+      action == 'order_accepted';
+}
+
+int? _parseMessageInt(Map<String, dynamic> data, List<String> keys) {
+  for (final key in keys) {
+    final value = data[key];
+    if (value == null) continue;
+    if (value is int) return value;
+    final parsed = int.tryParse(value.toString());
+    if (parsed != null) return parsed;
+  }
+  return null;
 }
 
 class FCMManager {
@@ -25,21 +41,18 @@ class FCMManager {
 
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final NotificationService _notificationService;
-  
-  FCMManager(this._notificationService);
+  final Ref _ref;
+
+  FCMManager(this._notificationService, this._ref);
 
   Future<void> initialize() async {
     try {
-
       // Disable auto notifications - we'll handle them manually
       await _messaging.setForegroundNotificationPresentationOptions(
         alert: false,
-        badge: false,  
+        badge: false,
         sound: false,
       );
-
-
-        
 
       // Setup message listeners
       if (!_listenersRegistered) {
@@ -47,12 +60,9 @@ class FCMManager {
         _listenersRegistered = true;
       }
 
-
       // Request permissions
       await requestPermissions();
-
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   void _setupMessageListeners() {
@@ -61,6 +71,7 @@ class FCMManager {
       final notification = message.notification;
       final data = message.data;
       if (_isOrderAcceptedRemovalMessage(data)) {
+        _applyOrderAcceptedRemoval(data);
         return;
       }
       final extractedImageUrl = _extractImageUrl(message);
@@ -70,20 +81,24 @@ class FCMManager {
       final String title =
           notification?.title ?? data['title']?.toString() ?? 'New update';
       final String body =
-          notification?.body ?? data['body']?.toString() ?? 'You have a new update';
+          notification?.body ??
+          data['body']?.toString() ??
+          'You have a new update';
 
       if (isSilent) {
         await _notificationService.showSilentNotification(
           title: title,
           body: body,
-          orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+          orderId:
+              data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
           data: data,
         );
       } else {
         await _notificationService.showNotification(
           title: title,
           body: body,
-          orderId: data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+          orderId:
+              data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
           data: data,
           playSound: true,
           imageUrl: extractedImageUrl,
@@ -93,20 +108,72 @@ class FCMManager {
 
     // Handle when app is opened from background via notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      if (_isOrderAcceptedRemovalMessage(message.data)) {
+        _applyOrderAcceptedRemoval(message.data);
+        return;
+      }
       _handleNotificationOpen(message);
     });
 
     // Handle when app is opened from terminated state via notification
-    FirebaseMessaging.instance.getInitialMessage().then((RemoteMessage? message) {
+    FirebaseMessaging.instance.getInitialMessage().then((
+      RemoteMessage? message,
+    ) {
       if (message != null) {
+        if (_isOrderAcceptedRemovalMessage(message.data)) {
+          _applyOrderAcceptedRemoval(message.data);
+          return;
+        }
         _handleNotificationOpen(message);
       }
     });
   }
 
-  void _handleNotificationOpen(RemoteMessage message) {
-    final data = message.data;
+  void _applyOrderAcceptedRemoval(Map<String, dynamic> data) {
+    final orderId = _parseMessageInt(data, const ['order_id', 'orderId', 'id']);
+    if (orderId == null) return;
+
+    final acceptedByDriverId = _parseMessageInt(data, const [
+      'delivery_driver_id',
+      'deliveryDriverId',
+      'driver_id',
+      'driverId',
+      'accepted_by_driver_id',
+      'acceptedByDriverId',
+      'accepted_by',
+      'acceptedBy',
+    ]);
+    final currentDriverId = _ref.read(currentDeliveryManIdProvider);
+    final acceptedByCurrentDriver =
+        acceptedByDriverId != null &&
+        currentDriverId != null &&
+        acceptedByDriverId == currentDriverId;
+
+    _ref
+        .read(availableOrdersProvider.notifier)
+        .update(
+          (orders) => orders
+              .where(
+                (order) => order.id != orderId && order.orderNumber != orderId,
+              )
+              .toList(),
+        );
+
+    if (!acceptedByCurrentDriver) {
+      _ref
+          .read(myOrdersProvider.notifier)
+          .update(
+            (orders) => orders
+                .where(
+                  (order) =>
+                      order.id != orderId && order.orderNumber != orderId,
+                )
+                .toList(),
+          );
+    }
   }
+
+  void _handleNotificationOpen(RemoteMessage message) {}
 
   String? _extractImageUrl(RemoteMessage message) {
     final data = message.data;
@@ -146,8 +213,7 @@ class FCMManager {
   Future<void> requestPermissions() async {
     try {
       if (Platform.isIOS) {
-        
-        final settings = await _messaging.requestPermission(
+        await _messaging.requestPermission(
           alert: true,
           announcement: false,
           badge: true,
@@ -156,15 +222,11 @@ class FCMManager {
           provisional: false,
           sound: true,
         );
-        
-            
       } else if (Platform.isAndroid) {
-        
         // Simple permission request - permission_handler handles Android versions internally
-        final status = await Permission.notification.request();
+        await Permission.notification.request();
       }
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   // Check if notifications are enabled
@@ -190,9 +252,7 @@ class FCMManager {
       await _messaging.unsubscribeFromTopic('all_users');
       await _messaging.subscribeToTopic('role_${userRole.toLowerCase()}');
       await _messaging.subscribeToTopic('user_$userId');
-      
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 }
 
@@ -208,20 +268,23 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
   // Data-only messages carry title/body inside the data map.
   final String title = data['title']?.toString() ?? 'Uniqque';
-  final String body  = data['body']?.toString()  ?? '';
+  final String body = data['body']?.toString() ?? '';
 
   if (title.isEmpty && body.isEmpty) return;
 
-  final String orderId = data['order_id']?.toString()
-      ?? data['orderId']?.toString()
-      ?? data['id']?.toString()
-      ?? 'unknown';
+  final String orderId =
+      data['order_id']?.toString() ??
+      data['orderId']?.toString() ??
+      data['id']?.toString() ??
+      'unknown';
 
-  final String? imageUrl = (data['image_url']?.toString()?.isNotEmpty ?? false)
-      ? data['image_url']!.toString()
-      : (data['image']?.toString()?.isNotEmpty ?? false)
-          ? data['image']!.toString()
-          : null;
+  final imageUrlValue = data['image_url']?.toString();
+  final imageValue = data['image']?.toString();
+  final String? imageUrl = imageUrlValue?.isNotEmpty == true
+      ? imageUrlValue
+      : imageValue?.isNotEmpty == true
+      ? imageValue
+      : null;
 
   // Show with BigTextStyleInformation so the full body is always visible.
   final service = NotificationService();

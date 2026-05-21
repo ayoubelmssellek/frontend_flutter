@@ -25,7 +25,7 @@ class RestaurantHeader extends StatelessWidget {
     return 'https://uniqque.online/open/${shop.id}';
   }
 
-  Future<void> _shareStore() async {
+  Future<void> _shareStore(BuildContext context) async {
     if (onShare != null) {
       onShare!();
       return;
@@ -33,7 +33,24 @@ class RestaurantHeader extends StatelessWidget {
 
     final shareUrl = _buildStoreShareUrl();
     final shareText = '${shop.name}\n$shareUrl';
-    await Share.share(shareText, subject: shop.name);
+    await Share.share(
+      shareText,
+      subject: shop.name,
+      sharePositionOrigin: _sharePositionOrigin(context),
+    );
+  }
+
+  Rect _sharePositionOrigin(BuildContext context) {
+    final renderObject = context.findRenderObject();
+    if (renderObject is RenderBox &&
+        renderObject.hasSize &&
+        renderObject.size.width > 0 &&
+        renderObject.size.height > 0) {
+      return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+
+    final fallbackSize = MediaQuery.maybeOf(context)?.size ?? const Size(1, 1);
+    return Rect.fromLTWH(fallbackSize.width / 2, fallbackSize.height / 2, 1, 1);
   }
 
   Widget _buildCoverSection(BuildContext context) {
@@ -51,7 +68,7 @@ class RestaurantHeader extends StatelessWidget {
             placeholder: 'cover',
           ),
         ),
-        
+
         // Gradient Overlay
         Container(
           height: 220,
@@ -68,7 +85,7 @@ class RestaurantHeader extends StatelessWidget {
             ),
           ),
         ),
-        
+
         // Back Button
         Positioned(
           top: MediaQuery.of(context).padding.top + 8,
@@ -81,11 +98,7 @@ class RestaurantHeader extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: const Icon(
-                Icons.arrow_back,
-                color: Colors.white,
-                size: 22,
-              ),
+              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
               padding: EdgeInsets.zero,
               onPressed: () => Navigator.pop(context),
             ),
@@ -103,17 +116,13 @@ class RestaurantHeader extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: const Icon(
-                Icons.share,
-                color: Colors.white,
-                size: 22,
-              ),
+              icon: const Icon(Icons.share, color: Colors.white, size: 22),
               padding: EdgeInsets.zero,
-              onPressed: _shareStore,
+              onPressed: () => _shareStore(context),
             ),
           ),
         ),
-        
+
         // Restaurant Info (Logo + Name)
         Positioned(
           bottom: 16,
@@ -148,9 +157,9 @@ class RestaurantHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              
+
               const SizedBox(width: 16),
-              
+
               // Restaurant Name
               Expanded(
                 child: Padding(

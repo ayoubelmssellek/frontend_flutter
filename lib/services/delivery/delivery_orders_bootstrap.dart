@@ -65,11 +65,12 @@ class DeliveryOrdersBootstrap {
 
       final dynamic data = result['data'];
       if (data is List<Order>) {
-        ref.read(availableOrdersProvider.notifier).state = data;
+        ref.read(availableOrdersProvider.notifier).state = data
+            .where((order) => order.status != OrderStatus.accepted)
+            .toList();
       } else {
         ref.read(availableOrdersProvider.notifier).state = [];
       }
     } catch (_) {}
   }
-
 }

@@ -180,7 +180,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }
     return null;
   }
-List<String> _resolveStoreShareImageCandidates() {
+
+  List<String> _resolveStoreShareImageCandidates() {
     final candidates = <String>[];
 
     void addCandidate(dynamic value) {
@@ -188,7 +189,8 @@ List<String> _resolveStoreShareImageCandidates() {
       if (text == null ||
           text.isEmpty ||
           text.toLowerCase() == 'null' ||
-          text.toLowerCase() == 'undefined') return;
+          text.toLowerCase() == 'undefined')
+        return;
       final resolved = text.startsWith('http')
           ? text
           : ImageHelper.getImageUrl(text);
@@ -231,6 +233,7 @@ List<String> _resolveStoreShareImageCandidates() {
 
     return candidates;
   }
+
   Future<XFile?> _downloadFirstAvailableImage({
     required List<String> rawPaths,
     required String fallbackName,
@@ -298,6 +301,7 @@ List<String> _resolveStoreShareImageCandidates() {
     final shareUrl = _buildStoreShareUrl();
     final shareText = '${widget.shop.name}\n$shareUrl';
     final candidates = _resolveStoreShareImageCandidates();
+    final sharePositionOrigin = _sharePositionOrigin();
 
     final imageFile = await _downloadFirstAvailableImage(
       rawPaths: candidates,
@@ -309,11 +313,16 @@ List<String> _resolveStoreShareImageCandidates() {
         [imageFile],
         text: shareText,
         subject: widget.shop.name,
+        sharePositionOrigin: sharePositionOrigin,
       );
       return;
     }
 
-    await Share.share(shareText, subject: widget.shop.name);
+    await Share.share(
+      shareText,
+      subject: widget.shop.name,
+      sharePositionOrigin: sharePositionOrigin,
+    );
   }
 
   Future<void> _sharePack(Map<String, dynamic> pack) async {
@@ -325,6 +334,7 @@ List<String> _resolveStoreShareImageCandidates() {
             .toString();
     final shareUrl = _buildPackShareUrl(packId);
     final shareText = '$packName\n${widget.shop.name}\n$shareUrl';
+    final sharePositionOrigin = _sharePositionOrigin();
 
     final imageFile = await _downloadShareImage(
       rawPath: _resolvePackOfferImage(pack),
@@ -332,11 +342,33 @@ List<String> _resolveStoreShareImageCandidates() {
     );
 
     if (imageFile != null) {
-      await Share.shareXFiles([imageFile], text: shareText, subject: packName);
+      await Share.shareXFiles(
+        [imageFile],
+        text: shareText,
+        subject: packName,
+        sharePositionOrigin: sharePositionOrigin,
+      );
       return;
     }
 
-    await Share.share(shareText, subject: packName);
+    await Share.share(
+      shareText,
+      subject: packName,
+      sharePositionOrigin: sharePositionOrigin,
+    );
+  }
+
+  Rect _sharePositionOrigin() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is RenderBox &&
+        renderObject.hasSize &&
+        renderObject.size.width > 0 &&
+        renderObject.size.height > 0) {
+      return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+
+    final fallbackSize = MediaQuery.maybeOf(context)?.size ?? const Size(1, 1);
+    return Rect.fromLTWH(fallbackSize.width / 2, fallbackSize.height / 2, 1, 1);
   }
 
   @override
@@ -408,7 +440,8 @@ List<String> _resolveStoreShareImageCandidates() {
                   return;
                 }
 
-                if (widget.initialOpenOffers && !_hasAppliedInitialOffersFilter) {
+                if (widget.initialOpenOffers &&
+                    !_hasAppliedInitialOffersFilter) {
                   _hasAppliedInitialOffersFilter = true;
                   if (_storeHasOffers) {
                     setState(() => _selectedCategory = _offersFilterKey);
@@ -558,7 +591,11 @@ List<String> _resolveStoreShareImageCandidates() {
   Widget _buildSkeletonLoading() {
     return Column(
       children: [
-        RestaurantHeader(shop: widget.shop, showHeader: true, onShare: _shareStore),
+        RestaurantHeader(
+          shop: widget.shop,
+          showHeader: true,
+          onShare: _shareStore,
+        ),
         RestaurantInfo(
           shop: widget.shop,
           showHeader: true,
@@ -687,7 +724,11 @@ List<String> _resolveStoreShareImageCandidates() {
   Widget _buildErrorState(String error) {
     return Column(
       children: [
-        RestaurantHeader(shop: widget.shop, showHeader: true, onShare: _shareStore),
+        RestaurantHeader(
+          shop: widget.shop,
+          showHeader: true,
+          onShare: _shareStore,
+        ),
         RestaurantInfo(
           shop: widget.shop,
           showHeader: true,
@@ -771,7 +812,11 @@ List<String> _resolveStoreShareImageCandidates() {
         SliverToBoxAdapter(
           child: Column(
             children: [
-              RestaurantHeader(shop: widget.shop, showHeader: true, onShare: _shareStore),
+              RestaurantHeader(
+                shop: widget.shop,
+                showHeader: true,
+                onShare: _shareStore,
+              ),
               RestaurantInfo(
                 shop: widget.shop,
                 showHeader: true,

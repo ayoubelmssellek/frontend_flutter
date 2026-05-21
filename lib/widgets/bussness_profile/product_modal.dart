@@ -195,7 +195,8 @@ class _ProductModalState extends ConsumerState<ProductModal>
   Widget _buildExtraOfferChip(Map<String, dynamic> extra) {
     final offerData = _getItemOfferData(extra);
     final offerType = offerData?['type']?.toString() ?? 'percent';
-    final offerValue = double.tryParse(offerData?['value']?.toString() ?? '0') ?? 0;
+    final offerValue =
+        double.tryParse(offerData?['value']?.toString() ?? '0') ?? 0;
     final discountAmount = _parsePrice(extra['discount_amount']);
     final basePrice = _getItemOriginalPrice(extra);
     final finalPrice = _getItemSellingPrice(extra);
@@ -258,19 +259,25 @@ class _ProductModalState extends ConsumerState<ProductModal>
     if (!_hasOffer()) return const SizedBox.shrink();
 
     final discountAmount = _parsePrice(widget.product['discount_amount']);
-    final basePrice = _parsePrice(widget.product['base_price'].toString().isEmpty ? widget.product['price'] : widget.product['base_price']);
+    final basePrice = _parsePrice(
+      widget.product['base_price'].toString().isEmpty
+          ? widget.product['price']
+          : widget.product['base_price'],
+    );
     final finalPrice = _getBasePrice();
 
     final offerData = _getOfferData();
     final offerName = offerData?['name']?.toString() ?? '';
     final offerType = offerData?['type']?.toString() ?? 'percent';
-    final offerValue = double.tryParse(offerData?['value']?.toString() ?? '0') ?? 0;
+    final offerValue =
+        double.tryParse(offerData?['value']?.toString() ?? '0') ?? 0;
 
     String discountLabel;
     if (offerType == 'percent' && offerValue > 0) {
       discountLabel = '-${offerValue.toStringAsFixed(0)}%';
     } else if (discountAmount > 0) {
-      discountLabel = '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+      discountLabel =
+          '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
     } else {
       discountLabel = 'common.offers'.tr();
     }
@@ -302,7 +309,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  offerName.isNotEmpty ? offerName : 'common.special_offer'.tr(),
+                  offerName.isNotEmpty
+                      ? offerName
+                      : 'common.special_offer'.tr(),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -554,7 +563,11 @@ class _ProductModalState extends ConsumerState<ProductModal>
       if (bytes.isEmpty) return null;
 
       final mime =
-          response.headers['content-type']?.split(';').first.trim().isNotEmpty ==
+          response.headers['content-type']
+                  ?.split(';')
+                  .first
+                  .trim()
+                  .isNotEmpty ==
               true
           ? response.headers['content-type']!.split(';').first.trim()
           : 'image/jpeg';
@@ -579,6 +592,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
         tr('product_modal.product');
     final shareUrl = _buildProductShareUrl();
     final shareText = '$productName\n${widget.shop.name}\n$shareUrl';
+    final sharePositionOrigin = _sharePositionOrigin();
 
     final imageRawPath =
         widget.product['product_image']?.toString() ??
@@ -593,11 +607,29 @@ class _ProductModalState extends ConsumerState<ProductModal>
         [imageFile],
         text: shareText,
         subject: productName,
+        sharePositionOrigin: sharePositionOrigin,
       );
       return;
     }
 
-    await Share.share(shareText, subject: productName);
+    await Share.share(
+      shareText,
+      subject: productName,
+      sharePositionOrigin: sharePositionOrigin,
+    );
+  }
+
+  Rect _sharePositionOrigin() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is RenderBox &&
+        renderObject.hasSize &&
+        renderObject.size.width > 0 &&
+        renderObject.size.height > 0) {
+      return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+
+    final fallbackSize = MediaQuery.maybeOf(context)?.size ?? const Size(1, 1);
+    return Rect.fromLTWH(fallbackSize.width / 2, fallbackSize.height / 2, 1, 1);
   }
 
   @override
@@ -877,7 +909,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
             extra['variant_name'] ??
             extra['product_name'] ??
             tr('product_modal.extra');
-        final extraPrice = _getItemSellingPrice(Map<String, dynamic>.from(extra));
+        final extraPrice = _getItemSellingPrice(
+          Map<String, dynamic>.from(extra),
+        );
         final extraOriginalPrice = _getItemOriginalPrice(
           Map<String, dynamic>.from(extra),
         );
@@ -963,7 +997,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
                                 tr(
                                   'product_modal.extra_price',
                                   namedArgs: {
-                                    'price': extraOriginalPrice.toStringAsFixed(2),
+                                    'price': extraOriginalPrice.toStringAsFixed(
+                                      2,
+                                    ),
                                   },
                                 ),
                                 style: TextStyle(
