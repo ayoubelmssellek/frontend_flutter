@@ -14,9 +14,12 @@ abstract final class MapMarkerAssets {
       'assets/images/person_pin_circle_96dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png';
   static const String distance =
       'assets/images/distance_96dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png';
+  static const String mopedPackage =
+      'assets/images/moped_package_96dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png';
 
   static const Color brandYellow = Color(0xFFCFC000);
   static const Color clientRed = Color(0xFFC62828);
+
   /// Lighter than route polyline blue (#1565C0) so the driver pin stays visible.
   static const Color driverBadgeBlue = Color(0xFF42A5F5);
 
@@ -32,7 +35,8 @@ abstract final class MapMarkerAssets {
     if (cached != null) return cached;
 
     final dpr =
-        devicePixelRatio ?? ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+        devicePixelRatio ??
+        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
     final int size = (logicalSize * dpr).round();
     final center = Offset(size / 2, size / 2);
     final badgeRadius = size * 0.38;
@@ -70,7 +74,12 @@ abstract final class MapMarkerAssets {
     image.dispose();
     if (byteData == null) throw Exception('toByteData returned null');
 
-    final descriptor = BitmapDescriptor.fromBytes(byteData.buffer.asUint8List());
+    final descriptor = BitmapDescriptor.bytes(
+      byteData.buffer.asUint8List(),
+      imagePixelRatio: dpr,
+      width: logicalSize,
+      height: logicalSize,
+    );
     _cache[cacheKey] = descriptor;
     return descriptor;
   }
@@ -86,7 +95,8 @@ abstract final class MapMarkerAssets {
     if (cached != null) return cached;
 
     final dpr =
-        devicePixelRatio ?? ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+        devicePixelRatio ??
+        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
     final pixelSize = (logicalSize * dpr).round();
 
     final src = await _decodeAsset(assetPath);
@@ -96,7 +106,11 @@ abstract final class MapMarkerAssets {
       output = await _renderTinted(src, outputSize: pixelSize, tint: tint);
     } else {
       final renderSize = (pixelSize * 2).round();
-      final hiRes = await _renderTinted(src, outputSize: renderSize, tint: tint);
+      final hiRes = await _renderTinted(
+        src,
+        outputSize: renderSize,
+        tint: tint,
+      );
       src.dispose();
       output = await _downscale(hiRes, pixelSize);
       hiRes.dispose();
@@ -107,7 +121,12 @@ abstract final class MapMarkerAssets {
     output.dispose();
     if (byteData == null) throw Exception('toByteData returned null');
 
-    final descriptor = BitmapDescriptor.fromBytes(byteData.buffer.asUint8List());
+    final descriptor = BitmapDescriptor.bytes(
+      byteData.buffer.asUint8List(),
+      imagePixelRatio: dpr,
+      width: logicalSize,
+      height: logicalSize,
+    );
     _cache[cacheKey] = descriptor;
     return descriptor;
   }
@@ -126,7 +145,12 @@ abstract final class MapMarkerAssets {
   }) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final dst = Rect.fromLTWH(0, 0, outputSize.toDouble(), outputSize.toDouble());
+    final dst = Rect.fromLTWH(
+      0,
+      0,
+      outputSize.toDouble(),
+      outputSize.toDouble(),
+    );
     final paint = Paint()..filterQuality = FilterQuality.high;
     if (tint != null) {
       paint.colorFilter = ColorFilter.mode(tint, BlendMode.srcIn);
@@ -140,7 +164,11 @@ abstract final class MapMarkerAssets {
     return recorder.endRecording().toImage(outputSize, outputSize);
   }
 
-  static Future<ui.Image> _downscale(ui.Image src, int width, {int? height}) async {
+  static Future<ui.Image> _downscale(
+    ui.Image src,
+    int width, {
+    int? height,
+  }) async {
     final h = height ?? width;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);

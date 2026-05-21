@@ -705,7 +705,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   bool _isOrderTakenError(String? value, {int? statusCode}) {
-    if (statusCode == 400 || statusCode == 404 || statusCode == 409) {
+    if (statusCode == 404 || statusCode == 409) {
       return true;
     }
 

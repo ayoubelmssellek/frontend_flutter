@@ -2345,6 +2345,7 @@
   "driver_tracking_page": {
     "title": "Track Driver",
     "your_order": "Your order",
+    "you": "YOU",
     "driver": "Driver",
     "client": "Client",
     "store": "Store",

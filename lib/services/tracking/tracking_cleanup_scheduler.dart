@@ -1,21 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../repositories/tracking_repository.dart';
 
 /// When Firebase `tracking/{orderId}` is removed:
-/// 1. **Driver stop** — after [retentionAfterDriverStop] (4h) so the client can read `stoppedByDriver`.
+/// 1. **Temporary tracking states** — after [temporaryStateRetention] (4h)
+///    so the client can read states like `stoppedByDriver` or
+///    `driver_on_another_delivery`.
 /// 2. **Order finished** — immediately on delivered/cancelled via [clearNowForFinishedOrder].
 class TrackingCleanupScheduler {
   TrackingCleanupScheduler._();
 
   static const _prefsKey = 'tracking_pending_cleanup_v1';
 
-  /// How long a "stopped by driver" node stays before automatic RTDB delete.
-  static const Duration retentionAfterDriverStop = Duration(hours: 4);
+  /// How long a temporary tracking node stays before automatic RTDB delete.
+  static const Duration temporaryStateRetention = Duration(hours: 4);
 
   static final Map<int, Timer> _timers = <int, Timer>{};
   static TrackingRepository? _repository;
@@ -26,10 +27,11 @@ class TrackingCleanupScheduler {
   }
 
   static Future<void> scheduleAfterDriverStop(int orderId) {
-    return schedule(
-      orderId,
-      DateTime.now().add(retentionAfterDriverStop),
-    );
+    return schedule(orderId, DateTime.now().add(temporaryStateRetention));
+  }
+
+  static Future<void> scheduleAfterDriverSwitch(int orderId) {
+    return schedule(orderId, DateTime.now().add(temporaryStateRetention));
   }
 
   /// Delivered/cancelled: delete now and cancel any pending 4h cleanup.
@@ -116,8 +118,6 @@ class TrackingCleanupScheduler {
     await cancel(orderId);
     try {
       await repository.clearTracking(orderId);
-    } catch (e) {
-      debugPrint('[TrackingCleanupScheduler] clear failed for $orderId: $e');
-    }
+    } catch (_) {}
   }
 }

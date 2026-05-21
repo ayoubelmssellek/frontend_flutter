@@ -8,7 +8,6 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 import '../repositories/tracking_repository.dart';
 import '../services/delivery/driver_live_tracking_preferences.dart';
 import '../services/location/location_permission_handler.dart';
-import 'package:flutter/foundation.dart';
 
 import '../services/tracking/active_tracking_session_store.dart';
 import '../services/tracking/tracking_cleanup_scheduler.dart';
@@ -68,14 +67,13 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   void _initLocationServiceWatcher() {
     try {
-      _serviceStatusSubscription = Geolocator.getServiceStatusStream().listen(
-        (status) {
-          if (status == ServiceStatus.disabled && state.isNotEmpty) {
-            unawaited(stopAllTracking(clearRemote: true));
-          }
-        },
-        onError: (_) {},
-      );
+      _serviceStatusSubscription = Geolocator.getServiceStatusStream().listen((
+        status,
+      ) {
+        if (status == ServiceStatus.disabled && state.isNotEmpty) {
+          unawaited(stopAllTracking(clearRemote: true));
+        }
+      }, onError: (_) {});
     } catch (_) {}
   }
 
@@ -150,7 +148,10 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   /// Stops this delivery session only; keeps disclosure consent for next order.
   Future<void> stopAllTrackingByUser({bool clearRemote = true}) async {
-    await stopAllTracking(clearRemote: clearRemote, stoppedByDriver: clearRemote);
+    await stopAllTracking(
+      clearRemote: clearRemote,
+      stoppedByDriver: clearRemote,
+    );
   }
 
   Future<bool> switchActiveTrackingToOrder({
@@ -162,13 +163,53 @@ class TrackingController extends StateNotifier<Set<int>> {
     for (final trackedOrderId in trackedOrderIds) {
       if (trackedOrderId == orderId) continue;
       if (clearRemoteForOthers) {
-        try {
-          await _repository.clearTracking(trackedOrderId);
-        } catch (_) {}
+        await _markOrderAsDriverOnAnotherDelivery(
+          orderId: trackedOrderId,
+          driverId: driverId,
+        );
       }
+      _lastSentPointByOrder.remove(trackedOrderId);
+      _lastSentAtByOrder.remove(trackedOrderId);
+      _lastStreamEventAtByOrder.remove(trackedOrderId);
     }
 
     return startTrackingForOrder(orderId: orderId, driverId: driverId);
+  }
+
+  Future<void> _markOrderAsDriverOnAnotherDelivery({
+    required int orderId,
+    required int driverId,
+  }) async {
+    try {
+      var point = _lastSentPointByOrder[orderId];
+      if (point == null) {
+        final latest = await _repository.getLatestTracking(orderId);
+        if (latest != null) {
+          point = _TrackedPoint(lat: latest.lat, lng: latest.lng);
+        }
+      }
+
+      if (point == null) {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+          ),
+        );
+        point = _TrackedPoint(lat: pos.latitude, lng: pos.longitude);
+      }
+
+      await _repository.markDriverOnAnotherDelivery(
+        orderId: orderId,
+        driverId: driverId,
+        lat: point.lat,
+        lng: point.lng,
+      );
+      await TrackingCleanupScheduler.scheduleAfterDriverSwitch(orderId);
+    } on TrackingPermissionDeniedException catch (_) {
+      _writeDeniedOrders.add(orderId);
+    } catch (_) {
+      // Keep switching to the new order even if the old status cannot be saved.
+    }
   }
 
   Future<void> _startSharedPositionStream() async {
@@ -328,7 +369,10 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   /// Delivered, cancelled, or no longer active — removes RTDB node immediately.
   Future<void> removeTrackingForFinishedOrder(int orderId) async {
-    await TrackingCleanupScheduler.clearNowForFinishedOrder(_repository, orderId);
+    await TrackingCleanupScheduler.clearNowForFinishedOrder(
+      _repository,
+      orderId,
+    );
     await stopTrackingForOrder(orderId, clearRemote: false);
   }
 
@@ -379,9 +423,7 @@ class TrackingController extends StateNotifier<Set<int>> {
 
     if (clearRemote) {
       int? stoppedOrderId;
-      if (stoppedByDriver &&
-          activeOrderId != null &&
-          activeDriverId != null) {
+      if (stoppedByDriver && activeOrderId != null && activeDriverId != null) {
         final orderId = activeOrderId;
         try {
           final last = _lastSentPointByOrder[orderId];
@@ -406,12 +448,9 @@ class TrackingController extends StateNotifier<Set<int>> {
           );
           stoppedOrderId = orderId;
           await TrackingCleanupScheduler.scheduleAfterDriverStop(orderId);
-        } on TrackingPermissionDeniedException catch (e) {
+        } on TrackingPermissionDeniedException {
           _writeDeniedOrders.add(orderId);
-          debugPrint('[TrackingController] mark stopped denied: $e');
-        } catch (e, st) {
-          debugPrint('[TrackingController] mark stopped failed: $e\n$st');
-        }
+        } catch (_) {}
       }
 
       for (final orderId in remoteOrderIds) {
@@ -419,12 +458,9 @@ class TrackingController extends StateNotifier<Set<int>> {
         await TrackingCleanupScheduler.cancel(orderId);
         try {
           await _repository.clearTracking(orderId);
-        } on TrackingPermissionDeniedException catch (e) {
+        } on TrackingPermissionDeniedException {
           _writeDeniedOrders.add(orderId);
-          debugPrint('[TrackingController] clear denied: $e');
-        } catch (e, st) {
-          debugPrint('[TrackingController] clear failed: $e\n$st');
-        }
+        } catch (_) {}
       }
 
       if (!stoppedByDriver || stoppedOrderId != null) {

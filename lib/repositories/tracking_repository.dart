@@ -21,10 +21,16 @@ class TrackingPermissionDeniedException implements Exception {
 }
 
 class DriverTrackingPoint {
+  static const String statusActive = 'active';
+  static const String statusStoppedByDriver = 'stopped_by_driver';
+  static const String statusDriverOnAnotherDelivery =
+      'driver_on_another_delivery';
+
   final int driverId;
   final double lat;
   final double lng;
   final int timestamp;
+  final String status;
   final bool sharing;
   final bool stoppedByDriver;
   final int? stoppedAt;
@@ -34,21 +40,26 @@ class DriverTrackingPoint {
     required this.lat,
     required this.lng,
     required this.timestamp,
+    this.status = statusActive,
     this.sharing = true,
     this.stoppedByDriver = false,
     this.stoppedAt,
   });
 
   bool get isActivelySharing => sharing && !stoppedByDriver;
+  bool get driverOnAnotherDelivery => status == statusDriverOnAnotherDelivery;
 
   factory DriverTrackingPoint.fromJson(Map<dynamic, dynamic> json) {
+    final status = json['status']?.toString() ?? statusActive;
     return DriverTrackingPoint(
       driverId: _toInt(json['driverId']),
       lat: _toDouble(json['lat']),
       lng: _toDouble(json['lng']),
       timestamp: _toInt(json['timestamp']),
-      sharing: _toBool(json['sharing'], fallback: true),
-      stoppedByDriver: _toBool(json['stoppedByDriver']),
+      status: status,
+      sharing: _toBool(json['sharing'], fallback: status == statusActive),
+      stoppedByDriver:
+          _toBool(json['stoppedByDriver']) || status == statusStoppedByDriver,
       stoppedAt: json['stoppedAt'] != null ? _toInt(json['stoppedAt']) : null,
     );
   }
@@ -122,6 +133,7 @@ class TrackingRepository {
         'lat': lat,
         'lng': lng,
         'timestamp': ts,
+        'status': DriverTrackingPoint.statusActive,
         'sharing': true,
         'stoppedByDriver': false,
       });
@@ -144,12 +156,38 @@ class TrackingRepository {
         'lat': lat,
         'lng': lng,
         'timestamp': ts,
+        'status': DriverTrackingPoint.statusStoppedByDriver,
         'sharing': false,
         'stoppedByDriver': true,
         'stoppedAt': ts,
       });
     } on FirebaseException catch (e) {
       _logAndRethrowFirebaseError('markTrackingStoppedByDriver', orderId, e);
+    }
+  }
+
+  /// Driver switched live sharing to another order. Keep this node briefly so
+  /// clients listening to the previous order see an accurate state.
+  Future<void> markDriverOnAnotherDelivery({
+    required int orderId,
+    required int driverId,
+    required double lat,
+    required double lng,
+  }) async {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    try {
+      await _trackingRef(orderId).set({
+        'driverId': driverId,
+        'lat': lat,
+        'lng': lng,
+        'timestamp': ts,
+        'status': DriverTrackingPoint.statusDriverOnAnotherDelivery,
+        'sharing': false,
+        'stoppedByDriver': false,
+        'unavailableAt': ts,
+      });
+    } on FirebaseException catch (e) {
+      _logAndRethrowFirebaseError('markDriverOnAnotherDelivery', orderId, e);
     }
   }
 

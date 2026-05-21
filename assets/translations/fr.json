@@ -2335,6 +2335,7 @@
   "driver_tracking_page": {
     "title": "Suivi du livreur",
     "your_order": "Votre commande",
+    "you": "VOUS",
     "driver": "Livreur",
     "client": "Client",
     "store": "Magasin",

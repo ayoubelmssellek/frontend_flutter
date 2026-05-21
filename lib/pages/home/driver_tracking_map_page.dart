@@ -4,12 +4,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:food_app/models/app_feature_flags_model.dart';
 import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/repositories/tracking_repository.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/google_maps_config.dart';
@@ -25,6 +26,18 @@ String _tr(String key, String fallback) {
   }
 }
 
+class _RouteSnap {
+  final LatLng point;
+  final int segmentIndex;
+  final double t;
+
+  const _RouteSnap({
+    required this.point,
+    required this.segmentIndex,
+    required this.t,
+  });
+}
+
 class DriverTrackingMapPage extends ConsumerStatefulWidget {
   final int orderId;
   final String orderLabel;
@@ -37,6 +50,7 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
   final String? storeLabel;
   final double? destinationLat;
   final double? destinationLng;
+
   /// Assigned driver for this order — used to ignore stale/wrong Firebase nodes.
   final int? expectedDriverId;
 
@@ -64,6 +78,7 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
 class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   GoogleMapController? _controller;
   Set<Polyline> _polylines = {};
+  List<LatLng> _decodedRoadPoints = [];
   LatLng? _initialCenter;
   bool _focusedOnLiveDriver = false;
   LatLng? _clientPosition;
@@ -76,10 +91,17 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   LatLng? _lastDirectionsFrom;
   DateTime? _lastRoadSnapAt;
   LatLng? _lastRoadSnapFrom;
+  LatLng? _lastClientCameraAnchor;
+  double? _lastClientCameraBearing;
   bool _initialCenterResolved = false;
   String? _routeDuration;
   int? _lastKnownTrackingTimestamp;
   bool _everReceivedLiveTracking = false;
+  bool _markerIconsLoadInProgress = false;
+  bool _markerIconsReady = false;
+  bool _driverInfoWindowOpenScheduled = false;
+  DateTime? _lastDriverInfoWindowOpenAt;
+
   /// Keeps last pin + "stopped sharing" banner when RTDB node is removed later.
   DriverTrackingPoint? _stoppedSnapshot;
   BitmapDescriptor _driverMarkerIcon = BitmapDescriptor.defaultMarkerWithHue(
@@ -101,6 +123,14 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   static const double _arrivedBannerMeters = 35;
   static const int _staleUpdateSeconds = 90;
   static const int _veryStaleUpdateSeconds = 240;
+  static const double _clientCameraMinMoveM = 12;
+  static const double _clientCameraMinTurnDeg = 10;
+  static const Color _routeColor = Color(0xFF1565C0);
+  static const double _walkingConnectorDashMetersMin = 3.5;
+  static final List<PatternItem> _routeWalkingConnectorPattern = <PatternItem>[
+    PatternItem.dash(24),
+    PatternItem.gap(14),
+  ];
 
   @override
   void initState() {
@@ -113,18 +143,32 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     _initialCenterResolved = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.invalidate(featureFlagsProvider);
+      _initMarkerIcons();
     });
-    _initMarkerIcons();
     _resolveClientPosition();
     _bootstrapInitialCenter();
   }
 
+  @override
+  void reassemble() {
+    super.reassemble();
+    _markerIconsReady = false;
+    _markerIconsLoadInProgress = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _initMarkerIcons();
+    });
+  }
+
   Future<void> _initMarkerIcons() async {
+    if (_markerIconsReady || _markerIconsLoadInProgress) return;
+    _markerIconsLoadInProgress = true;
     try {
       final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio;
       final results = await Future.wait([
-        MapMarkerAssets.loadDriverNavigationBadge(
-          logicalSize: 46,
+        _buildBadgeMapMarker(
+          iconAssetPath: MapMarkerAssets.mopedPackage,
+          iconBackground: const Color(0xFF1E88E5),
+          logicalSize: 58,
           devicePixelRatio: dpr,
         ),
         MapMarkerAssets.load(
@@ -146,10 +190,128 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         _driverMarkerIcon = results[0];
         _clientMarkerIcon = results[1];
         _storeMarkerIcon = results[2];
+        _markerIconsReady = true;
       });
     } catch (_) {
       // Keep default marker icons if asset load fails.
+    } finally {
+      _markerIconsLoadInProgress = false;
     }
+  }
+
+  Future<BitmapDescriptor> _buildBadgeMapMarker({
+    IconData? icon,
+    String? iconAssetPath,
+    required Color iconBackground,
+    required double logicalSize,
+    double? devicePixelRatio,
+  }) async {
+    final dpr =
+        devicePixelRatio ??
+        ui.PlatformDispatcher.instance.views.first.devicePixelRatio;
+    final size = (logicalSize * dpr).round();
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    final circleRadius = size * 0.38;
+    final circleCenter = Offset(size / 2, size / 2);
+    canvas.drawCircle(
+      circleCenter.translate(0, 2 * dpr),
+      circleRadius + 3 * dpr,
+      Paint()..color = const Color(0x22000000),
+    );
+    canvas.drawCircle(
+      circleCenter,
+      circleRadius + 3 * dpr,
+      Paint()..color = Colors.white,
+    );
+    canvas.drawCircle(
+      circleCenter,
+      circleRadius,
+      Paint()..color = iconBackground,
+    );
+
+    if (iconAssetPath != null) {
+      final iconImage = await _decodeMarkerAsset(iconAssetPath);
+      final iconSize = circleRadius * 1.38;
+      final iconRect = Rect.fromCenter(
+        center: circleCenter,
+        width: iconSize,
+        height: iconSize,
+      );
+      canvas.drawImageRect(
+        iconImage,
+        Rect.fromLTWH(
+          0,
+          0,
+          iconImage.width.toDouble(),
+          iconImage.height.toDouble(),
+        ),
+        iconRect,
+        Paint()
+          ..filterQuality = FilterQuality.high
+          ..colorFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+      );
+      iconImage.dispose();
+    } else if (icon != null) {
+      final iconPainter = TextPainter(
+        text: TextSpan(
+          text: String.fromCharCode(icon.codePoint),
+          style: TextStyle(
+            fontFamily: icon.fontFamily,
+            package: icon.fontPackage,
+            fontSize: 27 * dpr,
+            color: Colors.white,
+          ),
+        ),
+        textDirection: ui.TextDirection.ltr,
+      )..layout();
+      iconPainter.paint(
+        canvas,
+        circleCenter - Offset(iconPainter.width / 2, iconPainter.height / 2),
+      );
+    }
+
+    final image = await recorder.endRecording().toImage(size, size);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (byteData == null) throw Exception('marker bytes unavailable');
+    return BitmapDescriptor.bytes(
+      byteData.buffer.asUint8List(),
+      imagePixelRatio: dpr,
+      width: logicalSize,
+      height: logicalSize,
+    );
+  }
+
+  Future<ui.Image> _decodeMarkerAsset(String assetPath) async {
+    final data = await rootBundle.load(assetPath);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    return frame.image;
+  }
+
+  void _showDriverInfoWindowSoon() {
+    final now = DateTime.now();
+    final lastOpen = _lastDriverInfoWindowOpenAt;
+    if (_controller == null || _driverInfoWindowOpenScheduled) return;
+    if (lastOpen != null &&
+        now.difference(lastOpen) < const Duration(milliseconds: 900)) {
+      return;
+    }
+
+    _driverInfoWindowOpenScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      _driverInfoWindowOpenScheduled = false;
+      if (!mounted || _controller == null) return;
+      try {
+        await _controller!.showMarkerInfoWindow(const MarkerId('driver'));
+        _lastDriverInfoWindowOpenAt = DateTime.now();
+      } catch (_) {
+        // Marker may not be mounted yet on the native map surface.
+      }
+    });
   }
 
   Future<void> _resolveClientPosition() async {
@@ -180,7 +342,9 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       }
 
       final pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
       if (!mounted) return;
       setState(() {
@@ -240,6 +404,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_markerIconsReady && !_markerIconsLoadInProgress) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _initMarkerIcons();
+      });
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -266,20 +436,30 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           final tracking = snapshot.data;
           _syncTrackingSnapshot(tracking);
 
-          final wrongDriver = tracking != null &&
+          final wrongDriver =
+              tracking != null &&
               widget.expectedDriverId != null &&
               tracking.driverId != widget.expectedDriverId;
-          final stoppedByDriver = !wrongDriver &&
+          final stoppedByDriver =
+              !wrongDriver &&
               ((tracking != null && tracking.stoppedByDriver) ||
                   (tracking == null && _stoppedSnapshot != null));
-          final trackingEnded = tracking == null &&
+          final driverOnAnotherDelivery =
+              tracking != null &&
+              !wrongDriver &&
+              tracking.driverOnAnotherDelivery;
+          final trackingEnded =
+              tracking == null &&
               _stoppedSnapshot == null &&
               _everReceivedLiveTracking &&
               !wrongDriver;
           final isActivelySharing =
-              tracking != null && !wrongDriver && tracking.isActivelySharing;
+              tracking != null &&
+              !wrongDriver &&
+              !driverOnAnotherDelivery &&
+              tracking.isActivelySharing;
           final hasDriverLocation = isActivelySharing;
-          final displayPoint = wrongDriver
+          final displayPoint = wrongDriver || driverOnAnotherDelivery
               ? null
               : (tracking ?? _stoppedSnapshot);
           final rawDriverPos = displayPoint != null
@@ -287,8 +467,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
               : null;
           // Live updates only while sharing; after stop, keep last known pin.
           final driverPos = isActivelySharing ? rawDriverPos : null;
-          final lastKnownDriverPos =
-              stoppedByDriver ? rawDriverPos : driverPos;
+          final lastKnownDriverPos = stoppedByDriver ? rawDriverPos : driverPos;
           // Keep snapped points for route quality only.
           final routeDriverPos = _effectiveRouteDriverPosition(rawDriverPos);
           final clientPos = _clientPosition;
@@ -313,8 +492,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
               !_focusedOnLiveDriver) {
             _focusedOnLiveDriver = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              _controller?.animateCamera(
-                CameraUpdate.newLatLngZoom(driverPos, 16),
+              _animateClientPerspectiveCamera(
+                driverPos: driverPos,
+                clientPos: _clientPosition,
+                force: true,
               );
             });
           }
@@ -333,6 +514,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
           final markerPos = driverPos ?? lastKnownDriverPos;
           if (markerPos != null && displayPoint != null) {
+            _showDriverInfoWindowSoon();
             markers.add(
               Marker(
                 markerId: const MarkerId('driver'),
@@ -343,11 +525,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                           'driver_tracking_page.driver_stopped_marker',
                           'Driver (live tracking stopped)',
                         )
-                      : '${_tr('driver_tracking_page.driver', 'Driver')} #${displayPoint.driverId}',
+                      : _tr('driver_tracking_page.your_order', 'Your order'),
                 ),
                 icon: _driverMarkerIcon,
                 anchor: const Offset(0.5, 0.5),
-                flat: true,
               ),
             );
           }
@@ -398,7 +579,15 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
               if (_controller != null && _lastFittedPair != pairKey) {
                 _lastFittedPair = pairKey;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _fitBothMarkers(routeDriverPos, routeClientPos);
+                  _rebuildRoutePolylinesIfReady(
+                    driver: rawDriverPos ?? routeDriverPos,
+                    client: clientPos ?? routeClientPos,
+                  );
+                  _animateClientPerspectiveCamera(
+                    driverPos: rawDriverPos ?? routeDriverPos,
+                    clientPos: clientPos ?? routeClientPos,
+                    force: true,
+                  );
                 });
               }
 
@@ -416,6 +605,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           final banner = _resolveTrackingBanner(
             snapshotHasError: snapshot.hasError,
             wrongDriver: wrongDriver,
+            driverOnAnotherDelivery: driverOnAnotherDelivery,
             stoppedByDriver: stoppedByDriver,
             trackingEnded: trackingEnded,
             hasDriverLocation: hasDriverLocation,
@@ -449,11 +639,21 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                 zoomControlsEnabled: false,
                 onMapCreated: (controller) {
                   _controller = controller;
-                  final target =
-                      markerPos ?? _initialCenter ?? _fallbackCenter;
-                  controller.animateCamera(
-                    CameraUpdate.newLatLngZoom(target, 15),
-                  );
+                  final clientTarget = clientPos ?? _clientPosition;
+                  if (markerPos != null && clientTarget != null) {
+                    _animateClientPerspectiveCamera(
+                      driverPos: markerPos,
+                      clientPos: clientTarget,
+                      force: true,
+                    );
+                    _showDriverInfoWindowSoon();
+                  } else {
+                    final target =
+                        markerPos ?? _initialCenter ?? _fallbackCenter;
+                    controller.animateCamera(
+                      CameraUpdate.newLatLngZoom(target, 15),
+                    );
+                  }
                 },
               ),
               if (bannerMessage != null)
@@ -483,9 +683,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
               _buildTrackingSummarySection(
                 markerPos,
                 isLiveTracking: isLiveTracking,
-                shouldHideEta:
-                    snapshot.hasError ||
-                    !isLiveTracking,
+                shouldHideEta: snapshot.hasError || !isLiveTracking,
               ),
             ],
           );
@@ -515,6 +713,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   _TrackingBanner _resolveTrackingBanner({
     required bool snapshotHasError,
     required bool wrongDriver,
+    required bool driverOnAnotherDelivery,
     required bool stoppedByDriver,
     required bool trackingEnded,
     required bool hasDriverLocation,
@@ -547,6 +746,16 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
 
     if (wrongDriver) {
+      return _TrackingBanner(
+        message: _tr(
+          'driver_tracking_page.driver_on_another_delivery',
+          'Your driver is currently handling another delivery. Please check back in a moment.',
+        ),
+        color: warnColor,
+      );
+    }
+
+    if (driverOnAnotherDelivery) {
       return _TrackingBanner(
         message: _tr(
           'driver_tracking_page.driver_on_another_delivery',
@@ -656,14 +865,14 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     final subtitle = widget.driverPhone?.trim().isNotEmpty == true
         ? widget.driverPhone!.trim()
         : isLiveTracking
-            ? _tr(
-                'driver_tracking_page.live_tracking_active',
-                'Live tracking active',
-              )
-            : _tr(
-                'driver_tracking_page.waiting_updates',
-                'Waiting for driver location updates...',
-              );
+        ? _tr(
+            'driver_tracking_page.live_tracking_active',
+            'Live tracking active',
+          )
+        : _tr(
+            'driver_tracking_page.waiting_updates',
+            'Waiting for driver location updates...',
+          );
     final etaText = shouldHideEta
         ? _tr(
             'driver_tracking_page.eta_temporarily_unavailable',
@@ -920,7 +1129,15 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
   void _centerOnDriver(LatLng? driverPos) {
     if (_controller == null) return;
-    final target = driverPos ?? _initialCenter ?? _fallbackCenter;
+    if (driverPos != null) {
+      _animateClientPerspectiveCamera(
+        driverPos: driverPos,
+        clientPos: _clientPosition,
+        force: true,
+      );
+      return;
+    }
+    final target = _initialCenter ?? _fallbackCenter;
     _controller!.animateCamera(CameraUpdate.newLatLngZoom(target, 16));
   }
 
@@ -931,26 +1148,273 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     );
   }
 
-  void _fitBothMarkers(LatLng a, LatLng b) {
-    if (_controller == null) return;
-
-    final south = a.latitude < b.latitude ? a.latitude : b.latitude;
-    final north = a.latitude > b.latitude ? a.latitude : b.latitude;
-    final west = a.longitude < b.longitude ? a.longitude : b.longitude;
-    final east = a.longitude > b.longitude ? a.longitude : b.longitude;
-
-    // Avoid invalid bounds when points are effectively the same.
-    if ((north - south).abs() < 0.00001 && (east - west).abs() < 0.00001) {
-      _controller!.animateCamera(CameraUpdate.newLatLngZoom(a, 16));
+  void _animateClientPerspectiveCamera({
+    required LatLng driverPos,
+    required LatLng? clientPos,
+    bool force = false,
+  }) {
+    if (_controller == null || clientPos == null) {
+      _controller?.animateCamera(CameraUpdate.newLatLngZoom(driverPos, 16));
       return;
     }
 
-    final bounds = LatLngBounds(
-      southwest: LatLng(south, west),
-      northeast: LatLng(north, east),
+    final bearing = _bearingBetween(clientPos, driverPos);
+    final shouldMove =
+        force ||
+        _lastClientCameraAnchor == null ||
+        _metersBetween(_lastClientCameraAnchor!, driverPos) >=
+            _clientCameraMinMoveM ||
+        _lastClientCameraBearing == null ||
+        _bearingDeltaDegrees(_lastClientCameraBearing!, bearing) >=
+            _clientCameraMinTurnDeg;
+
+    if (!shouldMove) return;
+
+    _lastClientCameraAnchor = driverPos;
+    _lastClientCameraBearing = bearing;
+    final camera = _clientPerspectiveCameraPosition(
+      clientPos: clientPos,
+      driverPos: driverPos,
+      bearing: bearing,
+    );
+    _controller!.animateCamera(CameraUpdate.newCameraPosition(camera));
+  }
+
+  CameraPosition _clientPerspectiveCameraPosition({
+    required LatLng clientPos,
+    required LatLng driverPos,
+    required double bearing,
+  }) {
+    final distance = _metersBetween(clientPos, driverPos);
+    final lookAheadMeters = distance < 90 ? 35.0 : 75.0;
+    return CameraPosition(
+      target: _projectForward(clientPos, bearing, lookAheadMeters),
+      zoom: distance < 120 ? 18.2 : 17.2,
+      tilt: 55,
+      bearing: bearing,
+    );
+  }
+
+  LatLng _projectForward(LatLng start, double bearingDeg, double meters) {
+    const earthRadius = 6378137.0;
+    final bearing = bearingDeg * math.pi / 180;
+    final lat1 = start.latitude * math.pi / 180;
+    final lng1 = start.longitude * math.pi / 180;
+    final ratio = meters / earthRadius;
+
+    final lat2 = math.asin(
+      math.sin(lat1) * math.cos(ratio) +
+          math.cos(lat1) * math.sin(ratio) * math.cos(bearing),
+    );
+    final lng2 =
+        lng1 +
+        math.atan2(
+          math.sin(bearing) * math.sin(ratio) * math.cos(lat1),
+          math.cos(ratio) - math.sin(lat1) * math.sin(lat2),
+        );
+
+    return LatLng(lat2 * 180 / math.pi, lng2 * 180 / math.pi);
+  }
+
+  double _bearingBetween(LatLng from, LatLng to) {
+    final lat1 = from.latitude * math.pi / 180;
+    final lat2 = to.latitude * math.pi / 180;
+    final dLng = (to.longitude - from.longitude) * math.pi / 180;
+
+    final y = math.sin(dLng) * math.cos(lat2);
+    final x =
+        math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLng);
+
+    return _normalizeBearing(math.atan2(y, x) * 180 / math.pi);
+  }
+
+  double _normalizeBearing(double bearing) {
+    var normalized = bearing % 360;
+    if (normalized < 0) normalized += 360;
+    return normalized;
+  }
+
+  double _bearingDeltaDegrees(double bearingA, double bearingB) {
+    final diff = (_normalizeBearing(bearingA) - _normalizeBearing(bearingB))
+        .abs();
+    return diff > 180 ? 360 - diff : diff;
+  }
+
+  void _rebuildRoutePolylinesIfReady({
+    required LatLng driver,
+    required LatLng client,
+  }) {
+    if (_decodedRoadPoints.length < 2 || !mounted) return;
+    setState(() {
+      _rebuildRoutePolylines(driver: driver, client: client);
+    });
+  }
+
+  List<double> _routeCumulativeMeters(List<LatLng> route) {
+    final cum = <double>[0];
+    for (var i = 1; i < route.length; i++) {
+      cum.add(cum.last + _metersBetween(route[i - 1], route[i]));
+    }
+    return cum;
+  }
+
+  double _snapPathMeters(List<LatLng> route, List<double> cum, _RouteSnap s) {
+    final i = s.segmentIndex;
+    if (route.length < 2 || i >= route.length - 1) {
+      return cum.last;
+    }
+    final segEdge = cum[i + 1] - cum[i];
+    return cum[i] + s.t.clamp(0.0, 1.0) * segEdge;
+  }
+
+  ({double x, double y}) _lngLatPlane(LatLng p, double lonScale) =>
+      (x: p.longitude * lonScale, y: p.latitude);
+
+  ({LatLng point, double t}) _nearestOnSegment(LatLng a, LatLng b, LatLng p) {
+    final latRefDeg = (a.latitude + b.latitude + p.latitude) / 3;
+    final k = math.cos(latRefDeg * math.pi / 180);
+    final pa = _lngLatPlane(a, k);
+    final pb = _lngLatPlane(b, k);
+    final pp = _lngLatPlane(p, k);
+    final abx = pb.x - pa.x;
+    final aby = pb.y - pa.y;
+    final apx = pp.x - pa.x;
+    final apy = pp.y - pa.y;
+    final abLen2 = abx * abx + aby * aby;
+    final double t = abLen2 < 1e-14
+        ? 0.0
+        : (((apx * abx + apy * aby) / abLen2).clamp(0.0, 1.0));
+    final lat = pa.y + t * aby;
+    final lng = (pa.x + t * abx) / k;
+    return (point: LatLng(lat, lng), t: t);
+  }
+
+  _RouteSnap _closestSnapOnRoute(LatLng p, List<LatLng> route) {
+    if (route.isEmpty) {
+      return _RouteSnap(point: p, segmentIndex: 0, t: 0);
+    }
+    if (route.length == 1) {
+      return _RouteSnap(point: route.first, segmentIndex: 0, t: 0);
+    }
+
+    LatLng best = route.first;
+    var bestDist = double.infinity;
+    var segI = 0;
+    var bestT = 0.0;
+
+    for (var i = 0; i < route.length - 1; i++) {
+      final proj = _nearestOnSegment(route[i], route[i + 1], p);
+      final d = _metersBetween(proj.point, p);
+      if (d < bestDist) {
+        bestDist = d;
+        best = proj.point;
+        segI = i;
+        bestT = proj.t;
+      }
+    }
+
+    return _RouteSnap(point: best, segmentIndex: segI, t: bestT);
+  }
+
+  List<LatLng> _sliceRoadAlongRoute(
+    List<LatLng> route,
+    _RouteSnap start,
+    _RouteSnap end,
+  ) {
+    final points = <LatLng>[start.point];
+
+    if (start.segmentIndex == end.segmentIndex) {
+      if (_metersBetween(start.point, end.point) >=
+          _walkingConnectorDashMetersMin) {
+        points.add(end.point);
+      }
+      return points;
+    }
+
+    for (var idx = start.segmentIndex + 1; idx <= end.segmentIndex; idx++) {
+      points.add(route[idx]);
+    }
+
+    if (_metersBetween(points.last, end.point) >
+        _walkingConnectorDashMetersMin) {
+      points.add(end.point);
+    } else {
+      points[points.length - 1] = end.point;
+    }
+
+    return points;
+  }
+
+  void _rebuildRoutePolylines({
+    required LatLng driver,
+    required LatLng client,
+  }) {
+    final route = _decodedRoadPoints;
+    final polylines = <Polyline>{};
+
+    if (route.length < 2) {
+      _polylines = {};
+      return;
+    }
+
+    final snapD = _closestSnapOnRoute(driver, route);
+    final snapC = _closestSnapOnRoute(client, route);
+    final cum = _routeCumulativeMeters(route);
+    final ordD = _snapPathMeters(route, cum, snapD);
+    final ordC = _snapPathMeters(route, cum, snapC);
+
+    final roadPoints = ordD <= ordC
+        ? _sliceRoadAlongRoute(route, snapD, snapC)
+        : route;
+
+    polylines.add(
+      Polyline(
+        polylineId: const PolylineId('driver_to_client_road'),
+        points: roadPoints,
+        width: 6,
+        color: _routeColor,
+        geodesic: false,
+        jointType: JointType.round,
+        startCap: Cap.roundCap,
+        endCap: Cap.roundCap,
+        zIndex: 4,
+      ),
     );
 
-    _controller!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 70));
+    if (_metersBetween(driver, snapD.point) >= _walkingConnectorDashMetersMin) {
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('route_connector_driver'),
+          points: [driver, snapD.point],
+          patterns: _routeWalkingConnectorPattern,
+          color: _routeColor.withValues(alpha: 0.85),
+          width: 7,
+          geodesic: false,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          zIndex: 3,
+        ),
+      );
+    }
+
+    if (_metersBetween(snapC.point, client) >= _walkingConnectorDashMetersMin) {
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('route_connector_client'),
+          points: [snapC.point, client],
+          patterns: _routeWalkingConnectorPattern,
+          color: _routeColor.withValues(alpha: 0.85),
+          width: 7,
+          geodesic: false,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          zIndex: 3,
+        ),
+      );
+    }
+
+    _polylines = polylines;
   }
 
   bool _shouldRefreshDirections(LatLng driverPos) {
@@ -975,6 +1439,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   void _clearRoute() {
     if (!mounted) return;
     setState(() {
+      _decodedRoadPoints = [];
       _polylines = {};
     });
   }
@@ -1095,21 +1560,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           routes[0]['overview_polyline']?['points']?.toString() ?? '';
       if (points.isEmpty) return;
 
-      final decoded = _stitchRouteEndpoints(
-        snappedFrom,
-        snappedTo,
-        _decodePolyline(points),
-      );
+      final decoded = _decodePolyline(points);
+      if (decoded.length < 2) return;
       if (!mounted) return;
       setState(() {
-        _polylines = {
-          Polyline(
-            polylineId: const PolylineId('driver_to_client_road'),
-            points: decoded,
-            width: 5,
-            color: const Color(0xFF1E88E5),
-          ),
-        };
+        _decodedRoadPoints = decoded;
+        _rebuildRoutePolylines(driver: from, client: to);
       });
       _lastDirectionsAt = DateTime.now();
       _lastDirectionsFrom = from;
@@ -1163,29 +1619,6 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
       points.add(LatLng(lat / 1E5, lng / 1E5));
     }
-    return points;
-  }
-
-  List<LatLng> _stitchRouteEndpoints(
-    LatLng from,
-    LatLng to,
-    List<LatLng> route,
-  ) {
-    if (route.isEmpty) return [from, to];
-    final points = List<LatLng>.from(route);
-
-    if (_metersBetween(points.first, from) <= 20) {
-      points[0] = from;
-    } else {
-      points.insert(0, from);
-    }
-
-    if (_metersBetween(points.last, to) <= 20) {
-      points[points.length - 1] = to;
-    } else {
-      points.add(to);
-    }
-
     return points;
   }
 
