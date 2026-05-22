@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_pause_state.dart';
+import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 import 'package:food_app/widgets/delivery/driver_client_tracking_snackbar.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
@@ -53,6 +54,7 @@ class DriverClientTrackingFlow {
     int? orderId,
     int? driverId,
     bool bypassDebounce = false,
+    bool ensureForegroundLocation = false,
   }) async {
     if (_isActivelySharing(ref, orderId) ||
         (!bypassDebounce && _shouldDebounce(orderId))) {
@@ -63,6 +65,15 @@ class DriverClientTrackingFlow {
     final handler = LocationPermissionHandler();
     final declined = await handler.hasDriverBackgroundDisclosureDeclined();
     final accepted = await handler.hasDriverBackgroundDisclosureAccepted();
+
+    if (ensureForegroundLocation) {
+      final screen = _aliveContext(context);
+      if (screen == null) return;
+      final result = await handler.requestLocationAccess(screen);
+      if (result != LocationPermissionResult.granted) {
+        return;
+      }
+    }
 
     if (!accepted) {
       await DriverClientTrackingReminder.showReminderFromApp(
@@ -87,7 +98,7 @@ class DriverClientTrackingFlow {
         return;
       }
 
-      await _startTrackingIfPossible(ref, orderId, driverId, context: context);
+      await _startTrackingIfPossible(ref, orderId, driverId);
       return;
     }
 
@@ -104,7 +115,13 @@ class DriverClientTrackingFlow {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       final screen = _aliveContext(context);
       if (screen == null) return;
-      onDeliveryAction(screen, ref: ref, orderId: orderId, driverId: driverId);
+      onDeliveryAction(
+        screen,
+        ref: ref,
+        orderId: orderId,
+        driverId: driverId,
+        ensureForegroundLocation: true,
+      );
     });
   }
 
@@ -125,7 +142,7 @@ class DriverClientTrackingFlow {
 
     final handler = LocationPermissionHandler();
     if (await handler.hasDriverBackgroundDisclosureAccepted()) {
-      await _startTrackingIfPossible(ref, orderId, driverId, context: context);
+      await _startTrackingIfPossible(ref, orderId, driverId);
       return;
     }
 
@@ -138,24 +155,17 @@ class DriverClientTrackingFlow {
     );
 
     if (consented) {
-      await _startTrackingIfPossible(ref, orderId, driverId, context: screen);
+      await _startTrackingIfPossible(ref, orderId, driverId);
     }
   }
 
   static Future<void> _startTrackingIfPossible(
     WidgetRef? ref,
     int? orderId,
-    int? driverId, {
-    BuildContext? context,
-  }) async {
+    int? driverId,
+  ) async {
     if (ref == null || orderId == null || driverId == null) return;
-
-    final screen = context == null ? _appContext() : _aliveContext(context);
-    if (screen == null) return;
-
-    final result = await LocationPermissionHandler()
-        .requestDriverTrackingLocationAccess(screen);
-    if (result != LocationPermissionResult.granted) return;
+    if (!await DriverLiveTrackingPreferences.canShareWithClient()) return;
 
     final started = await ref
         .read(trackingControllerProvider.notifier)
