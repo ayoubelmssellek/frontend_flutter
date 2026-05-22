@@ -103,14 +103,14 @@ class TrackingController extends StateNotifier<Set<int>> {
       return true;
     }
 
-    await _startTrackingSystemNotification();
+    try {
+      await _startTrackingSystemNotification();
+    } catch (_) {
+      _androidUsesCustomForeground = false;
+    }
 
     try {
-      final initial = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final initial = await _resolveTrackingPosition();
       final now = DateTime.now();
       await _repository.updateTracking(
         orderId: orderId,
@@ -190,11 +190,7 @@ class TrackingController extends StateNotifier<Set<int>> {
       }
 
       if (point == null) {
-        final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-          ),
-        );
+        final pos = await _resolveTrackingPosition();
         point = _TrackedPoint(lat: pos.latitude, lng: pos.longitude);
       }
 
@@ -290,11 +286,7 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   Future<void> _pushPositionToFirebase(int orderId, int driverId) async {
     try {
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      final pos = await _resolveTrackingPosition();
       final now = DateTime.now();
       await _repository.updateTracking(
         orderId: orderId,
@@ -344,6 +336,21 @@ class TrackingController extends StateNotifier<Set<int>> {
               setOngoing: true,
             ),
     );
+  }
+
+  Future<Position> _resolveTrackingPosition() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+    } catch (_) {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null) return last;
+      rethrow;
+    }
   }
 
   Future<void> _startTrackingSystemNotification() async {

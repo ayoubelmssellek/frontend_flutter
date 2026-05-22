@@ -29,7 +29,6 @@ import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 
 void main() async {
-
   WidgetsFlutterBinding.ensureInitialized();
 
   // Reduce platform-view crashes on some Android devices by forcing
@@ -63,6 +62,7 @@ void main() async {
   await LocationService().initialize();
 
   // 5. Initialize EasyLocalization
+  EasyLocalization.logger.enableLevels = [];
   await EasyLocalization.ensureInitialized();
 
   // 6. Load saved locale
@@ -117,7 +117,6 @@ class _MyAppState extends ConsumerState<MyApp> {
   bool _notificationsEnabled = false;
   String _permissionStatus = 'Checking...';
   DeepLinkService? _deepLinkService;
-
 
   @override
   void initState() {
@@ -189,12 +188,8 @@ class _MyAppState extends ConsumerState<MyApp> {
       });
 
       // Deep links: handles Instagram story links and other in-app navigation
-      _deepLinkService = DeepLinkService(
-        ref: ref,
-        navigatorKey: _navigatorKey,
-      );
+      _deepLinkService = DeepLinkService(ref: ref, navigatorKey: _navigatorKey);
       await _deepLinkService!.init();
-
     } catch (_) {}
   }
 

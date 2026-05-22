@@ -729,7 +729,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       return _TrackingBanner(
         message: _tr(
           'driver_tracking_page.tracking_unavailable',
-          'Unable to load live tracking at the moment. Please try again shortly.',
+          'Driver live location is unavailable right now. Please try again shortly.',
         ),
         color: warnColor,
       );
@@ -779,7 +779,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       return _TrackingBanner(
         message: _tr(
           'driver_tracking_page.tracking_ended',
-          'Live tracking has ended for this order.',
+          'Driver live tracking has ended for this order.',
         ),
         color: okColor,
       );
@@ -796,7 +796,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         return _TrackingBanner(
           message: _tr(
             'driver_tracking_page.waiting_updates',
-            'Waiting for driver location updates...',
+            'Waiting for your driver to start sharing live location...',
           ),
           color: liveColor,
         );
@@ -806,7 +806,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         return _TrackingBanner(
           message: _tr(
             'driver_tracking_page.driver_location_paused',
-            'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
+            'Your driver GPS may be off or the driver may have weak signal. The map will update when the driver location is available.',
           ),
           color: errorColor,
         );
@@ -816,7 +816,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         return _TrackingBanner(
           message: _tr(
             'driver_tracking_page.last_update_ago',
-            'Last update: {ago} ago. Driver may be in low signal area.',
+            'Last driver location update: {ago} ago. The driver may be in a weak signal area.',
           ).replaceAll('{ago}', _formatElapsedAge(ageSeconds)),
           color: warnColor,
         );
@@ -825,7 +825,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       return _TrackingBanner(
         message: _tr(
           'driver_tracking_page.location_not_sharing',
-          'Your driver is not sharing live location for this order right now.',
+          'Your driver has not started sharing live location for this order yet.',
         ),
         color: warnColor,
       );
@@ -835,7 +835,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       return _TrackingBanner(
         message: _tr(
           'driver_tracking_page.driver_location_paused',
-          'Live location is currently paused (driver may have GPS off or weak signal). Try again shortly.',
+          'Your driver GPS may be off or the driver may have weak signal. The map will update when the driver location is available.',
         ),
         color: errorColor,
       );
@@ -845,7 +845,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
       return _TrackingBanner(
         message: _tr(
           'driver_tracking_page.last_update_ago',
-          'Last update: {ago} ago. Driver may be in low signal area.',
+          'Last driver location update: {ago} ago. The driver may be in a weak signal area.',
         ).replaceAll('{ago}', _formatElapsedAge(ageSeconds)),
         color: warnColor,
       );
@@ -871,7 +871,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           )
         : _tr(
             'driver_tracking_page.waiting_updates',
-            'Waiting for driver location updates...',
+            'Waiting for your driver to start sharing live location...',
           );
     final etaText = shouldHideEta
         ? _tr(

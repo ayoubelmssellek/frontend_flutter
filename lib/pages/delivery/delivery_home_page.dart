@@ -8,6 +8,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/services/error_handler_service.dart';
+import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/tracking_provider.dart';
@@ -386,6 +387,67 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     return DeliveryDriverIdResolver.fromUserData(userDataMap);
   }
 
+  int? _resolveCurrentDeliveryManId() {
+    final cached = ref.read(currentDeliveryManIdProvider);
+    if (cached != null) return cached;
+
+    final currentUser = ref.read(currentUserProvider).valueOrNull;
+    final currentUserData = currentUser?['data'] as Map<String, dynamic>?;
+    final fromCurrentUser = DeliveryDriverIdResolver.fromUserData(
+      currentUserData,
+    );
+    if (fromCurrentUser != null) return fromCurrentUser;
+
+    final deliveryState = ref.read(deliveryHomeStateProvider);
+    final deliveryUserData =
+        deliveryState.userData?['data'] as Map<String, dynamic>?;
+    return DeliveryDriverIdResolver.fromUserData(deliveryUserData);
+  }
+
+  Future<void> _resumeTrackingForLatestAcceptedOrder() async {
+    final deliveryManId = _resolveCurrentDeliveryManId();
+    if (deliveryManId == null) return;
+
+    var orders = ref.read(myOrdersProvider);
+    if (orders.isEmpty) {
+      final result = await ref.read(deliveryRepositoryProvider).getMyOrders();
+      if (!mounted) return;
+      if (result['success'] != true || result['data'] is! List<Order>) return;
+      orders = (result['data'] as List<Order>)
+          .where(
+            (order) =>
+                order.deliveryDriverId == null ||
+                order.deliveryDriverId == deliveryManId,
+          )
+          .toList();
+      ref.read(myOrdersProvider.notifier).state = orders;
+    }
+
+    final acceptedOrders =
+        orders.where((order) => order.status == OrderStatus.accepted).toList()
+          ..sort((a, b) {
+            final aTime =
+                a.acceptedDate ??
+                a.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime =
+                b.acceptedDate ??
+                b.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
+
+    if (acceptedOrders.isEmpty) return;
+
+    await ref
+        .read(trackingControllerProvider.notifier)
+        .switchActiveTrackingToOrder(
+          orderId: acceptedOrders.first.id,
+          driverId: deliveryManId,
+          clearRemoteForOthers: true,
+        );
+  }
+
   Future<void> _toggleStatus() async {
     if (_isTogglingStatus) return;
 
@@ -440,6 +502,8 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           await ref
               .read(trackingControllerProvider.notifier)
               .stopAllTracking(clearRemote: true);
+        } else {
+          unawaited(_resumeTrackingForLatestAcceptedOrder());
         }
 
         // Force UI update
