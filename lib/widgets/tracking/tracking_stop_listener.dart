@@ -15,18 +15,44 @@ class TrackingStopListener extends ConsumerStatefulWidget {
       _TrackingStopListenerState();
 }
 
-class _TrackingStopListenerState extends ConsumerState<TrackingStopListener> {
+class _TrackingStopListenerState extends ConsumerState<TrackingStopListener>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     TrackingForegroundService.installStopHandler(_onStopFromNotification);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _consumePendingStopRequest();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _consumePendingStopRequest();
+    }
   }
 
   Future<void> _onStopFromNotification() async {
+    await TrackingForegroundService.consumeStopTrackingRequest();
     await ref
         .read(trackingControllerProvider.notifier)
         .stopAllTrackingByUser(clearRemote: true);
     await DriverClientTrackingFlow.onStoppedFromNotification();
+  }
+
+  Future<void> _consumePendingStopRequest() async {
+    final requested =
+        await TrackingForegroundService.consumeStopTrackingRequest();
+    if (!requested || !mounted) return;
+    await _onStopFromNotification();
   }
 
   @override

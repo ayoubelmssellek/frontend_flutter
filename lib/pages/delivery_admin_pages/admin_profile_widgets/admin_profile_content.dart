@@ -27,16 +27,16 @@ class AdminProfileContent extends StatelessWidget {
     required this.ref,
   });
 
- void _logout(BuildContext context) {
+  void _logout(BuildContext context) {
     bool isLoading = false;
-    
+
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
             title: Text('admin_profile_page.logout'.tr()),
-            content: isLoading 
+            content: isLoading
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -46,7 +46,7 @@ class AdminProfileContent extends StatelessWidget {
                     ],
                   )
                 : Text('admin_profile_page.logout_confirmation'.tr()),
-            actions: isLoading 
+            actions: isLoading
                 ? []
                 : [
                     TextButton(
@@ -56,42 +56,50 @@ class AdminProfileContent extends StatelessWidget {
                     TextButton(
                       onPressed: () async {
                         setState(() => isLoading = true);
-                        
+
                         try {
                           await ref
                               .read(trackingControllerProvider.notifier)
-                              .stopAllTracking(clearRemote: true);
+                              .stopAllTracking(
+                                clearRemote: true,
+                                markPausedForReminder: true,
+                              );
 
                           ref.read(myOrdersProvider.notifier).state = [];
                           ref.read(availableOrdersProvider.notifier).state = [];
 
                           final authRepo = ref.read(authRepositoryProvider);
                           final result = await authRepo.logout();
-                          
+
                           // ✅ Use MessageHandler to show success message
                           if (result['success'] == true) {
-                            final messageKey = ErrorMapper.extractMessageKey(result);
+                            final messageKey = ErrorMapper.extractMessageKey(
+                              result,
+                            );
                             if (messageKey != null && context.mounted) {
                               MessageHandler.showMessage(context, messageKey);
                             }
                           } else {
                             // ✅ Show error message if logout failed
-                            final errorKey = ErrorMapper.extractMessageKey(result);
+                            final errorKey = ErrorMapper.extractMessageKey(
+                              result,
+                            );
                             if (errorKey != null && context.mounted) {
                               MessageHandler.showMessage(context, errorKey);
                               return; // Don't navigate if logout failed
                             }
                           }
-                          
+
                           if (context.mounted) {
                             Navigator.pop(context);
                             Navigator.pushAndRemoveUntil(
                               context,
-                              MaterialPageRoute(builder: (_) => const LoginPage()),
+                              MaterialPageRoute(
+                                builder: (_) => const LoginPage(),
+                              ),
                               (route) => false,
                             );
                           }
-                          
                         } on DioException catch (e) {
                           // ✅ Handle network errors
                           if (context.mounted) {
@@ -103,13 +111,19 @@ class AdminProfileContent extends StatelessWidget {
                           // ✅ Handle network connection errors
                           if (context.mounted) {
                             Navigator.pop(context);
-                            MessageHandler.showMessage(context, 'error.no_internet');
+                            MessageHandler.showMessage(
+                              context,
+                              'error.no_internet',
+                            );
                           }
                         } catch (e) {
                           // ✅ Handle any other errors
                           if (context.mounted) {
                             Navigator.pop(context);
-                            MessageHandler.showMessage(context, 'error.unknown');
+                            MessageHandler.showMessage(
+                              context,
+                              'error.unknown',
+                            );
                           }
                         }
                       },
@@ -121,6 +135,7 @@ class AdminProfileContent extends StatelessWidget {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -158,7 +173,7 @@ class AdminProfileContent extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                
+
                 // Pull to refresh hint
                 if (isRefreshing)
                   const Center(
@@ -175,10 +190,7 @@ class AdminProfileContent extends StatelessWidget {
                           SizedBox(width: 8),
                           Text(
                             'Refreshing...',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
-                            ),
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
                           ),
                         ],
                       ),
@@ -190,7 +202,11 @@ class AdminProfileContent extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.arrow_downward, size: 16, color: Colors.grey),
+                        Icon(
+                          Icons.arrow_downward,
+                          size: 16,
+                          color: Colors.grey,
+                        ),
                         SizedBox(width: 8),
                         Text(
                           'admin_profile_page.pull_to_refresh'.tr(),

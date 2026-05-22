@@ -65,6 +65,16 @@ class TrackingForegroundService {
     } catch (_) {}
   }
 
+  static Future<bool> consumeStopTrackingRequest() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('consumeStopTrackingRequest') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> _showIosTrackingNotification({
     required String title,
     required String text,

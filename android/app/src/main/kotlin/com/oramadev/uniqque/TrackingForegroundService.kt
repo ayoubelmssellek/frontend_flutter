@@ -20,6 +20,7 @@ class TrackingForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                markStopRequested()
                 TrackingPlugin.notifyStopTracking()
                 stopForegroundAndSelf()
                 return START_NOT_STICKY
@@ -141,6 +142,8 @@ class TrackingForegroundService : Service() {
 
     companion object {
         private const val TAG = "TrackingForegroundSvc"
+        private const val PREFS_NAME = "driver_live_tracking"
+        private const val KEY_STOP_REQUESTED = "stop_requested"
         const val ACTION_STOP = "com.oramadev.uniqque.ACTION_STOP_TRACKING"
         private const val CHANNEL_ID = "driver_live_tracking"
         private const val CHANNEL_NAME = "Live delivery tracking"
@@ -172,5 +175,26 @@ class TrackingForegroundService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, TrackingForegroundService::class.java))
         }
+
+        fun consumeStopRequested(context: Context): Boolean {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val requested = prefs.getBoolean(KEY_STOP_REQUESTED, false)
+            if (requested) {
+                prefs.edit().remove(KEY_STOP_REQUESTED).apply()
+            }
+            return requested
+        }
+
+        private fun markStopRequested() {
+            val prefs = instancePrefs ?: return
+            prefs.edit().putBoolean(KEY_STOP_REQUESTED, true).apply()
+        }
+
+        private var instancePrefs: android.content.SharedPreferences? = null
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instancePrefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 }

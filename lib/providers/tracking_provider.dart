@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../repositories/tracking_repository.dart';
+import 'delivery_providers.dart';
 import '../services/delivery/driver_client_tracking_pause_state.dart';
 import '../services/delivery/driver_live_tracking_preferences.dart';
 import '../services/location/location_permission_handler.dart';
@@ -20,16 +21,17 @@ final trackingRepositoryProvider = Provider<TrackingRepository>((ref) {
 
 final trackingControllerProvider =
     StateNotifierProvider<TrackingController, Set<int>>((ref) {
-      return TrackingController(ref.read(trackingRepositoryProvider));
+      return TrackingController(ref.read(trackingRepositoryProvider), ref);
     });
 
 class TrackingController extends StateNotifier<Set<int>> {
-  TrackingController(this._repository) : super(<int>{}) {
+  TrackingController(this._repository, this._ref) : super(<int>{}) {
     TrackingCleanupScheduler.attach(_repository);
     _initLocationServiceWatcher();
   }
 
   final TrackingRepository _repository;
+  final Ref _ref;
   final StreamController<Position> _positionController =
       StreamController<Position>.broadcast();
   StreamSubscription<Position>? _sharedPositionSub;
@@ -71,8 +73,12 @@ class TrackingController extends StateNotifier<Set<int>> {
       _serviceStatusSubscription = Geolocator.getServiceStatusStream().listen((
         status,
       ) {
-        if (status == ServiceStatus.disabled && state.isNotEmpty) {
-          unawaited(stopAllTracking(clearRemote: true));
+        if (status == ServiceStatus.disabled &&
+            (state.isNotEmpty || _activeOrderId != null)) {
+          unawaited(pauseTrackingTemporarily(clearRemote: true));
+        } else if (status == ServiceStatus.enabled &&
+            _ref.read(deliveryManStatusProvider) == DeliveryManStatus.online) {
+          unawaited(resumeActiveSession());
         }
       }, onError: (_) {});
     } catch (_) {}
@@ -149,10 +155,10 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   /// Stops this delivery session only; keeps disclosure consent for next order.
   Future<void> stopAllTrackingByUser({bool clearRemote = true}) async {
-    await DriverClientTrackingPauseState.markPausedByUser();
     await stopAllTracking(
       clearRemote: clearRemote,
       stoppedByDriver: clearRemote,
+      markPausedForReminder: true,
     );
   }
 
@@ -282,7 +288,7 @@ class TrackingController extends StateNotifier<Set<int>> {
       _markSent(orderId, pos.latitude, pos.longitude, now);
     } on TrackingPermissionDeniedException catch (_) {
       _writeDeniedOrders.add(orderId);
-      unawaited(stopAllTracking(clearRemote: false));
+      unawaited(pauseTrackingTemporarily(clearRemote: false));
     } catch (_) {}
   }
 
@@ -411,6 +417,7 @@ class TrackingController extends StateNotifier<Set<int>> {
   Future<void> stopAllTracking({
     bool clearRemote = false,
     bool stoppedByDriver = false,
+    bool markPausedForReminder = false,
   }) async {
     var activeOrderId = _activeOrderId;
     var activeDriverId = _activeDriverId;
@@ -427,6 +434,10 @@ class TrackingController extends StateNotifier<Set<int>> {
       ...trackedOrderIds,
       if (activeOrderId != null) activeOrderId,
     };
+
+    if (markPausedForReminder && remoteOrderIds.isNotEmpty) {
+      await DriverClientTrackingPauseState.markPausedByUser();
+    }
 
     if (clearRemote) {
       int? stoppedOrderId;
@@ -484,6 +495,45 @@ class TrackingController extends StateNotifier<Set<int>> {
     if (!clearRemote) {
       await ActiveTrackingSessionStore.clear();
     }
+  }
+
+  Future<void> pauseTrackingTemporarily({bool clearRemote = false}) async {
+    var activeOrderId = _activeOrderId;
+    if (activeOrderId == null) {
+      final session = await ActiveTrackingSessionStore.load();
+      activeOrderId = session?.orderId;
+    }
+
+    final remoteOrderIds = <int>{
+      ...state,
+      if (activeOrderId != null) activeOrderId,
+    };
+
+    if (clearRemote) {
+      for (final orderId in remoteOrderIds) {
+        try {
+          await _repository.clearTracking(orderId);
+        } on TrackingPermissionDeniedException {
+          _writeDeniedOrders.add(orderId);
+        } catch (_) {}
+      }
+    }
+
+    _lastSentPointByOrder.clear();
+    _lastSentAtByOrder.clear();
+    _lastStreamEventAtByOrder.clear();
+    state = <int>{};
+    await _tearDownPositionStream(clearRemote: false);
+  }
+
+  Future<bool> resumeActiveSession() async {
+    if (_sharedPositionSub != null) return true;
+    final session = await ActiveTrackingSessionStore.load();
+    if (session == null) return false;
+    return startTrackingForOrder(
+      orderId: session.orderId,
+      driverId: session.driverId,
+    );
   }
 
   Future<void> _tearDownPositionStream({required bool clearRemote}) async {

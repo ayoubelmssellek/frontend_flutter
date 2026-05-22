@@ -59,7 +59,10 @@ class DeliveryProfileContent extends StatelessWidget {
                         try {
                           await ref
                               .read(trackingControllerProvider.notifier)
-                              .stopAllTracking(clearRemote: true);
+                              .stopAllTracking(
+                                clearRemote: true,
+                                markPausedForReminder: true,
+                              );
 
                           ref.read(myOrdersProvider.notifier).state = [];
                           ref.read(availableOrdersProvider.notifier).state = [];
@@ -84,7 +87,9 @@ class DeliveryProfileContent extends StatelessWidget {
                               final errorKey = ErrorMapper.handleDioError(e);
                               MessageHandler.showMessage(context, errorKey);
                             } else {
-                              final errorKey = ErrorMapper.handleGenericError(e);
+                              final errorKey = ErrorMapper.handleGenericError(
+                                e,
+                              );
                               MessageHandler.showMessage(context, errorKey);
                             }
                           }

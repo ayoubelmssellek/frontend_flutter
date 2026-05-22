@@ -63,6 +63,9 @@ class TrackingPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityA
             "isForegroundRunning" -> {
                 result.success(TrackingForegroundService.isRunning)
             }
+            "consumeStopTrackingRequest" -> {
+                result.success(TrackingForegroundService.consumeStopRequested(context))
+            }
             else -> result.notImplemented()
         }
     }

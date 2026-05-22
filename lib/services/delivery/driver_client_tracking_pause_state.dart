@@ -1,6 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// True after the driver taps "Stop tracking" on the notification.
+/// True when live tracking was paused while an order was active.
 class DriverClientTrackingPauseState {
   DriverClientTrackingPauseState._();
 

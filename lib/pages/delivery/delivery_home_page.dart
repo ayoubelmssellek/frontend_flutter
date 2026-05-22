@@ -501,7 +501,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         if (!isActive) {
           await ref
               .read(trackingControllerProvider.notifier)
-              .stopAllTracking(clearRemote: true);
+              .pauseTrackingTemporarily(clearRemote: true);
         } else {
           unawaited(_resumeTrackingForLatestAcceptedOrder());
         }
