@@ -55,9 +55,9 @@ class NotificationService {
       // iOS settings - Correct for version 19.5.0
       const DarwinInitializationSettings iosSettings =
           DarwinInitializationSettings(
-            requestAlertPermission: true,
-            requestBadgePermission: true,
-            requestSoundPermission: true,
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
             defaultPresentAlert: true,
             defaultPresentBadge: true,
             defaultPresentSound: true,

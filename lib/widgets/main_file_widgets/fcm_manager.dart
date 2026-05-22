@@ -240,6 +240,11 @@ class FCMManager {
   Future<void> requestPermissions() async {
     try {
       if (Platform.isIOS) {
+        final settings = await _messaging.getNotificationSettings();
+        if (settings.authorizationStatus != AuthorizationStatus.notDetermined) {
+          return;
+        }
+
         await _messaging.requestPermission(
           alert: true,
           announcement: false,

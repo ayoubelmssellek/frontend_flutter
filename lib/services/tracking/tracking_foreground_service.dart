@@ -92,7 +92,7 @@ class TrackingForegroundService {
 
     const settings = InitializationSettings(
       iOS: DarwinInitializationSettings(
-        requestAlertPermission: true,
+        requestAlertPermission: false,
         requestBadgePermission: false,
         requestSoundPermission: false,
         defaultPresentAlert: true,
@@ -101,11 +101,6 @@ class TrackingForegroundService {
     );
 
     await _notificationsPlugin.initialize(settings);
-    await _notificationsPlugin
-        .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin
-        >()
-        ?.requestPermissions(alert: true, badge: false, sound: false);
     _iosNotificationsInitialized = true;
   }
 }

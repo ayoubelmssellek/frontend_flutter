@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../repositories/tracking_repository.dart';
+import '../services/delivery/driver_client_tracking_pause_state.dart';
 import '../services/delivery/driver_live_tracking_preferences.dart';
 import '../services/location/location_permission_handler.dart';
 
@@ -148,6 +149,7 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   /// Stops this delivery session only; keeps disclosure consent for next order.
   Future<void> stopAllTrackingByUser({bool clearRemote = true}) async {
+    await DriverClientTrackingPauseState.markPausedByUser();
     await stopAllTracking(
       clearRemote: clearRemote,
       stoppedByDriver: clearRemote,
