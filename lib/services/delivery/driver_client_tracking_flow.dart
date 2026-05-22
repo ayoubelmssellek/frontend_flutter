@@ -161,7 +161,6 @@ class DriverClientTrackingFlow {
     if (started) {
       await DriverClientTrackingPauseState.clearPausedByUser();
       DriverClientTrackingReminder.hideIfVisible();
-      await DriverClientTrackingReminder.showTrackingActiveFromApp();
     }
   }
 }

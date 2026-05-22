@@ -94,50 +94,6 @@ class DriverClientTrackingReminder {
     );
   }
 
-  static Future<void> showTrackingActive(BuildContext hostContext) async {
-    final screen = _aliveContext(hostContext);
-    if (screen == null) return;
-
-    final messenger = ScaffoldMessenger.maybeOf(screen);
-    if (messenger == null) return;
-
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF1E1E1E),
-        duration: const Duration(seconds: 5),
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        content: Row(
-          children: [
-            const Icon(Icons.location_on_rounded, color: _gold, size: 22),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                _tr(
-                  'driver_live_tracking.snackbar_active',
-                  'Live tracking is active. Your customer can follow your delivery on the map.',
-                ),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  height: 1.35,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static Future<void> showTrackingActiveFromApp() async {
-    final root = AppInitializationService.navigatorKey?.currentContext;
-    if (root == null || !root.mounted) return;
-    await showTrackingActive(root);
-  }
-
   static void _hideSnackBar(BuildContext hostContext) {
     final screen = _aliveContext(hostContext);
     if (screen == null) return;

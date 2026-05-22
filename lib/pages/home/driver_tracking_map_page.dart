@@ -1186,13 +1186,38 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     required double bearing,
   }) {
     final distance = _metersBetween(clientPos, driverPos);
-    final lookAheadMeters = distance < 90 ? 35.0 : 75.0;
+    final lookAheadMeters = _clientCameraLookAheadMeters(distance);
     return CameraPosition(
       target: _projectForward(clientPos, bearing, lookAheadMeters),
-      zoom: distance < 120 ? 18.2 : 17.2,
-      tilt: 55,
+      zoom: _clientCameraZoom(distance),
+      tilt: _clientCameraTilt(distance),
       bearing: bearing,
     );
+  }
+
+  double _clientCameraLookAheadMeters(double distanceMeters) {
+    if (distanceMeters <= 120) return 35;
+    // Keep the camera "behind" the client, but center farther ahead as the
+    // driver gets farther away so both client and driver remain visible.
+    return (distanceMeters * 0.48).clamp(60.0, 2500.0).toDouble();
+  }
+
+  double _clientCameraZoom(double distanceMeters) {
+    if (distanceMeters <= 120) return 18.2;
+    if (distanceMeters <= 250) return 17.2;
+    if (distanceMeters <= 500) return 16.4;
+    if (distanceMeters <= 900) return 15.7;
+    if (distanceMeters <= 1500) return 15.0;
+    if (distanceMeters <= 2500) return 14.3;
+    if (distanceMeters <= 4000) return 13.6;
+    if (distanceMeters <= 7000) return 12.9;
+    return 12.2;
+  }
+
+  double _clientCameraTilt(double distanceMeters) {
+    if (distanceMeters <= 900) return 55;
+    if (distanceMeters <= 2500) return 45;
+    return 35;
   }
 
   LatLng _projectForward(LatLng start, double bearingDeg, double meters) {
