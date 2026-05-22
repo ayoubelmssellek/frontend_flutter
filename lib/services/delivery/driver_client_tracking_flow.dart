@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_pause_state.dart';
-import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 import 'package:food_app/widgets/delivery/driver_client_tracking_snackbar.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
@@ -88,7 +87,7 @@ class DriverClientTrackingFlow {
         return;
       }
 
-      await _startTrackingIfPossible(ref, orderId, driverId);
+      await _startTrackingIfPossible(ref, orderId, driverId, context: context);
       return;
     }
 
@@ -126,7 +125,7 @@ class DriverClientTrackingFlow {
 
     final handler = LocationPermissionHandler();
     if (await handler.hasDriverBackgroundDisclosureAccepted()) {
-      await _startTrackingIfPossible(ref, orderId, driverId);
+      await _startTrackingIfPossible(ref, orderId, driverId, context: context);
       return;
     }
 
@@ -139,17 +138,24 @@ class DriverClientTrackingFlow {
     );
 
     if (consented) {
-      await _startTrackingIfPossible(ref, orderId, driverId);
+      await _startTrackingIfPossible(ref, orderId, driverId, context: screen);
     }
   }
 
   static Future<void> _startTrackingIfPossible(
     WidgetRef? ref,
     int? orderId,
-    int? driverId,
-  ) async {
+    int? driverId, {
+    BuildContext? context,
+  }) async {
     if (ref == null || orderId == null || driverId == null) return;
-    if (!await DriverLiveTrackingPreferences.canShareWithClient()) return;
+
+    final screen = context == null ? _appContext() : _aliveContext(context);
+    if (screen == null) return;
+
+    final result = await LocationPermissionHandler()
+        .requestDriverTrackingLocationAccess(screen);
+    if (result != LocationPermissionResult.granted) return;
 
     final started = await ref
         .read(trackingControllerProvider.notifier)
