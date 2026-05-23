@@ -1,5 +1,3 @@
-
-
 // ============================================
 // 3. UPDATE DIALOG WIDGET
 // ============================================
@@ -63,9 +61,7 @@ class UpdateDialog extends StatelessWidget {
     return PopScope(
       canPop: !isForceUpdate,
       child: Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -89,9 +85,9 @@ class UpdateDialog extends StatelessWidget {
                   color: white,
                 ),
               ),
-              
+
               const SizedBox(height: 20),
-              
+
               // Title
               Text(
                 isForceUpdate
@@ -104,12 +100,15 @@ class UpdateDialog extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
-              
+
               const SizedBox(height: 12),
-              
+
               // Version info
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: primaryYellow.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
@@ -123,16 +122,20 @@ class UpdateDialog extends StatelessWidget {
                   ),
                 ),
               ),
-              
+
               const SizedBox(height: 16),
-              
+
               // Description
               Text(
                 isForceUpdate
-                    ? _tr('update_dialog.force_update_message', 
-                        'يجب تحديث التطبيق للمتابعة. هذا التحديث يحتوي على تحسينات مهمة وإصلاحات أمنية.')
-                    : _tr('update_dialog.optional_update_message',
-                        'يتوفر إصدار جديد من التطبيق مع ميزات جديدة وتحسينات.'),
+                    ? _tr(
+                        'update_dialog.force_update_message',
+                        'يجب تحديث التطبيق للمتابعة. هذا التحديث يحتوي على تحسينات مهمة وإصلاحات أمنية.',
+                      )
+                    : _tr(
+                        'update_dialog.optional_update_message',
+                        'يتوفر إصدار جديد من التطبيق مع ميزات جديدة وتحسينات.',
+                      ),
                 style: const TextStyle(
                   fontSize: 14,
                   color: greyText,
@@ -140,7 +143,7 @@ class UpdateDialog extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
-              
+
               // Release notes
               if (releaseNotes.isNotEmpty) ...[
                 const SizedBox(height: 16),
@@ -174,9 +177,9 @@ class UpdateDialog extends StatelessWidget {
                   ),
                 ),
               ],
-              
+
               const SizedBox(height: 24),
-              
+
               // Update button
               SizedBox(
                 width: double.infinity,
@@ -200,7 +203,7 @@ class UpdateDialog extends StatelessWidget {
                   ),
                 ),
               ),
-              
+
               // Later button
               if (!isForceUpdate) ...[
                 const SizedBox(height: 12),
@@ -228,7 +231,83 @@ class UpdateDialog extends StatelessWidget {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
-    } catch (e) {
-    }
+    } catch (e) {}
+  }
+}
+
+class MaintenanceDialog extends StatelessWidget {
+  final String message;
+
+  const MaintenanceDialog({super.key, required this.message});
+
+  static void show(BuildContext context, {required String message}) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => MaintenanceDialog(message: message),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const Color primaryYellow = Color(0xFFCFC000);
+    const Color secondaryRed = Color(0xFFC63232);
+    const Color black = Color(0xFF000000);
+    const Color greyText = Color(0xFF666666);
+    final resolvedMessage = message.trim().isEmpty
+        ? _tr(
+            'maintenance_dialog.message',
+            'The app is currently under maintenance. Please try again later.',
+          )
+        : message.trim();
+
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: primaryYellow.withOpacity(0.14),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: primaryYellow.withOpacity(0.35)),
+                ),
+                child: const Icon(
+                  Icons.engineering_rounded,
+                  size: 38,
+                  color: secondaryRed,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                _tr('maintenance_dialog.title', 'Maintenance Mode'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: black,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                resolvedMessage,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: greyText,
+                  height: 1.5,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

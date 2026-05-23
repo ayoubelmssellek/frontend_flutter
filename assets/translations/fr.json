@@ -936,6 +936,10 @@
     "update_now": "Mettre à jour maintenant",
     "maybe_later": "Peut-être plus tard"
   },
+  "maintenance_dialog": {
+    "title": "Mode maintenance",
+    "message": "L'application est actuellement en maintenance. Veuillez réessayer plus tard."
+  },
   "home_page": {
     "home": "Accueil",
     "search": "Recherche",

@@ -132,6 +132,10 @@
     "update_now": "Update Now",
     "maybe_later": "Maybe Later"
   },
+  "maintenance_dialog": {
+    "title": "Maintenance Mode",
+    "message": "The app is currently under maintenance. Please try again later."
+  },
     "error": {
     "no_internet": "No internet connection",
     "timeout": "Connection is slow, check internet and try again",

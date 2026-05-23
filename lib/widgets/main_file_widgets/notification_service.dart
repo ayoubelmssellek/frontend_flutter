@@ -41,6 +41,10 @@ class NotificationService {
   Future<void> initialize({
     Function(NotificationResponse)? onNotificationTapped,
   }) async {
+    if (onNotificationTapped != null) {
+      _onNotificationTapped = onNotificationTapped;
+    }
+
     if (_isInitialized) {
       _debug('initialize skipped already initialized');
       return;
@@ -48,10 +52,6 @@ class NotificationService {
 
     try {
       _debug('initialize start');
-      // Store the callback if provided
-      if (onNotificationTapped != null) {
-        _onNotificationTapped = onNotificationTapped;
-      }
 
       // Android settings
       const AndroidInitializationSettings androidSettings =
@@ -82,8 +82,8 @@ class NotificationService {
 
       _isInitialized = true;
       _debug('initialize done');
-    } catch (e) {
-      _debug('initialize exception=$e');
+    } catch (e, stackTrace) {
+      _debug('initialize exception=$e stack=$stackTrace');
     }
   }
 
@@ -100,12 +100,7 @@ class NotificationService {
 
   static void _handleNotificationTap(NotificationResponse response) {
     final payload = response.payload;
-    if (payload != null) {
-      try {
-        final data = json.decode(payload);
-        // You can navigate to specific page based on payload here
-      } catch (e) {}
-    }
+    if (payload == null) return;
   }
 
   Future<void> _createNotificationChannel() async {
@@ -126,7 +121,9 @@ class NotificationService {
             AndroidFlutterLocalNotificationsPlugin
           >()
           ?.createNotificationChannel(channel);
-    } catch (e) {}
+    } catch (e, stackTrace) {
+      _debug('create channel exception=$e stack=$stackTrace');
+    }
   }
 
   // Show notification with SYSTEM DEFAULT sound
@@ -239,8 +236,10 @@ class NotificationService {
         _debug(
           'showNotification shown id=$notificationId normalizedTitle="$normalizedTitle" normalizedBody="$normalizedBody"',
         );
-      } catch (_) {
-        _debug('showNotification primary show failed, trying fallback');
+      } catch (e, stackTrace) {
+        _debug(
+          'showNotification primary show failed exception=$e stack=$stackTrace, trying fallback',
+        );
         // Safety net: guaranteed to work — no largeIcon, no image, no resource lookups.
         const AndroidNotificationDetails androidFallbackSpecifics =
             AndroidNotificationDetails(
@@ -266,17 +265,23 @@ class NotificationService {
           ),
         );
 
-        await _notificationsPlugin.show(
-          notificationId,
-          normalizedTitle,
-          normalizedBody,
-          fallbackPlatformDetails,
-          payload: payloadJson,
-        );
-        _debug('showNotification fallback shown id=$notificationId');
+        try {
+          await _notificationsPlugin.show(
+            notificationId,
+            normalizedTitle,
+            normalizedBody,
+            fallbackPlatformDetails,
+            payload: payloadJson,
+          );
+          _debug('showNotification fallback shown id=$notificationId');
+        } catch (fallbackError, fallbackStackTrace) {
+          _debug(
+            'showNotification fallback failed exception=$fallbackError stack=$fallbackStackTrace payload=$payloadJson',
+          );
+        }
       }
-    } catch (e) {
-      _debug('showNotification exception=$e');
+    } catch (e, stackTrace) {
+      _debug('showNotification exception=$e stack=$stackTrace data=$data');
     }
   }
 
@@ -344,8 +349,10 @@ class NotificationService {
         }),
       );
       _debug('showSilentNotification shown orderId=$orderId');
-    } catch (e) {
-      _debug('showSilentNotification exception=$e');
+    } catch (e, stackTrace) {
+      _debug(
+        'showSilentNotification exception=$e stack=$stackTrace data=$data',
+      );
     }
   }
 
@@ -377,8 +384,8 @@ class NotificationService {
       }
 
       return false;
-    } catch (e) {
-      _debug('permission check exception=$e');
+    } catch (e, stackTrace) {
+      _debug('permission check exception=$e stack=$stackTrace');
       return false;
     }
   }
@@ -397,7 +404,11 @@ class NotificationService {
         } else if (status.isGranted) {
         } else if (status.isPermanentlyDenied) {}
       }
-    } catch (e) {}
+    } catch (e, stackTrace) {
+      _debug(
+        'requestAndroidNotificationPermission exception=$e stack=$stackTrace',
+      );
+    }
   }
 
   // Check if notifications are enabled
@@ -413,7 +424,8 @@ class NotificationService {
             settings.authorizationStatus == AuthorizationStatus.provisional;
       }
       return false;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _debug('areNotificationsEnabled exception=$e stack=$stackTrace');
       return false;
     }
   }
@@ -442,12 +454,17 @@ class NotificationService {
         return null;
       }
 
+      _debug('download image start url=$imageUrl');
       final response = await http.get(uri);
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        _debug(
+          'download image failed status=${response.statusCode} url=$imageUrl',
+        );
         return null;
       }
 
       if (response.bodyBytes.isEmpty) {
+        _debug('download image failed empty body url=$imageUrl');
         return null;
       }
 
@@ -457,8 +474,10 @@ class NotificationService {
 
       final file = File(filePath);
       await file.writeAsBytes(response.bodyBytes, flush: true);
+      _debug('download image saved path=${file.path}');
       return file.path;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _debug('download image exception=$e stack=$stackTrace url=$imageUrl');
       return null;
     }
   }
@@ -468,7 +487,8 @@ class NotificationService {
       final ByteData data = await rootBundle.load('assets/icon/icon.png');
       final bytes = data.buffer.asUint8List();
       return await _createRoundedImageFromBytes(bytes, 'notif_fallback');
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _debug('create fallback icon exception=$e stack=$stackTrace');
       return null;
     }
   }
@@ -477,7 +497,8 @@ class NotificationService {
     try {
       final bytes = await File(imagePath).readAsBytes();
       return await _createRoundedImageFromBytes(bytes, 'notif_round');
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _debug('create rounded image from file exception=$e stack=$stackTrace');
       return null;
     }
   }
@@ -526,7 +547,8 @@ class NotificationService {
       final file = File(filePath);
       await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
       return file.path;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _debug('create rounded image exception=$e stack=$stackTrace');
       return null;
     }
   }
@@ -543,7 +565,9 @@ class NotificationService {
   Future<void> clearAllNotifications() async {
     try {
       await _notificationsPlugin.cancelAll();
-    } catch (e) {}
+    } catch (e, stackTrace) {
+      _debug('clearAllNotifications exception=$e stack=$stackTrace');
+    }
   }
 
   // iOS specific: Request notification permissions
@@ -560,8 +584,11 @@ class NotificationService {
           badge: true,
           sound: true,
         );
+        _debug('requestIOSPermissions result=$result');
       }
-    } catch (e) {}
+    } catch (e, stackTrace) {
+      _debug('requestIOSPermissions exception=$e stack=$stackTrace');
+    }
   }
 
   // Check Android notification permission status
@@ -579,7 +606,10 @@ class NotificationService {
         }
       }
       return null;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _debug(
+        'checkAndroidNotificationPermission exception=$e stack=$stackTrace',
+      );
       return null;
     }
   }
@@ -589,7 +619,9 @@ class NotificationService {
     try {
       // In version 19.5.0, we need to use requestPermissions to check status
       await requestIOSPermissions();
-    } catch (e) {}
+    } catch (e, stackTrace) {
+      _debug('checkIOSNotificationSettings exception=$e stack=$stackTrace');
+    }
   }
 
   // Register notification tapped callback

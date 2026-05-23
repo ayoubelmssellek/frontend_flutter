@@ -1,10 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/notification_item.dart';
 import 'package:food_app/providers/notifications_providers.dart';
+import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
@@ -124,7 +125,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 return _NotificationCard(
                   item: item,
                   isClickable: item.storeId != null,
-                  onTap: () {
+                  onTap: () async {
                     if (!item.isRead) {
                       ref
                           .read(notificationsProvider.notifier)
@@ -132,6 +133,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     }
 
                     if (item.storeId != null && context.mounted) {
+                      final blocked =
+                          await AppInitializationService.blockIfMaintenanceMode(
+                            context,
+                            ref,
+                            refreshStatus: true,
+                          );
+                      if (blocked || !context.mounted) return;
+
                       openStoreProfileById(
                         context: context,
                         ref: ref,
@@ -176,7 +185,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 class _NotificationCard extends StatelessWidget {
   final NotificationItem item;
   final bool isClickable;
-  final VoidCallback onTap;
+  final Future<void> Function() onTap;
 
   const _NotificationCard({
     required this.item,
@@ -190,7 +199,9 @@ class _NotificationCard extends StatelessWidget {
     final hasImage = imageUrl.isNotEmpty;
 
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        onTap();
+      },
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,

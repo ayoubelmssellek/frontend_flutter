@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/services/notification_navigation_service.dart';
+import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -101,68 +103,80 @@ class FCMManager {
       // Request permissions
       await requestPermissions();
       _fcmDebug('initialize done');
-    } catch (e) {
-      _fcmDebug('initialize exception=$e');
+    } catch (e, stackTrace) {
+      _fcmDebug('initialize exception=$e stack=$stackTrace');
     }
   }
 
   void _setupMessageListeners() {
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-      final notification = message.notification;
-      final data = message.data;
-      _fcmDebug('onMessage data=$data notification=${notification?.title}');
-      if (_isOrderAcceptedRemovalMessage(data)) {
-        _fcmDebug('onMessage accepted-removal data=$data');
-        _applyOrderAcceptedRemoval(data);
-        return;
-      }
-      final extractedImageUrl = _extractImageUrl(message);
-
-      final bool isSilent = data['silent'] == 'true';
-      _fcmDebug(
-        'onMessage new/update isSilent=$isSilent orderId=${data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown'} title=${notification?.title ?? data['title']} body=${notification?.body ?? data['body']}',
-      );
-
-      final String title =
-          notification?.title ?? data['title']?.toString() ?? 'New update';
-      final String body =
-          notification?.body ??
-          data['body']?.toString() ??
-          'You have a new update';
-
-      if (isSilent) {
-        _fcmDebug('onMessage calling showSilentNotification');
-        await _notificationService.showSilentNotification(
-          title: title,
-          body: body,
-          orderId:
-              data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
-          data: data,
+      try {
+        final notification = message.notification;
+        final data = message.data;
+        _fcmDebug(
+          'onMessage id=${message.messageId} sentTime=${message.sentTime} data=$data notificationTitle=${notification?.title} notificationBody=${notification?.body}',
         );
-      } else {
-        _fcmDebug('onMessage calling showNotification');
-        await _notificationService.showNotification(
-          title: title,
-          body: body,
-          orderId:
-              data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
-          data: data,
-          playSound: true,
-          imageUrl: extractedImageUrl,
+        if (_isOrderAcceptedRemovalMessage(data)) {
+          _fcmDebug('onMessage accepted-removal data=$data');
+          _applyOrderAcceptedRemoval(data);
+          return;
+        }
+        final extractedImageUrl = _extractImageUrl(message);
+
+        final bool isSilent = data['silent'] == 'true';
+        _fcmDebug(
+          'onMessage parsed isSilent=$isSilent orderId=${data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown'} title=${notification?.title ?? data['title']} body=${notification?.body ?? data['body']} imageUrl=$extractedImageUrl',
         );
+
+        final String title =
+            notification?.title ?? data['title']?.toString() ?? 'New update';
+        final String body =
+            notification?.body ??
+            data['body']?.toString() ??
+            'You have a new update';
+
+        if (isSilent) {
+          _fcmDebug('onMessage calling showSilentNotification');
+          await _notificationService.showSilentNotification(
+            title: title,
+            body: body,
+            orderId:
+                data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+            data: data,
+          );
+        } else {
+          _fcmDebug('onMessage calling showNotification');
+          await _notificationService.showNotification(
+            title: title,
+            body: body,
+            orderId:
+                data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+            data: data,
+            playSound: true,
+            imageUrl: extractedImageUrl,
+          );
+        }
+      } catch (e, stackTrace) {
+        _fcmDebug('onMessage exception=$e stack=$stackTrace');
       }
     });
 
     // Handle when app is opened from background via notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      _fcmDebug('onMessageOpenedApp data=${message.data}');
-      if (_isOrderAcceptedRemovalMessage(message.data)) {
-        _fcmDebug('onMessageOpenedApp accepted-removal data=${message.data}');
-        _applyOrderAcceptedRemoval(message.data);
-        return;
+      try {
+        _fcmDebug(
+          'onMessageOpenedApp id=${message.messageId} data=${message.data}',
+        );
+        if (_isOrderAcceptedRemovalMessage(message.data)) {
+          _fcmDebug('onMessageOpenedApp accepted-removal data=${message.data}');
+          _applyOrderAcceptedRemoval(message.data);
+          return;
+        }
+        _handleNotificationOpen(message);
+      } catch (e, stackTrace) {
+        _fcmDebug('onMessageOpenedApp exception=$e stack=$stackTrace');
       }
-      _handleNotificationOpen(message);
     });
 
     // Handle when app is opened from terminated state via notification
@@ -170,13 +184,19 @@ class FCMManager {
       RemoteMessage? message,
     ) {
       if (message != null) {
-        _fcmDebug('initialMessage data=${message.data}');
-        if (_isOrderAcceptedRemovalMessage(message.data)) {
-          _fcmDebug('initialMessage accepted-removal data=${message.data}');
-          _applyOrderAcceptedRemoval(message.data);
-          return;
+        try {
+          _fcmDebug(
+            'initialMessage id=${message.messageId} data=${message.data}',
+          );
+          if (_isOrderAcceptedRemovalMessage(message.data)) {
+            _fcmDebug('initialMessage accepted-removal data=${message.data}');
+            _applyOrderAcceptedRemoval(message.data);
+            return;
+          }
+          _handleNotificationOpen(message);
+        } catch (e, stackTrace) {
+          _fcmDebug('initialMessage exception=$e stack=$stackTrace');
         }
-        _handleNotificationOpen(message);
       }
     });
   }
@@ -245,7 +265,26 @@ class FCMManager {
     }
   }
 
-  void _handleNotificationOpen(RemoteMessage message) {}
+  void _handleNotificationOpen(RemoteMessage message) {
+    final navigatorKey = AppInitializationService.navigatorKey;
+    if (navigatorKey == null) {
+      _fcmDebug(
+        'notification open ignored navigatorKey=null data=${message.data}',
+      );
+      return;
+    }
+
+    NotificationNavigationService.navigateFromData(
+      navigatorKey: navigatorKey,
+      data: Map<String, dynamic>.from(message.data),
+      maintenanceGuard: (context) =>
+          AppInitializationService.blockIfMaintenanceMode(
+            context,
+            _ref,
+            refreshStatus: true,
+          ),
+    );
+  }
 
   String? _extractImageUrl(RemoteMessage message) {
     final data = message.data;
@@ -280,8 +319,8 @@ class FCMManager {
         'getToken token=${token == null ? 'null' : '${token.substring(0, token.length < 12 ? token.length : 12)}...'}',
       );
       return token;
-    } catch (e) {
-      _fcmDebug('getToken exception=$e');
+    } catch (e, stackTrace) {
+      _fcmDebug('getToken exception=$e stack=$stackTrace');
       return null;
     }
   }
@@ -309,8 +348,8 @@ class FCMManager {
         // Simple permission request - permission_handler handles Android versions internally
         await Permission.notification.request();
       }
-    } catch (e) {
-      _fcmDebug('requestPermissions exception=$e');
+    } catch (e, stackTrace) {
+      _fcmDebug('requestPermissions exception=$e stack=$stackTrace');
     }
   }
 
@@ -326,7 +365,8 @@ class FCMManager {
         return status.isGranted;
       }
       return false;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      _fcmDebug('areNotificationsEnabled exception=$e stack=$stackTrace');
       return false;
     }
   }
@@ -337,51 +377,62 @@ class FCMManager {
       await _messaging.unsubscribeFromTopic('all_users');
       await _messaging.subscribeToTopic('role_${userRole.toLowerCase()}');
       await _messaging.subscribeToTopic('user_$userId');
-    } catch (e) {}
+    } catch (e, stackTrace) {
+      _fcmDebug('subscribeToTopics exception=$e stack=$stackTrace');
+    }
   }
 }
 
 // Background handler
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
+  try {
+    await Firebase.initializeApp();
 
-  final data = message.data;
-  _fcmDebug('background message data=$data');
-  if (_isOrderAcceptedRemovalMessage(data)) {
-    _fcmDebug('background accepted-removal data=$data');
-    await OrderAcceptedRemovalQueue.addFromData(data);
-    return;
+    final data = message.data;
+    _fcmDebug(
+      'background message id=${message.messageId} sentTime=${message.sentTime} data=$data notificationTitle=${message.notification?.title} notificationBody=${message.notification?.body}',
+    );
+    if (_isOrderAcceptedRemovalMessage(data)) {
+      _fcmDebug('background accepted-removal data=$data');
+      await OrderAcceptedRemovalQueue.addFromData(data);
+      return;
+    }
+
+    // Data-only messages carry title/body inside the data map.
+    final String title = data['title']?.toString() ?? 'Uniqque';
+    final String body = data['body']?.toString() ?? '';
+
+    if (title.isEmpty && body.isEmpty) {
+      _fcmDebug('background ignored because title/body are empty data=$data');
+      return;
+    }
+
+    final String orderId =
+        data['order_id']?.toString() ??
+        data['orderId']?.toString() ??
+        data['id']?.toString() ??
+        'unknown';
+
+    final imageUrlValue = data['image_url']?.toString();
+    final imageValue = data['image']?.toString();
+    final String? imageUrl = imageUrlValue?.isNotEmpty == true
+        ? imageUrlValue
+        : imageValue?.isNotEmpty == true
+        ? imageValue
+        : null;
+
+    // Show with BigTextStyleInformation so the full body is always visible.
+    final service = NotificationService();
+    await service.initialize();
+    await service.showNotification(
+      title: title,
+      body: body,
+      orderId: orderId,
+      data: data,
+      imageUrl: imageUrl,
+    );
+  } catch (e, stackTrace) {
+    _fcmDebug('background handler exception=$e stack=$stackTrace');
   }
-
-  // Data-only messages carry title/body inside the data map.
-  final String title = data['title']?.toString() ?? 'Uniqque';
-  final String body = data['body']?.toString() ?? '';
-
-  if (title.isEmpty && body.isEmpty) return;
-
-  final String orderId =
-      data['order_id']?.toString() ??
-      data['orderId']?.toString() ??
-      data['id']?.toString() ??
-      'unknown';
-
-  final imageUrlValue = data['image_url']?.toString();
-  final imageValue = data['image']?.toString();
-  final String? imageUrl = imageUrlValue?.isNotEmpty == true
-      ? imageUrlValue
-      : imageValue?.isNotEmpty == true
-      ? imageValue
-      : null;
-
-  // Show with BigTextStyleInformation so the full body is always visible.
-  final service = NotificationService();
-  await service.initialize();
-  await service.showNotification(
-    title: title,
-    body: body,
-    orderId: orderId,
-    data: data,
-    imageUrl: imageUrl,
-  );
 }

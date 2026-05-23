@@ -20,6 +20,8 @@ class AppInitializationService {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   static GlobalKey<NavigatorState>? navigatorKey;
+  static bool _maintenanceDialogVisible = false;
+  static bool _updateDialogVisible = false;
 
   AppInitializationService(this.ref);
 
@@ -59,17 +61,17 @@ class AppInitializationService {
       // Wait a bit for page to settle
       await Future.delayed(const Duration(milliseconds: 1000));
 
-      final updateResult = await ref
-          .read(updateCheckProvider.future)
-          .timeout(
-            const Duration(seconds: 5),
-            onTimeout: () {
-              return {'success': false, 'update_available': false};
-            },
-          );
+      final updateResult = await _versionCheckResult(ref);
+      if (!context.mounted) return;
+
+      if (_showMaintenanceIfBlocked(context, updateResult)) {
+        return;
+      }
 
       if (updateResult['success'] == true &&
-          updateResult['update_available'] == true) {
+          updateResult['update_available'] == true &&
+          !_updateDialogVisible) {
+        _updateDialogVisible = true;
         UpdateDialog.show(
           context,
           latestVersion: updateResult['latest_version'] ?? '1.0.0',
@@ -81,6 +83,59 @@ class AppInitializationService {
     } catch (e) {
       // Silent fail
     }
+  }
+
+  static Future<bool> blockIfMaintenanceMode(
+    BuildContext context,
+    dynamic ref, {
+    bool refreshStatus = false,
+  }) async {
+    try {
+      final updateResult = await _versionCheckResult(
+        ref,
+        refreshStatus: refreshStatus,
+      );
+      if (!context.mounted) return false;
+      return _showMaintenanceIfBlocked(context, updateResult);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<Map<String, dynamic>> _versionCheckResult(
+    dynamic ref, {
+    bool refreshStatus = false,
+  }) {
+    final future = refreshStatus
+        ? ref.refresh(updateCheckProvider.future)
+        : ref.read(updateCheckProvider.future);
+
+    return future.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        return {'success': false, 'update_available': false};
+      },
+    );
+  }
+
+  static bool _showMaintenanceIfBlocked(
+    BuildContext context,
+    Map<String, dynamic> updateResult,
+  ) {
+    if (updateResult['success'] == true &&
+        updateResult['maintenance_mode'] == true &&
+        updateResult['maintenance_bypass_allowed'] != true) {
+      if (!_maintenanceDialogVisible) {
+        _maintenanceDialogVisible = true;
+        MaintenanceDialog.show(
+          context,
+          message: updateResult['maintenance_message'] ?? '',
+        );
+      }
+      return true;
+    }
+
+    return false;
   }
 
   Future<AuthenticationResult> _checkAuthenticationStatus() async {

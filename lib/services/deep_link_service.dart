@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
+import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 
 /// Handles HTTPS App/Universal links from:
 ///                    https://uniqque.online/open
@@ -81,6 +82,16 @@ class DeepLinkService {
         return;
       }
 
+      final isMaintenanceBlocked =
+          await AppInitializationService.blockIfMaintenanceMode(
+            context,
+            ref,
+            refreshStatus: true,
+          );
+      if (isMaintenanceBlocked) {
+        return;
+      }
+
       final segs = _extractSegments(uri);
       if (segs.isEmpty) return;
 
@@ -111,7 +122,8 @@ class DeepLinkService {
         final isProductLink = third == 'product';
         final openOffers = third == 'offers';
         // Legacy/dashboard: /open/{storeId}/{productId}
-        final legacyProductId = third != null &&
+        final legacyProductId =
+            third != null &&
                 third != 'pack' &&
                 third != 'product' &&
                 third != 'offers'

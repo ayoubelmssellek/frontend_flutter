@@ -1,12 +1,14 @@
 // ignore_for_file: empty_catches
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:food_app/config/google_maps_config.dart';
@@ -22,6 +24,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
 import 'package:food_app/services/deep_link_service.dart';
+import 'package:food_app/services/notification_navigation_service.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:food_app/widgets/tracking/tracking_stop_listener.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -167,7 +170,9 @@ class _MyAppState extends ConsumerState<MyApp> {
       // Keep these network/IO operations fully off the splash path.
       unawaited(_ensureFirebaseAnonymousSignIn());
       final notificationService = ref.read(notificationServiceProvider);
-      await notificationService.initialize();
+      await notificationService.initialize(
+        onNotificationTapped: _handleLocalNotificationTap,
+      );
       await fcmManager.initialize();
       await _checkNotificationPermissionStatus(fcmManager);
 
@@ -190,6 +195,27 @@ class _MyAppState extends ConsumerState<MyApp> {
       // Deep links: handles Instagram story links and other in-app navigation
       _deepLinkService = DeepLinkService(ref: ref, navigatorKey: _navigatorKey);
       await _deepLinkService!.init();
+    } catch (_) {}
+  }
+
+  void _handleLocalNotificationTap(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload == null || payload.trim().isEmpty) return;
+
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return;
+
+      NotificationNavigationService.navigateFromData(
+        navigatorKey: _navigatorKey,
+        data: Map<String, dynamic>.from(decoded),
+        maintenanceGuard: (context) =>
+            AppInitializationService.blockIfMaintenanceMode(
+              context,
+              ref,
+              refreshStatus: true,
+            ),
+      );
     } catch (_) {}
   }
 
