@@ -49,9 +49,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   bool _orderEventsListening = false;
   int? _orderEventsListenStartedAtMs;
 
-  void _debug(String message) {
-    debugPrint('[AvailableOrdersDebug] $message');
-  }
+  void _debug(String message) {}
 
   @override
   void initState() {

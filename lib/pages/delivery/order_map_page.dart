@@ -316,7 +316,14 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (driverPos != null) {
       unawaited(_fetchRouteInBackground(driverPos, dest));
     }
-    unawaited(_maybeStartClientTrackingAndRemind());
+    if (widget.destinationKind == OrderMapDestinationKind.customer) {
+      unawaited(_maybeStartClientTrackingAndRemind());
+    }
+    // Store directions do not need client live tracking because the store
+    // cannot track the driver. Keep this here if store tracking is needed later.
+    // if (widget.destinationKind == OrderMapDestinationKind.store) {
+    //   unawaited(_maybeStartClientTrackingAndRemind());
+    // }
   }
 
   Future<LatLng?> _resolveDestination() async {

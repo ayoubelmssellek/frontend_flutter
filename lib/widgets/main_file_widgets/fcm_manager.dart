@@ -3,7 +3,6 @@
 import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,9 +37,7 @@ int? _parseMessageInt(Map<String, dynamic> data, List<String> keys) {
   return null;
 }
 
-void _fcmDebug(String message) {
-  debugPrint('[FCMDebug] $message');
-}
+void _fcmDebug(String message) {}
 
 class OrderAcceptedRemovalQueue {
   OrderAcceptedRemovalQueue._();

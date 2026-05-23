@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'dart:math' as math;
 import 'dart:typed_data' show ByteData, Uint8List;
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -28,9 +27,7 @@ class NotificationService {
 
   static bool _isInitialized = false;
 
-  void _debug(String message) {
-    debugPrint('[NotificationDebug] $message');
-  }
+  void _debug(String message) {}
 
   // Store notification response callback
   static Function(NotificationResponse)? _onNotificationTapped;
