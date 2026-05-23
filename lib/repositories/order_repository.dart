@@ -25,10 +25,11 @@ class OrderRepository {
       final responseData = e.response?.data;
       String? backendMessage;
       if (responseData is Map) {
-        backendMessage = (responseData['message'] ??
-                responseData['error'] ??
-                responseData['error_message'])
-            ?.toString();
+        backendMessage =
+            (responseData['message'] ??
+                    responseData['error'] ??
+                    responseData['error_message'])
+                ?.toString();
       }
 
       return {
@@ -52,7 +53,10 @@ class OrderRepository {
     try {
       await ApiClient.setAuthHeader();
 
-      final res = await ApiClient.dio.post('/promo-codes/validate', data: payload);
+      final res = await ApiClient.dio.post(
+        '/promo-codes/validate',
+        data: payload,
+      );
       final data = res.data;
 
       if (data is Map<String, dynamic> && data['success'] == true) {
@@ -67,16 +71,23 @@ class OrderRepository {
 
       return {
         'success': false,
-        'error_key': (data is Map ? data['error_key'] : null) ?? 'checkout.invalid_promo',
-        'message': (data is Map ? (data['message'] ?? data['error']) : null)?.toString(),
+        'error_key':
+            (data is Map ? data['error_key'] : null) ??
+            'checkout.invalid_promo',
+        'message': (data is Map ? (data['message'] ?? data['error']) : null)
+            ?.toString(),
       };
     } on DioException catch (e) {
       return {
         'success': false,
         'error_key': ErrorMapper.handleDioError(e),
-        'message': (e.response?.data is Map
-            ? (e.response!.data['message'] ?? e.response!.data['error'] ?? e.response!.data['error_message'])
-            : null)?.toString(),
+        'message':
+            (e.response?.data is Map
+                    ? (e.response!.data['message'] ??
+                          e.response!.data['error'] ??
+                          e.response!.data['error_message'])
+                    : null)
+                ?.toString(),
         'data': e.response?.data,
       };
     } on SocketException {
@@ -93,7 +104,8 @@ class OrderRepository {
     if (direct is Map<String, dynamic>) return direct;
 
     final order = data['order'];
-    if (order is Map<String, dynamic> && order['pricing'] is Map<String, dynamic>) {
+    if (order is Map<String, dynamic> &&
+        order['pricing'] is Map<String, dynamic>) {
       return order['pricing'] as Map<String, dynamic>;
     }
 
@@ -344,7 +356,6 @@ class OrderRepository {
         'message_key': res.data['message_key'] ?? 'order.success.cancelled',
       };
     } on DioException catch (e) {
-   
       return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
     } on SocketException {
       return {'success': false, 'error_key': 'error.no_internet'};

@@ -18,6 +18,7 @@
   "checkout.invalid_promo": "Code promo invalide ou expiré",
   "checkout.promo_removed": "Code promo supprimé",
   "checkout.promo_empty": "Entrez d'abord un code promo",
+  "checkout.apply_promo_before_order": "Veuillez appliquer ou supprimer le code promo avant de créer la commande.",
   "promo_deeplink": {
     "title": "Code promo prêt",
     "description": "Utilisez ce code promo lors de la création de votre commande pour obtenir une réduction.",

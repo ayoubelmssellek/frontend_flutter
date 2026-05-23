@@ -268,6 +268,48 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     return '${businesses.length} ${'my_orders_page.stores'.tr()}';
   }
 
+  String _trSafe(String key, String fallback) {
+    final value = key.tr();
+    return value == key ? fallback : value;
+  }
+
+  String? _cleanText(String? value) {
+    final cleaned = value?.trim();
+    return cleaned == null || cleaned.isEmpty ? null : cleaned;
+  }
+
+  Widget _buildNotesPreview(Order order) {
+    final orderNotes = _cleanText(order.notes);
+    final locationNotes = _cleanText(order.locationNotes);
+    final lines = <String>[
+      if (orderNotes != null)
+        '${_trSafe('available_orders_page.additional_notes', 'Additional Notes')}: $orderNotes',
+      if (locationNotes != null)
+        '${_trSafe('available_orders_page.location_notes', 'Location Notes')}: $locationNotes',
+    ];
+
+    if (lines.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.orange.shade50,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.orange.shade100),
+        ),
+        child: Text(
+          lines.join('\n'),
+          style: const TextStyle(fontSize: 11, color: Colors.black87),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
   // ✅ NEW: Calculate total extras count for an order (top-level items only)
   int _getTotalExtrasCount(Order order) {
     int totalExtras = 0;
@@ -743,31 +785,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                   ),
                 ],
               ),
-              if (order.hasNotes ||
-                  (order.locationNotes != null &&
-                      order.locationNotes!.trim().isNotEmpty)) ...[
-                const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.shade100),
-                  ),
-                  child: Text(
-                    order.notes?.trim().isNotEmpty == true
-                        ? order.notes!
-                        : order.locationNotes!,
-                    style: const TextStyle(fontSize: 11, color: Colors.black87),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
+              _buildNotesPreview(order),
               const SizedBox(height: 12),
 
               // ✅ UPDATED: Order Items Preview with Extras

@@ -1,7 +1,5 @@
 // lib/pages/checkout/step2_payment_review_page.dart
-import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -63,10 +61,12 @@ class _Step2PaymentReviewPageState
   DeliveryDriver? _selectedDeliveryDriver;
   bool _isSubmittingOrder = false;
   _PromoResult? _promoResult;
+  String _promoInputValue = '';
 
   @override
   void initState() {
     super.initState();
+    _promoInputValue = widget.promoCode?.trim().toUpperCase() ?? '';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fees.refreshDeliveryFees(ref);
     });
@@ -85,12 +85,16 @@ class _Step2PaymentReviewPageState
     final double baseSubtotal = cartService.subtotal;
     final feesAsync = ref.watch(fees.deliveryFeesProvider);
     final int numberOfShops = cartService.getNumberOfShops();
-    final double baseDeliveryFee = fees.getDeliveryFee(feesAsync, numberOfShops);
+    final double baseDeliveryFee = fees.getDeliveryFee(
+      feesAsync,
+      numberOfShops,
+    );
     final double baseServiceFee = fees.getServiceFee(feesAsync);
     final double subtotal = _promoResult?.subtotal ?? baseSubtotal;
     final double deliveryFee = _promoResult?.deliveryFee ?? baseDeliveryFee;
     final double serviceFee = _promoResult?.serviceFee ?? baseServiceFee;
-    final double total = _promoResult?.total ?? (subtotal + deliveryFee + serviceFee);
+    final double total =
+        _promoResult?.total ?? (subtotal + deliveryFee + serviceFee);
     final selectedLocation = ref.watch(selectedLocationProvider);
 
     return Scaffold(
@@ -121,6 +125,9 @@ class _Step2PaymentReviewPageState
             _PromoCodeSection(
               initialCode: widget.promoCode,
               onPromoResult: (result) => setState(() => _promoResult = result),
+              onPromoInputChanged: (value) {
+                _promoInputValue = value;
+              },
             ),
             const SizedBox(height: 12),
 
@@ -432,6 +439,25 @@ class _Step2PaymentReviewPageState
       return;
     }
 
+    final typedPromoCode = _promoInputValue.trim().toUpperCase();
+    final appliedPromoCode = _promoResult?.validated == true
+        ? _promoResult!.code.trim().toUpperCase()
+        : '';
+    if (typedPromoCode.isNotEmpty && typedPromoCode != appliedPromoCode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _tr(
+              'checkout.apply_promo_before_order',
+              'Please apply or remove the promo code before creating the order.',
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSubmittingOrder = true);
 
     try {
@@ -451,7 +477,8 @@ class _Step2PaymentReviewPageState
       // Build order data
       final orderData = await _buildOrderData(user, cartService, locationToUse);
       final hasProducts =
-          orderData['products'] is List && (orderData['products'] as List).isNotEmpty;
+          orderData['products'] is List &&
+          (orderData['products'] as List).isNotEmpty;
       final hasPacks =
           orderData['packs'] is List && (orderData['packs'] as List).isNotEmpty;
       if (!hasProducts && !hasPacks) {
@@ -719,9 +746,11 @@ class _PromoResult {
 class _PromoCodeSection extends ConsumerStatefulWidget {
   final String? initialCode;
   final ValueChanged<_PromoResult?> onPromoResult;
+  final ValueChanged<String> onPromoInputChanged;
 
   const _PromoCodeSection({
     required this.onPromoResult,
+    required this.onPromoInputChanged,
     this.initialCode,
   });
 
@@ -741,6 +770,8 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
     super.initState();
     final initial = widget.initialCode?.trim().toUpperCase();
     _controller = TextEditingController(text: initial ?? '');
+    _controller.addListener(_handlePromoInputChanged);
+    widget.onPromoInputChanged(_controller.text);
     if (initial != null && initial.isNotEmpty) {
       _expanded = true;
       _hint = _tr('checkout.promo_pending', 'Promo code is ready to validate.');
@@ -749,8 +780,23 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
 
   @override
   void dispose() {
+    _controller.removeListener(_handlePromoInputChanged);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _handlePromoInputChanged() {
+    widget.onPromoInputChanged(_controller.text);
+    final current = _controller.text.trim().toUpperCase();
+    if (_result != null && current != _result!.code) {
+      setState(() {
+        _result = null;
+        _hint = current.isEmpty
+            ? null
+            : _tr('checkout.promo_pending', 'Promo code is ready to validate.');
+      });
+      widget.onPromoResult(null);
+    }
   }
 
   double _pd(dynamic v) => double.tryParse(v?.toString() ?? '0') ?? 0.0;
@@ -815,14 +861,20 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
       setState(() {
         _isApplying = false;
         _result = result;
-        _hint = _tr('checkout.promo_applied_success', 'Promo code applied successfully.');
+        _hint = _tr(
+          'checkout.promo_applied_success',
+          'Promo code applied successfully.',
+        );
       });
       widget.onPromoResult(result);
     } else {
       setState(() {
         _isApplying = false;
         _result = null;
-        _hint = _tr('checkout.invalid_promo', 'Promo code is invalid or expired');
+        _hint = _tr(
+          'checkout.invalid_promo',
+          'Promo code is invalid or expired',
+        );
       });
       widget.onPromoResult(null);
     }
@@ -878,7 +930,9 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
                           ? Icons.check_circle_outline
                           : Icons.local_offer_outlined,
                       size: 16,
-                      color: isValidated ? Colors.green.shade700 : primaryYellow,
+                      color: isValidated
+                          ? Colors.green.shade700
+                          : primaryYellow,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -973,13 +1027,15 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
                             fillColor: const Color(0xFFF9F9F9),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide:
-                                  BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(
+                                color: Colors.grey.shade300,
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide:
-                                  BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(
+                                color: Colors.grey.shade300,
+                              ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),

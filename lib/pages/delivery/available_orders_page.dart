@@ -51,6 +51,107 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   void _debug(String message) {}
 
+  Map<String, dynamic> _parseFcmJsonMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is String && value.trim().isNotEmpty) {
+      try {
+        final decoded = json.decode(value);
+        if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      } catch (_) {}
+    }
+    return const <String, dynamic>{};
+  }
+
+  List<dynamic> _parseFcmJsonList(dynamic value) {
+    if (value is List) return value;
+    if (value is String && value.trim().isNotEmpty) {
+      try {
+        final decoded = json.decode(value);
+        if (decoded is List) return decoded;
+      } catch (_) {}
+    }
+    return const <dynamic>[];
+  }
+
+  Map<String, dynamic> _buildNotificationOrderJson(
+    Map<String, dynamic> data, {
+    required int databaseOrderId,
+    required int orderNumber,
+    required Map<String, dynamic> pricing,
+  }) {
+    final createdAt = _parseNotificationDate(data['created_at']);
+    return {
+      'id': databaseOrderId,
+      'order_id': orderNumber.toString(),
+      'delivery_driver_id': data['delivery_driver_id'],
+      'client_id': data['client_id'],
+      'client_name': data['client_name'],
+      'number_phone': data['number_phone'] ?? data['client_phone'],
+      'client_phone': data['client_phone'],
+      'status': data['status'] ?? 'pending',
+      'total_price': pricing['total_price'] ?? data['total_price'],
+      'address': data['address'],
+      'location_name': data['location_name'],
+      'floor': data['floor'],
+      'building_name': data['building_name'],
+      'location_notes': data['location_notes'],
+      'latitude': data['latitude'],
+      'longitude': data['longitude'],
+      'enable_driver_tracking': data['enable_driver_tracking'],
+      'created_at': createdAt?.toIso8601String(),
+      'updated_at': _parseNotificationDate(
+        data['updated_at'],
+      )?.toIso8601String(),
+      'pricing': pricing.isNotEmpty
+          ? pricing
+          : {
+              'subtotal_price': data['subtotal_price'],
+              'discount_amount': data['discount_amount'],
+              'delivery_fee': data['delivery_fee'],
+              'service_fee': data['service_fee'],
+              'total_price': data['total_price'],
+              'promo_code': data['promo_code'],
+            },
+      'items': _parseFcmJsonList(data['items']),
+      'item_count': data['item_count'],
+      'notes': data['notes'],
+    };
+  }
+
+  int? _parseNotificationDatabaseOrderId(Map<String, dynamic> data) {
+    return int.tryParse(data['id']?.toString() ?? '') ??
+        int.tryParse(data['database_id']?.toString() ?? '') ??
+        int.tryParse(data['order_database_id']?.toString() ?? '') ??
+        int.tryParse(data['orderId']?.toString() ?? '') ??
+        int.tryParse(data['order_id']?.toString() ?? '');
+  }
+
+  int _parseNotificationOrderNumber(
+    Map<String, dynamic> data,
+    int databaseOrderId,
+  ) {
+    return int.tryParse(data['order_number']?.toString() ?? '') ??
+        int.tryParse(data['order_id']?.toString() ?? '') ??
+        databaseOrderId;
+  }
+
+  DateTime? _parseNotificationDate(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    if (text.isEmpty) return null;
+
+    final numeric = int.tryParse(text);
+    if (numeric != null) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        numeric < 10000000000 ? numeric * 1000 : numeric,
+      );
+    }
+
+    return DateTime.tryParse(text);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -269,10 +370,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   void _handleFcmOrderMessage(RemoteMessage message) {
     try {
       final data = message.data;
-      final orderId =
-          int.tryParse(data['order_id']?.toString() ?? '') ??
-          int.tryParse(data['orderId']?.toString() ?? '') ??
-          int.tryParse(data['id']?.toString() ?? '');
+      final orderId = _parseNotificationDatabaseOrderId(data);
       final type = data['type']?.toString().toLowerCase().trim();
       final action = data['action']?.toString().toLowerCase().trim();
       _debug(
@@ -331,41 +429,21 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       final data = message.data;
       _debug('handle new order start orderId=$orderId data=$data');
 
-      // ✅ Extract order_number from FCM, fallback to generating it
-      final orderNumber =
-          int.tryParse(data['order_number']?.toString() ?? '') ??
-          int.tryParse(data['order_id']?.toString() ?? '') ??
-          orderId;
+      final databaseOrderId =
+          _parseNotificationDatabaseOrderId(data) ?? orderId;
+      final orderNumber = _parseNotificationOrderNumber(data, databaseOrderId);
+      final pricing = _parseFcmJsonMap(data['pricing']);
+      final createdAt = _parseNotificationDate(data['created_at']);
+      final notificationOrderJson = _buildNotificationOrderJson(
+        data,
+        databaseOrderId: databaseOrderId,
+        orderNumber: orderNumber,
+        pricing: pricing,
+      );
 
-      // ✅ Parse createdAt from FCM if available, otherwise use current time
-      DateTime? createdAt;
-      if (data['created_at'] != null) {
-        try {
-          final timestamp = int.tryParse(data['created_at'].toString());
-          if (timestamp != null) {
-            createdAt = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
-          }
-        } catch (e) {}
-      }
-
-      final order =
-          Order.fromFcmData(
-            id: orderId,
-            orderNumber: orderNumber,
-            clientId: int.tryParse(data['client_id']?.toString() ?? '0') ?? 0,
-            clientName: data['client_name']?.toString() ?? 'Customer',
-            clientPhone: data['client_phone']?.toString() ?? '',
-            totalPrice:
-                double.tryParse(data['total_price']?.toString() ?? '0') ?? 0.0,
-            address: data['address']?.toString() ?? 'Unknown Address',
-            items: _parseItemsFromFCM(data['items']),
-            deliveryDriverId: null,
-            notes: data['notes']?.toString(), // ✅ ADDED: Parse notes from FCM
-          ).copyWith(
-            createdAt:
-                createdAt ??
-                DateTime.now(), // Set createdAt for Firebase orders
-          );
+      final order = Order.fromJson(
+        notificationOrderJson,
+      ).copyWith(createdAt: createdAt ?? DateTime.now());
       _debug(
         'handle new order parsed id=${order.id} orderNumber=${order.orderNumber} client=${order.clientName} total=${order.totalPrice} items=${order.items.length}',
       );
@@ -394,38 +472,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     }
   }
 
-  // ✅ FIXED: Helper methods for parsing
-  int _parseInt(dynamic value) {
-    if (value == null) return 0;
-    if (value is int) return value;
-    if (value is String) return int.tryParse(value) ?? 0;
-    if (value is double) return value.toInt();
-    return 0;
-  }
-
-  double _parseDouble(dynamic value) {
-    if (value == null) return 0.0;
-    if (value is double) return value;
-    if (value is int) return value.toDouble();
-    if (value is String) return double.tryParse(value) ?? 0.0;
-    return 0.0;
-  }
-
-  String _parseString(dynamic value) {
-    if (value == null) return '';
-    return value.toString();
-  }
-
-  String _parseShopAvatar(dynamic value) {
-    if (value == null) return '';
-    if (value is String) return value.trim();
-    if (value is List && value.isNotEmpty) {
-      final first = value.first;
-      return first == null ? '' : first.toString().trim();
-    }
-    return value.toString().trim();
-  }
-
   String _resolveImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.trim().isEmpty) {
       return '';
@@ -434,86 +480,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     final normalized = rawPath.replaceAll('\\/', '/').trim();
     final fullUrl = ImageHelper.getImageUrl(normalized);
     return Uri.encodeFull(fullUrl);
-  }
-
-  // ✅ FIXED: Update _parseItemsFromFCM to return Map<String, OrderItem>
-  Map<String, OrderItem> _parseItemsFromFCM(dynamic itemsData) {
-    if (itemsData == null) return {};
-
-    try {
-      List<dynamic> itemsList = [];
-
-      if (itemsData is String) {
-        final parsed = json.decode(itemsData);
-        if (parsed is List) itemsList = parsed;
-      } else if (itemsData is List) {
-        itemsList = itemsData;
-      }
-
-      final items = <String, OrderItem>{};
-      for (int i = 0; i < itemsList.length; i++) {
-        final item = itemsList[i];
-        if (item is Map<String, dynamic>) {
-          items[i.toString()] = OrderItem(
-            orderItemId: _parseInt(item['order_item_id']),
-            productId: _parseInt(item['product_id']),
-            productName: _parseString(item['product_name']),
-            productImage: _parseString(item['product_image']),
-            businessOwnerId: _parseInt(item['business_owner_id']),
-            businessName: _parseString(item['business_name']),
-            businessLogo: _parseShopAvatar(item['shop_avatar']),
-            quantity: _parseInt(item['quantity']),
-            unitPrice: _parseDouble(item['unit_price']),
-            price: _parseDouble(item['price']),
-            totalPrice: _parseDouble(
-              item['total_price'] ??
-                  (_parseDouble(item['price']) * _parseInt(item['quantity'])),
-            ),
-            extras: _parseExtrasFromFCM(item['extras']),
-          );
-        }
-      }
-
-      return items;
-    } catch (e) {
-      return {'0': OrderItem.empty()};
-    }
-  }
-
-  // ✅ ADD THIS: Parse extras from FCM data
-  Map<String, OrderExtra>? _parseExtrasFromFCM(dynamic extrasData) {
-    if (extrasData == null) return null;
-
-    try {
-      List<dynamic> extrasList = [];
-
-      if (extrasData is String) {
-        final parsed = json.decode(extrasData);
-        if (parsed is List) extrasList = parsed;
-      } else if (extrasData is List) {
-        extrasList = extrasData;
-      }
-
-      final extras = <String, OrderExtra>{};
-      for (int i = 0; i < extrasList.length; i++) {
-        final extra = extrasList[i];
-        if (extra is Map<String, dynamic>) {
-          extras[i.toString()] = OrderExtra(
-            orderItemId: _parseInt(extra['order_item_id']),
-            productId: _parseInt(extra['product_id']),
-            productName: _parseString(extra['product_name']),
-            productImage: _parseString(extra['product_image']),
-            quantity: _parseInt(extra['quantity']),
-            unitPrice: _parseDouble(extra['unit_price']),
-            price: _parseDouble(extra['price']),
-          );
-        }
-      }
-
-      return extras.isEmpty ? null : extras;
-    } catch (e) {
-      return null;
-    }
   }
 
   void _navigateToTokenExpiredPage([String? customMessage]) {
@@ -1177,22 +1143,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     ),
                     value: order.address,
                   ),
-                  if (order.locationName != null ||
-                      order.buildingName != null ||
-                      order.floor != null)
-                    _buildDetailRow(
-                      icon: Icons.place_outlined,
-                      title: _trSafe(
-                        'available_orders_page.location_details',
-                        fallback: 'Location Details',
-                      ),
-                      value: [
-                        if (order.locationName != null) order.locationName!,
-                        if (order.buildingName != null)
-                          'Bldg: ${order.buildingName!}',
-                        if (order.floor != null) 'Fl: ${order.floor!}',
-                      ].join(' • '),
-                    ),
+                  ..._buildLocationDetailRows(order),
                   // ✅ ADDED: Additional Notes (if available)
                   if (order.hasNotes) ...[
                     const SizedBox(height: 12),
@@ -1203,18 +1154,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         fallback: 'Additional Notes',
                       ),
                       value: order.notes!,
-                    ),
-                  ],
-                  if (order.locationNotes != null &&
-                      order.locationNotes!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    _buildDetailRow(
-                      icon: Icons.info_outline,
-                      title: _trSafe(
-                        'available_orders_page.location_notes',
-                        fallback: 'Location Notes',
-                      ),
-                      value: order.locationNotes!,
                     ),
                   ],
                   const SizedBox(height: 8),
@@ -1486,6 +1425,68 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       }
     } catch (_) {}
     return fallback ?? key;
+  }
+
+  String? _cleanOrderText(String? value) {
+    final cleaned = value?.trim();
+    return cleaned == null || cleaned.isEmpty ? null : cleaned;
+  }
+
+  List<Widget> _buildLocationDetailRows(Order order) {
+    final label = _cleanOrderText(order.locationName);
+    final floor = _cleanOrderText(order.floor);
+    final building = _cleanOrderText(order.buildingName);
+    final notes = _cleanOrderText(order.locationNotes);
+    final details = <String>[
+      if (label != null)
+        '${_trSafe('address_details.label', fallback: 'Address Label')}: $label',
+      if (floor != null)
+        '${_trSafe('address_details.apartment', fallback: 'Floor / Apartment')}: $floor',
+      if (building != null)
+        '${_trSafe('address_details.building', fallback: 'Building Name')}: $building',
+      if (notes != null)
+        '${_trSafe('available_orders_page.location_notes', fallback: 'Location Notes')}: $notes',
+    ];
+
+    if (details.isEmpty) return const <Widget>[];
+
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.place_outlined, size: 20, color: Colors.grey),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _trSafe(
+                      'available_orders_page.location_details',
+                      fallback: 'Location Details',
+                    ),
+                    style: const TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    details.join(' • '),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      height: 1.25,
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   String _resolveStoreName(String businessName) {
@@ -2597,55 +2598,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                 ),
               ],
             ),
-
-            if (order.locationName != null ||
-                order.floor != null ||
-                order.buildingName != null) ...[
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  Icon(Icons.place_outlined, size: 14, color: Colors.grey),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      [
-                        if (order.locationName != null) order.locationName!,
-                        if (order.buildingName != null)
-                          'Bldg: ${order.buildingName!}',
-                        if (order.floor != null) 'Fl: ${order.floor!}',
-                      ].join(' • '),
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-
-            if (order.locationNotes != null &&
-                order.locationNotes!.trim().isNotEmpty &&
-                !order.hasNotes) ...[
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(Icons.info_outline, size: 14, color: Colors.grey),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      order.locationNotes!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.orange.shade700,
-                        fontStyle: FontStyle.italic,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ],
 
             const SizedBox(height: 8),
 

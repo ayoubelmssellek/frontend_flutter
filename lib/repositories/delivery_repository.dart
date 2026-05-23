@@ -14,13 +14,10 @@ class DeliveryRepository {
 
   DeliveryRepository({required this.dio});
 
-  void _logApiPayload(String endpoint, dynamic payload) {}
-
   // Get delivery drivers - UPDATED to Map pattern
   Future<Map<String, dynamic>> getDeliveryDrivers() async {
     try {
       final response = await dio.get('/drivers');
-      _logApiPayload('/drivers', response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
@@ -107,7 +104,6 @@ class DeliveryRepository {
   Future<Map<String, dynamic>> getDriverComments(int driverId) async {
     try {
       final response = await dio.get('/drivers/$driverId/comments');
-      _logApiPayload('/drivers/$driverId/comments', response.data);
 
       if (response.statusCode == 200) {
         final data = response.data;
@@ -186,7 +182,6 @@ class DeliveryRepository {
     const endpoint = '/delivery-driver/pending-orders';
     try {
       final response = await ApiClient.dio.get(endpoint);
-      _logApiPayload(endpoint, response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
@@ -338,7 +333,6 @@ class DeliveryRepository {
     const endpoint = '/delivery-driver/orders';
     try {
       final response = await ApiClient.dio.get(endpoint);
-      _logApiPayload(endpoint, response.data);
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;

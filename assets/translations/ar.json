@@ -18,6 +18,7 @@
   "checkout.invalid_promo": "رمز التخفيض غير صالح أو منتهي الصلاحية",
   "checkout.promo_removed": "تمت إزالة رمز التخفيض",
   "checkout.promo_empty": "أدخل رمز التخفيض أولاً",
+  "checkout.apply_promo_before_order": "يرجى تطبيق رمز التخفيض أو إزالته قبل إنشاء الطلب.",
   "promo_deeplink": {
     "title": "رمز التخفيض جاهز",
     "description": "استخدم رمز التخفيض هذا عند إنشاء طلبك للحصول على خصم.",
