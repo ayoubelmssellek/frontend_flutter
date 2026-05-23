@@ -162,11 +162,15 @@ class NotificationService {
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
       final bool useBigPictureStyle =
           downloadedImagePath != null && normalizedBody.length <= 110;
+      final AndroidBitmap<Object>? largeIcon = downloadedImagePath == null
+          ? null
+          : FilePathAndroidBitmap(downloadedImagePath);
       final StyleInformation styleInformation = useBigPictureStyle
           ? BigPictureStyleInformation(
               FilePathAndroidBitmap(downloadedImagePath),
               contentTitle: normalizedTitle,
               summaryText: normalizedBody,
+              largeIcon: largeIcon,
               hideExpandedLargeIcon: true,
             )
           : BigTextStyleInformation(normalizedBody);
@@ -178,6 +182,7 @@ class NotificationService {
             _channelName,
             channelDescription: _channelDescription,
             icon: 'ic_notification',
+            largeIcon: largeIcon,
             importance: Importance.high,
             priority: Priority.high,
             showWhen: true,
