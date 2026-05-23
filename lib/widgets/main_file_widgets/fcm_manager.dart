@@ -3,6 +3,7 @@
 import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,10 @@ int? _parseMessageInt(Map<String, dynamic> data, List<String> keys) {
   return null;
 }
 
+void _fcmDebug(String message) {
+  debugPrint('[FCMDebug] $message');
+}
+
 class OrderAcceptedRemovalQueue {
   OrderAcceptedRemovalQueue._();
 
@@ -44,7 +49,10 @@ class OrderAcceptedRemovalQueue {
 
   static Future<void> addFromData(Map<String, dynamic> data) async {
     final orderId = _parseMessageInt(data, const ['order_id', 'orderId', 'id']);
-    if (orderId == null) return;
+    if (orderId == null) {
+      _fcmDebug('queue add ignored null orderId data=$data');
+      return;
+    }
 
     final prefs = await SharedPreferences.getInstance();
     final ids = prefs.getStringList(_prefsKey) ?? <String>[];
@@ -52,6 +60,9 @@ class OrderAcceptedRemovalQueue {
     if (!ids.contains(value)) {
       ids.add(value);
       await prefs.setStringList(_prefsKey, ids);
+      _fcmDebug('queue added orderId=$orderId ids=$ids');
+    } else {
+      _fcmDebug('queue already has orderId=$orderId ids=$ids');
     }
   }
 
@@ -59,7 +70,9 @@ class OrderAcceptedRemovalQueue {
     final prefs = await SharedPreferences.getInstance();
     final ids = prefs.getStringList(_prefsKey) ?? <String>[];
     await prefs.remove(_prefsKey);
-    return ids.map(int.tryParse).whereType<int>().toSet();
+    final parsed = ids.map(int.tryParse).whereType<int>().toSet();
+    _fcmDebug('queue drained raw=$ids parsed=$parsed');
+    return parsed;
   }
 }
 
@@ -74,6 +87,7 @@ class FCMManager {
 
   Future<void> initialize() async {
     try {
+      _fcmDebug('initialize start listenersRegistered=$_listenersRegistered');
       // Disable auto notifications - we'll handle them manually
       await _messaging.setForegroundNotificationPresentationOptions(
         alert: false,
@@ -89,7 +103,10 @@ class FCMManager {
 
       // Request permissions
       await requestPermissions();
-    } catch (e) {}
+      _fcmDebug('initialize done');
+    } catch (e) {
+      _fcmDebug('initialize exception=$e');
+    }
   }
 
   void _setupMessageListeners() {
@@ -97,13 +114,18 @@ class FCMManager {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
       final notification = message.notification;
       final data = message.data;
+      _fcmDebug('onMessage data=$data notification=${notification?.title}');
       if (_isOrderAcceptedRemovalMessage(data)) {
+        _fcmDebug('onMessage accepted-removal data=$data');
         _applyOrderAcceptedRemoval(data);
         return;
       }
       final extractedImageUrl = _extractImageUrl(message);
 
       final bool isSilent = data['silent'] == 'true';
+      _fcmDebug(
+        'onMessage new/update isSilent=$isSilent orderId=${data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown'} title=${notification?.title ?? data['title']} body=${notification?.body ?? data['body']}',
+      );
 
       final String title =
           notification?.title ?? data['title']?.toString() ?? 'New update';
@@ -113,6 +135,7 @@ class FCMManager {
           'You have a new update';
 
       if (isSilent) {
+        _fcmDebug('onMessage calling showSilentNotification');
         await _notificationService.showSilentNotification(
           title: title,
           body: body,
@@ -121,6 +144,7 @@ class FCMManager {
           data: data,
         );
       } else {
+        _fcmDebug('onMessage calling showNotification');
         await _notificationService.showNotification(
           title: title,
           body: body,
@@ -135,7 +159,9 @@ class FCMManager {
 
     // Handle when app is opened from background via notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      _fcmDebug('onMessageOpenedApp data=${message.data}');
       if (_isOrderAcceptedRemovalMessage(message.data)) {
+        _fcmDebug('onMessageOpenedApp accepted-removal data=${message.data}');
         _applyOrderAcceptedRemoval(message.data);
         return;
       }
@@ -147,7 +173,9 @@ class FCMManager {
       RemoteMessage? message,
     ) {
       if (message != null) {
+        _fcmDebug('initialMessage data=${message.data}');
         if (_isOrderAcceptedRemovalMessage(message.data)) {
+          _fcmDebug('initialMessage accepted-removal data=${message.data}');
           _applyOrderAcceptedRemoval(message.data);
           return;
         }
@@ -158,7 +186,10 @@ class FCMManager {
 
   void _applyOrderAcceptedRemoval(Map<String, dynamic> data) {
     final orderId = _parseMessageInt(data, const ['order_id', 'orderId', 'id']);
-    if (orderId == null) return;
+    if (orderId == null) {
+      _fcmDebug('apply removal ignored null orderId data=$data');
+      return;
+    }
 
     final acceptedByDriverId = _parseMessageInt(data, const [
       'delivery_driver_id',
@@ -175,6 +206,11 @@ class FCMManager {
         acceptedByDriverId != null &&
         currentDriverId != null &&
         acceptedByDriverId == currentDriverId;
+    final availableBefore = _ref.read(availableOrdersProvider);
+    final myBefore = _ref.read(myOrdersProvider);
+    _fcmDebug(
+      'apply removal orderId=$orderId acceptedBy=$acceptedByDriverId currentDriver=$currentDriverId acceptedByCurrent=$acceptedByCurrentDriver availableBefore=${availableBefore.length} ids=${availableBefore.map((o) => o.id).join(',')} myBefore=${myBefore.length}',
+    );
 
     _ref
         .read(availableOrdersProvider.notifier)
@@ -185,6 +221,10 @@ class FCMManager {
               )
               .toList(),
         );
+    final availableAfter = _ref.read(availableOrdersProvider);
+    _fcmDebug(
+      'apply removal availableAfter=${availableAfter.length} removed=${availableBefore.length != availableAfter.length}',
+    );
 
     if (!acceptedByCurrentDriver) {
       _ref
@@ -197,6 +237,14 @@ class FCMManager {
                 )
                 .toList(),
           );
+      final myAfter = _ref.read(myOrdersProvider);
+      _fcmDebug(
+        'apply removal myAfter=${myAfter.length} removed=${myBefore.length != myAfter.length}',
+      );
+    } else {
+      _fcmDebug(
+        'apply removal skipped myOrders cleanup because current driver accepted',
+      );
     }
   }
 
@@ -230,8 +278,13 @@ class FCMManager {
   // Get FCM token
   Future<String?> getToken() async {
     try {
-      return await _messaging.getToken();
+      final token = await _messaging.getToken();
+      _fcmDebug(
+        'getToken token=${token == null ? 'null' : '${token.substring(0, token.length < 12 ? token.length : 12)}...'}',
+      );
+      return token;
     } catch (e) {
+      _fcmDebug('getToken exception=$e');
       return null;
     }
   }
@@ -241,6 +294,7 @@ class FCMManager {
     try {
       if (Platform.isIOS) {
         final settings = await _messaging.getNotificationSettings();
+        _fcmDebug('iOS notification status=${settings.authorizationStatus}');
         if (settings.authorizationStatus != AuthorizationStatus.notDetermined) {
           return;
         }
@@ -258,7 +312,9 @@ class FCMManager {
         // Simple permission request - permission_handler handles Android versions internally
         await Permission.notification.request();
       }
-    } catch (e) {}
+    } catch (e) {
+      _fcmDebug('requestPermissions exception=$e');
+    }
   }
 
   // Check if notifications are enabled
@@ -294,7 +350,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
 
   final data = message.data;
+  _fcmDebug('background message data=$data');
   if (_isOrderAcceptedRemovalMessage(data)) {
+    _fcmDebug('background accepted-removal data=$data');
     await OrderAcceptedRemovalQueue.addFromData(data);
     return;
   }

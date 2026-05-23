@@ -28,6 +28,10 @@ class NotificationService {
 
   static bool _isInitialized = false;
 
+  void _debug(String message) {
+    debugPrint('[NotificationDebug] $message');
+  }
+
   // Store notification response callback
   static Function(NotificationResponse)? _onNotificationTapped;
 
@@ -40,9 +44,13 @@ class NotificationService {
   Future<void> initialize({
     Function(NotificationResponse)? onNotificationTapped,
   }) async {
-    if (_isInitialized) return;
+    if (_isInitialized) {
+      _debug('initialize skipped already initialized');
+      return;
+    }
 
     try {
+      _debug('initialize start');
       // Store the callback if provided
       if (onNotificationTapped != null) {
         _onNotificationTapped = onNotificationTapped;
@@ -76,7 +84,10 @@ class NotificationService {
       await _createNotificationChannel();
 
       _isInitialized = true;
-    } catch (e) {}
+      _debug('initialize done');
+    } catch (e) {
+      _debug('initialize exception=$e');
+    }
   }
 
   // Notification response handler
@@ -131,14 +142,20 @@ class NotificationService {
     String? imageUrl,
   }) async {
     try {
+      _debug(
+        'showNotification start orderId=$orderId title="$title" body="$body" playSound=$playSound imageUrl=$imageUrl data=$data',
+      );
       if (_isOrderAcceptedRemovalData(data)) {
+        _debug('showNotification skipped accepted-removal data=$data');
         return;
       }
 
       // Check permission before showing notification (especially for Android 13+)
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
+      _debug('showNotification permission=$canShowNotification');
 
       if (!canShowNotification) {
+        _debug('showNotification skipped no permission');
         return;
       }
 
@@ -222,7 +239,11 @@ class NotificationService {
           platformChannelSpecifics,
           payload: payloadJson,
         );
+        _debug(
+          'showNotification shown id=$notificationId normalizedTitle="$normalizedTitle" normalizedBody="$normalizedBody"',
+        );
       } catch (_) {
+        _debug('showNotification primary show failed, trying fallback');
         // Safety net: guaranteed to work — no largeIcon, no image, no resource lookups.
         const AndroidNotificationDetails androidFallbackSpecifics =
             AndroidNotificationDetails(
@@ -255,8 +276,11 @@ class NotificationService {
           fallbackPlatformDetails,
           payload: payloadJson,
         );
+        _debug('showNotification fallback shown id=$notificationId');
       }
-    } catch (e) {}
+    } catch (e) {
+      _debug('showNotification exception=$e');
+    }
   }
 
   // Show silent notification (no sound)
@@ -267,14 +291,20 @@ class NotificationService {
     Map<String, dynamic>? data,
   }) async {
     try {
+      _debug(
+        'showSilentNotification start orderId=$orderId title="$title" body="$body" data=$data',
+      );
       if (_isOrderAcceptedRemovalData(data)) {
+        _debug('showSilentNotification skipped accepted-removal data=$data');
         return;
       }
 
       // Check permission before showing notification
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
+      _debug('showSilentNotification permission=$canShowNotification');
 
       if (!canShowNotification) {
+        _debug('showSilentNotification skipped no permission');
         return;
       }
 
@@ -316,7 +346,10 @@ class NotificationService {
           ...?data,
         }),
       );
-    } catch (e) {}
+      _debug('showSilentNotification shown orderId=$orderId');
+    } catch (e) {
+      _debug('showSilentNotification exception=$e');
+    }
   }
 
   // Check and request permission if needed
@@ -325,10 +358,12 @@ class NotificationService {
       if (Platform.isAndroid) {
         // For Android, check notification permission
         final status = await Permission.notification.status;
+        _debug('permission android status=$status');
 
         if (status.isDenied) {
           // Request permission
           final newStatus = await Permission.notification.request();
+          _debug('permission android requested status=$newStatus');
 
           return newStatus.isGranted;
         } else if (status.isPermanentlyDenied) {
@@ -339,12 +374,14 @@ class NotificationService {
       } else if (Platform.isIOS) {
         final settings = await FirebaseMessaging.instance
             .getNotificationSettings();
+        _debug('permission ios status=${settings.authorizationStatus}');
         return settings.authorizationStatus == AuthorizationStatus.authorized ||
             settings.authorizationStatus == AuthorizationStatus.provisional;
       }
 
       return false;
     } catch (e) {
+      _debug('permission check exception=$e');
       return false;
     }
   }

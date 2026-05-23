@@ -49,12 +49,18 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   bool _orderEventsListening = false;
   int? _orderEventsListenStartedAtMs;
 
+  void _debug(String message) {
+    debugPrint('[AvailableOrdersDebug] $message');
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadCurrentUserId();
+    _debug('init currentDriverId=$_currentUserId');
     final bootstrapped = ref.read(deliveryOrdersBootstrappedProvider);
+    _debug('init bootstrapped=$bootstrapped');
     if (!bootstrapped) {
       _loadAvailableOrders();
     }
@@ -66,6 +72,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      _debug('app resumed: drain queued removals and reload available orders');
       unawaited(_drainQueuedAcceptedOrderRemovals());
       _loadAvailableOrders();
     }
@@ -98,14 +105,18 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         _currentUserId = DeliveryDriverIdResolver.fromUserData(userDataMap);
       }
     }
+    _debug('resolved currentDriverId=$_currentUserId');
   }
 
   void _setupFirebaseMessaging() {
+    _debug('registering page FCM listeners');
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      _debug('page FCM onMessage data=${message.data}');
       _handleFcmOrderMessage(message);
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      _debug('page FCM onMessageOpenedApp data=${message.data}');
       _handleFcmOrderMessage(message);
     });
 
@@ -113,12 +124,16 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       RemoteMessage? message,
     ) {
       if (message != null) {
+        _debug('page FCM initialMessage data=${message.data}');
         _handleFcmOrderMessage(message);
       }
     });
   }
 
   void _setupRealtimeOrderEvents() {
+    _debug(
+      'setup RTDB authUser=${FirebaseAuth.instance.currentUser?.uid ?? 'null'}',
+    );
     if (FirebaseAuth.instance.currentUser != null) {
       _startRealtimeOrderEvents();
       return;
@@ -126,6 +141,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
     _firebaseAuthSub?.cancel();
     _firebaseAuthSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+      _debug('FirebaseAuth state changed uid=${user?.uid ?? 'null'}');
       if (user != null) {
         _startRealtimeOrderEvents();
       }
@@ -137,14 +153,20 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   Future<void> _ensureFirebaseAuthForRealtimeEvents() async {
     try {
       if (FirebaseAuth.instance.currentUser == null) {
+        _debug('signing in anonymously for RTDB');
         await FirebaseAuth.instance.signInAnonymously();
       }
       _startRealtimeOrderEvents();
-    } catch (_) {}
+    } catch (e) {
+      _debug('Firebase anonymous auth failed: $e');
+    }
   }
 
   void _startRealtimeOrderEvents() {
-    if (_orderEventsListening) return;
+    if (_orderEventsListening) {
+      _debug('RTDB listener already running');
+      return;
+    }
     _orderEventsListening = true;
     _orderEventsListenStartedAtMs = DateTime.now().millisecondsSinceEpoch;
 
@@ -152,14 +174,17 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       app: Firebase.app(),
       databaseURL: FirebaseDatabaseConfig.databaseUrl,
     ).ref('delivery_order_events');
+    _debug(
+      'RTDB listening path=delivery_order_events url=${FirebaseDatabaseConfig.databaseUrl} startedAt=$_orderEventsListenStartedAtMs',
+    );
 
     _orderEventAddedSub = eventsRef.onChildAdded.listen(
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildAdded'),
-      onError: (_) {},
+      onError: (error) => _debug('RTDB onChildAdded error=$error'),
     );
     _orderEventChangedSub = eventsRef.onChildChanged.listen(
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildChanged'),
-      onError: (_) {},
+      onError: (error) => _debug('RTDB onChildChanged error=$error'),
     );
   }
 
@@ -170,6 +195,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     try {
       final value = event.snapshot.value;
       if (value is! Map) {
+        _debug(
+          'RTDB $stream key=${event.snapshot.key} ignored non-map value=$value',
+        );
         return;
       }
 
@@ -182,20 +210,35 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           int.tryParse(data['order_id']?.toString() ?? '') ??
           int.tryParse(event.snapshot.key ?? '');
 
+      _debug(
+        'RTDB $stream key=${event.snapshot.key} orderId=$orderId status=$status action=$action updatedAt=$updatedAt data=$data',
+      );
+
       if (_isOldRealtimeEvent(updatedAt)) {
+        _debug(
+          'RTDB ignored stale event orderId=$orderId updatedAt=$updatedAt listenerStartedAt=$_orderEventsListenStartedAtMs',
+        );
         return;
       }
 
       if (orderId == null) {
+        _debug('RTDB ignored event with null orderId data=$data');
         return;
       }
 
       if (status == 'accepted' ||
           action == 'remove_order' ||
           action == 'remove_available_order') {
+        _debug('RTDB remove orderId=$orderId');
         _handleOrderAcceptedByOtherDriver(orderId);
+      } else {
+        _debug(
+          'RTDB ignored event orderId=$orderId status=$status action=$action',
+        );
       }
-    } catch (_) {}
+    } catch (e) {
+      _debug('RTDB handler exception=$e');
+    }
   }
 
   int? _parseRealtimeEventTimestamp(Map<dynamic, dynamic> data) {
@@ -234,8 +277,12 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           int.tryParse(data['id']?.toString() ?? '');
       final type = data['type']?.toString().toLowerCase().trim();
       final action = data['action']?.toString().toLowerCase().trim();
+      _debug(
+        'page FCM parsed orderId=$orderId type=$type action=$action data=$data',
+      );
 
       if (orderId == null) {
+        _debug('page FCM ignored null orderId data=$data');
         return;
       }
 
@@ -244,14 +291,21 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           action == 'remove_order' ||
           action == 'remove_available_order' ||
           action == 'order_accepted') {
+        _debug('page FCM remove orderId=$orderId');
         _handleOrderAcceptedByOtherDriver(orderId);
       } else if (type == 'new_order' || action == 'add_order') {
+        _debug('page FCM add orderId=$orderId');
         _handleNewOrderNotification(message, orderId);
+      } else {
+        _debug('page FCM ignored orderId=$orderId type=$type action=$action');
       }
-    } catch (e) {}
+    } catch (e) {
+      _debug('page FCM handler exception=$e');
+    }
   }
 
   void _handleOrderAcceptedByOtherDriver(int orderId) {
+    _debug('handle accepted removal orderId=$orderId mounted=$mounted');
     if (mounted) {
       setState(() {
         _acceptedOrderIds.add(orderId);
@@ -263,6 +317,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   Future<void> _drainQueuedAcceptedOrderRemovals() async {
     final orderIds = await OrderAcceptedRemovalQueue.drain();
+    _debug('drain queued removals ids=$orderIds mounted=$mounted');
     if (!mounted || orderIds.isEmpty) return;
 
     setState(() {
@@ -276,6 +331,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   void _handleNewOrderNotification(RemoteMessage message, int orderId) {
     try {
       final data = message.data;
+      _debug('handle new order start orderId=$orderId data=$data');
 
       // ✅ Extract order_number from FCM, fallback to generating it
       final orderNumber =
@@ -312,17 +368,32 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                 createdAt ??
                 DateTime.now(), // Set createdAt for Firebase orders
           );
+      _debug(
+        'handle new order parsed id=${order.id} orderNumber=${order.orderNumber} client=${order.clientName} total=${order.totalPrice} items=${order.items.length}',
+      );
 
       if (mounted) {
         ref.read(availableOrdersProvider.notifier).update((state) {
           final exists = state.any((o) => o.id == order.id);
+          _debug(
+            'handle new order provider before=${state.length} exists=$exists ids=${state.map((o) => o.id).join(',')}',
+          );
           if (!exists) {
-            return [order, ...state];
+            final next = [order, ...state];
+            _debug(
+              'handle new order added orderId=${order.id} after=${next.length}',
+            );
+            return next;
           }
+          _debug('handle new order skipped duplicate orderId=${order.id}');
           return state;
         });
+      } else {
+        _debug('handle new order skipped because widget not mounted');
       }
-    } catch (e) {}
+    } catch (e) {
+      _debug('handle new order exception=$e data=${message.data}');
+    }
   }
 
   // ✅ FIXED: Helper methods for parsing
@@ -478,7 +549,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   Future<void> _loadAvailableOrders() async {
-    if (_isLoading) return;
+    if (_isLoading) {
+      _debug('load available skipped already loading');
+      return;
+    }
 
     if (mounted) {
       setState(() => _isLoading = true);
@@ -486,7 +560,11 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
+      _debug('load available start currentDriverId=$_currentUserId');
       final result = await deliveryRepo.getAvailableOrders(); // Returns Map
+      _debug(
+        'load available result success=${result['success']} dataType=${result['data']?.runtimeType} error=${ErrorMapper.extractMessageKey(result)}',
+      );
 
       if (result['success'] == true) {
         final dynamic data = result['data'];
@@ -495,6 +573,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         if (data is List) {
           orders = data.cast<Order>();
         }
+        _debug(
+          'load available fetched=${orders.length} ids=${orders.map((o) => '${o.id}:${o.status.name}').join(',')}',
+        );
 
         final acceptedOrders = <int>{};
         for (final order in orders) {
@@ -510,9 +591,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           });
         }
 
-        ref.read(availableOrdersProvider.notifier).state = orders
+        final visibleOrders = orders
             .where((order) => order.status != OrderStatus.accepted)
             .toList();
+        ref.read(availableOrdersProvider.notifier).state = visibleOrders;
+        _debug(
+          'load available visible=${visibleOrders.length} ids=${visibleOrders.map((o) => o.id).join(',')} acceptedIds=$_acceptedOrderIds',
+        );
 
         // // ✅ Show success message from backend if available
         // final messageKey = ErrorMapper.extractMessageKey(result);
@@ -684,6 +769,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         }
       }
     } catch (e) {
+      _debug('load available exception=$e');
       if (ErrorHandlerService.isTokenError(e)) {
         _navigateToTokenExpiredPage(
           _trSafe(
@@ -941,6 +1027,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     final newState = currentState
         .where((o) => o.id != orderId && o.orderNumber != orderId)
         .toList();
+    final removed = currentState.length != newState.length;
+    _debug(
+      'remove immediate orderId=$orderId before=${currentState.length} after=${newState.length} removed=$removed beforeIds=${currentState.map((o) => '${o.id}/${o.orderNumber}').join(',')}',
+    );
 
     ref.read(availableOrdersProvider.notifier).state = newState;
 
