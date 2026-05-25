@@ -116,6 +116,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   static const Color _black = Color(0xFF000000);
   static const Color _routeColor = Color(0xFF1565C0); // professional route blue
   static const double _walkingConnectorDashMetersMin = 3.5;
+  static const double _directNearbyRouteMeters = 120;
 
   /// Dotted connector (driver ↔ road, road ↔ destination) — Google Maps style.
   static final List<PatternItem> _routeWalkingConnectorPattern = <PatternItem>[
@@ -854,6 +855,23 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     required LatLng driver,
     required LatLng destination,
   }) {
+    if (_metersBetween(driver, destination) <= _directNearbyRouteMeters) {
+      _polylines = {
+        Polyline(
+          polylineId: const PolylineId('route_nearby_direct'),
+          points: [driver, destination],
+          patterns: _routeWalkingConnectorPattern,
+          color: _routeColor.withOpacity(0.9),
+          width: 7,
+          geodesic: false,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          zIndex: 4,
+        ),
+      };
+      return;
+    }
+
     final route = _decodedRoadPoints;
     final polylines = <Polyline>{};
 
@@ -872,8 +890,9 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (ordD <= ordC) {
       roadPoints = _sliceRoadAlongRoute(route, snapD, snapC);
     } else {
-      // Rare: snapped order reversed (noise / looping). Draw full overview on roads.
-      roadPoints = route;
+      // If snapping lands on overlapping/nearby road segments, avoid drawing the
+      // whole overview polyline because it creates a large visual loop.
+      roadPoints = _sliceRoadAlongRoute(route, snapC, snapD).reversed.toList();
     }
 
     polylines.add(
