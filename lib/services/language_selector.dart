@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/home/profile_page/widgets/feature_item.dart';
@@ -47,9 +48,7 @@ class LanguageSelector {
     showDialog(
       context: context,
       builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         elevation: 0,
         backgroundColor: Colors.transparent,
         child: Container(
@@ -99,7 +98,7 @@ class LanguageSelector {
                   ],
                 ),
               ),
-              
+
               // Language Options
               Padding(
                 padding: const EdgeInsets.all(24),
@@ -129,7 +128,6 @@ class LanguageSelector {
                       currentLocale,
                       context,
                     ),
-                 
                   ],
                 ),
               ),
@@ -154,10 +152,7 @@ class LanguageSelector {
         color: isSelected ? selectedColor : lightGrey,
         borderRadius: BorderRadius.circular(12),
         border: isSelected
-            ? Border.all(
-                color: selectedBorder,
-                width: 1.5,
-              )
+            ? Border.all(color: selectedBorder, width: 1.5)
             : null,
       ),
       child: ListTile(
@@ -186,13 +181,7 @@ class LanguageSelector {
                 color: black,
               ),
             ),
-            Text(
-              englishName,
-              style: TextStyle(
-                fontSize: 14,
-                color: greyText,
-              ),
-            ),
+            Text(englishName, style: TextStyle(fontSize: 14, color: greyText)),
           ],
         ),
         trailing: isSelected
@@ -203,17 +192,10 @@ class LanguageSelector {
                   color: secondaryRed,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  color: white,
-                  size: 18,
-                ),
+                child: const Icon(Icons.check_rounded, color: white, size: 18),
               )
             : null,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 8,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         onTap: () async {
           await _changeLanguage(context, locale, languageName);
         },
@@ -234,36 +216,40 @@ class LanguageSelector {
     }
   }
 
-static Future<void> _changeLanguage(
-  BuildContext context,
-  Locale locale,
-  String languageName,
-) async {
-  try {
-    // Save to shared preferences
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('locale', locale.languageCode);
-    
-    // Change app locale
-    await context.setLocale(locale);
-    
-    // ✅ Use MessageHandler for success message
-    if (context.mounted) {
-      Navigator.pop(context);
-      MessageHandler.showMessage(
-        context,
-        'common.language_changed_to',
-        namedArgs: {'language': languageName},
+  static Future<void> _changeLanguage(
+    BuildContext context,
+    Locale locale,
+    String languageName,
+  ) async {
+    try {
+      // Save to shared preferences
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('locale', locale.languageCode);
+      await const FlutterSecureStorage().write(
+        key: 'app_language',
+        value: locale.languageCode,
       );
-    }
-  } catch (e) {
-    if (context.mounted) {
-      // ✅ Use MessageHandler for error message
-      MessageHandler.showMessage(
-        context,
-        'settings_page.language_change_failed',
-      );
+
+      // Change app locale
+      await context.setLocale(locale);
+
+      // ✅ Use MessageHandler for success message
+      if (context.mounted) {
+        Navigator.pop(context);
+        MessageHandler.showMessage(
+          context,
+          'common.language_changed_to',
+          namedArgs: {'language': languageName},
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        // ✅ Use MessageHandler for error message
+        MessageHandler.showMessage(
+          context,
+          'settings_page.language_change_failed',
+        );
+      }
     }
   }
-}
 }

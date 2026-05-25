@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
@@ -15,53 +16,59 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ProfileDialogs {
-  static void showUpdateProfileDialog(BuildContext context, Map<String, dynamic> userData, WidgetRef ref) {
+  static void showUpdateProfileDialog(
+    BuildContext context,
+    Map<String, dynamic> userData,
+    WidgetRef ref,
+  ) {
     final user = userData['data'] ?? {};
     final deliveryDriver = user['delivery_driver'] ?? {};
-    
-showDialog(
-  context: context,
-  builder: (context) => _UpdateProfileDialog(
-    currentName: user['name'] ?? '',
-    currentAvatar: deliveryDriver['avatar'],
-    onSave: (name, avatar) async {
-      if (name.isEmpty) {
-        MessageHandler.showMessage(
-          context,
-          'delivery_profile_page.name_required'
-        );
-        return false;
-      }
 
-      try {
-        final profileData = {
-          'name': name,
-          if (avatar != null) 'avatar': avatar,
-        };
+    showDialog(
+      context: context,
+      builder: (context) => _UpdateProfileDialog(
+        currentName: user['name'] ?? '',
+        currentAvatar: deliveryDriver['avatar'],
+        onSave: (name, avatar) async {
+          if (name.isEmpty) {
+            MessageHandler.showMessage(
+              context,
+              'delivery_profile_page.name_required',
+            );
+            return false;
+          }
 
-        final result = await ref.read(updateDeliveryProfileProvider(profileData).future);
-        
-        if (result['success'] == true) {
-          MessageHandler.showMessageFromResponse(context, result);
-          return true;
-        } else {
-          MessageHandler.showMessageFromResponse(context, result);
-          return false;
-        }
-      } catch (e) {
-        // ✅ Handle exceptions with ErrorMapper
-        if (e is DioException) {
-          final errorKey = ErrorMapper.handleDioError(e);
-          MessageHandler.showMessage(context, errorKey);
-        } else {
-          final errorKey = ErrorMapper.handleGenericError(e);
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return false;
-      }
-    },
-  ),
-);
+          try {
+            final profileData = {
+              'name': name,
+              if (avatar != null) 'avatar': avatar,
+            };
+
+            final result = await ref.read(
+              updateDeliveryProfileProvider(profileData).future,
+            );
+
+            if (result['success'] == true) {
+              MessageHandler.showMessageFromResponse(context, result);
+              return true;
+            } else {
+              MessageHandler.showMessageFromResponse(context, result);
+              return false;
+            }
+          } catch (e) {
+            // ✅ Handle exceptions with ErrorMapper
+            if (e is DioException) {
+              final errorKey = ErrorMapper.handleDioError(e);
+              MessageHandler.showMessage(context, errorKey);
+            } else {
+              final errorKey = ErrorMapper.handleGenericError(e);
+              MessageHandler.showMessage(context, errorKey);
+            }
+            return false;
+          }
+        },
+      ),
+    );
   }
 
   static void navigateToChangePasswordPage(BuildContext context) {
@@ -71,27 +78,28 @@ showDialog(
     );
   }
 
-// In profile_dialogs.dart, update the showChangePhoneDialog method:
-static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> user, WidgetRef ref) {
-  final currentPhone = user['number_phone'] ?? '';
-  final userId = user['id'] as int? ?? 0;
-  
-  // Navigate to dedicated ChangePhonePage
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => ChangePhonePage(
-        userId: userId,
-        currentPhone: currentPhone.toString(),
-        userRole: 'delivery_driver',
+  // In profile_dialogs.dart, update the showChangePhoneDialog method:
+  static void showChangePhoneDialog(
+    BuildContext context,
+    Map<String, dynamic> user,
+    WidgetRef ref,
+  ) {
+    final currentPhone = user['number_phone'] ?? '';
+    final userId = user['id'] as int? ?? 0;
 
+    // Navigate to dedicated ChangePhonePage
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChangePhonePage(
+          userId: userId,
+          currentPhone: currentPhone.toString(),
+          userRole: 'delivery_driver',
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-
- 
   static void showForgotPasswordDialog(BuildContext context) {
     Navigator.push(
       context,
@@ -108,34 +116,60 @@ static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> use
         title: Text('delivery_profile_page.language'.tr()),
         content: Text('delivery_profile_page.change_app_language'.tr()),
         actions: [
-          _buildLanguageOption('العربية', const Locale('ar'), currentLocale, context),
-          _buildLanguageOption('English', const Locale('en'), currentLocale, context),
-          _buildLanguageOption('Français', const Locale('fr'), currentLocale, context),
+          _buildLanguageOption(
+            'العربية',
+            const Locale('ar'),
+            currentLocale,
+            context,
+          ),
+          _buildLanguageOption(
+            'English',
+            const Locale('en'),
+            currentLocale,
+            context,
+          ),
+          _buildLanguageOption(
+            'Français',
+            const Locale('fr'),
+            currentLocale,
+            context,
+          ),
         ],
       ),
     );
   }
 
-  static Widget _buildLanguageOption(String languageName, Locale locale, Locale currentLocale, BuildContext context) {
+  static Widget _buildLanguageOption(
+    String languageName,
+    Locale locale,
+    Locale currentLocale,
+    BuildContext context,
+  ) {
     final isSelected = currentLocale.languageCode == locale.languageCode;
 
-            return ListTile(
-              title: Text(languageName),
-              trailing: isSelected ? const Icon(Icons.check, color: Colors.deepOrange) : null,
-              onTap: () async {
-                await context.setLocale(locale);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setString('locale', locale.languageCode);
-                Navigator.pop(context);
-                
-                // ✅ Use MessageHandler for success message
-                MessageHandler.showMessage(
-                  context,
-                  'common.language_changed_to',
-                  namedArgs: {'language': languageName},
-                );
-              },
-            );
+    return ListTile(
+      title: Text(languageName),
+      trailing: isSelected
+          ? const Icon(Icons.check, color: Colors.deepOrange)
+          : null,
+      onTap: () async {
+        await context.setLocale(locale);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('locale', locale.languageCode);
+        await const FlutterSecureStorage().write(
+          key: 'app_language',
+          value: locale.languageCode,
+        );
+        Navigator.pop(context);
+
+        // ✅ Use MessageHandler for success message
+        MessageHandler.showMessage(
+          context,
+          'common.language_changed_to',
+          namedArgs: {'language': languageName},
+        );
+      },
+    );
   }
 
   static void showContactSupport(BuildContext context) {
@@ -143,7 +177,9 @@ static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> use
       context: context,
       builder: (context) => AlertDialog(
         title: Text('delivery_profile_page.contact_support'.tr()),
-        content: Text('${'delivery_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399'),
+        content: Text(
+          '${'delivery_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -154,80 +190,78 @@ static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> use
     );
   }
 
-static void showFeedback(BuildContext context) {
-  final feedbackController = TextEditingController();
-  
-  showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('delivery_profile_page.send_feedback'.tr()),
-      content: TextField(
-        controller: feedbackController,
-        decoration: InputDecoration(
-          hintText: 'delivery_profile_page.feedback_hint'.tr(),
-          border: const OutlineInputBorder(),
-        ),
-        maxLines: 5,
-        // ✅ ADDED: SQL injection protection
-        onChanged: (value) {
-          String sanitized = value;
-          
-          // Remove dangerous characters
-          sanitized = sanitized
-              .replaceAll('<', '')
-              .replaceAll('>', '')
-              .replaceAll('&', '')
-              .replaceAll('"', '')
-              .replaceAll("'", '')
-              .replaceAll(';', '')
-              .replaceAll('javascript:', '')
-              .trim();
-          
-          // ✅ ADDED: SQL injection patterns
-          final sqlPatterns = [
-            RegExp(r'\bSELECT\s+\*', caseSensitive: false),
-            RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
-            RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
-            RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
-            RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
-            RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
-            RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
-          ];
-          
-          for (final pattern in sqlPatterns) {
-            sanitized = sanitized.replaceAll(pattern, '');
-          }
-          
-          if (value != sanitized) {
-            feedbackController.text = sanitized;
-            feedbackController.selection = TextSelection.fromPosition(
-              TextPosition(offset: sanitized.length),
-            );
-          }
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('common.cancel'.tr()),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            // ✅ Use MessageHandler for success message
-            MessageHandler.showMessage(
-              context,
-              'delivery_profile_page.feedback_sent'
-            );
+  static void showFeedback(BuildContext context) {
+    final feedbackController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('delivery_profile_page.send_feedback'.tr()),
+        content: TextField(
+          controller: feedbackController,
+          decoration: InputDecoration(
+            hintText: 'delivery_profile_page.feedback_hint'.tr(),
+            border: const OutlineInputBorder(),
+          ),
+          maxLines: 5,
+          // ✅ ADDED: SQL injection protection
+          onChanged: (value) {
+            String sanitized = value;
+
+            // Remove dangerous characters
+            sanitized = sanitized
+                .replaceAll('<', '')
+                .replaceAll('>', '')
+                .replaceAll('&', '')
+                .replaceAll('"', '')
+                .replaceAll("'", '')
+                .replaceAll(';', '')
+                .replaceAll('javascript:', '')
+                .trim();
+
+            // ✅ ADDED: SQL injection patterns
+            final sqlPatterns = [
+              RegExp(r'\bSELECT\s+\*', caseSensitive: false),
+              RegExp(r'\bINSERT\s+INTO', caseSensitive: false),
+              RegExp(r'\bUPDATE\s+\w+\s+SET', caseSensitive: false),
+              RegExp(r'\bDELETE\s+FROM', caseSensitive: false),
+              RegExp(r'\bDROP\s+TABLE', caseSensitive: false),
+              RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
+              RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
+            ];
+
+            for (final pattern in sqlPatterns) {
+              sanitized = sanitized.replaceAll(pattern, '');
+            }
+
+            if (value != sanitized) {
+              feedbackController.text = sanitized;
+              feedbackController.selection = TextSelection.fromPosition(
+                TextPosition(offset: sanitized.length),
+              );
+            }
           },
-          child: Text('delivery_profile_page.send'.tr()),
         ),
-      ],
-    ),
-  );
-}
-
-
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('common.cancel'.tr()),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              // ✅ Use MessageHandler for success message
+              MessageHandler.showMessage(
+                context,
+                'delivery_profile_page.feedback_sent',
+              );
+            },
+            child: Text('delivery_profile_page.send'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // Update Profile Dialog Class (Name & Avatar only) with camera functionality
@@ -265,53 +299,53 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
     super.dispose();
   }
 
- Future<void> _pickImage() async {
-  try {
-    final XFile? image = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 800,
-      maxHeight: 800,
-      imageQuality: 80,
-    );
-
-    if (image != null) {
-      setState(() {
-        _selectedAvatar = File(image.path);
-      });
-    }
-  } catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(
-        context,
-        'delivery_profile_page.image_pick_error'
+  Future<void> _pickImage() async {
+    try {
+      final XFile? image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
       );
+
+      if (image != null) {
+        setState(() {
+          _selectedAvatar = File(image.path);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(
+          context,
+          'delivery_profile_page.image_pick_error',
+        );
+      }
     }
   }
-}
 
-Future<void> _takePhoto() async {
-  try {
-    final XFile? image = await _imagePicker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: 800,
-      maxHeight: 800,
-      imageQuality: 80,
-    );
-
-    if (image != null) {
-      setState(() {
-        _selectedAvatar = File(image.path);
-      });
-    }
-  } catch (e) {
-    if (mounted) {
-      MessageHandler.showMessage(
-        context,
-        'delivery_profile_page.camera_error'
+  Future<void> _takePhoto() async {
+    try {
+      final XFile? image = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
       );
+
+      if (image != null) {
+        setState(() {
+          _selectedAvatar = File(image.path);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        MessageHandler.showMessage(
+          context,
+          'delivery_profile_page.camera_error',
+        );
+      }
     }
   }
-}
 
   void _showImageSourceDialog() {
     showDialog(
@@ -352,7 +386,7 @@ Future<void> _takePhoto() async {
     try {
       final name = _nameController.text.trim();
       String sanitizedName = name;
-      
+
       // Remove dangerous characters
       sanitizedName = sanitizedName
           .replaceAll('<', '')
@@ -363,7 +397,7 @@ Future<void> _takePhoto() async {
           .replaceAll(';', '')
           .replaceAll('javascript:', '')
           .trim();
-      
+
       // ✅ ADDED: SQL injection patterns
       final sqlPatterns = [
         RegExp(r'\bSELECT\s+\*', caseSensitive: false),
@@ -374,15 +408,12 @@ Future<void> _takePhoto() async {
         RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
         RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
       ];
-      
+
       for (final pattern in sqlPatterns) {
         sanitizedName = sanitizedName.replaceAll(pattern, '');
       }
-      
-      final success = await widget.onSave(
-        sanitizedName,
-        _selectedAvatar,
-      );
+
+      final success = await widget.onSave(sanitizedName, _selectedAvatar);
 
       if (success && mounted) {
         Navigator.pop(context);
@@ -396,7 +427,8 @@ Future<void> _takePhoto() async {
 
   @override
   Widget build(BuildContext context) {
-    final hasCurrentAvatar = widget.currentAvatar != null && widget.currentAvatar!.isNotEmpty;
+    final hasCurrentAvatar =
+        widget.currentAvatar != null && widget.currentAvatar!.isNotEmpty;
     final hasSelectedAvatar = _selectedAvatar != null;
 
     return Dialog(
@@ -429,7 +461,10 @@ Future<void> _takePhoto() async {
                           height: 100,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.deepOrange, width: 2),
+                            border: Border.all(
+                              color: Colors.deepOrange,
+                              width: 2,
+                            ),
                           ),
                           child: ClipOval(
                             child: hasSelectedAvatar
@@ -440,17 +475,23 @@ Future<void> _takePhoto() async {
                                     fit: BoxFit.cover,
                                   )
                                 : hasCurrentAvatar
-                                    ? CustomNetworkImage(
-                                        imageUrl: ImageHelper.getImageUrl(widget.currentAvatar!),
-                                        width: 100,
-                                        height: 100,
-                                        fit: BoxFit.cover,
-                                        placeholder: 'avatar',
-                                      )
-                                    : Container(
-                                        color: Colors.grey.shade200,
-                                        child: const Icon(Icons.person, size: 40, color: Colors.grey),
-                                      ),
+                                ? CustomNetworkImage(
+                                    imageUrl: ImageHelper.getImageUrl(
+                                      widget.currentAvatar!,
+                                    ),
+                                    width: 100,
+                                    height: 100,
+                                    fit: BoxFit.cover,
+                                    placeholder: 'avatar',
+                                  )
+                                : Container(
+                                    color: Colors.grey.shade200,
+                                    child: const Icon(
+                                      Icons.person,
+                                      size: 40,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
                           ),
                         ),
                         Positioned(
@@ -465,7 +506,11 @@ Future<void> _takePhoto() async {
                               border: Border.all(color: Colors.white, width: 2),
                             ),
                             child: IconButton(
-                              icon: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
+                              icon: const Icon(
+                                Icons.camera_alt,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                               onPressed: _showImageSourceDialog,
                               padding: EdgeInsets.zero,
                             ),
@@ -481,10 +526,17 @@ Future<void> _takePhoto() async {
                               decoration: BoxDecoration(
                                 color: Colors.red,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 1),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1,
+                                ),
                               ),
                               child: IconButton(
-                                icon: const Icon(Icons.close, size: 12, color: Colors.white),
+                                icon: const Icon(
+                                  Icons.close,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
                                 onPressed: _removeAvatar,
                                 padding: EdgeInsets.zero,
                               ),
@@ -522,7 +574,7 @@ Future<void> _takePhoto() async {
                 // ✅ ADDED: SQL injection protection
                 onChanged: (value) {
                   String sanitized = value;
-                  
+
                   // Remove dangerous characters
                   sanitized = sanitized
                       .replaceAll('<', '')
@@ -533,7 +585,7 @@ Future<void> _takePhoto() async {
                       .replaceAll(';', '')
                       .replaceAll('javascript:', '')
                       .trim();
-                  
+
                   // ✅ ADDED: SQL injection patterns
                   final sqlPatterns = [
                     RegExp(r'\bSELECT\s+\*', caseSensitive: false),
@@ -544,11 +596,11 @@ Future<void> _takePhoto() async {
                     RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
                     RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
                   ];
-                  
+
                   for (final pattern in sqlPatterns) {
                     sanitized = sanitized.replaceAll(pattern, '');
                   }
-                  
+
                   if (value != sanitized) {
                     _nameController.text = sanitized;
                     _nameController.selection = TextSelection.fromPosition(
@@ -564,7 +616,9 @@ Future<void> _takePhoto() async {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text('common.cancel'.tr()),
                     ),
                   ),
@@ -597,7 +651,12 @@ Future<void> _takePhoto() async {
 
 // Change Password Dialog Class
 class _ChangePasswordDialog extends StatefulWidget {
-  final Future<bool> Function(String currentPassword, String newPassword, String confirmPassword) onChangePassword;
+  final Future<bool> Function(
+    String currentPassword,
+    String newPassword,
+    String confirmPassword,
+  )
+  onChangePassword;
 
   const _ChangePasswordDialog({required this.onChangePassword});
 
@@ -681,7 +740,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscureCurrentPassword ? Icons.visibility : Icons.visibility_off),
+                    icon: Icon(
+                      _obscureCurrentPassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
+                    ),
                     onPressed: () {
                       setState(() {
                         _obscureCurrentPassword = !_obscureCurrentPassword;
@@ -692,7 +755,8 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 obscureText: _obscureCurrentPassword,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'delivery_profile_page.current_password_required'.tr();
+                    return 'delivery_profile_page.current_password_required'
+                        .tr();
                   }
                   return null;
                 },
@@ -707,7 +771,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscureNewPassword ? Icons.visibility : Icons.visibility_off),
+                    icon: Icon(
+                      _obscureNewPassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
+                    ),
                     onPressed: () {
                       setState(() {
                         _obscureNewPassword = !_obscureNewPassword;
@@ -736,7 +804,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscureConfirmPassword ? Icons.visibility : Icons.visibility_off),
+                    icon: Icon(
+                      _obscureConfirmPassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
+                    ),
                     onPressed: () {
                       setState(() {
                         _obscureConfirmPassword = !_obscureConfirmPassword;
@@ -754,7 +826,9 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text('common.cancel'.tr()),
                     ),
                   ),
@@ -824,7 +898,7 @@ class _ChangePhoneDialogState extends State<_ChangePhoneDialog> {
     try {
       final phone = _phoneController.text.trim();
       final sanitizedPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-      
+
       final success = await widget.onChangePhone(sanitizedPhone);
 
       if (success && mounted) {
@@ -859,9 +933,7 @@ class _ChangePhoneDialogState extends State<_ChangePhoneDialog> {
               const SizedBox(height: 8),
               Text(
                 '${'delivery_profile_page.current'.tr()}: ${widget.currentPhone}',
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                ),
+                style: TextStyle(color: Colors.grey.shade600),
               ),
               const SizedBox(height: 20),
 
@@ -887,7 +959,7 @@ class _ChangePhoneDialogState extends State<_ChangePhoneDialog> {
                 onChanged: (value) {
                   // Remove all non-digit characters
                   final sanitized = value.replaceAll(RegExp(r'[^0-9]'), '');
-                  
+
                   if (value != sanitized) {
                     _phoneController.text = sanitized;
                     _phoneController.selection = TextSelection.fromPosition(
@@ -903,7 +975,9 @@ class _ChangePhoneDialogState extends State<_ChangePhoneDialog> {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text('common.cancel'.tr()),
                     ),
                   ),

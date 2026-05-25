@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LanguagePage extends StatefulWidget {
   const LanguagePage({super.key});
@@ -10,14 +11,14 @@ class LanguagePage extends StatefulWidget {
   State<LanguagePage> createState() => _LanguagePageState();
 }
 
-  String _tr(String key, String fallback) {
-    try {
-      final translation = key.tr();
-      return translation == key ? fallback : translation;
-    } catch (e) {
-      return fallback;
-    }
+String _tr(String key, String fallback) {
+  try {
+    final translation = key.tr();
+    return translation == key ? fallback : translation;
+  } catch (e) {
+    return fallback;
   }
+}
 
 class _LanguagePageState extends State<LanguagePage> {
   final _storage = const FlutterSecureStorage();
@@ -36,6 +37,8 @@ class _LanguagePageState extends State<LanguagePage> {
       if (!mounted) return;
 
       if (savedLang != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('locale', savedLang);
         await context.setLocale(Locale(savedLang));
 
         if (!mounted) return;
@@ -61,6 +64,8 @@ class _LanguagePageState extends State<LanguagePage> {
   Future<void> _selectLanguage(String langCode) async {
     try {
       await _storage.write(key: 'app_language', value: langCode);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('locale', langCode);
 
       if (!mounted) return;
 
@@ -76,7 +81,14 @@ class _LanguagePageState extends State<LanguagePage> {
       // يمكنك إضافة معالجة للأخطاء إذا أردت
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_tr("language.error_changing_language", "Error changing language"))),
+          SnackBar(
+            content: Text(
+              _tr(
+                "language.error_changing_language",
+                "Error changing language",
+              ),
+            ),
+          ),
         );
       }
     }
@@ -85,11 +97,7 @@ class _LanguagePageState extends State<LanguagePage> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
@@ -104,7 +112,8 @@ class _LanguagePageState extends State<LanguagePage> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: () => _selectLanguage('ar'), // تخطي يختار العربية
+                    onPressed: () =>
+                        _selectLanguage('ar'), // تخطي يختار العربية
                     child: Text(
                       _tr("language.skip", "Skip"),
                       style: TextStyle(
@@ -200,10 +209,7 @@ class _LanguageButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.grey[300]!,
-          width: 1.5,
-        ),
+        border: Border.all(color: Colors.grey[300]!, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),

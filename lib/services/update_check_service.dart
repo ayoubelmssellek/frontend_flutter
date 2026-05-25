@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class UpdateCheckService {
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
   Future<Map<String, dynamic>> checkForUpdate() async {
     try {
       final PackageInfo packageInfo = await PackageInfo.fromPlatform();
@@ -273,13 +276,9 @@ class UpdateCheckService {
         return saved!;
       }
 
-      final deviceLanguage = Platform.localeName
-          .split(RegExp('[-_]'))
-          .first
-          .trim()
-          .toLowerCase();
-      if (_isSupportedLanguage(deviceLanguage)) {
-        return deviceLanguage;
+      final selectedLanguage = await _secureStorage.read(key: 'app_language');
+      if (_isSupportedLanguage(selectedLanguage)) {
+        return selectedLanguage!;
       }
     } catch (_) {}
 

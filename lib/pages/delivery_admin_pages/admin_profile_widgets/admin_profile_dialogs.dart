@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/pages/auth/change_password_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -12,7 +13,11 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 
 class AdminProfileDialogs {
-  static void showUpdateProfileDialog(BuildContext context, Map<String, dynamic> userData, WidgetRef ref) {
+  static void showUpdateProfileDialog(
+    BuildContext context,
+    Map<String, dynamic> userData,
+    WidgetRef ref,
+  ) {
     final user = userData['data'] ?? {};
     showDialog(
       context: context,
@@ -31,8 +36,10 @@ class AdminProfileDialogs {
             };
 
             // ✅ Use the result properly with ErrorMapper
-            final result = await ref.read(updateProfileProvider(profileData).future);
-            
+            final result = await ref.read(
+              updateProfileProvider(profileData).future,
+            );
+
             if (result['success'] == true) {
               // ✅ Show success message using MessageHandler
               MessageHandler.showMessageFromResponse(context, result);
@@ -65,10 +72,14 @@ class AdminProfileDialogs {
     );
   }
 
-  static void showChangePhoneDialog(BuildContext context, Map<String, dynamic> user, WidgetRef ref) {
+  static void showChangePhoneDialog(
+    BuildContext context,
+    Map<String, dynamic> user,
+    WidgetRef ref,
+  ) {
     final currentPhone = user['number_phone'] ?? '';
     final userId = user['id'] as int? ?? 0;
-    
+
     // Navigate to dedicated ChangePhonePage instead of showing dialog
     Navigator.push(
       context,
@@ -91,15 +102,35 @@ class AdminProfileDialogs {
         title: Text('admin_profile_page.language'.tr()),
         content: Text('admin_profile_page.change_app_language'.tr()),
         actions: [
-          _buildLanguageOption('العربية', const Locale('ar'), currentLocale, context),
-          _buildLanguageOption('English', const Locale('en'), currentLocale, context),
-          _buildLanguageOption('Français', const Locale('fr'), currentLocale, context),
+          _buildLanguageOption(
+            'العربية',
+            const Locale('ar'),
+            currentLocale,
+            context,
+          ),
+          _buildLanguageOption(
+            'English',
+            const Locale('en'),
+            currentLocale,
+            context,
+          ),
+          _buildLanguageOption(
+            'Français',
+            const Locale('fr'),
+            currentLocale,
+            context,
+          ),
         ],
       ),
     );
   }
 
-  static Widget _buildLanguageOption(String languageName, Locale locale, Locale currentLocale, BuildContext context) {
+  static Widget _buildLanguageOption(
+    String languageName,
+    Locale locale,
+    Locale currentLocale,
+    BuildContext context,
+  ) {
     final isSelected = currentLocale.languageCode == locale.languageCode;
 
     return ListTile(
@@ -109,12 +140,18 @@ class AdminProfileDialogs {
         await context.setLocale(locale);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('locale', locale.languageCode);
+        await const FlutterSecureStorage().write(
+          key: 'app_language',
+          value: locale.languageCode,
+        );
         Navigator.pop(context);
-        
+
         // ✅ Use MessageHandler for language change confirmation
-        MessageHandler.showMessage(context, 'common.language_changed_to', namedArgs: {
-          'language': languageName,
-        });
+        MessageHandler.showMessage(
+          context,
+          'common.language_changed_to',
+          namedArgs: {'language': languageName},
+        );
       },
     );
   }
@@ -124,7 +161,9 @@ class AdminProfileDialogs {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('admin_profile_page.contact_support'.tr()),
-        content: Text('${'admin_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399'),
+        content: Text(
+          '${'admin_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -137,7 +176,7 @@ class AdminProfileDialogs {
 
   static void showFeedback(BuildContext context) {
     final feedbackController = TextEditingController();
-    
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -152,7 +191,7 @@ class AdminProfileDialogs {
           // ✅ ADDED: SQL injection protection for feedback
           onChanged: (value) {
             String sanitized = _sanitizeInput(value);
-            
+
             if (value != sanitized) {
               feedbackController.text = sanitized;
               feedbackController.selection = TextSelection.fromPosition(
@@ -169,12 +208,15 @@ class AdminProfileDialogs {
           TextButton(
             onPressed: () {
               final sanitizedFeedback = _sanitizeInput(feedbackController.text);
-              
+
               if (sanitizedFeedback.isEmpty) {
-                MessageHandler.showMessage(context, 'validation.feedback_required');
+                MessageHandler.showMessage(
+                  context,
+                  'validation.feedback_required',
+                );
                 return;
               }
-              
+
               Navigator.pop(context);
               // ✅ Use MessageHandler for feedback sent confirmation
               MessageHandler.showMessage(context, 'common.feedback_sent');
@@ -189,7 +231,7 @@ class AdminProfileDialogs {
   // ✅ ADDED: Helper method to sanitize input
   static String _sanitizeInput(String input) {
     String sanitized = input;
-    
+
     // Remove dangerous HTML/JavaScript characters
     sanitized = sanitized
         .replaceAll('<', '')
@@ -203,7 +245,7 @@ class AdminProfileDialogs {
         .replaceAll('onload', '')
         .replaceAll('onerror', '')
         .trim();
-    
+
     // ✅ ADDED: SQL injection patterns
     final sqlPatterns = [
       RegExp(r'\bSELECT\s+\*', caseSensitive: false),
@@ -221,11 +263,11 @@ class AdminProfileDialogs {
       RegExp(r'--', caseSensitive: false), // SQL comments
       RegExp(r'/\*.*\*/', caseSensitive: false), // SQL block comments
     ];
-    
+
     for (final pattern in sqlPatterns) {
       sanitized = sanitized.replaceAll(pattern, '');
     }
-    
+
     // Remove other potentially dangerous patterns
     final dangerousPatterns = [
       RegExp(r'<script.*?>.*?</script>', caseSensitive: false),
@@ -235,14 +277,13 @@ class AdminProfileDialogs {
       RegExp(r'<\s*applet.*?>', caseSensitive: false),
       RegExp(r'on\w+\s*=', caseSensitive: false), // Event handlers
     ];
-    
+
     for (final pattern in dangerousPatterns) {
       sanitized = sanitized.replaceAll(pattern, '');
     }
-    
+
     return sanitized;
   }
-
 }
 
 // Update Profile Dialog Class
@@ -250,10 +291,7 @@ class _UpdateProfileDialog extends StatefulWidget {
   final String currentName;
   final Future<bool> Function(String name, File? avatar) onSave;
 
-  const _UpdateProfileDialog({
-    required this.currentName,
-    required this.onSave,
-  });
+  const _UpdateProfileDialog({required this.currentName, required this.onSave});
 
   @override
   State<_UpdateProfileDialog> createState() => _UpdateProfileDialogState();
@@ -361,11 +399,8 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
     try {
       final name = _nameController.text.trim();
       final sanitizedName = _sanitizeName(name);
-      
-      final success = await widget.onSave(
-        sanitizedName,
-        _selectedAvatar,
-      );
+
+      final success = await widget.onSave(sanitizedName, _selectedAvatar);
 
       if (success && mounted) {
         Navigator.pop(context);
@@ -380,7 +415,7 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
   // ✅ ADDED: Helper method to sanitize name input
   String _sanitizeName(String name) {
     String sanitizedName = name;
-    
+
     // Remove dangerous HTML/JavaScript characters
     sanitizedName = sanitizedName
         .replaceAll('<', '')
@@ -392,7 +427,7 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
         .replaceAll('javascript:', '')
         .replaceAll('script', '')
         .trim();
-    
+
     // ✅ ADDED: SQL injection patterns
     final sqlPatterns = [
       RegExp(r'\bSELECT\s+\*', caseSensitive: false),
@@ -403,11 +438,11 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
       RegExp(r'\bUNION\s+SELECT', caseSensitive: false),
       RegExp(r'OR\s+1\s*=\s*1', caseSensitive: false),
     ];
-    
+
     for (final pattern in sqlPatterns) {
       sanitizedName = sanitizedName.replaceAll(pattern, '');
     }
-    
+
     return sanitizedName;
   }
 
@@ -457,7 +492,11 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                                   )
                                 : Container(
                                     color: Colors.grey.shade200,
-                                    child: const Icon(Icons.admin_panel_settings, size: 40, color: Colors.grey),
+                                    child: const Icon(
+                                      Icons.admin_panel_settings,
+                                      size: 40,
+                                      color: Colors.grey,
+                                    ),
                                   ),
                           ),
                         ),
@@ -473,7 +512,11 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                               border: Border.all(color: Colors.white, width: 2),
                             ),
                             child: IconButton(
-                              icon: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
+                              icon: const Icon(
+                                Icons.camera_alt,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                               onPressed: _showImageSourceDialog,
                               padding: EdgeInsets.zero,
                             ),
@@ -489,10 +532,17 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                               decoration: BoxDecoration(
                                 color: Colors.red,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 1),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1,
+                                ),
                               ),
                               child: IconButton(
-                                icon: const Icon(Icons.close, size: 12, color: Colors.white),
+                                icon: const Icon(
+                                  Icons.close,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
                                 onPressed: _removeAvatar,
                                 padding: EdgeInsets.zero,
                               ),
@@ -525,35 +575,38 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                   if (value == null || value.trim().isEmpty) {
                     return 'admin_profile_page.name_required'.tr();
                   }
-                  
+
                   // ✅ ADDED: Check for dangerous patterns
                   final dangerousPatterns = [
                     RegExp(r'<script.*?>', caseSensitive: false),
                     RegExp(r'javascript:', caseSensitive: false),
-                    RegExp(r'\b(SELECT|INSERT|UPDATE|DELETE|DROP|UNION)\b', caseSensitive: false),
+                    RegExp(
+                      r'\b(SELECT|INSERT|UPDATE|DELETE|DROP|UNION)\b',
+                      caseSensitive: false,
+                    ),
                   ];
-                  
+
                   for (final pattern in dangerousPatterns) {
                     if (pattern.hasMatch(value)) {
                       return 'validation.invalid_name'.tr();
                     }
                   }
-                  
+
                   // Check name length
                   if (value.trim().length < 2) {
                     return 'validation.name_min_length'.tr();
                   }
-                  
+
                   if (value.trim().length > 50) {
                     return 'validation.name_max_length'.tr();
                   }
-                  
+
                   return null;
                 },
                 // ✅ ADDED: Real-time input sanitization
                 onChanged: (value) {
                   final sanitized = _sanitizeName(value);
-                  
+
                   if (value != sanitized) {
                     _nameController.text = sanitized;
                     _nameController.selection = TextSelection.fromPosition(
@@ -569,7 +622,9 @@ class _UpdateProfileDialogState extends State<_UpdateProfileDialog> {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text('common.cancel'.tr()),
                     ),
                   ),
