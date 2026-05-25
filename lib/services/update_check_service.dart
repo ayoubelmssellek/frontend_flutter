@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class UpdateCheckService {
   Future<Map<String, dynamic>> checkForUpdate() async {
@@ -11,11 +12,14 @@ class UpdateCheckService {
       final String currentVersion = packageInfo.version;
       final String buildNumber = packageInfo.buildNumber;
       final String platform = Platform.isIOS ? 'ios' : 'android';
+      final String languageCode = await _currentLanguageCode();
 
       final data = {
         'current_version': currentVersion,
         'build_number': buildNumber,
         'platform': platform,
+        'app_language': languageCode,
+        'language': languageCode,
       };
 
       final response = await ApiClient.dio.post('/check-version', data: data);
@@ -54,6 +58,7 @@ class UpdateCheckService {
           'current_version': currentVersion,
           'build_number': buildNumber,
           'platform': platform,
+          'app_language': languageCode,
           'maintenance_mode': _asBool(
             _readPlatformField(responseData, platformData, platform, const [
               'maintenance_mode',
@@ -258,5 +263,30 @@ class UpdateCheckService {
   String _asString(dynamic value, String fallback) {
     if (value == null) return fallback;
     return value.toString();
+  }
+
+  Future<String> _currentLanguageCode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('locale')?.trim().toLowerCase();
+      if (_isSupportedLanguage(saved)) {
+        return saved!;
+      }
+
+      final deviceLanguage = Platform.localeName
+          .split(RegExp('[-_]'))
+          .first
+          .trim()
+          .toLowerCase();
+      if (_isSupportedLanguage(deviceLanguage)) {
+        return deviceLanguage;
+      }
+    } catch (_) {}
+
+    return 'ar';
+  }
+
+  bool _isSupportedLanguage(String? languageCode) {
+    return languageCode == 'ar' || languageCode == 'en' || languageCode == 'fr';
   }
 }
