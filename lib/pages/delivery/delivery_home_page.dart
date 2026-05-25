@@ -13,6 +13,7 @@ import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/tracking_provider.dart';
 import '../../services/delivery/delivery_driver_id_resolver.dart';
+import '../../services/delivery/driver_client_tracking_flow.dart';
 import '../../services/delivery/delivery_orders_bootstrap.dart';
 import 'available_orders_page.dart';
 import 'my_orders_page.dart';
@@ -439,13 +440,14 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
     if (acceptedOrders.isEmpty) return;
 
-    await ref
-        .read(trackingControllerProvider.notifier)
-        .switchActiveTrackingToOrder(
-          orderId: acceptedOrders.first.id,
-          driverId: deliveryManId,
-          clearRemoteForOthers: true,
-        );
+    if (!mounted) return;
+    await DriverClientTrackingFlow.onDeliveryAction(
+      context,
+      ref: ref,
+      orderId: acceptedOrders.first.id,
+      driverId: deliveryManId,
+      bypassDebounce: true,
+    );
   }
 
   Future<void> _toggleStatus() async {
@@ -502,8 +504,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           await ref
               .read(trackingControllerProvider.notifier)
               .pauseTrackingTemporarily(clearRemote: true);
-        } else {
-          unawaited(_resumeTrackingForLatestAcceptedOrder());
         }
 
         // Force UI update
@@ -516,6 +516,12 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           context,
           isActive ? 'delivery.success.now_online' : 'delivery.now_offline',
         );
+
+        if (isActive) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(_resumeTrackingForLatestAcceptedOrder());
+          });
+        }
       } else {
         final errorKey = ErrorMapper.extractMessageKey(result);
         MessageHandler.showMessage(

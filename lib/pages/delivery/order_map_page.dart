@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:food_app/config/google_maps_config.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
+import 'package:food_app/services/delivery/driver_client_tracking_pause_state.dart';
 import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 import 'package:food_app/utils/map_marker_assets.dart';
@@ -154,13 +155,13 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (orderId == null || driverId == null) return;
     if (!await DriverLiveTrackingPreferences.canShareWithClient()) return;
 
-    await ref
-        .read(trackingControllerProvider.notifier)
-        .switchActiveTrackingToOrder(
-          orderId: orderId,
-          driverId: driverId,
-          clearRemoteForOthers: true,
-        );
+    await DriverClientTrackingFlow.onDeliveryAction(
+      context,
+      ref: ref,
+      orderId: orderId,
+      driverId: driverId,
+      bypassDebounce: true,
+    );
   }
 
   Future<void> _maybeStartClientTrackingAndRemind() async {
@@ -261,7 +262,11 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     _locationRequestInProgress = true;
     final LocationPermissionResult result;
     try {
-      result = await _permissionHandler.requestLocationAccess(context);
+      result = widget.destinationKind == OrderMapDestinationKind.customer
+          ? await _permissionHandler.requestDriverTrackingLocationAccess(
+              context,
+            )
+          : await _permissionHandler.requestLocationAccess(context);
     } finally {
       _locationRequestInProgress = false;
     }
@@ -421,7 +426,11 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     _locationRequestInProgress = true;
     final LocationPermissionResult result;
     try {
-      result = await _permissionHandler.requestLocationAccess(context);
+      result = widget.destinationKind == OrderMapDestinationKind.customer
+          ? await _permissionHandler.requestDriverTrackingLocationAccess(
+              context,
+            )
+          : await _permissionHandler.requestLocationAccess(context);
     } finally {
       _locationRequestInProgress = false;
     }
@@ -1089,6 +1098,19 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   /// Opens Apple Maps on iOS or Google Maps on Android for turn-by-turn navigation.
   /// Only called on explicit user tap.
   Future<void> _launchExternalNavigation() async {
+    if (widget.destinationKind == OrderMapDestinationKind.customer) {
+      await DriverClientTrackingFlow.onDeliveryAction(
+        context,
+        ref: ref,
+        orderId: widget.orderId,
+        driverId: widget.driverId,
+        bypassDebounce: true,
+      );
+      if (await DriverClientTrackingPauseState.isPausedByUser()) {
+        return;
+      }
+    }
+
     if (_destination == null) return;
     final lat = _destination!.latitude;
     final lng = _destination!.longitude;

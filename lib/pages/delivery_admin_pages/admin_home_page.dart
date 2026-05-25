@@ -13,6 +13,7 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/delivery_orders_bootstrap.dart';
+import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'pending_delivery_men_page.dart';
@@ -429,13 +430,14 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
 
     if (acceptedOrders.isEmpty) return;
 
-    await ref
-        .read(trackingControllerProvider.notifier)
-        .switchActiveTrackingToOrder(
-          orderId: acceptedOrders.first.id,
-          driverId: deliveryManId,
-          clearRemoteForOthers: true,
-        );
+    if (!mounted) return;
+    await DriverClientTrackingFlow.onDeliveryAction(
+      context,
+      ref: ref,
+      orderId: acceptedOrders.first.id,
+      driverId: deliveryManId,
+      bypassDebounce: true,
+    );
   }
 
   Future<void> _toggleStatus() async {
@@ -498,8 +500,6 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
           await ref
               .read(trackingControllerProvider.notifier)
               .pauseTrackingTemporarily(clearRemote: true);
-        } else {
-          unawaited(_resumeTrackingForLatestAcceptedOrder());
         }
 
         // ✅ Use MessageHandler for success message
@@ -507,6 +507,12 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
           context,
           isActive ? 'delivery.success.now_online' : 'delivery.now_offline',
         );
+
+        if (isActive) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(_resumeTrackingForLatestAcceptedOrder());
+          });
+        }
       } else {
         // ✅ Use MessageHandler for error message from response
         MessageHandler.showMessageFromResponse(context, result);

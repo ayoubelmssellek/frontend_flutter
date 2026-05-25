@@ -5,11 +5,11 @@ import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_pause_state.dart';
 import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
+import 'package:food_app/services/tracking/tracking_foreground_service.dart';
 import 'package:food_app/widgets/delivery/driver_client_tracking_snackbar.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 
-/// Delivery actions show a reminder snackbar. The full disclosure opens only
-/// after the driver taps the snackbar action.
+/// Delivery actions show a reminder snackbar when client live tracking is off.
 class DriverClientTrackingFlow {
   DriverClientTrackingFlow._();
 
@@ -56,24 +56,38 @@ class DriverClientTrackingFlow {
     bool bypassDebounce = false,
     bool ensureForegroundLocation = false,
   }) async {
+    await _syncPendingNotificationStop(ref);
+
+    final handler = LocationPermissionHandler();
+    final pausedByUser = await DriverClientTrackingPauseState.isPausedByUser();
+    if (pausedByUser) {
+      await DriverClientTrackingReminder.showReminderFromApp(
+        ref: ref,
+        orderId: orderId,
+        driverId: driverId,
+        pausedByUser: true,
+      );
+      _markHandled(orderId);
+      return;
+    }
+
     if (_isActivelySharing(ref, orderId) ||
         (!bypassDebounce && _shouldDebounce(orderId))) {
       return;
     }
     _markHandled(orderId);
 
-    final handler = LocationPermissionHandler();
-    final declined = await handler.hasDriverBackgroundDisclosureDeclined();
-    final accepted = await handler.hasDriverBackgroundDisclosureAccepted();
-
     if (ensureForegroundLocation) {
       final screen = _aliveContext(context);
       if (screen == null) return;
-      final result = await handler.requestLocationAccess(screen);
+      final result = await handler.requestDriverTrackingLocationAccess(screen);
       if (result != LocationPermissionResult.granted) {
         return;
       }
     }
+
+    final declined = await handler.hasDriverBackgroundDisclosureDeclined();
+    final accepted = await handler.hasDriverBackgroundDisclosureAccepted();
 
     if (!accepted) {
       await DriverClientTrackingReminder.showReminderFromApp(
@@ -86,23 +100,24 @@ class DriverClientTrackingFlow {
     }
 
     if (accepted && !declined) {
-      final pausedByUser =
-          await DriverClientTrackingPauseState.isPausedByUser();
-      if (pausedByUser) {
-        await DriverClientTrackingReminder.showReminderFromApp(
-          ref: ref,
-          orderId: orderId,
-          driverId: driverId,
-          pausedByUser: true,
-        );
-        return;
-      }
-
       await _startTrackingIfPossible(ref, orderId, driverId);
       return;
     }
 
     if (declined) return;
+  }
+
+  static Future<void> _syncPendingNotificationStop(WidgetRef? ref) async {
+    final stopRequested =
+        await TrackingForegroundService.consumeStopTrackingRequest();
+    if (!stopRequested) return;
+
+    if (ref != null) {
+      await ref
+          .read(trackingControllerProvider.notifier)
+          .stopAllTrackingByUser(clearRemote: true);
+    }
+    await onStoppedFromNotification();
   }
 
   /// Run after UI transitions (e.g. accept-order dialog closed).

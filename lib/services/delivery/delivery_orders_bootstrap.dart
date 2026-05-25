@@ -30,7 +30,7 @@ class DeliveryOrdersBootstrap {
       if (!isActive) {
         ref
             .read(trackingControllerProvider.notifier)
-            .stopAllTracking(clearRemote: true);
+            .pauseTrackingTemporarily(clearRemote: true);
       }
     }
   }

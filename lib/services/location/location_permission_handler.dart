@@ -249,13 +249,6 @@ class LocationPermissionHandler {
     }
     if (permission == LocationPermission.denied) {
       _denialCount++;
-      if (_denialCount >= 3) {
-        return _handleDeniedForever(
-          context,
-          forBackground: forBackground,
-          repeatedDenial: true,
-        );
-      }
       return LocationPermissionResult.denied;
     }
     return LocationPermissionResult.denied;
@@ -340,7 +333,7 @@ class LocationPermissionHandler {
   }
 
   /// Driver-only: live map + order tracking (background location).
-  /// Prominent disclosure is shown once after the driver agrees; not shown to clients.
+  /// Prominent disclosure is shown before any OS location prompt; never to clients.
   Future<LocationPermissionResult> requestDriverTrackingLocationAccess(
     BuildContext context,
   ) async {
@@ -368,8 +361,17 @@ class LocationPermissionHandler {
     if (!context.mounted) return LocationPermissionResult.denied;
 
     final afterGps = _consumePreferSystemPermissionPrompt();
-    var permission = await Geolocator.checkPermission();
 
+    final disclosureAccepted = await ensureDriverBackgroundDisclosureAccepted(
+      context,
+    );
+    if (!disclosureAccepted) {
+      return LocationPermissionResult.denied;
+    }
+
+    if (!context.mounted) return LocationPermissionResult.denied;
+
+    var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.deniedForever) {
       return _handleDeniedForever(context, forBackground: true);
     }
@@ -383,15 +385,6 @@ class LocationPermissionHandler {
         return osResult;
       }
     }
-
-    final disclosureAccepted = await ensureDriverBackgroundDisclosureAccepted(
-      context,
-    );
-    if (!disclosureAccepted) {
-      return LocationPermissionResult.denied;
-    }
-
-    if (!context.mounted) return LocationPermissionResult.denied;
 
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.whileInUse) {

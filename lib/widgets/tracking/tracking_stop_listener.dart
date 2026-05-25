@@ -40,8 +40,10 @@ class _TrackingStopListenerState extends ConsumerState<TrackingStopListener>
     }
   }
 
-  Future<void> _onStopFromNotification() async {
-    await TrackingForegroundService.consumeStopTrackingRequest();
+  Future<void> _onStopFromNotification({bool consumeRequest = true}) async {
+    if (consumeRequest) {
+      await TrackingForegroundService.consumeStopTrackingRequest();
+    }
     await ref
         .read(trackingControllerProvider.notifier)
         .stopAllTrackingByUser(clearRemote: true);
@@ -52,7 +54,7 @@ class _TrackingStopListenerState extends ConsumerState<TrackingStopListener>
     final requested =
         await TrackingForegroundService.consumeStopTrackingRequest();
     if (!requested || !mounted) return;
-    await _onStopFromNotification();
+    await _onStopFromNotification(consumeRequest: false);
   }
 
   @override

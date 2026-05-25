@@ -796,15 +796,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       Navigator.of(context).pop();
     }
 
-    if (mounted) {
-      DriverClientTrackingFlow.onDeliveryActionAfterFrame(
-        context,
-        ref: ref,
-        orderId: order.id,
-        driverId: deliveryManId,
-      );
-    }
-
     ref.read(myOrdersReloadTickProvider.notifier).state++;
 
     unawaited(_refreshMyOrdersAfterAccept(updatedOrder));
@@ -814,6 +805,12 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         context,
         'available_orders_page.success.order_accepted',
         namedArgs: {'id': order.displayId.toString()},
+      );
+      DriverClientTrackingFlow.onDeliveryActionAfterFrame(
+        context,
+        ref: ref,
+        orderId: order.id,
+        driverId: deliveryManId,
       );
     }
   }

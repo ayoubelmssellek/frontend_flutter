@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../config/api_config.dart';
 import 'secure_storage.dart';
 
@@ -6,6 +7,8 @@ class ApiClient {
   static late final Dio dio;
 
   static void init() {
+    final appSecret = dotenv.env['X_APP_SECRET']?.trim();
+
     dio = Dio(
       BaseOptions(
         baseUrl: baseApiUrl,
@@ -14,7 +17,8 @@ class ApiClient {
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
-          'XAppSecret': 'uniqque@20257afozli9',
+          if (appSecret != null && appSecret.isNotEmpty)
+            'XAppSecret': appSecret,
         },
       ),
     );
