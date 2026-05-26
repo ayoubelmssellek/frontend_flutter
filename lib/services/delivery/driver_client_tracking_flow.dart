@@ -61,7 +61,8 @@ class DriverClientTrackingFlow {
     final handler = LocationPermissionHandler();
     final pausedByUser = await DriverClientTrackingPauseState.isPausedByUser();
     if (pausedByUser) {
-      await DriverClientTrackingReminder.showReminderFromApp(
+      await DriverClientTrackingReminder.showReminder(
+        context,
         ref: ref,
         orderId: orderId,
         driverId: driverId,
@@ -90,7 +91,8 @@ class DriverClientTrackingFlow {
     final accepted = await handler.hasDriverBackgroundDisclosureAccepted();
 
     if (!accepted) {
-      await DriverClientTrackingReminder.showReminderFromApp(
+      await DriverClientTrackingReminder.showReminder(
+        context,
         ref: ref,
         orderId: orderId,
         driverId: driverId,
