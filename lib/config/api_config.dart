@@ -1,2 +1,2 @@
 // lib/config/api_config.dart
-const String baseApiUrl = 'https://uniqque.online/api';
+const String baseApiUrl = 'https://api.uniqque.online/api';
