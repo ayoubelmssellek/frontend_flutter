@@ -12,6 +12,7 @@ const Color black = Color(0xFF000000);
 const Color white = Color(0xFFFFFFFF);
 const Color greyText = Color(0xFF666666);
 const Color lightGrey = Color(0xFFF0F0F0);
+const Color darkGrey = Color(0xFF424242);
 
 String _tr(String key, String fallback) {
   try {
