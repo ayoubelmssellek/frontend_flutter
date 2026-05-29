@@ -210,7 +210,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (!mounted || _permissionHandler.isPermissionFlowInProgress) return;
 
     final result = await _permissionHandler.resumeAfterGpsSettings(context);
-    _isWaitingForGPS = false;
+      _isWaitingForGPS = false;
 
     if (result == LocationPermissionResult.granted && mounted) {
       await _applyDriverLocationUpdate(fetchRoute: true, fitCamera: true);
@@ -221,19 +221,19 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     bool fetchRoute = false,
     bool fitCamera = false,
   }) async {
-    final pos = await _fetchGPS();
+      final pos = await _fetchGPS();
     if (pos == null || !mounted) return;
 
-    _myLocation = pos;
-    _updateDriverMarker(pos);
-    _startLiveLocationUpdates();
+        _myLocation = pos;
+        _updateDriverMarker(pos);
+        _startLiveLocationUpdates();
 
-    if (_destination != null) {
+        if (_destination != null) {
       if (fetchRoute) {
-        final routeOk = await _fetchRoute(pos, _destination!);
-        if (!routeOk && mounted) {
-          _showRouteUnavailableMessage();
-        }
+          final routeOk = await _fetchRoute(pos, _destination!);
+          if (!routeOk && mounted) {
+            _showRouteUnavailableMessage();
+          }
       }
       _driverHeading = _bearingBetween(pos, _destination!);
       _hasDriverHeading = true;
@@ -275,11 +275,11 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (result == LocationPermissionResult.serviceDisabled) {
       _isWaitingForGPS = false;
       await markersReady;
-      if (!mounted) return;
+    if (!mounted) return;
       final dest = await _resolveDestination();
       if (dest == null) {
         _hasGeocodingError = true;
-      } else {
+    } else {
         _destination = dest;
         _setDestinationMarker(dest);
       }
@@ -447,8 +447,8 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     _isWaitingForGPS = false;
     await _applyDriverLocationUpdate(fetchRoute: true, fitCamera: false);
     if (!mounted) return;
-    setState(() {});
-    _isFollowingDriver = true;
+      setState(() {});
+      _isFollowingDriver = true;
     _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
   }
 
@@ -469,54 +469,54 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   }
 
   void _handlePositionUpdate(Position pos) {
-    if (!mounted) return;
+          if (!mounted) return;
 
-    final previous = _myLocation;
-    final current = LatLng(pos.latitude, pos.longitude);
+          final previous = _myLocation;
+          final current = LatLng(pos.latitude, pos.longitude);
     final dest = _destination;
 
     final bool movingQuickly =
         pos.speed.isFinite && pos.speed >= _navMovingMinSpeedMps;
 
-    double? targetHeading;
+          double? targetHeading;
     if (dest != null) {
       if (!movingQuickly) {
         // Sitting still / walking slowly: bearing = direction to destination (stable).
         _driverHeading = _bearingBetween(current, dest);
         _hasDriverHeading = true;
       } else if (pos.heading.isFinite && pos.heading >= 0) {
-        targetHeading = _normalizeBearing(pos.heading);
+            targetHeading = _normalizeBearing(pos.heading);
         _driverHeading = _smoothBearing(
           current: _driverHeading,
           target: targetHeading,
           maxStepDegrees: 22,
         );
         _hasDriverHeading = true;
-      } else if (previous != null) {
-        targetHeading = _bearingBetween(previous, current);
-        _driverHeading = _smoothBearing(
-          current: _driverHeading,
-          target: targetHeading,
-          maxStepDegrees: 22,
-        );
-        _hasDriverHeading = true;
+          } else if (previous != null) {
+            targetHeading = _bearingBetween(previous, current);
+            _driverHeading = _smoothBearing(
+              current: _driverHeading,
+              target: targetHeading,
+              maxStepDegrees: 22,
+            );
+            _hasDriverHeading = true;
       }
-    }
+          }
 
-    _myLocation = current;
-    _updateDriverMarker(current);
+          _myLocation = current;
+          _updateDriverMarker(current);
 
-    if (_destination != null && _shouldRefreshRoute(current)) {
+          if (_destination != null && _shouldRefreshRoute(current)) {
       unawaited(_refreshRouteForPosition(current));
     } else if (_hasRoute && _decodedRoadPoints.length >= 2 && dest != null) {
       _rebuildRoutePolylines(driver: current, destination: dest);
-    }
+          }
 
-    if (_isFollowingDriver) {
+          if (_isFollowingDriver) {
       _applyNavigationCameraIfNeeded(forceUpdate: false);
-    }
+          }
 
-    if (mounted) setState(() {});
+          if (mounted) setState(() {});
   }
 
   Future<void> _refreshRouteForPosition(LatLng current) async {
@@ -706,9 +706,9 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     final bearing = _navigationBearing();
     return CameraPosition(
       target: _projectForward(_myLocation!, bearing, 75),
-      zoom: 17,
-      tilt: 55,
-      bearing: bearing,
+          zoom: 17,
+          tilt: 55,
+          bearing: bearing,
     );
   }
 

@@ -19,19 +19,19 @@ final loginProvider =
       ref,
       creds,
     ) async {
-      final repo = ref.read(authRepositoryProvider);
+  final repo = ref.read(authRepositoryProvider);
       final result = await repo.login(
         creds['number_phone']!,
         creds['password']!,
       );
 
-      if (result['success'] == true) {
-        await ApiClient.setAuthHeader();
-        ref.read(authStateProvider.notifier).state = true;
-      }
+  if (result['success'] == true) {
+    await ApiClient.setAuthHeader();
+    ref.read(authStateProvider.notifier).state = true;
+  }
 
-      return result;
-    });
+  return result;
+});
 
 // UPDATED: currentUserProvider that only fetches if logged in
 final currentUserProvider = FutureProvider<Map<String, dynamic>>((ref) async {
@@ -55,10 +55,10 @@ final currentUserProvider = FutureProvider<Map<String, dynamic>>((ref) async {
         'notLoggedIn': true,
       };
     }
-
+    
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.getCurrentUser(caller: 'currentUserProvider');
-
+    
     return result;
   } on SocketException {
     return {'success': false, 'error_key': 'error.no_internet'};
@@ -73,97 +73,97 @@ final registerClientProvider =
       ref,
       creds,
     ) async {
-      try {
-        final repo = ref.read(authRepositoryProvider);
-
-        final result = await repo.registerClient(
-          name: creds['name']!,
-          phone: creds['phone']!,
-          password: creds['password']!,
-          passwordConfirmation: creds['password_confirmation']!,
-          firebaseUid: creds['firebase_uid']!,
-        );
-
-        if (result['success'] == true) {
-          ref.read(authStateProvider.notifier).state = true;
-        }
-
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
-        return {'success': false, 'error_key': 'error.unknown'};
+    try {
+      final repo = ref.read(authRepositoryProvider);
+      
+      final result = await repo.registerClient(
+        name: creds['name']!,
+        phone: creds['phone']!,
+        password: creds['password']!,
+        passwordConfirmation: creds['password_confirmation']!,
+        firebaseUid: creds['firebase_uid']!,
+      );
+      
+      if (result['success'] == true) {
+        ref.read(authStateProvider.notifier).state = true;
       }
+      
+      return result;
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
+    }
     });
 
 /// ✅ Delivery Driver Register with Firebase Provider
-final deliveryDriverRegisterProvider =
+final deliveryDriverRegisterProvider = 
     FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((
       ref,
       creds,
     ) async {
-      try {
-        final repo = ref.read(authRepositoryProvider);
+    try {
+      final repo = ref.read(authRepositoryProvider);
+      
+      final name = creds['name']?.toString();
+      final phone = creds['phone']?.toString();
+      final password = creds['password']?.toString();
+      final passwordConfirmation = creds['password_confirmation']?.toString();
+      final firebaseUid = creds['firebase_uid']?.toString();
+      final avatar = creds['avatar'];
 
-        final name = creds['name']?.toString();
-        final phone = creds['phone']?.toString();
-        final password = creds['password']?.toString();
-        final passwordConfirmation = creds['password_confirmation']?.toString();
-        final firebaseUid = creds['firebase_uid']?.toString();
-        final avatar = creds['avatar'];
-
-        // Validate required fields
-        if (name == null || name.isEmpty) {
-          return {'success': false, 'error_key': 'validation.name_required'};
-        }
-
-        if (phone == null || phone.isEmpty) {
-          return {'success': false, 'error_key': 'validation.phone_required'};
-        }
-
-        if (password == null || password.isEmpty) {
+      // Validate required fields
+      if (name == null || name.isEmpty) {
+        return {'success': false, 'error_key': 'validation.name_required'};
+      }
+      
+      if (phone == null || phone.isEmpty) {
+        return {'success': false, 'error_key': 'validation.phone_required'};
+      }
+      
+      if (password == null || password.isEmpty) {
           return {
             'success': false,
             'error_key': 'validation.password_required',
           };
-        }
-
-        if (passwordConfirmation == null || passwordConfirmation.isEmpty) {
+      }
+      
+      if (passwordConfirmation == null || passwordConfirmation.isEmpty) {
           return {
             'success': false,
             'error_key': 'validation.confirm_password_required',
           };
-        }
-
-        if (firebaseUid == null || firebaseUid.isEmpty) {
+      }
+      
+      if (firebaseUid == null || firebaseUid.isEmpty) {
           return {
             'success': false,
             'error_key': 'validation.firebase_uid_required',
           };
-        }
-
-        final result = await repo.registerDeliveryDriverWithFirebase(
-          name: name,
-          phone: phone,
-          password: password,
-          passwordConfirmation: passwordConfirmation,
-          firebaseUid: firebaseUid,
-          avatar: avatar is File ? avatar : null,
-        );
-
-        if (result['success'] == true) {
-          await ApiClient.setAuthHeader();
-          ref.read(authStateProvider.notifier).state = true;
-        }
-
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
-        return {'success': false, 'error_key': 'error.unknown'};
       }
+      
+      final result = await repo.registerDeliveryDriverWithFirebase(
+        name: name,
+        phone: phone,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+        firebaseUid: firebaseUid,
+        avatar: avatar is File ? avatar : null,
+      );
+      
+      if (result['success'] == true) {
+        await ApiClient.setAuthHeader();
+        ref.read(authStateProvider.notifier).state = true;
+      }
+      
+      return result;
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+        return {'success': false, 'error_key': 'error.unknown'};
+    }
     });
-// deleteAccountProvider
+ // deleteAccountProvider
 
 /// ✅ Business Types Provider
 final businessTypesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
@@ -210,7 +210,7 @@ class BusinessesByIdsArgs {
   final List<int> ids;
 
   BusinessesByIdsArgs(List<int> rawIds)
-    : ids = (rawIds.where((id) => id > 0).toSet().toList()..sort());
+      : ids = (rawIds.where((id) => id > 0).toSet().toList()..sort());
 
   @override
   bool operator ==(Object other) {
@@ -306,13 +306,13 @@ final ownersBySubcategoryProvider =
       ref,
       args,
     ) async {
-      final repo = ref.read(businessRepositoryProvider);
-      return await repo.getOwnersByTypeAndSubcategory(
-        typeId: args.typeId,
-        subcategoryId: args.subcategoryId,
-        page: args.page,
-      );
-    });
+  final repo = ref.read(businessRepositoryProvider);
+  return await repo.getOwnersByTypeAndSubcategory(
+    typeId: args.typeId,
+    subcategoryId: args.subcategoryId,
+    page: args.page,
+  );
+});
 
 // Provider for fetching business products
 final businessProductsProvider =
@@ -320,9 +320,9 @@ final businessProductsProvider =
       ref,
       businessId,
     ) async {
-      final authRepository = ref.read(authRepositoryProvider);
-      return await authRepository.getBusinessProducts(businessId);
-    });
+  final authRepository = ref.read(authRepositoryProvider);
+  return await authRepository.getBusinessProducts(businessId);
+});
 
 // Provider for fetching business packs
 final businessPacksProvider =
@@ -330,9 +330,9 @@ final businessPacksProvider =
       ref,
       businessId,
     ) async {
-      final authRepository = ref.read(authRepositoryProvider);
-      return await authRepository.getBusinessPacks(businessId);
-    });
+  final authRepository = ref.read(authRepositoryProvider);
+  return await authRepository.getBusinessPacks(businessId);
+});
 
 // Provider for fetching active offers by business
 final businessActiveOffersProvider =
@@ -340,9 +340,9 @@ final businessActiveOffersProvider =
       ref,
       businessId,
     ) async {
-      final authRepository = ref.read(authRepositoryProvider);
-      return await authRepository.getBusinessActiveOffers(businessId);
-    });
+  final authRepository = ref.read(authRepositoryProvider);
+  return await authRepository.getBusinessActiveOffers(businessId);
+});
 
 /// ✅ Forgot Password Provider
 final forgotPasswordProvider =
@@ -350,9 +350,9 @@ final forgotPasswordProvider =
       ref,
       phoneNumber,
     ) async {
-      final authRepo = ref.read(authRepositoryProvider);
-      return await authRepo.forgotPassword(phoneNumber);
-    });
+  final authRepo = ref.read(authRepositoryProvider);
+  return await authRepo.forgotPassword(phoneNumber);
+});
 
 /// ✅ Reset Password Provider
 final resetPasswordProvider =
@@ -360,21 +360,21 @@ final resetPasswordProvider =
       ref,
       data,
     ) async {
-      try {
-        final authRepo = ref.read(authRepositoryProvider);
-        final result = await authRepo.resetPassword(
-          userId: int.parse(data['user_id'].toString()),
-          newPassword: data['new_password']!,
-          passwordConfirmation: data['new_password_confirmation']!,
-        );
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
-        return {'success': false, 'error_key': 'error.unknown'};
-      }
-    });
-
+  try {
+    final authRepo = ref.read(authRepositoryProvider);
+    final result = await authRepo.resetPassword(
+      userId: int.parse(data['user_id'].toString()),
+      newPassword: data['new_password']!,
+      passwordConfirmation: data['new_password_confirmation']!,
+    );
+    return result;
+  } on SocketException {
+    return {'success': false, 'error_key': 'error.no_internet'};
+  } catch (e) {
+    return {'success': false, 'error_key': 'error.unknown'};
+  }
+});
+  
 /// ✅ Logout Provider
 final logoutProvider = Provider<AuthRepository>((ref) {
   return AuthRepository();
@@ -383,9 +383,9 @@ final logoutProvider = Provider<AuthRepository>((ref) {
 /// ✅ FCM Token Update Provider for ALL user types
 final updateFcmTokenProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, token) async {
-      final authRepo = ref.read(authRepositoryProvider);
-      return await authRepo.updateFcmToken(token);
-    });
+  final authRepo = ref.read(authRepositoryProvider);
+  return await authRepo.updateFcmToken(token);
+});
 
 /// 🌐 Language Provider — اللغة الحالية للتطبيق
 final languageProvider = StateProvider<String>((ref) => 'en'); // en or ar
@@ -409,17 +409,17 @@ final appStartProvider = FutureProvider<void>((ref) async {
   // Check if token exists in SecureStorage
   final hasToken = await SecureStorage.isLoggedIn();
   final currentAuthState = ref.read(authStateProvider);
-
+  
   if (!hasToken) {
     if (currentAuthState == true) {
-      // Inconsistent state: auth state says logged in, but no token
+      // Inconsistent state: auth state says logged in, but no token      
       try {
         final authRepo = ref.read(logoutProvider);
         await authRepo.logout();
       } catch (e) {
         // Still reset auth state even if server logout fails
       }
-
+      
       // Always reset auth state to false
       ref.read(authStateProvider.notifier).state = false;
     } else {
@@ -437,36 +437,36 @@ final updateProfileProvider =
       ref,
       profileData,
     ) async {
-      try {
-        final authRepo = ref.read(authRepositoryProvider);
-
-        final name = profileData['name'] as String?;
-        final avatar = profileData['avatar'] as File?;
-
+  try {
+    final authRepo = ref.read(authRepositoryProvider);
+    
+    final name = profileData['name'] as String?;
+    final avatar = profileData['avatar'] as File?;
+    
         final result = await authRepo.updateProfile(name: name, avatar: avatar);
-
-        if (result['success'] == true && result['data'] != null) {
-          final currentState = ref.read(profileStateProvider);
-          if (currentState.userData != null) {
-            final newUserData = Map<String, dynamic>.from(result['data']);
-            final updatedUserData = {...currentState.userData!, ...newUserData};
+    
+    if (result['success'] == true && result['data'] != null) {      
+      final currentState = ref.read(profileStateProvider);
+      if (currentState.userData != null) {
+        final newUserData = Map<String, dynamic>.from(result['data']);
+        final updatedUserData = {...currentState.userData!, ...newUserData};
             ref
                 .read(profileStateProvider.notifier)
                 .updateUserData(updatedUserData);
-          } else {
+      } else {
             ref
                 .read(profileStateProvider.notifier)
                 .updateUserData(Map<String, dynamic>.from(result['data']));
-          }
-        }
-
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
-        return {'success': false, 'error_key': 'error.unknown'};
       }
-    });
+    }
+    
+    return result;
+  } on SocketException {
+    return {'success': false, 'error_key': 'error.no_internet'};
+  } catch (e) {
+        return {'success': false, 'error_key': 'error.unknown'};
+  }
+});
 
 // Password Change Provider
 final changePasswordProvider =
@@ -474,66 +474,66 @@ final changePasswordProvider =
       ref,
       passwordData,
     ) async {
-      try {
-        final authRepo = ref.read(authRepositoryProvider);
-
-        final currentPassword = passwordData['current_password'] as String;
-        final newPassword = passwordData['new_password'] as String;
-        final confirmPassword = passwordData['confirm_password'] as String;
-
-        final result = await authRepo.changePassword(
-          currentPassword: currentPassword,
-          newPassword: newPassword,
-          confirmPassword: confirmPassword,
-        );
-
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
+  try {
+    final authRepo = ref.read(authRepositoryProvider);
+    
+    final currentPassword = passwordData['current_password'] as String;
+    final newPassword = passwordData['new_password'] as String;
+    final confirmPassword = passwordData['confirm_password'] as String;
+    
+    final result = await authRepo.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+    
+    return result;
+  } on SocketException {
+    return {'success': false, 'error_key': 'error.no_internet'};
+  } catch (e) {
         return {'success': false, 'error_key': 'error.unknown'};
-      }
-    });
+  }
+});
 
 // store client submission store name provider
 final storeClientSubmissionProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, storeName) async {
-      try {
-        final authRepo = ref.read(authRepositoryProvider);
-        final result = await authRepo.storeClientSubmission(
-          storeName: storeName,
-        );
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
-        return {'success': false, 'error_key': 'error.unknown'};
-      }
-    });
-
+  try {
+    final authRepo = ref.read(authRepositoryProvider);
+    final result = await authRepo.storeClientSubmission(
+      storeName: storeName,
+    );
+    return result;
+  } on SocketException {
+    return {'success': false, 'error_key': 'error.no_internet'};
+  } catch (e) {
+    return {'success': false, 'error_key': 'error.unknown'};
+  }
+});
+ 
 /// ✅ NEW: For Firebase token verification
 final verifyFirebaseTokenProvider =
     FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((
       ref,
       data,
     ) async {
-      try {
-        final repo = ref.read(authRepositoryProvider);
-
-        final result = await repo.verifyFirebaseToken(
-          firebaseUid: data['firebase_uid']!,
-          purpose: data['purpose']!,
-          phone: data['phone']!, // This is the new phone
-          userId: data['user_id'],
-          oldPhone: data['old_phone'], // This is the current/old phone
-        );
-
-        return result;
-      } on SocketException {
-        return {'success': false, 'error_key': 'error.no_internet'};
-      } catch (e) {
-        return {'success': false, 'error_key': 'error.unknown'};
-      }
+    try {
+      final repo = ref.read(authRepositoryProvider);
+      
+      final result = await repo.verifyFirebaseToken(
+        firebaseUid: data['firebase_uid']!,
+        purpose: data['purpose']!,
+        phone: data['phone']!, // This is the new phone
+        userId: data['user_id'],
+        oldPhone: data['old_phone'], // This is the current/old phone
+      );
+      
+      return result;
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': 'error.unknown'};
+    }
     });
 
 /// ✅ NEW: Check if phone number already exists before sending OTP
@@ -568,8 +568,8 @@ final checkPhoneProvider = FutureProvider.family<Map<String, dynamic>, String>((
 /// ✅ Profile State Provider
 final profileStateProvider =
     StateNotifierProvider<ProfileStateNotifier, ProfileState>((ref) {
-      return ProfileStateNotifier();
-    });
+  return ProfileStateNotifier();
+});
 
 class ProfileState {
   final Map<String, dynamic>? userData;
