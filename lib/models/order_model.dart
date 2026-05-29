@@ -1,5 +1,6 @@
 // models/order_model.dart
 import 'package:flutter/foundation.dart';
+import 'package:food_app/utils/text_sanitizer.dart';
 
 enum OrderStatus { pending, accepted, delivered, cancelled }
 
@@ -91,11 +92,11 @@ class Order {
       totalPrice: totalPrice,
       createdAt:
           DateTime.now(), // ADD THIS - sets current time for Firebase orders
-      address: address,
-      locationName: locationName,
-      floor: floor,
-      buildingName: buildingName,
-      locationNotes: locationNotes,
+      address: _parseString(address),
+      locationName: _parseNullableString(locationName),
+      floor: _parseNullableString(floor),
+      buildingName: _parseNullableString(buildingName),
+      locationNotes: _parseNullableString(locationNotes),
       latitude: latitude,
       longitude: longitude,
       enableDriverTracking: enableDriverTracking,
@@ -107,7 +108,7 @@ class Order {
       promoCode: null,
       itemCount: items.length,
       deliveryDriverId: deliveryDriverId,
-      notes: notes, // ✅ NEW: Pass notes
+      notes: _parseNullableString(notes), // ✅ NEW: Pass notes
     );
   }
 
@@ -206,10 +207,12 @@ class Order {
             : null,
         itemCount: _parseInt(
           json['item_count'] ??
-              items.values.where((item) => item.sourceType != 'pack_item').length,
+              items.values
+                  .where((item) => item.sourceType != 'pack_item')
+                  .length,
         ),
         notes: _parseString(json['notes']).trim().isNotEmpty
-            ? json['notes']?.toString()
+            ? _parseString(json['notes'])
             : null, // ✅ NEW: Parse notes
       );
     } catch (e) {
@@ -280,13 +283,12 @@ class Order {
             : null,
         itemCount: _parseInt(
           json['item_count'] ??
-              _parseOrderItems(json['items'])
-                  .values
-                  .where((item) => item.sourceType != 'pack_item')
-                  .length,
+              _parseOrderItems(
+                json['items'],
+              ).values.where((item) => item.sourceType != 'pack_item').length,
         ),
         notes: _parseString(json['notes']).trim().isNotEmpty
-            ? json['notes']?.toString()
+            ? _parseString(json['notes'])
             : null, // ✅ NEW: Parse notes
       );
     } catch (e) {
@@ -498,7 +500,7 @@ class Order {
 
   static String? _parseNullableString(dynamic value) {
     if (value == null) return null;
-    final parsed = value.toString().trim();
+    final parsed = TextSanitizer.stripUnsupportedEmoji(value.toString());
     return parsed.isEmpty ? null : parsed;
   }
 
@@ -512,7 +514,7 @@ class Order {
 
   static String _parseString(dynamic value) {
     if (value == null) return '';
-    return value.toString();
+    return TextSanitizer.stripUnsupportedEmoji(value.toString());
   }
 
   static String _parseShopAvatar(dynamic value) {
@@ -616,10 +618,10 @@ class Order {
                       itemData['pack_name'] ??
                       'Pack',
                   'shop_avatar':
-                    itemData['shop_avatar'] ??
-                    itemData['business_logo'] ??
-                    itemData['businessLogo'] ??
-                    '',
+                      itemData['shop_avatar'] ??
+                      itemData['business_logo'] ??
+                      itemData['businessLogo'] ??
+                      '',
                   'quantity': packQuantity > 0 ? packQuantity : 1,
                   'base_unit_price': packUnitPrice,
                   'final_unit_price': packUnitPrice,
@@ -652,11 +654,11 @@ class Order {
                         itemData['pack_name'] ??
                         'Pack',
                     'shop_avatar':
-                      nested['shop_avatar'] ??
-                      itemData['shop_avatar'] ??
-                      nested['business_logo'] ??
-                      itemData['business_logo'] ??
-                      '',
+                        nested['shop_avatar'] ??
+                        itemData['shop_avatar'] ??
+                        nested['business_logo'] ??
+                        itemData['business_logo'] ??
+                        '',
                   };
 
                   final item = OrderItem.fromJson(normalizedNested);

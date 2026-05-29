@@ -155,19 +155,19 @@ class _LanguagePageState extends State<LanguagePage> {
                   children: [
                     _LanguageButton(
                       language: "العربية",
-                      flag: "🇸🇦",
+                      icon: Icons.translate_rounded,
                       onPressed: () => _selectLanguage('ar'),
                     ),
                     const SizedBox(height: 20),
                     _LanguageButton(
                       language: "English",
-                      flag: "🇺🇸",
+                      icon: Icons.language_rounded,
                       onPressed: () => _selectLanguage('en'),
                     ),
                     const SizedBox(height: 20),
                     _LanguageButton(
                       language: "Français",
-                      flag: "🇫🇷",
+                      icon: Icons.menu_book_rounded,
                       onPressed: () => _selectLanguage('fr'),
                     ),
                   ],
@@ -192,12 +192,12 @@ class _LanguagePageState extends State<LanguagePage> {
 
 class _LanguageButton extends StatelessWidget {
   final String language;
-  final String flag;
+  final IconData icon;
   final VoidCallback onPressed;
 
   const _LanguageButton({
     required this.language,
-    required this.flag,
+    required this.icon,
     required this.onPressed,
   });
 
@@ -227,7 +227,7 @@ class _LanguageButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-                Text(flag, style: const TextStyle(fontSize: 28)),
+                Icon(icon, size: 28, color: Colors.grey[800]),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(

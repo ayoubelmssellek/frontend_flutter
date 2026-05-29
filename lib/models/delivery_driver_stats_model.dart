@@ -1,5 +1,7 @@
 // models/delivery_driver_stats_model.dart
 
+import 'package:food_app/utils/text_sanitizer.dart';
+
 /// Matches GET /api/admin/delivery-driver-stats/{driverId} response.
 class DeliveryDriverStats {
   final int driverId;
@@ -27,11 +29,19 @@ class DeliveryDriverStats {
       driverId: json['driver_id'] as int? ?? 0,
       driverName: json['driver_name'] as String? ?? '',
       avatar: json['avatar'] as String?,
-      totals: PeriodStats.fromJson(json['totals'] as Map<String, dynamic>? ?? {}),
+      totals: PeriodStats.fromJson(
+        json['totals'] as Map<String, dynamic>? ?? {},
+      ),
       today: PeriodStats.fromJson(json['today'] as Map<String, dynamic>? ?? {}),
-      thisWeek: PeriodStats.fromJson(json['this_week'] as Map<String, dynamic>? ?? {}),
-      thisMonth: PeriodStats.fromJson(json['this_month'] as Map<String, dynamic>? ?? {}),
-      thisYear: PeriodStats.fromJson(json['this_year'] as Map<String, dynamic>? ?? {}),
+      thisWeek: PeriodStats.fromJson(
+        json['this_week'] as Map<String, dynamic>? ?? {},
+      ),
+      thisMonth: PeriodStats.fromJson(
+        json['this_month'] as Map<String, dynamic>? ?? {},
+      ),
+      thisYear: PeriodStats.fromJson(
+        json['this_year'] as Map<String, dynamic>? ?? {},
+      ),
     );
   }
 }
@@ -60,8 +70,11 @@ class CancelledByDriver {
     if (json == null) return CancelledByDriver(count: 0, reasons: []);
     return CancelledByDriver(
       count: json['count'] as int? ?? 0,
-      reasons: (json['reasons'] as List<dynamic>?)
-              ?.map((r) => CancellationReason.fromJson(r as Map<String, dynamic>))
+      reasons:
+          (json['reasons'] as List<dynamic>?)
+              ?.map(
+                (r) => CancellationReason.fromJson(r as Map<String, dynamic>),
+              )
               .toList() ??
           [],
     );
@@ -92,7 +105,8 @@ class PeriodStats {
           ? (json['earnings'] as int).toDouble()
           : (json['earnings'] as num?)?.toDouble() ?? 0.0,
       cancelledByDriver: CancelledByDriver.fromJson(
-          json['cancelled_by_driver'] as Map<String, dynamic>?),
+        json['cancelled_by_driver'] as Map<String, dynamic>?,
+      ),
     );
   }
 }
@@ -117,9 +131,15 @@ class DriverReview {
       rating: (json['rating'] is int)
           ? (json['rating'] as int).toDouble()
           : (json['rating'] as num?)?.toDouble() ?? 0.0,
-      comment: json['comment'] as String?,
-      reviewerName: json['reviewer_name'] as String? ?? 'Anonymous',
-      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ?? DateTime(1970),
+      comment: json['comment'] == null
+          ? null
+          : TextSanitizer.stripUnsupportedEmoji(json['comment'].toString()),
+      reviewerName: TextSanitizer.stripUnsupportedEmoji(
+        json['reviewer_name']?.toString() ?? 'Anonymous',
+      ),
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime(1970),
     );
   }
 }

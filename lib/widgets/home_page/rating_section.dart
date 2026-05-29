@@ -6,6 +6,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/rating_providers.dart';
+import 'package:food_app/utils/text_sanitizer.dart';
 
 // Color Palette from Logo
 const Color primaryYellow = Color(0xFFCFC000);
@@ -20,7 +21,7 @@ const Color lightGrey = Color(0xFFF0F0F0);
 // ✅ ADDED: Sanitization function for rating inputs
 String _sanitizeRatingInput(String input) {
   // Start with basic sanitization
-  String sanitized = input
+  String sanitized = TextSanitizer.stripUnsupportedEmoji(input)
       .replaceAll(RegExp(r'[<>%;&()+]'), '')
       .replaceAll('"', '')
       .replaceAll('{{', '')

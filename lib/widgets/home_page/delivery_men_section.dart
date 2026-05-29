@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/delivery_driver_model.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/utils/text_sanitizer.dart';
 import 'package:food_app/widgets/home_page/image_viewer_dialog.dart';
 import 'delivery_man_card.dart';
 
@@ -368,8 +369,10 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             : <Map<String, dynamic>>[];
 
         final breakdown = _normalizeRatingBreakdown(result['rating_breakdown']);
-        final avgRating = _parseDouble(result['avg_rating']) ?? driver.rating ?? 0.0;
-        final totalReviews = _parseInt(result['total_reviews']) ?? driver.reviewsCount ?? 0;
+        final avgRating =
+            _parseDouble(result['avg_rating']) ?? driver.rating ?? 0.0;
+        final totalReviews =
+            _parseInt(result['total_reviews']) ?? driver.reviewsCount ?? 0;
 
         if (totalReviews <= 0 && comments.isEmpty) {
           return _buildNoReviewsState();
@@ -480,7 +483,8 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: () => sheetRef.invalidate(driverCommentsProvider(driverId)),
+              onPressed: () =>
+                  sheetRef.invalidate(driverCommentsProvider(driverId)),
               icon: const Icon(Icons.refresh_rounded, size: 16),
               label: Text(_tr('common.retry', 'Retry')),
             ),
@@ -555,10 +559,10 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
               Icon(Icons.star_rounded, color: primaryYellow, size: 20),
               const Spacer(),
               Text(
-                _tr('delivery_men_section.reviews_total', '{count} reviews').replaceAll(
-                  '{count}',
-                  totalReviews.toString(),
-                ),
+                _tr(
+                  'delivery_men_section.reviews_total',
+                  '{count} reviews',
+                ).replaceAll('{count}', totalReviews.toString()),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -642,8 +646,13 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
 
   Widget _buildCommentCard(Map<String, dynamic> comment) {
     final rating = _parseInt(comment['rating']) ?? 0;
-    final commentText = (comment['comment'] ?? '').toString();
-    final reviewerName = (comment['reviewer_name'] ?? _tr('common.anonymous', 'Anonymous')).toString();
+    final commentText = TextSanitizer.stripUnsupportedEmoji(
+      (comment['comment'] ?? '').toString(),
+    );
+    final reviewerName = TextSanitizer.stripUnsupportedEmoji(
+      (comment['reviewer_name'] ?? _tr('common.anonymous', 'Anonymous'))
+          .toString(),
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -667,7 +676,10 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: primaryYellow.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -708,11 +720,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
               const SizedBox(height: 8),
               Text(
                 commentText,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: black,
-                  height: 1.5,
-                ),
+                style: const TextStyle(fontSize: 14, color: black, height: 1.5),
               ),
             ],
           ],

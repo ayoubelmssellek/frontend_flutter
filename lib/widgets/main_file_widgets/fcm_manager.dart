@@ -129,34 +129,33 @@ class FCMManager {
           'onMessage parsed isSilent=$isSilent orderId=${data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown'} title=${notification?.title ?? data['title']} body=${notification?.body ?? data['body']} imageUrl=$extractedImageUrl',
         );
 
-        final String title =
-            notification?.title ?? data['title']?.toString() ?? 'New update';
-        final String body =
-            notification?.body ??
-            data['body']?.toString() ??
-            'You have a new update';
-
         if (isSilent) {
-          _fcmDebug('onMessage calling showSilentNotification');
-          await _notificationService.showSilentNotification(
-            title: title,
-            body: body,
-            orderId:
-                data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
-            data: data,
-          );
-        } else {
-          _fcmDebug('onMessage calling showNotification');
-          await _notificationService.showNotification(
-            title: title,
-            body: body,
-            orderId:
-                data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
-            data: data,
-            playSound: true,
-            imageUrl: extractedImageUrl,
-          );
+          _fcmDebug('onMessage ignored silent data message data=$data');
+          return;
         }
+
+        final String title =
+            notification?.title ?? data['title']?.toString() ?? '';
+        final String body =
+            notification?.body ?? data['body']?.toString() ?? '';
+
+        if (title.trim().isEmpty && body.trim().isEmpty) {
+          _fcmDebug(
+            'onMessage ignored because title/body are empty data=$data',
+          );
+          return;
+        }
+
+        _fcmDebug('onMessage calling showNotification');
+        await _notificationService.showNotification(
+          title: title,
+          body: body,
+          orderId:
+              data['order_id'] ?? data['orderId'] ?? data['id'] ?? 'unknown',
+          data: data,
+          playSound: true,
+          imageUrl: extractedImageUrl,
+        );
       } catch (e, stackTrace) {
         _fcmDebug('onMessage exception=$e stack=$stackTrace');
       }

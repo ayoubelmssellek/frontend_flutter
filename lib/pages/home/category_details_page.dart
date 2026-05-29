@@ -472,7 +472,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     final n = name.toLowerCase();
     if (n.contains('cafe') || n.contains('coffee') || n.contains('قهوة')) {
       return _SubcategoryTheme(
-        icon: '☕',
+        icon: Icons.local_cafe_rounded,
         gradientColors: [const Color(0xFF6B3F2A), const Color(0xFFA0522D)],
         textColor: white,
       );
@@ -481,7 +481,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         n.contains('burger') ||
         n.contains('شارع')) {
       return _SubcategoryTheme(
-        icon: '🌮',
+        icon: Icons.fastfood_rounded,
         gradientColors: [const Color(0xFFB85C00), const Color(0xFFE07B39)],
         textColor: white,
       );
@@ -490,7 +490,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         n.contains('dessert') ||
         n.contains('حلو')) {
       return _SubcategoryTheme(
-        icon: '🍿',
+        icon: Icons.bakery_dining_rounded,
         gradientColors: [const Color(0xFF5D2E8C), const Color(0xFF9B5DCC)],
         textColor: white,
       );
@@ -498,7 +498,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         n.contains('pasta') ||
         n.contains('italian')) {
       return _SubcategoryTheme(
-        icon: '🍕',
+        icon: Icons.local_pizza_rounded,
         gradientColors: [const Color(0xFFC0392B), const Color(0xFFE74C3C)],
         textColor: white,
       );
@@ -506,7 +506,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         n.contains('asian') ||
         n.contains('japanese')) {
       return _SubcategoryTheme(
-        icon: '🍱',
+        icon: Icons.ramen_dining_rounded,
         gradientColors: [const Color(0xFF1A535C), const Color(0xFF4ECDC4)],
         textColor: white,
       );
@@ -515,19 +515,19 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         n.contains('meat') ||
         n.contains('لحم')) {
       return _SubcategoryTheme(
-        icon: '🥩',
+        icon: Icons.outdoor_grill_rounded,
         gradientColors: [const Color(0xFF7D2B2B), const Color(0xFFC0392B)],
         textColor: white,
       );
     } else if (n.contains('restaurant') || n.contains('مطعم')) {
       return _SubcategoryTheme(
-        icon: '🍽️',
+        icon: Icons.restaurant_rounded,
         gradientColors: [const Color(0xFF2C3E50), const Color(0xFF4A6741)],
         textColor: white,
       );
     } else {
       return _SubcategoryTheme(
-        icon: '🛍️',
+        icon: Icons.storefront_rounded,
         gradientColors: [const Color(0xFF34495E), const Color(0xFF5D6D7E)],
         textColor: white,
       );
@@ -665,9 +665,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           end: Alignment.bottomRight,
         ),
       ),
-      child: Center(
-        child: Text(theme.icon, style: const TextStyle(fontSize: 52)),
-      ),
+      child: Center(child: Icon(theme.icon, size: 52, color: theme.textColor)),
     );
   }
 
@@ -1094,7 +1092,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
 }
 
 class _SubcategoryTheme {
-  final String icon;
+  final IconData icon;
   final List<Color> gradientColors;
   final Color textColor;
 

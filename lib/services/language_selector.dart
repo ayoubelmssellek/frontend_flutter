@@ -164,9 +164,10 @@ class LanguageSelector {
             shape: BoxShape.circle,
           ),
           child: Center(
-            child: Text(
-              _getFlagEmoji(locale.languageCode),
-              style: const TextStyle(fontSize: 20),
+            child: Icon(
+              _getLanguageIcon(locale.languageCode),
+              size: 20,
+              color: black,
             ),
           ),
         ),
@@ -203,16 +204,16 @@ class LanguageSelector {
     );
   }
 
-  static String _getFlagEmoji(String languageCode) {
+  static IconData _getLanguageIcon(String languageCode) {
     switch (languageCode) {
       case 'ar':
-        return '🇲🇦'; // Morocco flag for Arabic
+        return Icons.translate_rounded;
       case 'en':
-        return '🇺🇸'; // US flag for English
+        return Icons.language_rounded;
       case 'fr':
-        return '🇫🇷'; // France flag for French
+        return Icons.menu_book_rounded;
       default:
-        return '🌐'; // Globe for unknown
+        return Icons.public_rounded;
     }
   }
 

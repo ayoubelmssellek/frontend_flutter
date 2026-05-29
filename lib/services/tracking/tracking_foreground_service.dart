@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
+import 'package:food_app/utils/text_sanitizer.dart';
 
 typedef TrackingStopCallback = Future<void> Function();
 
@@ -37,16 +38,20 @@ class TrackingForegroundService {
     required String text,
     required String stopLabel,
   }) async {
+    final cleanTitle = TextSanitizer.stripUnsupportedEmoji(title);
+    final cleanText = TextSanitizer.stripUnsupportedEmoji(text);
+    final cleanStopLabel = TextSanitizer.stripUnsupportedEmoji(stopLabel);
+
     if (Platform.isIOS) {
-      await _showIosTrackingNotification(title: title, text: text);
+      await _showIosTrackingNotification(title: cleanTitle, text: cleanText);
       return false;
     }
     if (!Platform.isAndroid) return false;
     try {
       await _channel.invokeMethod<void>('startForeground', {
-        'title': title,
-        'text': text,
-        'stopLabel': stopLabel,
+        'title': cleanTitle,
+        'text': cleanText,
+        'stopLabel': cleanStopLabel,
       });
       return true;
     } catch (_) {

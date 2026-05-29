@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
+import 'package:food_app/utils/text_sanitizer.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService();
@@ -153,12 +154,10 @@ class NotificationService {
         return;
       }
 
-      final String normalizedTitle = title.trim().isEmpty
-          ? _appName
-          : title.trim();
-      final String normalizedBody = body.trim().isEmpty
-          ? title.trim()
-          : body.trim();
+      final String cleanTitle = TextSanitizer.stripUnsupportedEmoji(title);
+      final String cleanBody = TextSanitizer.stripUnsupportedEmoji(body);
+      final String normalizedTitle = cleanTitle.isEmpty ? _appName : cleanTitle;
+      final String normalizedBody = cleanBody.isEmpty ? cleanTitle : cleanBody;
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
       final bool useBigPictureStyle =
           downloadedImagePath != null && normalizedBody.length <= 110;
@@ -287,77 +286,6 @@ class NotificationService {
       }
     } catch (e, stackTrace) {
       _debug('showNotification exception=$e stack=$stackTrace data=$data');
-    }
-  }
-
-  // Show silent notification (no sound)
-  Future<void> showSilentNotification({
-    required String title,
-    required String body,
-    required String orderId,
-    Map<String, dynamic>? data,
-  }) async {
-    try {
-      _debug(
-        'showSilentNotification start orderId=$orderId title="$title" body="$body" data=$data',
-      );
-      if (_isOrderAcceptedRemovalData(data)) {
-        _debug('showSilentNotification skipped accepted-removal data=$data');
-        return;
-      }
-
-      // Check permission before showing notification
-      final canShowNotification = await _checkAndRequestPermissionIfNeeded();
-      _debug('showSilentNotification permission=$canShowNotification');
-
-      if (!canShowNotification) {
-        _debug('showSilentNotification skipped no permission');
-        return;
-      }
-
-      const AndroidNotificationDetails androidPlatformChannelSpecifics =
-          AndroidNotificationDetails(
-            _channelId,
-            _channelName,
-            channelDescription: _channelDescription,
-            icon: 'ic_notification',
-            importance: Importance.high,
-            priority: Priority.defaultPriority,
-            playSound: false,
-            enableVibration: false,
-            channelShowBadge: true,
-            autoCancel: true,
-          );
-
-      const DarwinNotificationDetails iosPlatformChannelSpecifics =
-          DarwinNotificationDetails(
-            presentAlert: true,
-            presentBadge: false,
-            presentSound: false,
-          );
-
-      const NotificationDetails platformChannelSpecifics = NotificationDetails(
-        android: androidPlatformChannelSpecifics,
-        iOS: iosPlatformChannelSpecifics,
-      );
-
-      await _notificationsPlugin.show(
-        DateTime.now().millisecondsSinceEpoch.remainder(100000),
-        title.trim().isEmpty ? _appName : title.trim(),
-        body.trim().isEmpty ? title.trim() : body.trim(),
-        platformChannelSpecifics,
-        payload: json.encode({
-          'orderId': orderId,
-          'type': 'silent_update',
-          'timestamp': DateTime.now().toIso8601String(),
-          ...?data,
-        }),
-      );
-      _debug('showSilentNotification shown orderId=$orderId');
-    } catch (e, stackTrace) {
-      _debug(
-        'showSilentNotification exception=$e stack=$stackTrace data=$data',
-      );
     }
   }
 

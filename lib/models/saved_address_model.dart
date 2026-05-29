@@ -1,13 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'location_model.dart';
 
-enum AddressType {
-  home,
-  work,
-  gym,
-  school,
-  other,
-}
+enum AddressType { home, work, gym, school, other }
 
 class SavedAddressModel {
   final String id;
@@ -30,30 +25,30 @@ class SavedAddressModel {
     this.additionalNotes,
     DateTime? createdAt,
     DateTime? updatedAt,
-  })  : id = id ?? const Uuid().v4(),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+  }) : id = id ?? const Uuid().v4(),
+       createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   // Get icon for address type
-  String get icon {
+  IconData get icon {
     switch (type) {
       case AddressType.home:
-        return '🏠';
+        return Icons.home_rounded;
       case AddressType.work:
-        return '💼';
+        return Icons.work_rounded;
       case AddressType.gym:
-        return '🏋️';
+        return Icons.fitness_center_rounded;
       case AddressType.school:
-        return '🏫';
+        return Icons.school_rounded;
       case AddressType.other:
-        return '📍';
+        return Icons.location_on_rounded;
     }
   }
 
   // Get full address string
   String get fullAddress {
     final parts = <String>[];
-    
+
     if (apartmentFloor != null && apartmentFloor!.isNotEmpty) {
       parts.add(apartmentFloor!);
     }
@@ -62,22 +57,22 @@ class SavedAddressModel {
     }
     parts.add(location.address);
     parts.add(location.city);
-    
+
     return parts.join(', ');
   }
 
   // JSON serialization
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'label': label,
-        'type': type.toString().split('.').last,
-        'location': location.toJson(),
-        'apartmentFloor': apartmentFloor,
-        'buildingName': buildingName,
-        'additionalNotes': additionalNotes,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'id': id,
+    'label': label,
+    'type': type.toString().split('.').last,
+    'location': location.toJson(),
+    'apartmentFloor': apartmentFloor,
+    'buildingName': buildingName,
+    'additionalNotes': additionalNotes,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   factory SavedAddressModel.fromJson(Map<String, dynamic> json) {
     return SavedAddressModel(
@@ -119,5 +114,5 @@ class SavedAddressModel {
   }
 
   @override
-  String toString() => '$icon $label';
+  String toString() => label;
 }

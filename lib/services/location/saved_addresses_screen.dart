@@ -103,11 +103,11 @@ class SavedAddressesScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              _tr('saved_addresses.add_first', 'أضف عنوانك الأول لتسهيل الطلبات'),
-              style: const TextStyle(
-                fontSize: 14,
-                color: greyText,
+              _tr(
+                'saved_addresses.add_first',
+                'أضف عنوانك الأول لتسهيل الطلبات',
               ),
+              style: const TextStyle(fontSize: 14, color: greyText),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
@@ -118,7 +118,10 @@ class SavedAddressesScreen extends ConsumerWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: secondaryRed,
                 foregroundColor: white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -130,7 +133,11 @@ class SavedAddressesScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAddressCard(BuildContext context, WidgetRef ref, SavedAddressModel address) {
+  Widget _buildAddressCard(
+    BuildContext context,
+    WidgetRef ref,
+    SavedAddressModel address,
+  ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
@@ -145,12 +152,7 @@ class SavedAddressesScreen extends ConsumerWidget {
             color: primaryYellow.withOpacity(0.2),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Center(
-            child: Text(
-              address.icon,
-              style: const TextStyle(fontSize: 24),
-            ),
-          ),
+          child: Center(child: Icon(address.icon, size: 24, color: darkGrey)),
         ),
         title: Text(
           address.label,
@@ -166,10 +168,7 @@ class SavedAddressesScreen extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(
               address.fullAddress,
-              style: const TextStyle(
-                fontSize: 13,
-                color: greyText,
-              ),
+              style: const TextStyle(fontSize: 13, color: greyText),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -200,7 +199,11 @@ class SavedAddressesScreen extends ConsumerWidget {
               value: 'delete',
               child: Row(
                 children: [
-                  const Icon(Icons.delete_outline, size: 20, color: secondaryRed),
+                  const Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: secondaryRed,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     _tr('saved_addresses.delete', 'حذف'),
@@ -223,9 +226,7 @@ class SavedAddressesScreen extends ConsumerWidget {
     // Open Google Maps picker
     final location = await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const GoogleMapsLocationPicker(),
-      ),
+      MaterialPageRoute(builder: (context) => const GoogleMapsLocationPicker()),
     );
 
     if (location != null && context.mounted) {
@@ -237,15 +238,21 @@ class SavedAddressesScreen extends ConsumerWidget {
     ref.read(locationActionsProvider).selectLocation(address.location);
   }
 
-  Future<void> _deleteAddress(BuildContext context, WidgetRef ref, SavedAddressModel address) async {
+  Future<void> _deleteAddress(
+    BuildContext context,
+    WidgetRef ref,
+    SavedAddressModel address,
+  ) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(_tr('saved_addresses.delete_confirm', 'حذف العنوان؟')),
         content: Text(
-          _tr('saved_addresses.delete_message', 'هل تريد حذف "{label}"؟')
-              .replaceAll('{label}', address.label),
+          _tr(
+            'saved_addresses.delete_message',
+            'هل تريد حذف "{label}"؟',
+          ).replaceAll('{label}', address.label),
         ),
         actions: [
           TextButton(

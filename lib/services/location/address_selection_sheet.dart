@@ -116,9 +116,12 @@ class AddressSelectionSheet extends ConsumerWidget {
                     itemCount: addresses.length,
                     itemBuilder: (context, index) {
                       final address = addresses[index];
-                      final isSelected = selectedLocation != null &&
-                          selectedLocation.latitude == address.location.latitude &&
-                          selectedLocation.longitude == address.location.longitude;
+                      final isSelected =
+                          selectedLocation != null &&
+                          selectedLocation.latitude ==
+                              address.location.latitude &&
+                          selectedLocation.longitude ==
+                              address.location.longitude;
 
                       return _buildAddressItem(context, address, isSelected);
                     },
@@ -143,7 +146,9 @@ class AddressSelectionSheet extends ConsumerWidget {
                     );
                   },
                   icon: const Icon(Icons.add_location_alt_outlined, size: 20),
-                  label: Text(_tr('address_selection.manage', 'إدارة العناوين')),
+                  label: Text(
+                    _tr('address_selection.manage', 'إدارة العناوين'),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: secondaryRed,
                     side: const BorderSide(color: secondaryRed),
@@ -168,11 +173,7 @@ class AddressSelectionSheet extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.location_off_outlined,
-              size: 60,
-              color: greyText,
-            ),
+            Icon(Icons.location_off_outlined, size: 60, color: greyText),
             const SizedBox(height: 16),
             Text(
               _tr('address_selection.no_addresses', 'لا توجد عناوين محفوظة'),
@@ -185,10 +186,7 @@ class AddressSelectionSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               _tr('address_selection.add_first', 'أضف عنوانك الأول'),
-              style: const TextStyle(
-                fontSize: 13,
-                color: greyText,
-              ),
+              style: const TextStyle(fontSize: 13, color: greyText),
             ),
           ],
         ),
@@ -196,7 +194,11 @@ class AddressSelectionSheet extends ConsumerWidget {
     );
   }
 
-  Widget _buildAddressItem(BuildContext context, SavedAddressModel address, bool isSelected) {
+  Widget _buildAddressItem(
+    BuildContext context,
+    SavedAddressModel address,
+    bool isSelected,
+  ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
@@ -214,17 +216,12 @@ class AddressSelectionSheet extends ConsumerWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: isSelected 
+            color: isSelected
                 ? primaryYellow.withOpacity(0.3)
                 : primaryYellow.withOpacity(0.1),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Center(
-            child: Text(
-              address.icon,
-              style: const TextStyle(fontSize: 20),
-            ),
-          ),
+          child: Center(child: Icon(address.icon, size: 20, color: greyText)),
         ),
         title: Text(
           address.label,
@@ -236,10 +233,7 @@ class AddressSelectionSheet extends ConsumerWidget {
         ),
         subtitle: Text(
           address.fullAddress,
-          style: const TextStyle(
-            fontSize: 12,
-            color: greyText,
-          ),
+          style: const TextStyle(fontSize: 12, color: greyText),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),

@@ -32,11 +32,7 @@ class UserInfoWidget extends ConsumerStatefulWidget {
   final Map<String, dynamic> userData;
   final EdgeInsetsGeometry? margin;
 
-  const UserInfoWidget({
-    super.key,
-    required this.userData,
-    this.margin,
-  });
+  const UserInfoWidget({super.key, required this.userData, this.margin});
 
   @override
   ConsumerState<UserInfoWidget> createState() => _UserInfoWidgetState();
@@ -51,11 +47,12 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   void initState() {
     super.initState();
     _currentUserData = widget.userData;
-    
+
     // Show verification dialog if user is unverified
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final status = _currentUserData?['status']?.toString() ?? 'unverified';
-      if ((status == 'unverified' || status == 'pending') && !_hasAutoDialogBeenShown) {
+      if ((status == 'unverified' || status == 'pending') &&
+          !_hasAutoDialogBeenShown) {
         _verificationDialogTimer = Timer(const Duration(seconds: 2), () {
           if (mounted && !_hasAutoDialogBeenShown) {
             _showVerificationDialog(autoShow: true);
@@ -69,7 +66,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshUserDataOnReturn();
     });
@@ -77,10 +74,11 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   Future<void> _refreshUserDataOnReturn() async {
     try {
-      final currentStatus = _currentUserData?['status']?.toString() ?? 'unverified';
+      final currentStatus =
+          _currentUserData?['status']?.toString() ?? 'unverified';
       if (currentStatus == 'unverified' || currentStatus == 'pending') {
         final freshUserData = await ref.refresh(currentUserProvider.future);
-        
+
         if (freshUserData != null && freshUserData['success'] == true) {
           setState(() {
             _currentUserData = freshUserData['data'];
@@ -94,16 +92,20 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   void _showVerificationDialog({bool autoShow = false}) {
     final status = _currentUserData?['status']?.toString() ?? 'unverified';
-    
+
     if (status == 'approved') return;
-    
+
     if (autoShow) {
       _hasAutoDialogBeenShown = true;
     }
-    
+
     if (_currentUserData != null && mounted) {
       _verificationDialogTimer?.cancel();
-      VerificationDialog.showVerificationRequiredDialog(context, _currentUserData!, ref);
+      VerificationDialog.showVerificationRequiredDialog(
+        context,
+        _currentUserData!,
+        ref,
+      );
     }
   }
 
@@ -111,9 +113,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   Future<void> _changeAddress() async {
     final selectedLocation = await Navigator.push<LocationModel>(
       context,
-      MaterialPageRoute(
-        builder: (context) => const GoogleMapsLocationPicker(),
-      ),
+      MaterialPageRoute(builder: (context) => const GoogleMapsLocationPicker()),
     );
 
     if (selectedLocation != null) {
@@ -125,7 +125,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
   // Open saved addresses selection sheet
   Future<void> _selectFromSavedAddresses() async {
     final selected = await AddressSelectionSheet.show(context);
-    
+
     if (selected != null) {
       // Update selected location
       ref.read(locationActionsProvider).selectLocation(selected.location);
@@ -140,14 +140,18 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final userName = _currentUserData?['name']?.toString() ?? _tr('user_info_widget.user', 'مستخدم');
-    final userPhone = _currentUserData?['number_phone']?.toString() ?? _tr('user_info_widget.phone_not_available', 'الهاتف غير متوفر');
+    final userName =
+        _currentUserData?['name']?.toString() ??
+        _tr('user_info_widget.user', 'مستخدم');
+    final userPhone =
+        _currentUserData?['number_phone']?.toString() ??
+        _tr('user_info_widget.phone_not_available', 'الهاتف غير متوفر');
 
     // Watch location state
     final selectedLocation = ref.watch(selectedLocationProvider);
     final serviceArea = ref.watch(currentServiceAreaProvider);
     final savedAddressesAsync = ref.watch(savedAddressesProvider);
-    
+
     // Check if selected location is from a saved address
     SavedAddressModel? matchingSavedAddress;
     savedAddressesAsync.whenData((addresses) {
@@ -188,11 +192,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.person_outline,
-                      size: 18,
-                      color: greyText,
-                    ),
+                    Icon(Icons.person_outline, size: 18, color: greyText),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -211,19 +211,12 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(
-                      Icons.phone_rounded,
-                      size: 16,
-                      color: greyText,
-                    ),
+                    Icon(Icons.phone_rounded, size: 16, color: greyText),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         userPhone,
-                        style: const TextStyle(
-                          color: greyText,
-                          fontSize: 13,
-                        ),
+                        style: const TextStyle(color: greyText, fontSize: 13),
                       ),
                     ),
                   ],
@@ -258,17 +251,17 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 10),
-                
+
                 // Address display card
                 GestureDetector(
                   onTap: _selectFromSavedAddresses,
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isInServiceArea 
-                          ? lightGrey 
+                      color: isInServiceArea
+                          ? lightGrey
                           : Colors.orange.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                       border: !isInServiceArea
@@ -277,7 +270,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     ),
                     child: Row(
                       children: [
-                        // Address icon/emoji
+                        // Address icon
                         if (matchingSavedAddress != null)
                           Container(
                             width: 36,
@@ -287,9 +280,10 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Center(
-                              child: Text(
+                              child: Icon(
                                 matchingSavedAddress!.icon,
-                                style: const TextStyle(fontSize: 18),
+                                size: 20,
+                                color: greyText,
                               ),
                             ),
                           )
@@ -298,7 +292,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: (isInServiceArea ? greyText : Colors.orange).withOpacity(0.15),
+                              color:
+                                  (isInServiceArea ? greyText : Colors.orange)
+                                      .withOpacity(0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
@@ -307,9 +303,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                               color: isInServiceArea ? greyText : Colors.orange,
                             ),
                           ),
-                        
+
                         const SizedBox(width: 12),
-                        
+
                         // Address text
                         Expanded(
                           child: Column(
@@ -321,19 +317,26 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
-                                    color: isInServiceArea ? black : Colors.orange,
+                                    color: isInServiceArea
+                                        ? black
+                                        : Colors.orange,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                               ],
                               Text(
-                                selectedLocation?.toString() ?? 
-                                _tr('user_info_widget.select_address', 'اختر عنوان التوصيل'),
+                                selectedLocation?.toString() ??
+                                    _tr(
+                                      'user_info_widget.select_address',
+                                      'اختر عنوان التوصيل',
+                                    ),
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: isInServiceArea ? greyText : Colors.orange,
-                                  fontWeight: selectedLocation == null 
-                                      ? FontWeight.w600 
+                                  color: isInServiceArea
+                                      ? greyText
+                                      : Colors.orange,
+                                  fontWeight: selectedLocation == null
+                                      ? FontWeight.w600
                                       : FontWeight.normal,
                                 ),
                                 maxLines: 2,
@@ -342,9 +345,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                             ],
                           ),
                         ),
-                        
+
                         const SizedBox(width: 8),
-                        
+
                         // Change arrow
                         Icon(
                           Icons.arrow_forward_ios,
@@ -355,7 +358,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     ),
                   ),
                 ),
-                
+
                 // Service area warning
                 if (!isInServiceArea && serviceArea != null) ...[
                   const SizedBox(height: 10),
@@ -376,7 +379,10 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            _tr('user_info_widget.outside_service_area', 'خارج منطقة الخدمة - لا يمكن تقديم الطلب'),
+                            _tr(
+                              'user_info_widget.outside_service_area',
+                              'خارج منطقة الخدمة - لا يمكن تقديم الطلب',
+                            ),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -388,9 +394,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     ),
                   ),
                 ],
-                
+
                 const SizedBox(height: 12),
-                
+
                 // Action buttons
                 Row(
                   children: [
@@ -405,7 +411,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: secondaryRed,
-                          side: BorderSide(color: secondaryRed.withOpacity(0.5)),
+                          side: BorderSide(
+                            color: secondaryRed.withOpacity(0.5),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -413,14 +421,16 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                         ),
                       ),
                     ),
-                    
+
                     const SizedBox(width: 10),
-                    
+
                     // Saved addresses button
                     Expanded(
                       child: savedAddressesAsync.when(
                         data: (addresses) => OutlinedButton.icon(
-                          onPressed: addresses.isEmpty ? null : _selectFromSavedAddresses,
+                          onPressed: addresses.isEmpty
+                              ? null
+                              : _selectFromSavedAddresses,
                           icon: const Icon(Icons.bookmark_border, size: 16),
                           label: Text(
                             '${_tr("user_info_widget.saved", "المحفوظة")} (${addresses.length})',
@@ -429,7 +439,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: primaryYellow,
                             side: BorderSide(
-                              color: addresses.isEmpty 
+                              color: addresses.isEmpty
                                   ? greyText.withOpacity(0.3)
                                   : primaryYellow.withOpacity(0.5),
                             ),

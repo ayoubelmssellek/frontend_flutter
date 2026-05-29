@@ -39,10 +39,8 @@ class AddressDetailsForm extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => AddressDetailsForm(
-        location: location,
-        addressType: addressType,
-      ),
+      builder: (context) =>
+          AddressDetailsForm(location: location, addressType: addressType),
     );
   }
 
@@ -102,14 +100,14 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
       label: label,
       type: widget.addressType,
       location: widget.location,
-      apartmentFloor: _apartmentController.text.trim().isEmpty 
-          ? null 
+      apartmentFloor: _apartmentController.text.trim().isEmpty
+          ? null
           : _apartmentController.text.trim(),
-      buildingName: _buildingController.text.trim().isEmpty 
-          ? null 
+      buildingName: _buildingController.text.trim().isEmpty
+          ? null
           : _buildingController.text.trim(),
-      additionalNotes: _notesController.text.trim().isEmpty 
-          ? null 
+      additionalNotes: _notesController.text.trim().isEmpty
+          ? null
           : _notesController.text.trim(),
     );
 
@@ -176,9 +174,9 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 20),
-                
+
                 // Address preview
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -196,13 +194,14 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Center(
-                          child: Text(
+                          child: Icon(
                             SavedAddressModel(
                               label: '',
                               type: widget.addressType,
                               location: widget.location,
                             ).icon,
-                            style: const TextStyle(fontSize: 20),
+                            size: 20,
+                            color: darkGrey,
                           ),
                         ),
                       ),
@@ -210,10 +209,7 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                       Expanded(
                         child: Text(
                           widget.location.fullAddress,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: greyText,
-                          ),
+                          style: const TextStyle(fontSize: 13, color: greyText),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -221,9 +217,9 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                     ],
                   ),
                 ),
-                
+
                 const SizedBox(height: 20),
-                
+
                 // Label field
                 TextField(
                   controller: _labelController,
@@ -238,7 +234,10 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                   },
                   decoration: InputDecoration(
                     labelText: _tr('address_details.label', 'اسم العنوان'),
-                    hintText: _tr('address_details.label_hint', 'مثال: منزلي، مكتبي'),
+                    hintText: _tr(
+                      'address_details.label_hint',
+                      'مثال: منزلي، مكتبي',
+                    ),
                     prefixIcon: const Icon(Icons.label_outline),
                     errorText: _labelErrorText,
                     border: OutlineInputBorder(
@@ -246,71 +245,95 @@ class _AddressDetailsFormState extends State<AddressDetailsForm> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow, width: 2),
+                      borderSide: const BorderSide(
+                        color: primaryYellow,
+                        width: 2,
+                      ),
                     ),
                   ),
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Apartment/Floor field
                 TextField(
                   controller: _apartmentController,
                   decoration: InputDecoration(
-                    labelText: _tr('address_details.apartment', 'الطابق / الشقة'),
-                    hintText: _tr('address_details.apartment_hint', 'مثال: الطابق 3، شقة 12'),
+                    labelText: _tr(
+                      'address_details.apartment',
+                      'الطابق / الشقة',
+                    ),
+                    hintText: _tr(
+                      'address_details.apartment_hint',
+                      'مثال: الطابق 3، شقة 12',
+                    ),
                     prefixIcon: const Icon(Icons.door_front_door_outlined),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow, width: 2),
+                      borderSide: const BorderSide(
+                        color: primaryYellow,
+                        width: 2,
+                      ),
                     ),
                   ),
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Building name field
                 TextField(
                   controller: _buildingController,
                   decoration: InputDecoration(
                     labelText: _tr('address_details.building', 'اسم العمارة'),
-                    hintText: _tr('address_details.building_hint', 'مثال: برج النخيل'),
+                    hintText: _tr(
+                      'address_details.building_hint',
+                      'مثال: برج النخيل',
+                    ),
                     prefixIcon: const Icon(Icons.apartment_outlined),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow, width: 2),
+                      borderSide: const BorderSide(
+                        color: primaryYellow,
+                        width: 2,
+                      ),
                     ),
                   ),
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Additional notes field
                 TextField(
                   controller: _notesController,
                   maxLines: 3,
                   decoration: InputDecoration(
                     labelText: _tr('address_details.notes', 'ملاحظات إضافية'),
-                    hintText: _tr('address_details.notes_hint', 'معلومات تساعد في الوصول إليك'),
+                    hintText: _tr(
+                      'address_details.notes_hint',
+                      'معلومات تساعد في الوصول إليك',
+                    ),
                     prefixIcon: const Icon(Icons.note_outlined),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow, width: 2),
+                      borderSide: const BorderSide(
+                        color: primaryYellow,
+                        width: 2,
+                      ),
                     ),
                   ),
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Save button
                 SizedBox(
                   width: double.infinity,

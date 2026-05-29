@@ -1,3 +1,5 @@
+import 'package:food_app/utils/text_sanitizer.dart';
+
 class NotificationItem {
   final String id;
   final String title;
@@ -28,7 +30,7 @@ class NotificationItem {
 
     String parseText(dynamic value) {
       if (value == null) return '';
-      return value.toString();
+      return TextSanitizer.stripUnsupportedEmoji(value.toString());
     }
 
     DateTime parseDate(dynamic value) {

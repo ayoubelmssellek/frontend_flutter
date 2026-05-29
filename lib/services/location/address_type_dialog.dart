@@ -67,9 +67,9 @@ class AddressTypeDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              
+
               const SizedBox(height: 20),
-              
+
               // Title with decorative element
               Stack(
                 children: [
@@ -109,9 +109,9 @@ class AddressTypeDialog extends StatelessWidget {
                   ),
                 ],
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // Address type options grid
               _buildOptionsGrid(context),
             ],
@@ -124,31 +124,31 @@ class AddressTypeDialog extends StatelessWidget {
   Widget _buildOptionsGrid(BuildContext context) {
     final options = [
       _TypeOptionData(
-        icon: '🏠',
+        icon: Icons.home_rounded,
         label: _tr('address_type.home', 'المنزل'),
         type: AddressType.home,
         color: const Color(0xFFE6F0FA),
       ),
       _TypeOptionData(
-        icon: '💼',
+        icon: Icons.work_rounded,
         label: _tr('address_type.work', 'العمل'),
         type: AddressType.work,
         color: const Color(0xFFE8F0E8),
       ),
       _TypeOptionData(
-        icon: '🏋️',
+        icon: Icons.fitness_center_rounded,
         label: _tr('address_type.gym', 'قاعة الرياضة'),
         type: AddressType.gym,
         color: const Color(0xFFFCE4E4),
       ),
       _TypeOptionData(
-        icon: '🏫',
+        icon: Icons.school_rounded,
         label: _tr('address_type.school', 'المدرسة'),
         type: AddressType.school,
         color: const Color(0xFFFEF6E0),
       ),
       _TypeOptionData(
-        icon: '📍',
+        icon: Icons.location_on_rounded,
         label: _tr('address_type.other', 'أخرى'),
         type: AddressType.other,
         color: const Color(0xFFF0E6FA),
@@ -180,7 +180,7 @@ class AddressTypeDialog extends StatelessWidget {
 
   Widget _buildTypeOption(
     BuildContext context, {
-    required String icon,
+    required IconData icon,
     required String label,
     required AddressType type,
     required Color backgroundColor,
@@ -223,12 +223,7 @@ class AddressTypeDialog extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Center(
-                  child: Text(
-                    icon,
-                    style: const TextStyle(fontSize: 28),
-                  ),
-                ),
+                child: Center(child: Icon(icon, size: 28, color: darkGrey)),
               ),
               const SizedBox(height: 8),
               Padding(
@@ -255,7 +250,7 @@ class AddressTypeDialog extends StatelessWidget {
 }
 
 class _TypeOptionData {
-  final String icon;
+  final IconData icon;
   final String label;
   final AddressType type;
   final Color color;
