@@ -110,6 +110,9 @@ class TrackingController extends StateNotifier<Set<int>> {
     await ActiveTrackingSessionStore.save(orderId: orderId, driverId: driverId);
 
     if (_sharedPositionSub != null) {
+      if (Platform.isIOS) {
+        await _startTrackingSystemNotification();
+      }
       await _pushPositionToFirebase(orderId, driverId);
       state = {orderId};
       _startNotificationStopWatcher();
@@ -270,7 +273,8 @@ class TrackingController extends StateNotifier<Set<int>> {
   }
 
   void _startNotificationStopWatcher() {
-    if (!Platform.isAndroid || !_androidUsesCustomForeground) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (Platform.isAndroid && !_androidUsesCustomForeground) return;
     _notificationStopWatcher?.cancel();
     _notificationStopWatcher = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_handleNotificationStopRequestIfNeeded());
@@ -282,7 +286,8 @@ class TrackingController extends StateNotifier<Set<int>> {
     if (_handlingNotificationStop ||
         _activeOrderId == null ||
         _activeDriverId == null ||
-        !_androidUsesCustomForeground) {
+        (Platform.isAndroid && !_androidUsesCustomForeground) ||
+        (!Platform.isAndroid && !Platform.isIOS)) {
       return;
     }
 

@@ -35,12 +35,6 @@ class NotificationService {
   // Store notification response callback
   static Function(NotificationResponse)? _onNotificationTapped;
 
-  bool _isOrderAcceptedRemovalData(Map<String, dynamic>? data) {
-    final type = data?['type']?.toString();
-    final action = data?['action']?.toString();
-    return type == 'order_accepted' || action == 'remove_order';
-  }
-
   Future<void> initialize({
     Function(NotificationResponse)? onNotificationTapped,
   }) async {
@@ -154,11 +148,6 @@ class NotificationService {
       _debug(
         'showNotification start orderId=$orderId title="$title" body="$body" playSound=$playSound imageUrl=$imageUrl data=$data',
       );
-      if (_isOrderAcceptedRemovalData(data)) {
-        _debug('showNotification skipped accepted-removal data=$data');
-        return;
-      }
-
       // Check permission before showing notification (especially for Android 13+)
       final canShowNotification = await _checkAndRequestPermissionIfNeeded();
       _debug('showNotification permission=$canShowNotification');

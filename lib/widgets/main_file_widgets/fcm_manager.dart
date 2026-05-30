@@ -4,10 +4,8 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/services/notification_navigation_service.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -17,63 +15,7 @@ final fcmManagerProvider = Provider<FCMManager>((ref) {
   return FCMManager(notificationService, ref);
 });
 
-bool _isOrderAcceptedRemovalMessage(Map<String, dynamic> data) {
-  final type = data['type']?.toString().toLowerCase().trim() ?? '';
-  final action = data['action']?.toString().toLowerCase().trim() ?? '';
-  return type == 'order_accepted' ||
-      type == 'order accepted' ||
-      type == 'delivery_order_accepted' ||
-      action == 'remove_order' ||
-      action == 'remove_available_order' ||
-      action == 'order_accepted';
-}
-
-int? _parseMessageInt(Map<String, dynamic> data, List<String> keys) {
-  for (final key in keys) {
-    final value = data[key];
-    if (value == null) continue;
-    if (value is int) return value;
-    final parsed = int.tryParse(value.toString());
-    if (parsed != null) return parsed;
-  }
-  return null;
-}
-
 void _fcmDebug(String message) {}
-
-class OrderAcceptedRemovalQueue {
-  OrderAcceptedRemovalQueue._();
-
-  static const String _prefsKey = 'pending_order_accepted_removals_v1';
-
-  static Future<void> addFromData(Map<String, dynamic> data) async {
-    final orderId = _parseMessageInt(data, const ['order_id', 'orderId', 'id']);
-    if (orderId == null) {
-      _fcmDebug('queue add ignored null orderId data=$data');
-      return;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final ids = prefs.getStringList(_prefsKey) ?? <String>[];
-    final value = orderId.toString();
-    if (!ids.contains(value)) {
-      ids.add(value);
-      await prefs.setStringList(_prefsKey, ids);
-      _fcmDebug('queue added orderId=$orderId ids=$ids');
-    } else {
-      _fcmDebug('queue already has orderId=$orderId ids=$ids');
-    }
-  }
-
-  static Future<Set<int>> drain() async {
-    final prefs = await SharedPreferences.getInstance();
-    final ids = prefs.getStringList(_prefsKey) ?? <String>[];
-    await prefs.remove(_prefsKey);
-    final parsed = ids.map(int.tryParse).whereType<int>().toSet();
-    _fcmDebug('queue drained raw=$ids parsed=$parsed');
-    return parsed;
-  }
-}
 
 class FCMManager {
   static bool _listenersRegistered = false;
@@ -117,11 +59,6 @@ class FCMManager {
         _fcmDebug(
           'onMessage id=${message.messageId} sentTime=${message.sentTime} data=$data notificationTitle=${notification?.title} notificationBody=${notification?.body}',
         );
-        if (_isOrderAcceptedRemovalMessage(data)) {
-          _fcmDebug('onMessage accepted-removal data=$data');
-          _applyOrderAcceptedRemoval(data);
-          return;
-        }
         final extractedImageUrl = _extractImageUrl(message);
 
         final bool isSilent = data['silent'] == 'true';
@@ -167,11 +104,6 @@ class FCMManager {
         _fcmDebug(
           'onMessageOpenedApp id=${message.messageId} data=${message.data}',
         );
-        if (_isOrderAcceptedRemovalMessage(message.data)) {
-          _fcmDebug('onMessageOpenedApp accepted-removal data=${message.data}');
-          _applyOrderAcceptedRemoval(message.data);
-          return;
-        }
         _handleNotificationOpen(message);
       } catch (e, stackTrace) {
         _fcmDebug('onMessageOpenedApp exception=$e stack=$stackTrace');
@@ -187,81 +119,12 @@ class FCMManager {
           _fcmDebug(
             'initialMessage id=${message.messageId} data=${message.data}',
           );
-          if (_isOrderAcceptedRemovalMessage(message.data)) {
-            _fcmDebug('initialMessage accepted-removal data=${message.data}');
-            _applyOrderAcceptedRemoval(message.data);
-            return;
-          }
           _handleNotificationOpen(message);
         } catch (e, stackTrace) {
           _fcmDebug('initialMessage exception=$e stack=$stackTrace');
         }
       }
     });
-  }
-
-  void _applyOrderAcceptedRemoval(Map<String, dynamic> data) {
-    final orderId = _parseMessageInt(data, const ['order_id', 'orderId', 'id']);
-    if (orderId == null) {
-      _fcmDebug('apply removal ignored null orderId data=$data');
-      return;
-    }
-
-    final acceptedByDriverId = _parseMessageInt(data, const [
-      'delivery_driver_id',
-      'deliveryDriverId',
-      'driver_id',
-      'driverId',
-      'accepted_by_driver_id',
-      'acceptedByDriverId',
-      'accepted_by',
-      'acceptedBy',
-    ]);
-    final currentDriverId = _ref.read(currentDeliveryManIdProvider);
-    final acceptedByCurrentDriver =
-        acceptedByDriverId != null &&
-        currentDriverId != null &&
-        acceptedByDriverId == currentDriverId;
-    final availableBefore = _ref.read(availableOrdersProvider);
-    final myBefore = _ref.read(myOrdersProvider);
-    _fcmDebug(
-      'apply removal orderId=$orderId acceptedBy=$acceptedByDriverId currentDriver=$currentDriverId acceptedByCurrent=$acceptedByCurrentDriver availableBefore=${availableBefore.length} ids=${availableBefore.map((o) => o.id).join(',')} myBefore=${myBefore.length}',
-    );
-
-    _ref
-        .read(availableOrdersProvider.notifier)
-        .update(
-          (orders) => orders
-              .where(
-                (order) => order.id != orderId && order.orderNumber != orderId,
-              )
-              .toList(),
-        );
-    final availableAfter = _ref.read(availableOrdersProvider);
-    _fcmDebug(
-      'apply removal availableAfter=${availableAfter.length} removed=${availableBefore.length != availableAfter.length}',
-    );
-
-    if (!acceptedByCurrentDriver) {
-      _ref
-          .read(myOrdersProvider.notifier)
-          .update(
-            (orders) => orders
-                .where(
-                  (order) =>
-                      order.id != orderId && order.orderNumber != orderId,
-                )
-                .toList(),
-          );
-      final myAfter = _ref.read(myOrdersProvider);
-      _fcmDebug(
-        'apply removal myAfter=${myAfter.length} removed=${myBefore.length != myAfter.length}',
-      );
-    } else {
-      _fcmDebug(
-        'apply removal skipped myOrders cleanup because current driver accepted',
-      );
-    }
   }
 
   void _handleNotificationOpen(RemoteMessage message) {
@@ -392,12 +255,6 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     _fcmDebug(
       'background message id=${message.messageId} sentTime=${message.sentTime} data=$data notificationTitle=${message.notification?.title} notificationBody=${message.notification?.body}',
     );
-    if (_isOrderAcceptedRemovalMessage(data)) {
-      _fcmDebug('background accepted-removal data=$data');
-      await OrderAcceptedRemovalQueue.addFromData(data);
-      return;
-    }
-
     // Data-only messages carry title/body inside the data map.
     final String title = data['title']?.toString() ?? 'Uniqque';
     final String body = data['body']?.toString() ?? '';

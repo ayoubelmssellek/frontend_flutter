@@ -21,7 +21,6 @@ import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
-import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../services/error_handler_service.dart';
@@ -165,14 +164,12 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     }
     _setupFirebaseMessaging();
     _setupRealtimeOrderEvents();
-    unawaited(_drainQueuedAcceptedOrderRemovals());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      _debug('app resumed: drain queued removals and reload available orders');
-      unawaited(_drainQueuedAcceptedOrderRemovals());
+      _debug('app resumed: reload available orders');
       _loadAvailableOrders();
     }
   }
@@ -382,14 +379,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         return;
       }
 
-      if (type == 'order_accepted' ||
-          type == 'delivery_order_accepted' ||
-          action == 'remove_order' ||
-          action == 'remove_available_order' ||
-          action == 'order_accepted') {
-        _debug('page FCM remove orderId=$orderId');
-        _handleOrderAcceptedByOtherDriver(orderId);
-      } else if (type == 'new_order' || action == 'add_order') {
+      if (type == 'new_order' || action == 'add_order') {
         _debug('page FCM add orderId=$orderId');
         _handleNewOrderNotification(message, orderId);
       } else {
@@ -407,19 +397,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         _acceptedOrderIds.add(orderId);
       });
 
-      _removeOrderImmediately(orderId);
-    }
-  }
-
-  Future<void> _drainQueuedAcceptedOrderRemovals() async {
-    final orderIds = await OrderAcceptedRemovalQueue.drain();
-    _debug('drain queued removals ids=$orderIds mounted=$mounted');
-    if (!mounted || orderIds.isEmpty) return;
-
-    setState(() {
-      _acceptedOrderIds.addAll(orderIds);
-    });
-    for (final orderId in orderIds) {
       _removeOrderImmediately(orderId);
     }
   }
@@ -658,11 +635,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         return false;
       }
 
-      // Check if order is already accepted
-      if (order.status == OrderStatus.accepted) {
-        return false;
-      }
-
       // IMPORTANT: Orders with deliveryDriverId == myId are assigned to me,
       // NOT accepted by others! So they should still be available for me to accept.
 
@@ -884,15 +856,30 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   bool _isOrderTakenError(String? value, {int? statusCode}) {
+    if (statusCode != null && statusCode >= 500) {
+      return false;
+    }
+
     if (statusCode == 404 || statusCode == 409) {
       return true;
     }
 
     final lower = value?.toLowerCase() ?? '';
+    if (lower.contains('no_internet') ||
+        lower.contains('internet') ||
+        lower.contains('timeout') ||
+        lower.contains('timed out') ||
+        lower.contains('connection') ||
+        lower.contains('socket') ||
+        lower.contains('server') ||
+        lower.contains('accept_failed') ||
+        lower.contains('unknown')) {
+      return false;
+    }
+
     return lower.contains('already') ||
         lower.contains('taken') ||
         lower.contains('مسبقاً') ||
-        lower.contains('accepted') ||
         lower.contains('already_accepted') ||
         lower.contains('order.errors.already_accepted') ||
         lower.contains('api.not_found') ||
@@ -930,13 +917,21 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           _removeOrderImmediately(order.id);
           return;
         }
+
+        if (mounted) {
+          MessageHandler.showMessage(context, ErrorMapper.handleDioError(e));
+        }
+        return;
       }
     }
 
     // Check if it's a string error
     final errorString = e.toString();
 
-    if (_isOrderTakenError(errorString)) {
+    if (_isOrderTakenError(
+      errorString,
+      statusCode: e is DioException ? e.response?.statusCode : null,
+    )) {
       await _showOrderTakenDialog();
       if (mounted) {
         setState(() {
@@ -2268,7 +2263,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                 order.deliveryDriverId == _currentUserId;
 
             // Order is "accepted by other" only if:
-            // 1. It's in our accepted list (from FCM), OR
+            // 1. It's in our accepted/removal list, OR
             // 2. Status is accepted AND it's NOT assigned to me
             final isAcceptedByOther =
                 _acceptedOrderIds.contains(order.id) ||
