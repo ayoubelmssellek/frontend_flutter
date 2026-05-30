@@ -56,7 +56,7 @@ class DriverClientTrackingFlow {
     bool bypassDebounce = false,
     bool ensureForegroundLocation = false,
   }) async {
-    await _syncPendingNotificationStop(ref);
+    await _syncPendingNotificationStop(ref, orderId);
 
     final handler = LocationPermissionHandler();
     final pausedByUser = await DriverClientTrackingPauseState.isPausedByUser();
@@ -109,17 +109,26 @@ class DriverClientTrackingFlow {
     if (declined) return;
   }
 
-  static Future<void> _syncPendingNotificationStop(WidgetRef? ref) async {
-    final stopRequested =
+  static Future<void> _syncPendingNotificationStop(
+    WidgetRef? ref,
+    int? orderId,
+  ) async {
+    var stopRequested =
         await TrackingForegroundService.consumeStopTrackingRequest();
+    if (!stopRequested && ref != null && orderId != null) {
+      final tracker = ref.read(trackingControllerProvider.notifier);
+      if (tracker.isUsingCustomForegroundForOrder(orderId)) {
+        stopRequested = !await TrackingForegroundService.isRunning();
+      }
+    }
     if (!stopRequested) return;
 
+    await onStoppedFromNotification();
     if (ref != null) {
       await ref
           .read(trackingControllerProvider.notifier)
           .stopAllTrackingByUser(clearRemote: true);
     }
-    await onStoppedFromNotification();
   }
 
   /// Run after UI transitions (e.g. accept-order dialog closed).

@@ -44,10 +44,10 @@ class _TrackingStopListenerState extends ConsumerState<TrackingStopListener>
     if (consumeRequest) {
       await TrackingForegroundService.consumeStopTrackingRequest();
     }
+    await DriverClientTrackingFlow.onStoppedFromNotification();
     await ref
         .read(trackingControllerProvider.notifier)
         .stopAllTrackingByUser(clearRemote: true);
-    await DriverClientTrackingFlow.onStoppedFromNotification();
   }
 
   Future<void> _consumePendingStopRequest() async {

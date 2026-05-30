@@ -37,6 +37,8 @@ class TrackingController extends StateNotifier<Set<int>> {
   StreamSubscription<Position>? _sharedPositionSub;
   StreamSubscription<ServiceStatus>? _serviceStatusSubscription;
   Timer? _iosFallbackPoller;
+  Timer? _notificationStopWatcher;
+  bool _handlingNotificationStop = false;
 
   int? _activeOrderId;
   int? _activeDriverId;
@@ -63,6 +65,9 @@ class TrackingController extends StateNotifier<Set<int>> {
       _activeOrderId == orderId && _sharedPositionSub != null;
 
   bool hasActiveOrder(int orderId) => _activeOrderId == orderId;
+
+  bool isUsingCustomForegroundForOrder(int orderId) =>
+      _activeOrderId == orderId && _androidUsesCustomForeground;
 
   Stream<DriverTrackingPoint?> trackingStreamForOrder(int orderId) {
     return _repository.listenTracking(orderId);
@@ -107,6 +112,7 @@ class TrackingController extends StateNotifier<Set<int>> {
     if (_sharedPositionSub != null) {
       await _pushPositionToFirebase(orderId, driverId);
       state = {orderId};
+      _startNotificationStopWatcher();
       return true;
     }
 
@@ -150,6 +156,7 @@ class TrackingController extends StateNotifier<Set<int>> {
     }
 
     state = {orderId};
+    _startNotificationStopWatcher();
     return true;
   }
 
@@ -259,6 +266,35 @@ class TrackingController extends StateNotifier<Set<int>> {
           await _onPosition(pos);
         } catch (_) {}
       });
+    }
+  }
+
+  void _startNotificationStopWatcher() {
+    if (!Platform.isAndroid || !_androidUsesCustomForeground) return;
+    _notificationStopWatcher?.cancel();
+    _notificationStopWatcher = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(_handleNotificationStopRequestIfNeeded());
+    });
+    unawaited(_handleNotificationStopRequestIfNeeded());
+  }
+
+  Future<void> _handleNotificationStopRequestIfNeeded() async {
+    if (_handlingNotificationStop ||
+        _activeOrderId == null ||
+        _activeDriverId == null ||
+        !_androidUsesCustomForeground) {
+      return;
+    }
+
+    final stopRequested =
+        await TrackingForegroundService.consumeStopTrackingRequest();
+    if (!stopRequested) return;
+
+    _handlingNotificationStop = true;
+    try {
+      await stopAllTrackingByUser(clearRemote: true);
+    } finally {
+      _handlingNotificationStop = false;
     }
   }
 
@@ -537,6 +573,8 @@ class TrackingController extends StateNotifier<Set<int>> {
   }
 
   Future<void> _tearDownPositionStream({required bool clearRemote}) async {
+    _notificationStopWatcher?.cancel();
+    _notificationStopWatcher = null;
     _activeOrderId = null;
     _activeDriverId = null;
 

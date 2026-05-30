@@ -1,5 +1,6 @@
 // ignore_for_file: empty_catches
 
+import 'dart:async';
 import 'dart:io' show Platform, File, Directory;
 import 'dart:ui';
 import 'dart:math' as math;
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
+import 'package:food_app/services/tracking/tracking_foreground_service.dart';
 import 'package:food_app/utils/text_sanitizer.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
@@ -59,7 +61,7 @@ class NotificationService {
           AndroidInitializationSettings('ic_notification');
 
       // iOS settings - Correct for version 19.5.0
-      const DarwinInitializationSettings iosSettings =
+      final DarwinInitializationSettings iosSettings =
           DarwinInitializationSettings(
             requestAlertPermission: false,
             requestBadgePermission: false,
@@ -67,9 +69,13 @@ class NotificationService {
             defaultPresentAlert: true,
             defaultPresentBadge: true,
             defaultPresentSound: true,
+            notificationCategories:
+                TrackingForegroundService.iosNotificationCategories(
+                  'Stop tracking',
+                ),
           );
 
-      const InitializationSettings initializationSettings =
+      final InitializationSettings initializationSettings =
           InitializationSettings(android: androidSettings, iOS: iosSettings);
 
       // Initialize with handlers
@@ -90,13 +96,21 @@ class NotificationService {
 
   // Notification response handler
   static void _onDidReceiveNotificationResponse(NotificationResponse response) {
-    // Handle notification tap here
-    _handleNotificationTap(response);
+    unawaited(
+      TrackingForegroundService.handleNotificationResponse(response).then((
+        handled,
+      ) {
+        if (handled) return;
 
-    // Call the external callback if set
-    if (_onNotificationTapped != null) {
-      _onNotificationTapped!(response);
-    }
+        // Handle notification tap here
+        _handleNotificationTap(response);
+
+        // Call the external callback if set
+        if (_onNotificationTapped != null) {
+          _onNotificationTapped!(response);
+        }
+      }),
+    );
   }
 
   static void _handleNotificationTap(NotificationResponse response) {
