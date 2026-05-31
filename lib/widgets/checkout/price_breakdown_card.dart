@@ -79,7 +79,10 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
     }
 
     final computed =
-        widget.subtotal + widget.deliveryFee + widget.serviceFee - widget.discountAmount;
+        widget.subtotal +
+        widget.deliveryFee +
+        widget.serviceFee -
+        widget.discountAmount;
     return computed < 0 ? 0 : computed;
   }
 
@@ -88,7 +91,8 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
     final total = _resolvedTotal;
     final totalLabel = _tr('price_breakdown.total', 'المجموع الكلي');
     final hasAppliedPromo =
-        widget.appliedPromoCode != null && widget.appliedPromoCode!.trim().isNotEmpty;
+        widget.appliedPromoCode != null &&
+        widget.appliedPromoCode!.trim().isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -132,7 +136,12 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
 
           // Price rows
           _buildPriceRow(
-            label: _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
+            label: widget.discountAmount > 0
+                ? _tr(
+                    'price_breakdown.subtotal_before_discount',
+                    'Subtotal before discounts',
+                  )
+                : _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
             amount: widget.subtotal,
             icon: Icons.shopping_basket_outlined,
           ),
@@ -150,10 +159,16 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 450),
             transitionBuilder: (child, animation) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0, -0.15),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+              final slide =
+                  Tween<Offset>(
+                    begin: const Offset(0, -0.15),
+                    end: Offset.zero,
+                  ).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                    ),
+                  );
 
               return FadeTransition(
                 opacity: animation,
@@ -175,7 +190,10 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.green.shade50,
                             borderRadius: BorderRadius.circular(999),
@@ -229,7 +247,10 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                   child: Text(
                     widget.promoValidated
                         ? _tr('price_breakdown.promo_validated', 'Validated')
-                        : _tr('price_breakdown.promo_pending', 'Pending validation'),
+                        : _tr(
+                            'price_breakdown.promo_pending',
+                            'Pending validation',
+                          ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -315,10 +336,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                   'price_breakdown.total_before_discount',
                   'Discount is calculated by the store after promo validation.',
                 ),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey.shade600,
-                ),
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
               ),
             ),
 

@@ -390,7 +390,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           ),
                         ),
                       ),
-
                   ],
                 ),
               ),
@@ -420,11 +419,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.local_offer,
-                    size: 16,
-                    color: Colors.red.shade600,
-                  ),
+                  Icon(Icons.local_offer, size: 16, color: Colors.red.shade600),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -438,7 +433,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             color: Colors.red.shade700,
                           ),
                         ),
-                        if ((item.offerTargetName?.trim().isNotEmpty ?? false) ||
+                        if ((item.offerTargetName?.trim().isNotEmpty ??
+                                false) ||
                             (item.offerTargetType?.trim().isNotEmpty ?? false))
                           Text(
                             _formatOfferTarget(item),
@@ -513,7 +509,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.green.shade100,
                     borderRadius: BorderRadius.circular(3),
@@ -575,8 +574,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                     ? (((extra.baseUnitPrice -
                                                       extra.finalUnitPrice) /
                                                   extra.baseUnitPrice) *
-                                            100)
-                                        .round()
+                                              100)
+                                          .round()
                                     : 0;
 
                                 return Flexible(
@@ -826,7 +825,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }) {
       storeChildren.putIfAbsent(storeName, () => <Widget>[]).add(child);
       storeTotals[storeName] = (storeTotals[storeName] ?? 0) + subtotal;
-      if ((storeLogos[storeName] ?? '').isEmpty && storeLogo.trim().isNotEmpty) {
+      if ((storeLogos[storeName] ?? '').isEmpty &&
+          storeLogo.trim().isNotEmpty) {
         storeLogos[storeName] = storeLogo;
       }
     }
@@ -860,8 +860,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         storeName: _resolveStoreName(packParent.businessName),
         storeLogo: packParent.businessLogo,
         subtotal: packParent.subtotal,
-        child:
-        Container(
+        child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -966,8 +965,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         order.status == OrderStatus.delivered;
     final totalExtrasCount = order.itemsList.fold(
       0,
-      (sum, item) =>
-          item.sourceType == 'pack_item' ? sum : sum + (item.extras?.length ?? 0),
+      (sum, item) => item.sourceType == 'pack_item'
+          ? sum
+          : sum + (item.extras?.length ?? 0),
     );
 
     return Scaffold(
@@ -1279,11 +1279,41 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('order_details_page.subtotal'.tr()),
+                          Text(
+                            order.discountAmount > 0
+                                ? 'order_details_page.subtotal_before_discount'
+                                      .tr()
+                                : 'order_details_page.subtotal'.tr(),
+                          ),
                           Text('${order.subtotalPrice.toStringAsFixed(2)} MAD'),
                         ],
                       ),
                     ),
+
+                    // Delivery Fee
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('order_details_page.delivery_fee'.tr()),
+                          Text('${order.deliveryFee.toStringAsFixed(2)} MAD'),
+                        ],
+                      ),
+                    ),
+
+                    // Service Fee (if any)
+                    if (order.serviceFee > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('order_details_page.service_fee'.tr()),
+                            Text('${order.serviceFee.toStringAsFixed(2)} MAD'),
+                          ],
+                        ),
+                      ),
 
                     // Discount (if any)
                     if (order.discountAmount > 0)
@@ -1339,31 +1369,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-
-                    // Delivery Fee
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('order_details_page.delivery_fee'.tr()),
-                          Text('${order.deliveryFee.toStringAsFixed(2)} MAD'),
-                        ],
-                      ),
-                    ),
-
-                    // Service Fee (if any)
-                    if (order.serviceFee > 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('order_details_page.service_fee'.tr()),
-                            Text('${order.serviceFee.toStringAsFixed(2)} MAD'),
                           ],
                         ),
                       ),

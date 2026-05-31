@@ -1249,12 +1249,32 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     const Divider(),
                     const SizedBox(height: 8),
                     _buildPriceRow(
-                      _trSafe(
-                        'order_details_page.subtotal',
-                        fallback: 'Subtotal',
-                      ),
+                      order.discountAmount > 0
+                          ? _trSafe(
+                              'order_details_page.subtotal_before_discount',
+                              fallback: 'Subtotal before discounts',
+                            )
+                          : _trSafe(
+                              'order_details_page.subtotal',
+                              fallback: 'Subtotal',
+                            ),
                       '${order.subtotalPrice.toStringAsFixed(2)} MAD',
                     ),
+                    _buildPriceRow(
+                      _trSafe(
+                        'order_details_page.delivery_fee',
+                        fallback: 'Delivery Fee',
+                      ),
+                      '${order.deliveryFee.toStringAsFixed(2)} MAD',
+                    ),
+                    if (order.serviceFee > 0)
+                      _buildPriceRow(
+                        _trSafe(
+                          'order_details_page.service_fee',
+                          fallback: 'Service Fee',
+                        ),
+                        '${order.serviceFee.toStringAsFixed(2)} MAD',
+                      ),
                     if (order.discountAmount > 0)
                       _buildPriceRow(
                         _trSafe(
@@ -1281,21 +1301,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                             ),
                           ),
                         ),
-                      ),
-                    _buildPriceRow(
-                      _trSafe(
-                        'order_details_page.delivery_fee',
-                        fallback: 'Delivery Fee',
-                      ),
-                      '${order.deliveryFee.toStringAsFixed(2)} MAD',
-                    ),
-                    if (order.serviceFee > 0)
-                      _buildPriceRow(
-                        _trSafe(
-                          'order_details_page.service_fee',
-                          fallback: 'Service Fee',
-                        ),
-                        '${order.serviceFee.toStringAsFixed(2)} MAD',
                       ),
                     const Divider(),
                     _buildPriceRow(

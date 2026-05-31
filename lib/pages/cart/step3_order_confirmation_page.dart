@@ -91,9 +91,17 @@ class _Step3OrderConfirmationPageState
           order['old_total'] ??
           order['old_price'],
     );
-    final subtotal = _parseDouble(pricing['subtotal'] ?? order['subtotal']);
+    final subtotal = _parseDouble(
+      pricing['subtotal_price'] ??
+          pricing['subtotal'] ??
+          order['subtotal_price'] ??
+          order['subtotal'],
+    );
     final deliveryFee = _parseDouble(
       pricing['delivery_fee'] ?? order['delivery_fee'],
+    );
+    final serviceFee = _parseDouble(
+      pricing['service_fee'] ?? order['service_fee'],
     );
     final discountPercent = _parseDouble(
       pricing['discount_percent'] ?? order['discount_percent'],
@@ -101,6 +109,10 @@ class _Step3OrderConfirmationPageState
     final promoCode = (pricing['promo_code'] ?? order['promo_code'])
         ?.toString()
         .trim();
+    final hasDiscount =
+        discountAmount > 0 ||
+        (discountPercent != null && discountPercent > 0) ||
+        (oldTotal != null && oldTotal > 0 && oldTotal > totalAmount);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
@@ -256,14 +268,33 @@ class _Step3OrderConfirmationPageState
                         _tr('price_breakdown.old_total', 'السعر قبل الخصم'),
                         '${oldTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
                       ),
+                    _buildSummaryRow(
+                      _tr('order_confirmation.items_count', 'عدد المنتجات'),
+                      '$realItemCount ${'common.products'.tr()}',
+                    ),
                     if (subtotal != null && subtotal > 0)
                       _buildSummaryRow(
-                        _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
+                        hasDiscount
+                            ? _tr(
+                                'price_breakdown.subtotal_before_discount',
+                                'Subtotal before discounts',
+                              )
+                            : _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
                         '${subtotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (deliveryFee != null && deliveryFee > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
+                        '${deliveryFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (serviceFee != null && serviceFee > 0)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
+                        '${serviceFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
                       ),
                     if (discountAmount > 0)
                       _buildSummaryRow(
-                        _tr('price_breakdown.discount', 'الخصم'),
+                        _tr('price_breakdown.discount', 'Discount'),
                         '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
                       ),
                     if (discountPercent != null && discountPercent > 0)
@@ -271,20 +302,11 @@ class _Step3OrderConfirmationPageState
                         _tr('price_breakdown.discount_percent', 'نسبة الخصم'),
                         '-${discountPercent.toStringAsFixed(0)}%',
                       ),
-                    if (deliveryFee != null && deliveryFee > 0)
-                      _buildSummaryRow(
-                        _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
-                        '${deliveryFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                      ),
                     if (promoCode != null && promoCode.isNotEmpty)
                       _buildSummaryRow(
                         _tr('checkout.promo_code', 'Promo code'),
                         promoCode,
                       ),
-                    _buildSummaryRow(
-                      _tr('order_confirmation.items_count', 'عدد المنتجات'),
-                      '$realItemCount ${'common.products'.tr()}',
-                    ),
                     const SizedBox(height: 10),
                     // Total price prominently
                     Row(

@@ -220,7 +220,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: getOrderStatusColor(_currentOrder.status).withOpacity(0.12),
+              color: getOrderStatusColor(
+                _currentOrder.status,
+              ).withOpacity(0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -304,66 +306,61 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: stores
-                  .map(
-                    (store) {
-                      final logoUrl = _resolveImageUrl(_getStoreLogoByName(store));
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
+              children: stores.map((store) {
+                final logoUrl = _resolveImageUrl(_getStoreLogoByName(store));
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: greyBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: lightGrey),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 18,
                         decoration: BoxDecoration(
-                          color: greyBg,
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: lightGrey),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: logoUrl.isNotEmpty
-                                    ? Image.network(
-                                        logoUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) =>
-                                                const Icon(
-                                                  Icons.storefront_rounded,
-                                                  size: 12,
-                                                  color: primaryYellow,
-                                                ),
-                                      )
-                                    : const Icon(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: logoUrl.isNotEmpty
+                              ? Image.network(
+                                  logoUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(
                                         Icons.storefront_rounded,
                                         size: 12,
                                         color: primaryYellow,
                                       ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              store,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: black,
-                              ),
-                            ),
-                          ],
+                                )
+                              : const Icon(
+                                  Icons.storefront_rounded,
+                                  size: 12,
+                                  color: primaryYellow,
+                                ),
                         ),
-                      );
-                    },
-                  )
-                  .toList(),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        store,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: black,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
         ],
       ),
@@ -502,17 +499,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           ],
           if (floor != null && floor.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _buildMetaRow(
-              orderTr('order.floor', 'Floor'),
-              floor,
-            ),
+            _buildMetaRow(orderTr('order.floor', 'Floor'), floor),
           ],
           if (building != null && building.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _buildMetaRow(
-              orderTr('order.building_name', 'Building'),
-              building,
-            ),
+            _buildMetaRow(orderTr('order.building_name', 'Building'), building),
           ],
           if (notes != null && notes.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -581,7 +572,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: greyBg,
                   borderRadius: BorderRadius.circular(999),
@@ -712,7 +706,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     }) {
       storeChildren.putIfAbsent(storeName, () => <Widget>[]).add(child);
       storeTotals[storeName] = (storeTotals[storeName] ?? 0) + subtotal;
-      if ((storeLogos[storeName] ?? '').isEmpty && storeLogo.trim().isNotEmpty) {
+      if ((storeLogos[storeName] ?? '').isEmpty &&
+          storeLogo.trim().isNotEmpty) {
         storeLogos[storeName] = storeLogo;
       }
     }
@@ -814,7 +809,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         item.baseUnitPrice > 0 && item.baseUnitPrice > item.finalUnitPrice;
     final hasLineDiscount = item.lineDiscountAmount > 0;
     final itemDiscountPercent = hasUnitDiscount
-        ? (((item.baseUnitPrice - item.finalUnitPrice) / item.baseUnitPrice) * 100)
+        ? (((item.baseUnitPrice - item.finalUnitPrice) / item.baseUnitPrice) *
+                  100)
               .round()
         : 0;
 
@@ -871,11 +867,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     if (item.hasOfferTarget) ...[
                       const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.green.withOpacity(0.08),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.green.withOpacity(0.18)),
+                          border: Border.all(
+                            color: Colors.green.withOpacity(0.18),
+                          ),
                         ),
                         child: Text(
                           _formatOfferTarget(item),
@@ -915,7 +916,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                         style: const TextStyle(
                                           fontSize: 11,
                                           color: Color(0xFF757575),
-                                          decoration: TextDecoration.lineThrough,
+                                          decoration:
+                                              TextDecoration.lineThrough,
                                         ),
                                       ),
                                   ],
@@ -966,7 +968,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               ),
             ],
           ),
-          if (showPricing && item.extras != null && item.extras!.isNotEmpty) ...[
+          if (showPricing &&
+              item.extras != null &&
+              item.extras!.isNotEmpty) ...[
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
@@ -995,7 +999,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         extra.baseUnitPrice > 0 && extra.baseUnitPrice > extra.finalUnitPrice;
     final baseTotal = extra.baseUnitPrice * extra.quantity;
     final extraDiscountPercent = hasDiscount
-        ? (((extra.baseUnitPrice - extra.finalUnitPrice) / extra.baseUnitPrice) * 100)
+        ? (((extra.baseUnitPrice - extra.finalUnitPrice) /
+                      extra.baseUnitPrice) *
+                  100)
               .round()
         : 0;
 
@@ -1063,9 +1069,26 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       child: Column(
         children: [
           _buildSummaryRow(
-            orderTr('order.subtotal', 'Subtotal'),
+            _currentOrder.discountAmount > 0
+                ? orderTr(
+                    'order.subtotal_before_discount',
+                    'Subtotal before discounts',
+                  )
+                : orderTr('order.subtotal', 'Subtotal'),
             '${subtotal.toStringAsFixed(2)} $currency',
           ),
+          const SizedBox(height: 10),
+          _buildSummaryRow(
+            orderTr('order.delivery_fee', 'Delivery Fee'),
+            '${_currentOrder.deliveryFee.toStringAsFixed(2)} $currency',
+          ),
+          if (_currentOrder.serviceFee > 0) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              orderTr('order.service_fee', 'Service Fee'),
+              '${_currentOrder.serviceFee.toStringAsFixed(2)} $currency',
+            ),
+          ],
           if (_currentOrder.discountAmount > 0) ...[
             const SizedBox(height: 10),
             _buildSummaryRow(
@@ -1080,18 +1103,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               orderTr('order.promo_code', 'Promo code'),
               _currentOrder.promoCode!.trim(),
               valueColor: Colors.green.shade700,
-            ),
-          ],
-          const SizedBox(height: 10),
-          _buildSummaryRow(
-            orderTr('order.delivery_fee', 'Delivery Fee'),
-            '${_currentOrder.deliveryFee.toStringAsFixed(2)} $currency',
-          ),
-          if (_currentOrder.serviceFee > 0) ...[
-            const SizedBox(height: 10),
-            _buildSummaryRow(
-              orderTr('order.service_fee', 'Service Fee'),
-              '${_currentOrder.serviceFee.toStringAsFixed(2)} $currency',
             ),
           ],
           const SizedBox(height: 12),
@@ -1127,7 +1138,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         break;
     }
 
-    if (name.isEmpty) return '${orderTr('order.offer_applied', 'Offer applied')} • $typeLabel';
+    if (name.isEmpty)
+      return '${orderTr('order.offer_applied', 'Offer applied')} • $typeLabel';
     return '${orderTr('order.offer_applied', 'Offer applied')} • $typeLabel: $name';
   }
 
