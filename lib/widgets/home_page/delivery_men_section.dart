@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/delivery_driver_model.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/core/image_helper.dart';
-import 'package:food_app/utils/text_sanitizer.dart';
 import 'package:food_app/widgets/home_page/image_viewer_dialog.dart';
 import 'delivery_man_card.dart';
 
@@ -646,13 +645,11 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
 
   Widget _buildCommentCard(Map<String, dynamic> comment) {
     final rating = _parseInt(comment['rating']) ?? 0;
-    final commentText = TextSanitizer.stripUnsupportedEmoji(
-      (comment['comment'] ?? '').toString(),
-    );
-    final reviewerName = TextSanitizer.stripUnsupportedEmoji(
-      (comment['reviewer_name'] ?? _tr('common.anonymous', 'Anonymous'))
-          .toString(),
-    );
+    final commentText = (comment['comment'] ?? '').toString().trim();
+    final reviewerName =
+        (comment['reviewer_name'] ?? _tr('common.anonymous', 'Anonymous'))
+            .toString()
+            .trim();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

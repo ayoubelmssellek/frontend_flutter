@@ -13,7 +13,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:food_app/services/tracking/tracking_foreground_service.dart';
-import 'package:food_app/utils/text_sanitizer.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService();
@@ -157,10 +156,8 @@ class NotificationService {
         return;
       }
 
-      final String cleanTitle = TextSanitizer.stripUnsupportedEmoji(title);
-      final String cleanBody = TextSanitizer.stripUnsupportedEmoji(body);
-      final String normalizedTitle = cleanTitle.isEmpty ? _appName : cleanTitle;
-      final String normalizedBody = cleanBody.isEmpty ? cleanTitle : cleanBody;
+      final String normalizedTitle = title.trim().isEmpty ? _appName : title;
+      final String normalizedBody = body.trim().isEmpty ? title : body;
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
       final bool useBigPictureStyle =
           downloadedImagePath != null && normalizedBody.length <= 110;

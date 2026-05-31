@@ -1,7 +1,5 @@
 // models/delivery_driver_stats_model.dart
 
-import 'package:food_app/utils/text_sanitizer.dart';
-
 /// Matches GET /api/admin/delivery-driver-stats/{driverId} response.
 class DeliveryDriverStats {
   final int driverId;
@@ -133,10 +131,8 @@ class DriverReview {
           : (json['rating'] as num?)?.toDouble() ?? 0.0,
       comment: json['comment'] == null
           ? null
-          : TextSanitizer.stripUnsupportedEmoji(json['comment'].toString()),
-      reviewerName: TextSanitizer.stripUnsupportedEmoji(
-        json['reviewer_name']?.toString() ?? 'Anonymous',
-      ),
+          : json['comment'].toString().trim(),
+      reviewerName: (json['reviewer_name']?.toString() ?? 'Anonymous').trim(),
       createdAt:
           DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime(1970),

@@ -1434,55 +1434,55 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     final floor = _cleanOrderText(order.floor);
     final building = _cleanOrderText(order.buildingName);
     final notes = _cleanOrderText(order.locationNotes);
-    final details = <String>[
-      if (label != null)
-        '${_trSafe('address_details.label', fallback: 'Address Label')}: $label',
-      if (floor != null)
-        '${_trSafe('address_details.apartment', fallback: 'Floor / Apartment')}: $floor',
-      if (building != null)
-        '${_trSafe('address_details.building', fallback: 'Building Name')}: $building',
-      if (notes != null)
-        '${_trSafe('available_orders_page.location_notes', fallback: 'Location Notes')}: $notes',
-    ];
 
-    if (details.isEmpty) return const <Widget>[];
+    if (label == null && floor == null && building == null && notes == null) {
+      return const <Widget>[];
+    }
 
     return <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.place_outlined, size: 20, color: Colors.grey),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _trSafe(
-                      'available_orders_page.location_details',
-                      fallback: 'Location Details',
-                    ),
-                    style: const TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    details.join(' • '),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      height: 1.25,
-                    ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
+      const SizedBox(height: 4),
+      Text(
+        _trSafe(
+          'available_orders_page.location_details',
+          fallback: 'Location Details',
+        ),
+        style: const TextStyle(
+          fontSize: 14,
+          color: Colors.grey,
+          fontWeight: FontWeight.w600,
         ),
       ),
+      const SizedBox(height: 8),
+      if (label != null)
+        _buildDetailRow(
+          icon: Icons.label_outline,
+          title: _trSafe('address_details.label', fallback: 'Address Label'),
+          value: label,
+        ),
+      if (floor != null)
+        _buildDetailRow(
+          icon: Icons.stairs_outlined,
+          title: _trSafe(
+            'address_details.apartment',
+            fallback: 'Floor / Apartment',
+          ),
+          value: floor,
+        ),
+      if (building != null)
+        _buildDetailRow(
+          icon: Icons.apartment_outlined,
+          title: _trSafe('address_details.building', fallback: 'Building Name'),
+          value: building,
+        ),
+      if (notes != null)
+        _buildDetailRow(
+          icon: Icons.sticky_note_2_outlined,
+          title: _trSafe(
+            'available_orders_page.location_notes',
+            fallback: 'Location Notes',
+          ),
+          value: notes,
+        ),
     ];
   }
 

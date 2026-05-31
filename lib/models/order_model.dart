@@ -1,6 +1,5 @@
 // models/order_model.dart
 import 'package:flutter/foundation.dart';
-import 'package:food_app/utils/text_sanitizer.dart';
 
 enum OrderStatus { pending, accepted, delivered, cancelled }
 
@@ -500,7 +499,7 @@ class Order {
 
   static String? _parseNullableString(dynamic value) {
     if (value == null) return null;
-    final parsed = TextSanitizer.stripUnsupportedEmoji(value.toString());
+    final parsed = value.toString().trim();
     return parsed.isEmpty ? null : parsed;
   }
 
@@ -514,7 +513,7 @@ class Order {
 
   static String _parseString(dynamic value) {
     if (value == null) return '';
-    return TextSanitizer.stripUnsupportedEmoji(value.toString());
+    return value.toString().trim();
   }
 
   static String _parseShopAvatar(dynamic value) {

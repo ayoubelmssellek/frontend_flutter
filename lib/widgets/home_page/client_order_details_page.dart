@@ -146,6 +146,10 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             const SizedBox(height: 12),
             _buildLocationDetailsCard(),
           ],
+          if (_hasOrderNotes) ...[
+            const SizedBox(height: 12),
+            _buildOrderNotesCard(),
+          ],
           const SizedBox(height: 12),
           if (_currentOrder.deliveryDriver != null) ...[
             _buildDriverCard(),
@@ -445,6 +449,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         (_currentOrder.locationNotes?.trim().isNotEmpty ?? false);
   }
 
+  bool get _hasOrderNotes => _currentOrder.notes?.trim().isNotEmpty ?? false;
+
   Widget _buildLocationDetailsCard() {
     final address = _currentOrder.address.trim();
     final locationName = _currentOrder.locationName?.trim();
@@ -512,6 +518,59 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               notes,
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrderNotesCard() {
+    final notes = _currentOrder.notes?.trim() ?? '';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: primaryYellow.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.sticky_note_2_outlined,
+                  color: primaryYellow,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                orderTr('order.additional_notes', 'Additional Notes'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: black,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            notes,
+            style: const TextStyle(
+              fontSize: 13,
+              color: black,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+            ),
+          ),
         ],
       ),
     );

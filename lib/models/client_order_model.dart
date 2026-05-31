@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
-import 'package:food_app/utils/text_sanitizer.dart';
 
 String _parseShopAvatar(dynamic value) {
   if (value == null) return '';
@@ -359,15 +358,13 @@ class ClientOrder {
 
   static String? _parseNotes(dynamic notesValue) {
     if (notesValue == null) return null;
-    final notesString = TextSanitizer.stripUnsupportedEmoji(
-      notesValue.toString(),
-    );
+    final notesString = notesValue.toString().trim();
     return notesString.isNotEmpty ? notesString : null;
   }
 
   static String? _parseNullableString(dynamic value) {
     if (value == null) return null;
-    final parsed = TextSanitizer.stripUnsupportedEmoji(value.toString());
+    final parsed = value.toString().trim();
     return parsed.isNotEmpty ? parsed : null;
   }
 
