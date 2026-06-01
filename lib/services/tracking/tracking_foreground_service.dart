@@ -70,6 +70,12 @@ class TrackingForegroundService {
     });
   }
 
+  static void clearStopHandler(TrackingStopCallback onStop) {
+    if (identical(_onStop, onStop)) {
+      _onStop = null;
+    }
+  }
+
   /// Returns true when the native foreground service was started.
   static Future<bool> start({
     required String title,

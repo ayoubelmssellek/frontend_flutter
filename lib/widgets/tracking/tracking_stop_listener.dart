@@ -30,6 +30,7 @@ class _TrackingStopListenerState extends ConsumerState<TrackingStopListener>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    TrackingForegroundService.clearStopHandler(_onStopFromNotification);
     super.dispose();
   }
 
@@ -44,7 +45,9 @@ class _TrackingStopListenerState extends ConsumerState<TrackingStopListener>
     if (consumeRequest) {
       await TrackingForegroundService.consumeStopTrackingRequest();
     }
+    if (!mounted) return;
     await DriverClientTrackingFlow.onStoppedFromNotification();
+    if (!mounted) return;
     await ref
         .read(trackingControllerProvider.notifier)
         .stopAllTrackingByUser(clearRemote: true);
