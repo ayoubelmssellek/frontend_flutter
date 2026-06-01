@@ -255,12 +255,25 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     _fcmDebug(
       'background message id=${message.messageId} sentTime=${message.sentTime} data=$data notificationTitle=${message.notification?.title} notificationBody=${message.notification?.body}',
     );
-    // Data-only messages carry title/body inside the data map.
-    final String title = data['title']?.toString() ?? 'Uniqque';
-    final String body = data['body']?.toString() ?? '';
+
+    if (message.notification != null) {
+      _fcmDebug(
+        'background ignored notification payload because Android/iOS already displays it',
+      );
+      return;
+    }
+
+    // Data-only messages must carry real title/body inside the data map.
+    final String title = data['title']?.toString().trim() ?? '';
+    final String body = data['body']?.toString().trim() ?? '';
+    _fcmDebug(
+      'background resolved title="$title" body="$body" rawData=$data notificationTitle=${message.notification?.title} notificationBody=${message.notification?.body}',
+    );
 
     if (title.isEmpty && body.isEmpty) {
-      _fcmDebug('background ignored because title/body are empty data=$data');
+      _fcmDebug(
+        'background ignored data-only message because title/body are empty data=$data',
+      );
       return;
     }
 
@@ -277,6 +290,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
         : imageValue?.isNotEmpty == true
         ? imageValue
         : null;
+    _fcmDebug(
+      'background calling showNotification orderId=$orderId imageUrl=$imageUrl',
+    );
 
     // Show with BigTextStyleInformation so the full body is always visible.
     final service = NotificationService();

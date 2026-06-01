@@ -45,6 +45,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   StreamSubscription<User?>? _firebaseAuthSub;
   StreamSubscription<DatabaseEvent>? _orderEventAddedSub;
   StreamSubscription<DatabaseEvent>? _orderEventChangedSub;
+  StreamSubscription<RemoteMessage>? _fcmOnMessageSub;
+  StreamSubscription<RemoteMessage>? _fcmOnMessageOpenedSub;
   bool _orderEventsListening = false;
   int? _orderEventsListenStartedAtMs;
 
@@ -206,12 +208,19 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   void _setupFirebaseMessaging() {
     _debug('registering page FCM listeners');
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+    _fcmOnMessageSub?.cancel();
+    _fcmOnMessageOpenedSub?.cancel();
+
+    _fcmOnMessageSub = FirebaseMessaging.onMessage.listen((
+      RemoteMessage message,
+    ) {
       _debug('page FCM onMessage data=${message.data}');
       _handleFcmOrderMessage(message);
     });
 
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+    _fcmOnMessageOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((
+      RemoteMessage message,
+    ) {
       _debug('page FCM onMessageOpenedApp data=${message.data}');
       _handleFcmOrderMessage(message);
     });
@@ -370,9 +379,17 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       final orderId = _parseNotificationDatabaseOrderId(data);
       final type = data['type']?.toString().toLowerCase().trim();
       final action = data['action']?.toString().toLowerCase().trim();
+      final screen = data['screen']?.toString().toLowerCase().trim();
       _debug(
-        'page FCM parsed orderId=$orderId type=$type action=$action data=$data',
+        'page FCM parsed orderId=$orderId type=$type action=$action screen=$screen data=$data',
       );
+
+      if (!_isDriverOrderNotification(data)) {
+        _debug(
+          'page FCM ignored non-driver-order notification type=$type action=$action screen=$screen data=$data',
+        );
+        return;
+      }
 
       if (orderId == null) {
         _debug('page FCM ignored null orderId data=$data');
@@ -388,6 +405,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     } catch (e) {
       _debug('page FCM handler exception=$e');
     }
+  }
+
+  bool _isDriverOrderNotification(Map<String, dynamic> data) {
+    final type = data['type']?.toString().toLowerCase().trim();
+    final action = data['action']?.toString().toLowerCase().trim();
+    final screen = data['screen']?.toString().toLowerCase().trim();
+
+    return type == 'new_order' || action == 'add_order' || screen == 'delivery';
   }
 
   void _handleOrderAcceptedByOtherDriver(int orderId) {
@@ -2916,6 +2941,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     _firebaseAuthSub?.cancel();
     _orderEventAddedSub?.cancel();
     _orderEventChangedSub?.cancel();
+    _fcmOnMessageSub?.cancel();
+    _fcmOnMessageOpenedSub?.cancel();
     _scrollController.dispose();
     _hasHandledTokenNavigation = false;
     super.dispose();

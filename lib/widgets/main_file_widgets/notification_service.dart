@@ -158,6 +158,9 @@ class NotificationService {
 
       final String normalizedTitle = title.trim().isEmpty ? _appName : title;
       final String normalizedBody = body.trim().isEmpty ? title : body;
+      _debug(
+        'showNotification normalized title="$normalizedTitle" body="$normalizedBody"',
+      );
       final String? downloadedImagePath = await _downloadImageToFile(imageUrl);
       final bool useBigPictureStyle =
           downloadedImagePath != null && normalizedBody.length <= 110;
@@ -223,7 +226,6 @@ class NotificationService {
           .remainder(100000);
       final String payloadJson = json.encode({
         'orderId': orderId,
-        'type': 'new_order',
         'timestamp': DateTime.now().toIso8601String(),
         'imageUrl': imageUrl,
         ...?data,
