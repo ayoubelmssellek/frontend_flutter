@@ -2,26 +2,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:food_app/models/location_model.dart';
 import 'package:food_app/pages/cart/step2_payment_review_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
-import 'package:food_app/providers/delivery_fees_providers.dart' as fees;
-import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/widgets/checkout/order_notes_card.dart';
 import 'package:food_app/widgets/checkout/cart_items_widget.dart';
 import 'package:food_app/pages/auth/login_page.dart';
-
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
+import 'package:food_app/theme/app_colors.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -44,15 +32,6 @@ class _Step1DeliveryDetailsPageState
     extends ConsumerState<Step1DeliveryDetailsPage> {
   final TextEditingController _notesController = TextEditingController();
   final FocusNode _notesFocusNode = FocusNode();
-  bool _isSummaryExpanded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      fees.refreshDeliveryFees(ref);
-    });
-  }
 
   @override
   void dispose() {
@@ -65,13 +44,6 @@ class _Step1DeliveryDetailsPageState
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserProvider);
     final cartService = ref.watch(cartServiceProvider);
-    final selectedLocation = ref.watch(selectedLocationProvider);
-    final feesAsync = ref.watch(fees.deliveryFeesProvider);
-    final int numberOfShops = cartService.getNumberOfShops();
-    final double subtotal = cartService.subtotal;
-    final double deliveryFee = fees.getDeliveryFee(feesAsync, numberOfShops);
-    final double serviceFee = fees.getServiceFee(feesAsync);
-    final double total = subtotal + deliveryFee + serviceFee;
 
     // ✅ EMPTY CART CHECK
     if (cartService.isEmpty) {
@@ -91,22 +63,10 @@ class _Step1DeliveryDetailsPageState
             return _buildGuestView(context);
           }
 
-          return _buildAuthenticatedView(
-            context,
-            userData['data'],
-            selectedLocation,
-          );
+          return _buildAuthenticatedView(context);
         },
       ),
-      bottomNavigationBar: _buildBottomButton(
-        context,
-        userAsync,
-        selectedLocation,
-        subtotal,
-        deliveryFee,
-        serviceFee,
-        total,
-      ),
+      bottomNavigationBar: _buildBottomButton(context, userAsync),
     );
   }
 
@@ -249,17 +209,12 @@ class _Step1DeliveryDetailsPageState
     );
   }
 
-  // ✅ BETTER ORDER: User Info → Cart Items → Notes
-  Widget _buildAuthenticatedView(
-    BuildContext context,
-    Map<String, dynamic> userData,
-    LocationModel? selectedLocation,
-  ) {
+  Widget _buildAuthenticatedView(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
         children: [
-          // 1️⃣ Cart Items (MOST IMPORTANT - What they're ordering)
+          // 1️⃣ Cart Items
           const CartItemsWidget(),
           const SizedBox(height: 12),
 
@@ -278,11 +233,6 @@ class _Step1DeliveryDetailsPageState
   Widget? _buildBottomButton(
     BuildContext context,
     AsyncValue<dynamic> userAsync,
-    LocationModel? selectedLocation,
-    double subtotal,
-    double deliveryFee,
-    double serviceFee,
-    double total,
   ) {
     final cartService = ref.watch(cartServiceProvider);
 
@@ -291,24 +241,12 @@ class _Step1DeliveryDetailsPageState
 
     return userAsync.when(
       loading: () => null,
-      error: (_, __) => _buildGuestBottomButton(
-        context,
-        subtotal,
-        deliveryFee,
-        serviceFee,
-        total,
-      ),
+      error: (_, __) => _buildGuestBottomButton(context),
       data: (userData) {
         final isLoggedIn = userData['success'] == true;
 
         if (!isLoggedIn) {
-          return _buildGuestBottomButton(
-            context,
-            subtotal,
-            deliveryFee,
-            serviceFee,
-            total,
-          );
+          return _buildGuestBottomButton(context);
         }
 
         return Container(
@@ -324,42 +262,30 @@ class _Step1DeliveryDetailsPageState
             ],
           ),
           child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildOrderSummary(
-                  subtotal: subtotal,
-                  deliveryFee: deliveryFee,
-                  serviceFee: serviceFee,
-                  total: total,
+            child: ElevatedButton(
+              onPressed: () => _continueToPayment(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: secondaryRed,
+                foregroundColor: white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 10),
-                ElevatedButton(
-                  onPressed: () => _continueToPayment(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: secondaryRed,
-                    foregroundColor: white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    _tr('checkout.continue', 'المتابعة'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _tr('checkout.continue', 'المتابعة'),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward, size: 20),
-                    ],
-                  ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward, size: 20),
+                ],
+              ),
             ),
           ),
         );
@@ -367,13 +293,7 @@ class _Step1DeliveryDetailsPageState
     );
   }
 
-  Widget _buildGuestBottomButton(
-    BuildContext context,
-    double subtotal,
-    double deliveryFee,
-    double serviceFee,
-    double total,
-  ) {
+  Widget _buildGuestBottomButton(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -387,166 +307,31 @@ class _Step1DeliveryDetailsPageState
         ],
       ),
       child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildOrderSummary(
-              subtotal: subtotal,
-              deliveryFee: deliveryFee,
-              serviceFee: serviceFee,
-              total: total,
+        child: ElevatedButton.icon(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+            ).then((_) => ref.refresh(currentUserProvider));
+          },
+          icon: const Icon(Icons.login, size: 20),
+          label: Text(
+            _tr('checkout.login_to_order', 'تسجيل الدخول للطلب'),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 10),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginPage()),
-                ).then((_) => ref.refresh(currentUserProvider));
-              },
-              icon: const Icon(Icons.login, size: 20),
-              label: Text(
-                _tr('checkout.login_to_order', 'تسجيل الدخول للطلب'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: secondaryRed,
+            foregroundColor: white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
-          ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildOrderSummary({
-    required double subtotal,
-    required double deliveryFee,
-    required double serviceFee,
-    required double total,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: lightGrey),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () {
-              setState(() => _isSummaryExpanded = !_isSummaryExpanded);
-            },
-            borderRadius: BorderRadius.circular(10),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: secondaryRed.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.receipt_long,
-                    color: secondaryRed,
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _tr('checkout.order_summary', 'ملخص الطلب'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: black,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${total.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: secondaryRed,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  _isSummaryExpanded ? Icons.expand_less : Icons.expand_more,
-                  color: greyText,
-                ),
-              ],
-            ),
-          ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: Column(
-              children: [
-                const SizedBox(height: 12),
-                _buildSummaryRow(
-                  _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
-                  subtotal,
-                ),
-                const SizedBox(height: 6),
-                _buildSummaryRow(
-                  _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
-                  deliveryFee,
-                ),
-                const SizedBox(height: 6),
-                _buildSummaryRow(
-                  _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
-                  serviceFee,
-                ),
-                const SizedBox(height: 8),
-                Divider(height: 1, color: lightGrey),
-                const SizedBox(height: 8),
-                _buildSummaryRow(
-                  _tr('price_breakdown.total', 'المجموع الكلي'),
-                  total,
-                  isTotal: true,
-                ),
-              ],
-            ),
-            crossFadeState: _isSummaryExpanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 200),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryRow(String label, double amount, {bool isTotal = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
-            color: isTotal ? black : greyText,
-          ),
-        ),
-        Text(
-          '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isTotal ? FontWeight.bold : FontWeight.w600,
-            color: isTotal ? secondaryRed : black,
-          ),
-        ),
-      ],
     );
   }
 

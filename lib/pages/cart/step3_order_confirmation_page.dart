@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/order_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -115,7 +116,7 @@ class _Step3OrderConfirmationPageState
         (oldTotal != null && oldTotal > 0 && oldTotal > totalAmount);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F8F8),
+      backgroundColor: greyBg,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -330,7 +331,7 @@ class _Step3OrderConfirmationPageState
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFFC63232),
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
@@ -431,12 +432,12 @@ class _Step3OrderConfirmationPageState
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
+                            color: AppColors.primaryDisabled.withOpacity(0.35),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
                             Icons.delivery_dining,
-                            color: Colors.orange.shade600,
+                            color: AppColors.primary,
                             size: 20,
                           ),
                         ),
@@ -474,7 +475,7 @@ class _Step3OrderConfirmationPageState
                         ).popUntil((route) => route.isFirst);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFC63232),
+                        backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -558,7 +559,7 @@ class _Step3OrderConfirmationPageState
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return Colors.orange;
+        return AppColors.primary;
       case 'accepted':
         return Colors.blue;
       case 'delivered':
@@ -566,7 +567,7 @@ class _Step3OrderConfirmationPageState
       case 'cancelled':
         return Colors.red;
       default:
-        return Colors.orange;
+        return AppColors.primary;
     }
   }
 

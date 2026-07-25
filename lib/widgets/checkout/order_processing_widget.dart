@@ -1,3 +1,4 @@
+import 'package:food_app/theme/app_colors.dart';
 // // widgets/checkout/order_processing_widget.dart
 // import 'package:flutter/material.dart';
 // import 'package:easy_localization/easy_localization.dart';
@@ -30,7 +31,7 @@
 //       style: ElevatedButton.styleFrom(
 //         backgroundColor: isSubmitting 
 //             ? const Color(0xFFF0F0F0) // lightGrey
-//             : const Color(0xFFC63232), // secondaryRed
+//             : AppColors.primary, // secondaryRed
 //         padding: const EdgeInsets.symmetric(vertical: 14),
 //         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 //         elevation: 2,
@@ -121,7 +122,7 @@
 //           child: ElevatedButton(
 //             onPressed: onLogin,
 //             style: ElevatedButton.styleFrom(
-//               backgroundColor: const Color(0xFFC63232), // secondaryRed
+//               backgroundColor: AppColors.primary, // secondaryRed
 //               padding: const EdgeInsets.symmetric(vertical: 14),
 //               shape: RoundedRectangleBorder(
 //                 borderRadius: BorderRadius.circular(12),

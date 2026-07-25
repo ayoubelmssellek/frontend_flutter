@@ -6,14 +6,9 @@ import 'package:food_app/models/location_model.dart';
 import 'package:food_app/services/location/google_places_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -154,18 +149,12 @@ class _LocationSearchPageState extends ConsumerState<LocationSearchPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        backgroundColor: white,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back, color: black),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Container(
           height: 45,
           decoration: BoxDecoration(
-            color: lightGrey,
+            color: white,
             borderRadius: BorderRadius.circular(12),
           ),
           child: TextField(

@@ -6,16 +6,8 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/widgets/home_page/image_viewer_dialog.dart';
 import 'delivery_man_card.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Home Page
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {

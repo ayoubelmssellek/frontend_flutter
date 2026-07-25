@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/delivery_man_model.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class DriverCard extends StatelessWidget {
   final DeliveryMan deliveryMan;
@@ -26,7 +27,7 @@ class DriverCard extends StatelessWidget {
         label = 'approved_delivery_men_page.status_approved'.tr();
         break;
       case 'pending':
-        color = Colors.orange;
+        color = AppColors.primary;
         label = 'approved_delivery_men_page.status_pending'.tr();
         break;
       case 'rejected':

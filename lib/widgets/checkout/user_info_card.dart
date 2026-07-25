@@ -10,14 +10,8 @@ import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'verification_dialog.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -238,7 +232,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     Icon(
                       Icons.location_on,
                       size: 18,
-                      color: isInServiceArea ? secondaryRed : Colors.orange,
+                      color: isInServiceArea ? secondaryRed : AppColors.primary,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -262,10 +256,10 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     decoration: BoxDecoration(
                       color: isInServiceArea
                           ? lightGrey
-                          : Colors.orange.withOpacity(0.1),
+                          : AppColors.primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                       border: !isInServiceArea
-                          ? Border.all(color: Colors.orange, width: 1.5)
+                          ? Border.all(color: AppColors.primary, width: 1.5)
                           : null,
                     ),
                     child: Row(
@@ -293,14 +287,14 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                             height: 36,
                             decoration: BoxDecoration(
                               color:
-                                  (isInServiceArea ? greyText : Colors.orange)
+                                  (isInServiceArea ? greyText : AppColors.primary)
                                       .withOpacity(0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
                               Icons.location_on_outlined,
                               size: 20,
-                              color: isInServiceArea ? greyText : Colors.orange,
+                              color: isInServiceArea ? greyText : AppColors.primary,
                             ),
                           ),
 
@@ -319,7 +313,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                                     fontSize: 14,
                                     color: isInServiceArea
                                         ? black
-                                        : Colors.orange,
+                                        : AppColors.primary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -334,7 +328,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                                   fontSize: 13,
                                   color: isInServiceArea
                                       ? greyText
-                                      : Colors.orange,
+                                      : AppColors.primary,
                                   fontWeight: selectedLocation == null
                                       ? FontWeight.w600
                                       : FontWeight.normal,
@@ -365,15 +359,15 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.1),
+                      color: AppColors.primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                      border: Border.all(color: AppColors.primary.withOpacity(0.3)),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.warning_amber_rounded,
-                          color: Colors.orange,
+                          color: AppColors.primary,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -386,7 +380,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Colors.orange,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),

@@ -9,16 +9,8 @@ import 'package:food_app/pages/cart/services/cart_service.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Home Page
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class CartItemsWidget extends ConsumerWidget {
   const CartItemsWidget({super.key});
@@ -547,7 +539,7 @@ class CartItemsWidget extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          colors: [AppColors.primary, AppColors.primary],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),

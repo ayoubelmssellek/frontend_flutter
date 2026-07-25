@@ -6,6 +6,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/verify_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class VerificationDialog {
   static void showVerificationRequiredDialog(
@@ -41,7 +42,7 @@ class VerificationDialog {
               ),
               child: Icon(
                 Icons.verified_user_outlined,
-                color: const Color(0xFFCFC000), // primaryYellow
+                color: AppColors.primary, // primaryYellow
                 size: 18,
               ),
             ),
@@ -77,14 +78,14 @@ class VerificationDialog {
                 ).withOpacity(0.1), // accentYellow with opacity
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: const Color(0xFFCFC000).withOpacity(0.2),
+                  color: AppColors.primary.withOpacity(0.2),
                 ), // primaryYellow with opacity
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.info_outline,
-                    color: const Color(0xFFCFC000), // primaryYellow
+                    color: AppColors.primary, // primaryYellow
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -136,7 +137,7 @@ class VerificationDialog {
               _showPhoneVerificationDialog(context, userData, ref);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFC63232), // secondaryRed
+              backgroundColor: AppColors.primary, // secondaryRed
               foregroundColor: const Color(0xFFFFFFFF), // white
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -217,7 +218,7 @@ class VerificationDialog {
         children: [
           Icon(
             Icons.check_circle,
-            color: const Color(0xFFCFC000), // primaryYellow
+            color: AppColors.primary, // primaryYellow
             size: 16,
           ),
           const SizedBox(width: 8),
@@ -368,9 +369,7 @@ class _PhoneVerificationDialogState extends State<_PhoneVerificationDialog> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _verifyPhone,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(
-                          0xFFC63232,
-                        ), // secondaryRed
+                        backgroundColor: AppColors.primary, // secondaryRed
                         foregroundColor: const Color(0xFFFFFFFF), // white
                       ),
                       child: _isLoading

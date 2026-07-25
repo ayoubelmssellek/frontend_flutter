@@ -1,0 +1,338 @@
+double? _toDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
+
+double _toDoubleOrZero(dynamic value) => _toDouble(value) ?? 0;
+
+class ServiceRequestQuote {
+  final int id;
+  /// Who sent this pending/accepted offer: `driver` or `client`.
+  final String proposedBy;
+  final double itemsAmount;
+  final double deliveryFee;
+  final double serviceFee;
+  final double total;
+  final String? message;
+  final String status;
+  final String? createdAt;
+
+  const ServiceRequestQuote({
+    required this.id,
+    this.proposedBy = 'driver',
+    required this.itemsAmount,
+    required this.deliveryFee,
+    required this.serviceFee,
+    required this.total,
+    this.message,
+    required this.status,
+    this.createdAt,
+  });
+
+  bool get isProposedByDriver => proposedBy == 'driver';
+  bool get isProposedByClient => proposedBy == 'client';
+
+  factory ServiceRequestQuote.fromJson(Map<String, dynamic> json) {
+    return ServiceRequestQuote(
+      id: int.tryParse('${json['id']}') ?? 0,
+      proposedBy: json['proposed_by']?.toString() ?? 'driver',
+      itemsAmount: _toDoubleOrZero(json['items_amount']),
+      deliveryFee: _toDoubleOrZero(json['delivery_fee']),
+      serviceFee: _toDoubleOrZero(json['service_fee']),
+      total: _toDoubleOrZero(json['total']),
+      message: json['message']?.toString(),
+      status: json['status']?.toString() ?? 'pending',
+      createdAt: json['created_at']?.toString(),
+    );
+  }
+}
+
+class ServiceRequestMessage {
+  final int id;
+  final String type;
+  final String body;
+  final String senderRole;
+  final int? senderUserId;
+  final Map<String, dynamic>? meta;
+  final bool wasRedacted;
+  final String? createdAt;
+
+  /// WhatsApp-style local delivery state for outbound messages.
+  /// `sent` = confirmed by server (or inbound/system).
+  final String localStatus; // pending | sending | sent | failed
+
+  /// Stable client UUID for offline queue + server idempotency.
+  final String? clientMsgId;
+
+  const ServiceRequestMessage({
+    required this.id,
+    required this.type,
+    required this.body,
+    required this.senderRole,
+    this.senderUserId,
+    this.meta,
+    this.wasRedacted = false,
+    this.createdAt,
+    this.localStatus = 'sent',
+    this.clientMsgId,
+  });
+
+  bool get isPending =>
+      localStatus == 'pending' || localStatus == 'sending';
+  bool get isFailed => localStatus == 'failed';
+  bool get isLocalOnly => id < 0 || isPending || isFailed;
+
+  String? get resolvedClientMsgId {
+    if (clientMsgId != null && clientMsgId!.isNotEmpty) return clientMsgId;
+    final fromMeta = meta?['client_msg_id']?.toString();
+    if (fromMeta != null && fromMeta.isNotEmpty) return fromMeta;
+    return null;
+  }
+
+  ServiceRequestMessage copyWith({
+    int? id,
+    String? type,
+    String? body,
+    String? senderRole,
+    int? senderUserId,
+    Map<String, dynamic>? meta,
+    bool? wasRedacted,
+    String? createdAt,
+    String? localStatus,
+    String? clientMsgId,
+  }) {
+    return ServiceRequestMessage(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      body: body ?? this.body,
+      senderRole: senderRole ?? this.senderRole,
+      senderUserId: senderUserId ?? this.senderUserId,
+      meta: meta ?? this.meta,
+      wasRedacted: wasRedacted ?? this.wasRedacted,
+      createdAt: createdAt ?? this.createdAt,
+      localStatus: localStatus ?? this.localStatus,
+      clientMsgId: clientMsgId ?? this.clientMsgId,
+    );
+  }
+
+  factory ServiceRequestMessage.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic>? meta;
+    final rawMeta = json['meta'] ?? json['Meta'];
+    if (rawMeta is Map) {
+      meta = Map<String, dynamic>.from(rawMeta);
+    }
+
+    final clientMsgId = (json['client_msg_id'] ??
+            json['clientMsgId'] ??
+            meta?['client_msg_id'])
+        ?.toString();
+
+    return ServiceRequestMessage(
+      id: int.tryParse('${json['id']}') ?? 0,
+      type: (json['type'] ?? 'text').toString(),
+      body: (json['body'] ?? '').toString(),
+      senderRole:
+          (json['sender_role'] ?? json['senderRole'] ?? 'system').toString(),
+      senderUserId: json['sender_user_id'] != null || json['senderUserId'] != null
+          ? int.tryParse('${json['sender_user_id'] ?? json['senderUserId']}')
+          : null,
+      meta: meta,
+      wasRedacted: json['was_redacted'] == true || json['wasRedacted'] == true,
+      createdAt: (json['created_at'] ?? json['createdAt'])?.toString(),
+      localStatus: (json['local_status'] ?? json['localStatus'] ?? 'sent')
+          .toString(),
+      clientMsgId: clientMsgId,
+    );
+  }
+
+  Map<String, dynamic> toLocalJson() {
+    return {
+      'id': id,
+      'type': type,
+      'body': body,
+      'sender_role': senderRole,
+      'sender_user_id': senderUserId,
+      'meta': meta,
+      'was_redacted': wasRedacted,
+      'created_at': createdAt,
+      'local_status': localStatus,
+      'client_msg_id': clientMsgId,
+    };
+  }
+}
+
+class ServiceRequestParty {
+  final int id;
+  final String? name;
+  final double? avgRating;
+  final String? avatar;
+
+  const ServiceRequestParty({
+    required this.id,
+    this.name,
+    this.avgRating,
+    this.avatar,
+  });
+
+  factory ServiceRequestParty.fromJson(Map<String, dynamic>? json) {
+    if (json == null) {
+      return const ServiceRequestParty(id: 0);
+    }
+    return ServiceRequestParty(
+      id: int.tryParse('${json['id']}') ?? 0,
+      name: json['name']?.toString(),
+      avgRating: _toDouble(json['avg_rating']),
+      avatar: json['avatar']?.toString(),
+    );
+  }
+}
+
+class ServiceRequestModel {
+  final int id;
+  final String publicId;
+  final String description;
+  final String status;
+  final List<String> photos;
+  final double? latitude;
+  final double? longitude;
+  final String? addressApprox;
+  final String? addressFull;
+  final String? buildingName;
+  final String? floor;
+  final String? locationNotes;
+  final String? chatRoomId;
+  final bool chatAvailable;
+  final String? safetyNotice;
+  final double? distanceKm;
+  final ServiceRequestQuote? activeQuote;
+  final ServiceRequestQuote? acceptedQuote;
+  final ServiceRequestParty? client;
+  final ServiceRequestParty? driver;
+  final String? createdAt;
+  final String? updatedAt;
+  final String? expiresAt;
+
+  const ServiceRequestModel({
+    required this.id,
+    required this.publicId,
+    required this.description,
+    required this.status,
+    this.photos = const [],
+    this.latitude,
+    this.longitude,
+    this.addressApprox,
+    this.addressFull,
+    this.buildingName,
+    this.floor,
+    this.locationNotes,
+    this.chatRoomId,
+    this.chatAvailable = false,
+    this.safetyNotice,
+    this.distanceKm,
+    this.activeQuote,
+    this.acceptedQuote,
+    this.client,
+    this.driver,
+    this.createdAt,
+    this.updatedAt,
+    this.expiresAt,
+  });
+
+  bool get isOpen => status == 'open';
+  bool get isClaimed => status == 'claimed';
+  bool get isQuoted => status == 'quoted';
+  bool get isAccepted => status == 'accepted';
+  bool get isDelivered => status == 'delivered';
+  bool get isCompleted => status == 'completed';
+  bool get isCancelled => status == 'cancelled';
+  bool get canChat =>
+      chatAvailable &&
+      const {'claimed', 'quoted', 'accepted', 'delivered', 'completed'}
+          .contains(status);
+
+  factory ServiceRequestModel.fromJson(Map<String, dynamic> json) {
+    final photosRaw = json['photos'];
+    final photos = <String>[];
+    if (photosRaw is List) {
+      for (final p in photosRaw) {
+        final s = p?.toString();
+        if (s != null && s.isNotEmpty) photos.add(s);
+      }
+    }
+
+    Map<String, dynamic>? asMap(dynamic v) {
+      if (v is Map<String, dynamic>) return v;
+      if (v is Map) return Map<String, dynamic>.from(v);
+      return null;
+    }
+
+    return ServiceRequestModel(
+      id: int.tryParse('${json['id']}') ?? 0,
+      publicId: (json['public_id'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      status: (json['status'] ?? 'open').toString(),
+      photos: photos,
+      latitude: _toDouble(json['latitude']),
+      longitude: _toDouble(json['longitude']),
+      addressApprox: json['address_approx']?.toString(),
+      addressFull: json['address_full']?.toString(),
+      buildingName: json['building_name']?.toString(),
+      floor: json['floor']?.toString(),
+      locationNotes: json['location_notes']?.toString(),
+      chatRoomId: json['chat_room_id']?.toString(),
+      chatAvailable: json['chat_available'] == true,
+      safetyNotice: json['safety_notice']?.toString(),
+      distanceKm: _toDouble(json['distance_km']),
+      activeQuote: asMap(json['active_quote']) != null
+          ? ServiceRequestQuote.fromJson(asMap(json['active_quote'])!)
+          : null,
+      acceptedQuote: asMap(json['accepted_quote']) != null
+          ? ServiceRequestQuote.fromJson(asMap(json['accepted_quote'])!)
+          : null,
+      client: ServiceRequestParty.fromJson(asMap(json['client'])),
+      driver: ServiceRequestParty.fromJson(asMap(json['driver'])),
+      createdAt: json['created_at']?.toString(),
+      updatedAt: json['updated_at']?.toString(),
+      expiresAt: json['expires_at']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'public_id': publicId,
+        'description': description,
+        'status': status,
+        'photos': photos,
+        'latitude': latitude,
+        'longitude': longitude,
+        'address_approx': addressApprox,
+        'address_full': addressFull,
+        'building_name': buildingName,
+        'floor': floor,
+        'location_notes': locationNotes,
+        'chat_room_id': chatRoomId,
+        'chat_available': chatAvailable,
+        'safety_notice': safetyNotice,
+        'distance_km': distanceKm,
+        'client': client == null
+            ? null
+            : {
+                'id': client!.id,
+                'name': client!.name,
+                'avg_rating': client!.avgRating,
+                'avatar': client!.avatar,
+              },
+        'driver': driver == null
+            ? null
+            : {
+                'id': driver!.id,
+                'name': driver!.name,
+                'avg_rating': driver!.avgRating,
+                'avatar': driver!.avatar,
+              },
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+        'expires_at': expiresAt,
+      };
+}

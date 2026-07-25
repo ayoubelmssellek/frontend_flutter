@@ -1,15 +1,13 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/home/profile_page/Advanced_settings_page.dart';
 import 'package:food_app/pages/home/profile_page/profile_page_dialogs/delete_account_page.dart';
 import 'package:food_app/utils/privacy_policy.dart';
-import 'package:food_app/pages/auth/change_password_page.dart';
-import 'package:food_app/pages/auth/change_phone_page.dart';
+import 'package:food_app/pages/auth/edit_profile_page.dart';
 import 'package:food_app/pages/home/ClientOrdersPage.dart';
+import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/feature_item.dart';
 import 'package:food_app/pages/home/profile_page/widgets/section_widget.dart';
@@ -22,9 +20,10 @@ import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 // Import the new dialog files
-import '../profile_page_dialogs/update_profile_dialog.dart';
 import '../profile_page_dialogs/help_center_dialog.dart';
 import '../profile_page_dialogs/contact_support_dialog.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_chrome.dart';
 
 class ClientProfile extends ConsumerStatefulWidget {
   final VoidCallback onLogout;
@@ -68,7 +67,6 @@ class _ClientProfileState extends ConsumerState<ClientProfile> {
         children: [
           _buildUserHeader(context, userData),
           _buildAccountSection(context, userData),
-          _buildSecuritySection(context, userData),
           _buildSettingsSection(context),
           _buildSupportSection(context),
           _buildAdvancedSettingsSection(context),
@@ -132,7 +130,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Colors.orange),
+            Icon(Icons.error_outline, size: 64, color: AppColors.primary),
             const SizedBox(height: 20),
             Text(
               _tr("profile_page.session_expired", "Session Expired"),
@@ -158,7 +156,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
                 widget.onRefresh();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepOrange,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 30,
@@ -185,24 +183,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(25.0),
-          bottomRight: Radius.circular(25.0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppChrome.homeHeaderDecoration,
       child: Row(
         children: [
           // Avatar
@@ -231,7 +212,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
                   return Container(
                     width: 70,
                     height: 70,
-                    color: Color(0xFFC63232),
+                    color: AppColors.primary,
                     child: Center(
                       child: Icon(
                         Icons.person_rounded,
@@ -313,42 +294,27 @@ void _navigateToAdvancedSettings(BuildContext context) {
           },
         ),
         FeatureItem(
+          icon: Icons.handshake_outlined,
+          title: _tr('profile_page.my_requests', 'My Requests'),
+          subtitle: _tr(
+            'profile_page.view_your_service_requests',
+            'Errands and custom driver requests',
+          ),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ClientServiceRequestsPage()),
+            );
+          },
+        ),
+        FeatureItem(
           icon: Icons.edit_rounded,
           title: _tr('profile_page.edit_profile', 'Edit Profile'),
           subtitle: _tr(
             'profile_page.update_your_profile_information',
             'Update your profile information',
           ),
-          onTap: () => _showUpdateProfileDialog(context, userData),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSecuritySection(
-    BuildContext context,
-    Map<String, dynamic> user,
-  ) {
-    return SectionWidget(
-      title: _tr('profile_page.security', 'Security'),
-      features: [
-        FeatureItem(
-          icon: Icons.lock_outline,
-          title: _tr('profile_page.change_password', 'Change Password'),
-          subtitle: _tr(
-            'profile_page.update_your_password',
-            'Update your account password',
-          ),
-          onTap: () => _showChangePasswordDialog(context),
-        ),
-        FeatureItem(
-          icon: Icons.phone_android,
-          title: _tr('profile_page.change_phone', 'Change Phone Number'),
-          subtitle: _tr(
-            'profile_page.update_your_phone',
-            'Update your phone number',
-          ),
-          onTap: () => _showChangePhoneDialog(context, user),
+          onTap: () => _openEditProfilePage(context, userData),
         ),
       ],
     );
@@ -447,116 +413,19 @@ void _navigateToAdvancedSettings(BuildContext context) {
     return true;
   }
 
-  void _showUpdateProfileDialog(
+  void _openEditProfilePage(
     BuildContext context,
     Map<String, dynamic> userData,
   ) {
-    // ✅ CHECK: Verify we still have valid user data
     if (!_checkTokenBeforeAction(context)) return;
 
-    showDialog(
-      context: context,
-      builder: (context) => UpdateProfileDialog(
-        currentName: userData['name'] ?? '',
-        currentAvatar: userData['avatar'],
-        onSave: (name, avatar) async {
-          if (name.isEmpty) {
-            MessageHandler.showMessage(context, 'profile_page.name_required');
-            return false;
-          }
-
-          try {
-            final profileData = {
-              'name': name,
-              if (avatar != null) 'avatar': avatar,
-            };
-
-            final result = await ref.read(
-              updateProfileProvider(profileData).future,
-            );
-
-            if (result['success'] == true) {
-              // ✅ Use MessageHandler for success message
-              MessageHandler.showMessageFromResponse(context, result);
-
-              // ✅ Refresh profile data after update
-              widget.onRefresh();
-              return true;
-            } else {
-              // ✅ CHECK: If token error, handle it
-              final errorKey = result['error_key']?.toString();
-              final message = result['message']?.toString() ?? '';
-
-              if (errorKey?.contains('unauthenticated') == true ||
-                  message.toLowerCase().contains('token')) {
-                MessageHandler.showMessage(
-                  context,
-                  'auth.errors.unauthenticated',
-                );
-                return false;
-              }
-
-              // ✅ Use MessageHandler for API error
-              MessageHandler.showMessageFromResponse(context, result);
-              return false;
-            }
-          } catch (e) {
-            // ✅ CHECK: Handle token errors
-            if (e is DioException) {
-              final errorKey = ErrorMapper.handleDioError(e);
-
-              if (errorKey.contains('unauthenticated')) {
-                MessageHandler.showMessage(
-                  context,
-                  'auth.errors.unauthenticated',
-                );
-              } else {
-                MessageHandler.showMessage(context, errorKey);
-              }
-            } else if (e.toString().toLowerCase().contains('token')) {
-              MessageHandler.showMessage(
-                context,
-                'auth.errors.unauthenticated',
-              );
-            } else {
-              // ✅ Use ErrorMapper for generic errors
-              final errorKey = ErrorMapper.handleGenericError(e);
-              MessageHandler.showMessage(context, errorKey);
-            }
-            return false;
-          }
-        },
-      ),
-    );
-  }
-
-  void _showChangePasswordDialog(BuildContext context) {
-    // ✅ CHECK: Verify we still have valid user data
-    if (!_checkTokenBeforeAction(context)) return;
-
-    // Navigate to the ChangePasswordPage
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const ChangePasswordPage()),
-    );
-  }
-
-  void _showChangePhoneDialog(BuildContext context, Map<String, dynamic> user) {
-    // ✅ CHECK: Verify we still have valid user data
-    if (!_checkTokenBeforeAction(context)) return;
-
-    final currentPhone = user['number_phone'] ?? '';
-    final userId = user['id'] as int? ?? 0;
-    final userRole = user['role_name']?.toString().toLowerCase() ?? 'client';
-
-    // Navigate to dedicated ChangePhonePage instead of showing dialog
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ChangePhonePage(
-          userId: userId,
-          currentPhone: currentPhone,
-          userRole: 'client',
+        builder: (_) => EditProfilePage(
+          role: EditProfileRole.client,
+          user: userData,
+          onUpdated: widget.onRefresh,
         ),
       ),
     );
@@ -570,10 +439,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
   }
 
   void _showContactSupport(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => const ContactSupportDialog(),
-    );
+    ContactSupportDialog.show(context);
   }
     void _showPrivacyPolicy(BuildContext context) {
   Navigator.push(

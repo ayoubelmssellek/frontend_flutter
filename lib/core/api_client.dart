@@ -2,11 +2,37 @@ import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../config/api_config.dart';
 import 'secure_storage.dart';
+import 'token_refresh_service.dart';
 
 class ApiClient {
   static late final Dio dio;
+  static bool _initialized = false;
+
+  static const _publicEndpoints = [
+    '/search',
+    '/business-types',
+    '/login',
+    '/client-register',
+    '/delivery-driver-register',
+    '/business-owners',
+    '/check-phone',
+    '/verify-firebase-token',
+    '/app-feature-flags',
+  ];
+
+  static bool _isPublic(String path) {
+    return _publicEndpoints.any((endpoint) => path.contains(endpoint));
+  }
+
+  static bool _isRefreshCall(RequestOptions options) {
+    return options.path.contains('/refresh') ||
+        options.extra['skip_auth_refresh'] == true;
+  }
 
   static void init() {
+    if (_initialized) return;
+    _initialized = true;
+
     final appSecret = dotenv.env['X_APP_SECRET']?.trim();
 
     dio = Dio(
@@ -26,36 +52,52 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final publicEndpoints = [
-            '/search',
-            '/business-types',
-            '/login',
-            '/client-register',
-            '/delivery-driver-register',
-            '/business-owners',
-            '/check-phone',
-            '/verify-firebase-token',
-            '/app-feature-flags',
-          ];
-
-          final needsAuth = !publicEndpoints.any(
-            (endpoint) => options.path.contains(endpoint),
-          );
-
-          if (needsAuth) {
+          if (!_isPublic(options.path) && !_isRefreshCall(options)) {
             final token = await SecureStorage.getToken();
             if (token != null) {
               options.headers['Authorization'] = 'Bearer $token';
             }
           }
-
           return handler.next(options);
         },
         onResponse: (response, handler) {
           return handler.next(response);
         },
-        onError: (DioException e, handler) {
-          return handler.next(e);
+        onError: (DioException e, handler) async {
+          final status = e.response?.statusCode;
+          final req = e.requestOptions;
+
+          if (status != 401 ||
+              _isPublic(req.path) ||
+              _isRefreshCall(req) ||
+              req.extra['auth_retry'] == true) {
+            return handler.next(e);
+          }
+
+          final loggedIn = await SecureStorage.isLoggedIn();
+          if (!loggedIn) {
+            return handler.next(e);
+          }
+
+          final newToken = await TokenRefreshService.refresh();
+          if (newToken == null || newToken.isEmpty) {
+            req.extra['auth_refresh_failed'] = true;
+            return handler.next(e);
+          }
+
+          try {
+            final opts = req;
+            opts.headers['Authorization'] = 'Bearer $newToken';
+            opts.extra['auth_retry'] = true;
+            final response = await dio.fetch(opts);
+            return handler.resolve(response);
+          } catch (retryError) {
+            if (retryError is DioException) {
+              retryError.requestOptions.extra['auth_refresh_failed'] = true;
+              return handler.next(retryError);
+            }
+            return handler.next(e);
+          }
         },
       ),
     );

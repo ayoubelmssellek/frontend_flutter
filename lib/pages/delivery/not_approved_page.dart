@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +9,9 @@ import 'package:food_app/services/error_handler_service.dart';
 import '../../providers/auth_providers.dart';
 import 'delivery_home_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart'; // Add this import
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/pages/home/profile_page/profile_page_dialogs/contact_support_dialog.dart';
 
 class NotApprovedPage extends ConsumerStatefulWidget {
   final String status;
@@ -252,10 +253,9 @@ Future<void> _refreshStatus() async {
     final userId = user['id'] as int? ?? 0;
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text('not_approved_page.phone_verification_required'.tr()),
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
       ),
       body: Center(
@@ -269,17 +269,17 @@ Future<void> _refreshStatus() async {
                 width: 120,
                 height: 120,
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.1),
+                  color: AppColors.primary.withOpacity(0.1),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.orange,
+                    color: AppColors.primary,
                     width: 3,
                   ),
                 ),
                 child: const Icon(
                   Icons.phone_android,
                   size: 60,
-                  color: Colors.orange,
+                  color: AppColors.primary,
                 ),
               ),
               
@@ -351,17 +351,17 @@ Future<void> _refreshStatus() async {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.1),
+                          color: AppColors.primary.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: Colors.orange,
+                            color: AppColors.primary,
                             width: 1,
                           ),
                         ),
                         child: Text(
                           'not_approved_page.unverified_status'.tr(),
                           style: const TextStyle(
-                            color: Colors.orange,
+                            color: AppColors.primary,
                             fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
@@ -382,13 +382,13 @@ Future<void> _refreshStatus() async {
                     _navigateToChangePhonePage(userId, currentPhone);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.deepOrange,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     elevation: 2,
-                    shadowColor: Colors.deepOrange.withOpacity(0.3),
+                    shadowColor: AppColors.primary.withOpacity(0.3),
                   ),
                   child: Text(
                     'not_approved_page.go_to_change_phone'.tr(),
@@ -413,7 +413,7 @@ Future<void> _refreshStatus() async {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     side: const BorderSide(
-                      color: Colors.deepOrange,
+                      color: AppColors.primary,
                       width: 2,
                     ),
                   ),
@@ -422,7 +422,7 @@ Future<void> _refreshStatus() async {
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Colors.deepOrange,
+                      color: AppColors.primary,
                     ),
                   ),
                 ),
@@ -444,7 +444,7 @@ Future<void> _refreshStatus() async {
             '• ',
             style: const TextStyle(
               fontSize: 12,
-              color: Colors.orange,
+              color: AppColors.primary,
             ),
           ),
           Expanded(
@@ -543,10 +543,9 @@ Future<void> _refreshStatus() async {
     final userPhone = currentUser['number_phone'] ?? 'Not provided';
 
     return Scaffold(
-      appBar: AppBar(
-        title:  Text('not_approved_page.account_status'.tr()),
-        backgroundColor: _getStatusColor(_currentStatus),
-        foregroundColor: Colors.white,
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text('not_approved_page.account_status'.tr()),
         actions: [
           if (_currentStatus != 'approved')
             _isRefreshing
@@ -557,7 +556,7 @@ Future<void> _refreshStatus() async {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: black,
                       ),
                     ),
                   )
@@ -730,7 +729,7 @@ Future<void> _refreshStatus() async {
                         _contactSupportForReapply(context);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
@@ -791,7 +790,7 @@ Future<void> _refreshStatus() async {
                         _navigateToChangePhonePage(userId, currentPhone);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepOrange,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -817,10 +816,9 @@ Future<void> _refreshStatus() async {
 
   Widget _buildRefreshingState() {
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text('not_approved_page.account_status'.tr()),
-        backgroundColor: Colors.grey,
-        foregroundColor: Colors.white,
       ),
       body: Center(
         child: Column(
@@ -840,11 +838,11 @@ Future<void> _refreshStatus() async {
       case 'approved':
         return Colors.green;
       case 'pending':
-        return Colors.orange;
+        return AppColors.primary;
       case 'rejected':
         return Colors.red;
       case 'unverified':
-        return Colors.orange;
+        return AppColors.primary;
       case 'banned':
         return Colors.red;
       default:
@@ -904,105 +902,14 @@ Future<void> _refreshStatus() async {
   }
 
   void _contactSupport(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('not_approved_page.contact_support'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com '),
-            const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}:'),
-            Text(
-              '+212 609 054 399',
-              textDirection: ui.TextDirection.ltr,
-            ),
-
-
-            const SizedBox(height: 16),
-            Text(
-              'not_approved_page.support_available'.tr(),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportDialog.show(context);
   }
 
   void _contactSupportForReapply(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('not_approved_page.contact_support'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
-            const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}:'),
-                        Text(
-              '+212 609 054 399',
-              textDirection: ui.TextDirection.ltr,
-            ),
-
-
-            const SizedBox(height: 16),
-            Text(
-              'not_approved_page.support_reapply'.tr(),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportDialog.show(context);
   }
 
   void _contactSupportForBan(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('not_approved_page.contact_support'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
-            const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}:'),
-                        Text(
-              '+212 609 054 399',
-              textDirection: ui.TextDirection.ltr,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'not_approved_page.support_banned'.tr(),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportDialog.show(context);
   }
 }

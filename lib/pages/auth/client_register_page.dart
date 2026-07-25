@@ -16,16 +16,9 @@ import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/pages/auth/verify_page.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -312,7 +305,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       labelText: label,
       labelStyle: const TextStyle(color: greyText),
       filled: true,
-      fillColor: greyBg,
+      fillColor: white,
       prefixIcon: Icon(icon, color: greyText),
       suffixIcon: isPassword
           ? IconButton(
@@ -345,22 +338,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: secondaryRed),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'register_page.title'.tr(),
-          style: const TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text('register_page.title'.tr()),
       ),
       body: SafeArea(
         child: Padding(
@@ -493,7 +473,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         elevation: 2,
-                        shadowColor: primaryYellow.withOpacity(0.3),
+                        shadowColor: secondaryRed.withOpacity(0.3),
                       ),
                       onPressed: _isLoading ? null : _register,
                       child: _isLoading

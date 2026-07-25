@@ -1,11 +1,10 @@
-// ============================================
-// 3. UPDATE DIALOG WIDGET
-// ============================================
-// File: widgets/update_dialog.dart
-
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_dialogs.dart';
+import 'package:food_app/theme/app_radii.dart';
+import 'package:food_app/theme/app_text_styles.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -40,187 +39,12 @@ class UpdateDialog extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: !isForceUpdate,
+      barrierColor: AppColors.scrim.withOpacity(0.45),
       builder: (context) => UpdateDialog(
         latestVersion: latestVersion,
         updateUrl: updateUrl,
         isForceUpdate: isForceUpdate,
         releaseNotes: releaseNotes,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color white = Color(0xFFFFFFFF);
-    const Color black = Color(0xFF000000);
-    const Color greyText = Color(0xFF666666);
-    const Color greyBg = Color(0xFFF8F8F8);
-
-    return PopScope(
-      canPop: !isForceUpdate,
-      child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Icon
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [primaryYellow, Color(0xFFFFD600)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  isForceUpdate ? Icons.system_update : Icons.update,
-                  size: 40,
-                  color: white,
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Title
-              Text(
-                isForceUpdate
-                    ? _tr('update_dialog.update_required', 'تحديث مطلوب')
-                    : _tr('update_dialog.update_available', 'تحديث متاح'),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: black,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 12),
-
-              // Version info
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: primaryYellow.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${_tr('update_dialog.version', 'الإصدار')} $latestVersion',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: secondaryRed,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Description
-              Text(
-                isForceUpdate
-                    ? _tr(
-                        'update_dialog.force_update_message',
-                        'يجب تحديث التطبيق للمتابعة. هذا التحديث يحتوي على تحسينات مهمة وإصلاحات أمنية.',
-                      )
-                    : _tr(
-                        'update_dialog.optional_update_message',
-                        'يتوفر إصدار جديد من التطبيق مع ميزات جديدة وتحسينات.',
-                      ),
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: greyText,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              // Release notes
-              if (releaseNotes.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: greyBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _tr('update_dialog.whats_new', 'ما الجديد'),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: black,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        releaseNotes,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: greyText,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 24),
-
-              // Update button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => _launchUpdateUrl(updateUrl),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: secondaryRed,
-                    foregroundColor: white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    _tr('update_dialog.update_now', 'تحديث الآن'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-
-              // Later button
-              if (!isForceUpdate) ...[
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    _tr('update_dialog.maybe_later', 'ربما لاحقاً'),
-                    style: const TextStyle(
-                      color: greyText,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -233,6 +57,105 @@ class UpdateDialog extends StatelessWidget {
       }
     } catch (e) {}
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !isForceUpdate,
+      child: AppDialog(
+        title: isForceUpdate
+            ? _tr('update_dialog.update_required', 'تحديث مطلوب')
+            : _tr('update_dialog.update_available', 'تحديث متاح'),
+        icon: isForceUpdate ? Icons.system_update : Icons.update,
+        showClose: !isForceUpdate,
+        barrierDismissible: !isForceUpdate,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                borderRadius: AppRadii.smAll,
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Text(
+                '${_tr('update_dialog.version', 'الإصدار')} $latestVersion',
+                style: AppTextStyles.cairo(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isForceUpdate
+                  ? _tr(
+                      'update_dialog.force_update_message',
+                      'يجب تحديث التطبيق للمتابعة. هذا التحديث يحتوي على تحسينات مهمة وإصلاحات أمنية.',
+                    )
+                  : _tr(
+                      'update_dialog.optional_update_message',
+                      'يتوفر إصدار جديد من التطبيق مع ميزات جديدة وتحسينات.',
+                    ),
+              style: AppTextStyles.cairo(
+                fontSize: 14,
+                color: AppColors.muted,
+                height: 1.5,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (releaseNotes.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  borderRadius: AppRadii.smAll,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('update_dialog.whats_new', 'ما الجديد'),
+                      style: AppTextStyles.cairo(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      releaseNotes,
+                      style: AppTextStyles.cairo(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          if (!isForceUpdate)
+            AppDialogButton(
+              label: _tr('update_dialog.maybe_later', 'ربما لاحقاً'),
+              variant: AppDialogButtonVariant.secondary,
+              onPressed: () => Navigator.pop(context),
+            ),
+          AppDialogButton(
+            label: _tr('update_dialog.update_now', 'تحديث الآن'),
+            onPressed: () => _launchUpdateUrl(updateUrl),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class MaintenanceDialog extends StatelessWidget {
@@ -244,16 +167,13 @@ class MaintenanceDialog extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
+      barrierColor: AppColors.scrim.withOpacity(0.45),
       builder: (context) => MaintenanceDialog(message: message),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color black = Color(0xFF000000);
-    const Color greyText = Color(0xFF666666);
     final resolvedMessage = message.trim().isEmpty
         ? _tr(
             'maintenance_dialog.message',
@@ -263,49 +183,19 @@ class MaintenanceDialog extends StatelessWidget {
 
     return PopScope(
       canPop: false,
-      child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: primaryYellow.withOpacity(0.14),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: primaryYellow.withOpacity(0.35)),
-                ),
-                child: const Icon(
-                  Icons.engineering_rounded,
-                  size: 38,
-                  color: secondaryRed,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                _tr('maintenance_dialog.title', 'Maintenance Mode'),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: black,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                resolvedMessage,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: greyText,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+      child: AppDialog(
+        title: _tr('maintenance_dialog.title', 'Maintenance Mode'),
+        icon: Icons.engineering_rounded,
+        showClose: false,
+        barrierDismissible: false,
+        content: Text(
+          resolvedMessage,
+          style: AppTextStyles.cairo(
+            fontSize: 14,
+            color: AppColors.muted,
+            height: 1.5,
           ),
+          textAlign: TextAlign.center,
         ),
       ),
     );

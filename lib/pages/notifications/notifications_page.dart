@@ -7,6 +7,7 @@ import 'package:food_app/models/notification_item.dart';
 import 'package:food_app/providers/notifications_providers.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
@@ -16,9 +17,12 @@ class NotificationsPage extends ConsumerStatefulWidget {
 }
 
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
+  final _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -27,18 +31,33 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   }
 
   @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 200) {
+      ref.read(notificationsProvider.notifier).loadMore();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final notificationsAsync = ref.watch(notificationsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: greyBg,
       appBar: AppBar(
         title: Text('notifications.title'.tr()),
         centerTitle: true,
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -47,10 +66,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         elevation: 0,
       ),
       body: notificationsAsync.when(
-        data: (items) {
+        data: (state) {
+          final items = state.items;
           if (items.isEmpty) {
             return RefreshIndicator(
-              color: const Color(0xFFCFC000),
+              color: AppColors.primary,
               onRefresh: () =>
                   ref.read(notificationsProvider.notifier).refresh(),
               child: ListView(
@@ -81,7 +101,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                               child: const Icon(
                                 Icons.notifications_off_rounded,
                                 size: 42,
-                                color: Color(0xFFCFC000),
+                                color: AppColors.primary,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -113,14 +133,29 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             );
           }
 
+          final showFooter = state.isLoadingMore;
+
           return RefreshIndicator(
-            color: const Color(0xFFCFC000),
+            color: AppColors.primary,
             onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
             child: ListView.separated(
+              controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              itemCount: items.length,
+              itemCount: items.length + (showFooter ? 1 : 0),
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
+                if (index >= items.length) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
                 final item = items[index];
                 return _NotificationCard(
                   item: item,
@@ -154,7 +189,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           );
         },
         loading: () => RefreshIndicator(
-          color: const Color(0xFFCFC000),
+          color: AppColors.primary,
           onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -165,7 +200,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           ),
         ),
         error: (_, __) => RefreshIndicator(
-          color: const Color(0xFFCFC000),
+          color: AppColors.primary,
           onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -316,18 +351,16 @@ class _NotificationCard extends StatelessWidget {
                             width: 30,
                             height: 30,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFCFC000).withOpacity(0.14),
+                              color: AppColors.primary.withOpacity(0.14),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(
-                                  0xFFCFC000,
-                                ).withOpacity(0.35),
+                                color: AppColors.primary.withOpacity(0.35),
                               ),
                             ),
                             child: const Icon(
                               Icons.open_in_new_rounded,
                               size: 16,
-                              color: Color(0xFFC63232),
+                              color: AppColors.primary,
                             ),
                           ),
                       ],

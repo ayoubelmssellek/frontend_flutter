@@ -1,2 +1,3 @@
 // lib/config/api_config.dart
-const String baseApiUrl = 'https://api.uniqque.online/api';
+// Canonical mobile API surface. Backend still serves legacy /api/... for old installs.
+const String baseApiUrl = 'https://test.uniqque.online/api/v1';

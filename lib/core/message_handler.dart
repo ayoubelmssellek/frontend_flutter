@@ -2,6 +2,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'error_mapper.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class MessageHandler {
   // 🔧 العرض الوحيد المطلوب للنظام الجديد
@@ -74,7 +75,7 @@ class MessageHandler {
     final type = ErrorMapper.getMessageType(messageKey);
     switch (type) {
       case 'success': return Colors.green;
-      case 'warning': return Colors.orange;
+      case 'warning': return AppColors.primary;
       case 'error': 
       case 'token_error': return Colors.red;
       default: return Colors.blue;

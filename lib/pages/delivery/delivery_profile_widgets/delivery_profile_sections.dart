@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/utils/privacy_policy.dart';
+import 'package:food_app/pages/auth/edit_profile_page.dart';
+import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/profile_dialogs.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class DeliveryProfileSections extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -15,16 +18,10 @@ class DeliveryProfileSections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = userData['data'] ?? {};
-
     return Column(
       children: [
         // Profile Management Section
         _buildProfileManagementSection(context, userData),
-        const SizedBox(height: 16),
-
-        // Security Section
-        _buildSecuritySection(context, user),
         const SizedBox(height: 16),
 
         // Settings Section
@@ -61,8 +58,27 @@ class DeliveryProfileSections extends StatelessWidget {
             'delivery_profile_sections.update_profile_info'.tr(),
             Icons.person_outline,
             Colors.blue,
-            () =>
-                ProfileDialogs.showUpdateProfileDialog(context, userData, ref),
+            () {
+              final nested = userData['data'];
+              final profileUser = nested is Map<String, dynamic>
+                  ? Map<String, dynamic>.from(nested)
+                  : Map<String, dynamic>.from(userData);
+
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => EditProfilePage(
+                    role: EditProfileRole.deliveryDriver,
+                    user: profileUser,
+                    onUpdated: () {
+                      ref
+                          .read(deliveryProfileStateProvider.notifier)
+                          .refreshProfile();
+                    },
+                  ),
+                ),
+              );
+            },
           ),
           _buildInfoItem(
             'delivery_profile_sections.full_name'.tr(),
@@ -90,44 +106,6 @@ class DeliveryProfileSections extends StatelessWidget {
     );
   }
 
-  Widget _buildSecuritySection(
-    BuildContext context,
-    Map<String, dynamic> user,
-  ) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'delivery_profile_sections.security'.tr(),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey.shade800,
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          _buildMenuButton(
-            'delivery_profile_sections.change_password'.tr(),
-            Icons.lock_outline,
-            Colors.orange,
-            () => ProfileDialogs.navigateToChangePasswordPage(context),
-          ),
-          _buildMenuButton(
-            'delivery_profile_sections.change_phone'.tr(),
-            Icons.phone_android,
-            Colors.green,
-            () => ProfileDialogs.showChangePhoneDialog(context, user, ref),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSettingsSection(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -149,7 +127,7 @@ class DeliveryProfileSections extends StatelessWidget {
           _buildMenuButton(
             'delivery_profile_sections.language'.tr(),
             Icons.language,
-            Colors.deepOrange,
+            AppColors.primary,
             () => ProfileDialogs.showLanguageDialog(context),
           ),
           _buildMenuButton(

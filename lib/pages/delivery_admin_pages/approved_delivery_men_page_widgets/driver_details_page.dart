@@ -11,6 +11,8 @@ import 'package:food_app/models/delivery_man_model.dart';
 import 'package:food_app/providers/delivery_admin_providers/admin_providers.dart';
 
 import 'update_rating_bottom_sheet.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class DriverDetailsPage extends ConsumerStatefulWidget {
   final DeliveryMan deliveryMan;
@@ -73,7 +75,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
       {
         'value': 'pending',
         'label': 'approved_delivery_men_page.status_pending'.tr(),
-        'color': Colors.orange,
+        'color': AppColors.primary,
       },
       {
         'value': 'rejected',
@@ -222,7 +224,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
         label = 'approved_delivery_men_page.status_approved'.tr();
         break;
       case 'pending':
-        color = Colors.orange;
+        color = AppColors.primary;
         label = 'approved_delivery_men_page.status_pending'.tr();
         break;
       case 'rejected':
@@ -267,21 +269,12 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      appBar: AppBar(
-        title: Text(
-          _deliveryMan.name,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
-        elevation: 0,
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text(_deliveryMan.name),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit, color: Colors.white),
+            icon: const Icon(Icons.edit),
             onPressed: _showUpdateStatusDialog,
             tooltip: 'driver_details_page.update_status'.tr(),
           ),
@@ -291,7 +284,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
             tooltip: 'driver_details_page.update_rating'.tr(),
           ),
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
+            icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(deliveryDriverStatsByIdProvider(_deliveryMan.id));
             },
@@ -513,7 +506,7 @@ class _DriverDetailsPageState extends ConsumerState<DriverDetailsPage> {
             const SizedBox(height: 16),
             _buildPeriodCard('driver_details_page.this_week'.tr(), Colors.green, driverStats.thisWeek),
             const SizedBox(height: 16),
-            _buildPeriodCard('driver_details_page.this_month'.tr(), Colors.orange, driverStats.thisMonth),
+            _buildPeriodCard('driver_details_page.this_month'.tr(), AppColors.primary, driverStats.thisMonth),
             const SizedBox(height: 16),
             _buildPeriodCard('driver_details_page.this_year'.tr(), Colors.purple, driverStats.thisYear),
             const SizedBox(height: 24),

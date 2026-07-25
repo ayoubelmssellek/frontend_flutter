@@ -5,6 +5,7 @@ import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profil
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class DeliveryProfilePage extends ConsumerStatefulWidget {
   const DeliveryProfilePage({super.key});
@@ -238,7 +239,7 @@ class _DeliveryProfilePageState extends ConsumerState<DeliveryProfilePage> {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepOrange,
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -263,7 +264,7 @@ class _DeliveryProfilePageState extends ConsumerState<DeliveryProfilePage> {
     _handleTokenErrors(profileState, context);
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: greyBg,
       body: profileState.isLoading
           ? _buildSkeletonLoading()
           : profileState.errorMessage != null

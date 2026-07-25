@@ -3,6 +3,7 @@ import 'package:flutter/animation.dart';
 import '../auth/login_page.dart' hide RegisterPage;
 import '../auth/client_register_page.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 
 class WelcomePage extends StatefulWidget {
@@ -65,35 +66,24 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
+      backgroundColor: greyBg,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Colors.deepOrange.shade600,  // Darker orange
-              Colors.orange.shade500,      // Medium orange
-              Colors.orange.shade400,      // Lighter orange
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0.0, 0.6, 1.0],
-          ),
-        ),
+        color: AppColors.pageBg,
         child: Stack(
           children: [
-            // Background Animated Elements
             Positioned(
-              top: -size.width * 0.15,
-              right: -size.width * 0.1,
+              top: -size.width * 0.2,
+              right: -size.width * 0.15,
               child: Container(
-                width: size.width * 0.5,
-                height: size.width * 0.5,
+                width: size.width * 0.55,
+                height: size.width * 0.55,
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
                     colors: [
-                      Colors.white.withOpacity(0.15),
-                      Colors.white.withOpacity(0.05),
+                      AppColors.primary.withOpacity(0.12),
+                      AppColors.primary.withOpacity(0.04),
                       Colors.transparent,
                     ],
                   ),
@@ -101,41 +91,22 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                 ),
               ),
             ),
-            
             Positioned(
-              bottom: -size.width * 0.25,
-              left: -size.width * 0.15,
+              bottom: -size.width * 0.2,
+              left: -size.width * 0.1,
               child: Container(
-                width: size.width * 0.7,
-                height: size.width * 0.7,
+                width: size.width * 0.6,
+                height: size.width * 0.6,
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
                     colors: [
-                      Colors.white.withOpacity(0.12),
-                      Colors.white.withOpacity(0.04),
+                      AppColors.surfaceSoft,
                       Colors.transparent,
                     ],
                   ),
                   shape: BoxShape.circle,
                 ),
               ),
-            ),
-
-            // Small floating circles
-            Positioned(
-              top: size.height * 0.2,
-              left: size.width * 0.1,
-              child: _buildFloatingCircle(40, 0.3),
-            ),
-            Positioned(
-              top: size.height * 0.3,
-              right: size.width * 0.15,
-              child: _buildFloatingCircle(30, 0.4),
-            ),
-            Positioned(
-              bottom: size.height * 0.25,
-              right: size.width * 0.2,
-              child: _buildFloatingCircle(25, 0.5),
             ),
 
             // Content
@@ -150,34 +121,23 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                     FadeTransition(
                       opacity: _fadeAnimation,
                       child: Container(
-                        width: 140,
-                        height: 140,
+                        width: 120,
+                        height: 120,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withOpacity(0.3),
-                              Colors.white.withOpacity(0.1),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                          color: AppColors.primary,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.4),
-                            width: 3,
-                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.white.withOpacity(0.2),
-                              blurRadius: 20,
-                              spreadRadius: 2,
+                              color: AppColors.primary.withOpacity(0.28),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
                             ),
                           ],
                         ),
                         child: const Icon(
                           Icons.delivery_dining,
-                          size: 70,
-                          color: Colors.white,
+                          size: 56,
+                          color: AppColors.onPrimary,
                         ),
                       ),
                     ),
@@ -191,32 +151,25 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         opacity: _fadeAnimation,
                         child: Column(
                           children: [
-                            Text(
+                            const Text(
                              "Uniqque",
                               style: TextStyle(
-                                fontSize: 38,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                letterSpacing: 1.5,
-                                shadows: [
-                                  Shadow(
-                                    blurRadius: 15,
-                                    color: Colors.black.withOpacity(0.3),
-                                    offset: const Offset(3, 3),
-                                  ),
-                                ],
+                                fontSize: 28,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                                letterSpacing: 0,
+                                height: 1.43,
                               ),
                               textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             Text(
                               _tr("welcome_page.tagline", "Delicious food delivered\nfast to your doorstep"),
-                              style: TextStyle(
-                                fontSize: 18,
+                              style: const TextStyle(
+                                fontSize: 16,
                                 fontWeight: FontWeight.w400,
-                                color: Colors.white.withOpacity(0.95),
-                                height: 1.4,
-                                letterSpacing: 0.5,
+                                color: AppColors.muted,
+                                height: 1.5,
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -251,16 +204,16 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                               width: double.infinity,
                               child: ElevatedButton(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: Colors.deepOrange.shade700,
-                                  elevation: 12,
-                                  shadowColor: Colors.black.withOpacity(0.3),
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: AppColors.onPrimary,
+                                  elevation: 0,
+                                  minimumSize: const Size(64, 48),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 32,
-                                    vertical: 18,
+                                    horizontal: 24,
+                                    vertical: 14,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
                                 ),
                                 onPressed: () {
@@ -273,35 +226,34 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                                 },
                                 child: Text(
                                    _tr("welcome_page.login_button", "Login"),
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
                             ),
                             
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             
                             // Register Button
                             SizedBox(
                               width: double.infinity,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.ink,
+                                  backgroundColor: AppColors.canvas,
+                                  minimumSize: const Size(64, 48),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 32,
-                                    vertical: 18,
+                                    horizontal: 23,
+                                    vertical: 13,
                                   ),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                    side: const BorderSide(
-                                      color: Colors.white,
-                                      width: 3,
-                                    ),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  side: const BorderSide(
+                                    color: AppColors.ink,
+                                    width: 1,
                                   ),
                                 ),
                                 onPressed: () {
@@ -314,17 +266,13 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                                 },
                                 child: Text(
                                   _tr("welcome_page.register_button", "Register"),
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
                             ),
-                            
-                        
-                             
                           ],
                         ),
                       ),
@@ -337,11 +285,10 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                       padding: const EdgeInsets.only(bottom: 20),
                       child: Text(
                         _tr("welcome_page.footer_text", "Fast • Reliable • Delicious"),
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 1.0,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ),
@@ -351,19 +298,6 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildFloatingCircle(double size, double opacity) {
-    return AnimatedContainer(
-      duration: const Duration(seconds: 3),
-      curve: Curves.easeInOut,
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(opacity * 0.1),
-        shape: BoxShape.circle,
       ),
     );
   }

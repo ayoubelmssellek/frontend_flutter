@@ -14,6 +14,9 @@ import 'package:food_app/pages/home/search_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/core/secure_storage.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_dialogs.dart';
 
 // Profile state provider to manage profile data
 final profileStateProvider =
@@ -344,24 +347,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text(_tr("profile_page.profile", "Profile")),
-        backgroundColor: Colors.transparent,
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
-            ),
-          ),
-        ),
-        toolbarHeight: kToolbarHeight + 15,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Color(0xFF000000)),
       ),
       body: RefreshIndicator(
         onRefresh: _handleRefresh,
-        color: Color(0xFFC63232),
+        color: AppColors.primary,
         backgroundColor: Colors.white,
         child: _buildContent(profileState),
       ),
@@ -370,8 +362,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Widget _buildBottomNavigationBar(int currentIndex) {
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color white = Color(0xFFFFFFFF);
+        const Color white = Color(0xFFFFFFFF);
     const Color black = Color(0xFF000000);
     const Color greyText = Color(0xFF666666);
 
@@ -430,7 +421,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: currentIndex == 0
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -447,7 +438,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: currentIndex == 1
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -464,7 +455,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: currentIndex == 2
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -481,7 +472,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: currentIndex == 3
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -570,7 +561,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Widget _buildSkeletonLoading() {
-    const Color greyBg = Color(0xFFF8F8F8);
     const Color lightGrey = Color(0xFFF0F0F0);
     const Color black = Color(0xFF000000);
 
@@ -756,7 +746,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     return RefreshIndicator(
       onRefresh: _handleRefresh,
-      color: Color(0xFFC63232),
+      color: AppColors.primary,
       backgroundColor: Colors.white,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -772,13 +762,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: Color(0xFFC63232).withOpacity(0.1),
+                      color: AppColors.primary.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.error_outline,
                       size: 40,
-                      color: Color(0xFFC63232),
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -818,7 +808,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                               .refreshProfile();
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Color(0xFFC63232),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -856,8 +846,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                           }
                         },
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Color(0xFFC63232),
-                          side: BorderSide(color: Color(0xFFC63232)),
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(color: AppColors.primary),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -881,247 +871,64 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   void _logout(BuildContext context, WidgetRef ref) {
-    bool isLoading = false;
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color accentYellow = Color(0xFFFFD600);
-    const Color black = Color(0xFF000000);
-    const Color white = Color(0xFFFFFFFF);
-    const Color greyText = Color(0xFF666666);
-
-    showDialog(
+    AppDialog.showLogout(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 24,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: black.withOpacity(0.1),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Header with gradient
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [primaryYellow, accentYellow],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(24),
-                        topRight: Radius.circular(24),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _tr("profile_page.logout", "Logout"),
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: black,
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.close_rounded, color: black),
-                          onPressed: isLoading
-                              ? null
-                              : () => Navigator.pop(context),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Content
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isLoading) ...[
-                          SizedBox(
-                            width: 60,
-                            height: 60,
-                            child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                secondaryRed,
-                              ),
-                              strokeWidth: 3,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            _tr("profile_page.logging_out", "Logging out..."),
-                            style: TextStyle(fontSize: 16, color: greyText),
-                          ),
-                        ] else ...[
-                          // Message
-                          Text(
-                            _tr(
-                              "profile_page.logout_confirmation",
-                              "Are you sure you want to logout?",
-                            ),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, color: greyText),
-                          ),
-                          const SizedBox(height: 30),
-
-                          // Buttons
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: Size(double.infinity, 50),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    side: BorderSide(color: greyText),
-                                    foregroundColor: greyText,
-                                  ),
-                                  child: Text(
-                                    _tr("common.cancel", "Cancel"),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () async {
-                                    setState(() => isLoading = true);
-
-                                    try {
-                                      final authRepo = ref.read(
-                                        authRepositoryProvider,
-                                      );
-                                      await authRepo.logout();
-
-                                      // ✅ Clear secure storage
-                                      await SecureStorage.deleteToken();
-
-                                      ref
-                                              .read(authStateProvider.notifier)
-                                              .state =
-                                          false;
-                                      await ref
-                                          .read(profileStateProvider.notifier)
-                                          .setGuestMode();
-
-                                      if (context.mounted) {
-                                        Navigator.pop(context);
-                                        Navigator.pushAndRemoveUntil(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => const LoginPage(),
-                                          ),
-                                          (route) => false,
-                                        );
-                                      }
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                        Navigator.pop(context);
-
-                                        // ✅ Check for token errors using ErrorMapper
-                                        if (e is DioException) {
-                                          final errorKey =
-                                              ErrorMapper.handleDioError(e);
-
-                                          // Check if it's an authentication/token error
-                                          if (errorKey.contains(
-                                                'unauthenticated',
-                                              ) ||
-                                              errorKey.contains('token') ||
-                                              errorKey ==
-                                                  'auth.errors.unauthenticated') {
-                                            // Show token expired message
-                                            MessageHandler.showMessage(
-                                              context,
-                                              'profile_page.session_expired_message',
-                                            );
-                                            return;
-                                          }
-                                        } else if (e is String &&
-                                            e.contains('unauthenticated')) {
-                                          // Handle string token errors
-                                          MessageHandler.showMessage(
-                                            context,
-                                            'profile_page.session_expired_message',
-                                          );
-                                          return;
-                                        }
-
-                                        // Even if API logout fails, clear local storage
-                                        await SecureStorage.deleteToken();
-                                        await ref
-                                            .read(profileStateProvider.notifier)
-                                            .setGuestMode();
-
-                                        // ✅ Use MessageHandler for success message
-                                        MessageHandler.showMessage(
-                                          context,
-                                          'profile_page.logged_out_locally',
-                                        );
-                                      }
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: secondaryRed,
-                                    foregroundColor: white,
-                                    minimumSize: Size(double.infinity, 50),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    elevation: 0,
-                                  ),
-                                  child: Text(
-                                    _tr("profile_page.logout", "Logout"),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ),
-          );
-        },
+      title: _tr('profile_page.logout', 'Logout'),
+      message: _tr(
+        'profile_page.logout_confirmation',
+        'Are you sure you want to logout?',
       ),
+      confirmLabel: _tr('profile_page.logout', 'Logout'),
+      cancelLabel: _tr('common.cancel', 'Cancel'),
+      loadingLabel: _tr('profile_page.logging_out', 'Logging out...'),
+      onLogout: () async {
+        try {
+          final authRepo = ref.read(authRepositoryProvider);
+          await authRepo.logout();
+
+          await SecureStorage.deleteToken();
+
+          ref.read(authStateProvider.notifier).state = false;
+          await ref.read(profileStateProvider.notifier).setGuestMode();
+          return true;
+        } catch (e) {
+          if (e is DioException) {
+            final errorKey = ErrorMapper.handleDioError(e);
+
+            if (errorKey.contains('unauthenticated') ||
+                errorKey.contains('token') ||
+                errorKey == 'auth.errors.unauthenticated') {
+              MessageHandler.showMessage(
+                context,
+                'profile_page.session_expired_message',
+              );
+              return false;
+            }
+          } else if (e is String && e.contains('unauthenticated')) {
+            MessageHandler.showMessage(
+              context,
+              'profile_page.session_expired_message',
+            );
+            return false;
+          }
+
+          await SecureStorage.deleteToken();
+          await ref.read(profileStateProvider.notifier).setGuestMode();
+
+          MessageHandler.showMessage(
+            context,
+            'profile_page.logged_out_locally',
+          );
+          return true;
+        }
+      },
+      onSuccess: () {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginPage()),
+          (route) => false,
+        );
+      },
     );
   }
 }

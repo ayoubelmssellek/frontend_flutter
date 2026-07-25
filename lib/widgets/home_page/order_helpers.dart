@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'order_theme.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 /// Get status-specific icon
 IconData getOrderStatusIcon(OrderStatus status) {
@@ -20,7 +21,7 @@ IconData getOrderStatusIcon(OrderStatus status) {
 Color getOrderStatusColor(OrderStatus status) {
   switch (status) {
     case OrderStatus.pending:
-      return Colors.orange;
+      return AppColors.primary;
     case OrderStatus.accepted:
       return Colors.green;
     case OrderStatus.delivered:

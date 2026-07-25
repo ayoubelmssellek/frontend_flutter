@@ -10,6 +10,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/delivery_admin_providers/admin_providers.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../models/delivery_man_model.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class PendingDeliveryMenPage extends ConsumerStatefulWidget {
   const PendingDeliveryMenPage({super.key});
@@ -368,10 +369,10 @@ class _PendingDeliveryMenPageState
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.orange.shade50,
+                                color: AppColors.primaryDisabled.withOpacity(0.35),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: Colors.orange.shade200,
+                                  color: AppColors.primaryDisabled,
                                 ),
                               ),
                               child: Text(
@@ -379,7 +380,7 @@ class _PendingDeliveryMenPageState
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.orange.shade700,
+                                  color: AppColors.primaryActive,
                                 ),
                               ),
                             ),
@@ -755,6 +756,7 @@ class _PendingDeliveryMenPageState
     final pendingDeliveryMenAsync = ref.watch(pendingDeliveryMenProvider);
 
     return Scaffold(
+      backgroundColor: greyBg,
       // appBar: AppBar(
       //   title: const Text(
       //     'Pending Delivery Drivers',
@@ -946,16 +948,16 @@ class _PendingDeliveryMenPageState
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.orange.shade50,
+                              color: AppColors.primaryDisabled.withOpacity(0.35),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.orange.shade100),
+                              border: Border.all(color: AppColors.primaryDisabled),
                             ),
                             child: Text(
                               _statusLabel(deliveryMan.status),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.orange.shade700,
+                                color: AppColors.primaryActive,
                               ),
                             ),
                           ),

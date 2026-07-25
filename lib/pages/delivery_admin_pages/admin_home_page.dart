@@ -23,6 +23,9 @@ import '../delivery/available_orders_page.dart';
 import '../delivery/my_orders_page.dart';
 import 'package:connectivity_plus/connectivity_plus.dart'; // ADD IMPORT
 import 'business_owners_operational_fields_page.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_status_chrome.dart';
 
 // ADD: Simple NetworkService for Admin Page
 class AdminNetworkService {
@@ -250,14 +253,16 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
+        backgroundColor: greyBg,
         body: Column(
           children: [
             Container(
-              color: Colors.blue.shade700,
+              color: AppColors.canvas,
               child: TabBar(
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white70,
-                indicatorColor: Colors.white,
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.muted,
+                indicatorColor: AppColors.primary,
+                indicatorWeight: 2.5,
                 tabs: [
                   Tab(
                     icon: const Icon(Icons.pending_actions),
@@ -338,7 +343,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   // ADD: Build No Internet Widget (simple)
   Widget _buildNoInternetWidget() {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: greyBg,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -349,7 +354,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
               Icon(
                 Icons.wifi_off_rounded,
                 size: 80,
-                color: Colors.blue.shade700,
+                color: AppColors.primary,
               ),
 
               const SizedBox(height: 24),
@@ -590,10 +595,32 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
     // Show No Internet Screen if no connection
     if (!_hasInternet) {
       return Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: greyBg,
+        appBar: AppBar(
+          title: Text(
+            'admin_home_page.admin_panel'.tr(),
+            style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: primaryYellow,
+          foregroundColor: black,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [primaryYellow, accentYellow],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
+          iconTheme: const IconThemeData(color: black),
+        ),
         body: _buildNoInternetWidget(),
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _currentIndex,
+          selectedItemColor: secondaryRed,
+          unselectedItemColor: greyText,
+          backgroundColor: white,
+          type: BottomNavigationBarType.fixed,
           onTap: (index) {
             if (mounted) {
               setState(() => _currentIndex = index);
@@ -637,45 +664,41 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
     }
 
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
-        title: Text(_getAppBarTitle(_currentIndex)),
-        backgroundColor: _getAppBarColor(_currentIndex),
-        foregroundColor: Colors.white,
+        title: Text(
+          _getAppBarTitle(_currentIndex),
+          style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: primaryYellow,
+        foregroundColor: black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primaryYellow, accentYellow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: black),
         actions: [
-          _isTogglingStatus
-              ? const Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : Row(
-                  children: [
-                    Text(
-                      deliveryStatus == DeliveryManStatus.online
-                          ? 'admin_home_page.online'.tr()
-                          : 'admin_home_page.offline'.tr(),
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      value: deliveryStatus == DeliveryManStatus.online,
-                      onChanged: (value) => _toggleStatus(),
-                      activeColor: Colors.green,
-                    ),
-                  ],
-                ),
-          const SizedBox(width: 16),
+          AppOnlineStatusToggle(
+            isOnline: deliveryStatus == DeliveryManStatus.online,
+            isLoading: _isTogglingStatus,
+            onChanged: (_) => _toggleStatus(),
+            onlineLabel: 'admin_home_page.online'.tr(),
+            offlineLabel: 'admin_home_page.offline'.tr(),
+          ),
         ],
       ),
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
+        selectedItemColor: secondaryRed,
+        unselectedItemColor: greyText,
+        backgroundColor: white,
+        type: BottomNavigationBarType.fixed,
         onTap: (index) {
           if (mounted) {
             setState(() => _currentIndex = index);
@@ -701,16 +724,30 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
 
   Widget _buildLoadingState() {
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
-        title: Text('admin_home_page.admin_panel'.tr()),
-        backgroundColor: Colors.blue.shade700,
-        foregroundColor: Colors.white,
+        title: Text(
+          'admin_home_page.admin_panel'.tr(),
+          style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: primaryYellow,
+        foregroundColor: black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primaryYellow, accentYellow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: black),
       ),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const CircularProgressIndicator(),
+            const CircularProgressIndicator(color: primaryYellow),
             const SizedBox(height: 16),
             Text('admin_home_page.loading_dashboard'.tr()),
           ],
@@ -723,10 +760,24 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
     final adminNotifier = ref.read(adminHomeStateProvider.notifier);
 
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
-        title: Text('admin_home_page.admin_panel_error'.tr()),
-        backgroundColor: Colors.red,
-        foregroundColor: Colors.white,
+        title: Text(
+          'admin_home_page.admin_panel_error'.tr(),
+          style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: primaryYellow,
+        foregroundColor: black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primaryYellow, accentYellow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: black),
       ),
       body: Center(
         child: Padding(
@@ -754,7 +805,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
               ElevatedButton(
                 onPressed: () => adminNotifier.refreshProfile(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade700,
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                 ),
                 child: Text('common.retry'.tr()),
@@ -776,29 +827,16 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
   // ✅ ADDED: Build Global Offline State - Similar to DeliveryHomePage
   Widget _buildGlobalOfflineState() {
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text('admin_home_page.offline_title'.tr()),
-        backgroundColor: Colors.grey,
-        foregroundColor: Colors.white,
         actions: [
-          _isTogglingStatus
-              ? const Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : Switch(
-                  value: false,
-                  onChanged: (value) => _toggleStatus(),
-                  activeColor: Colors.green,
-                ),
-          const SizedBox(width: 16),
+          AppOnlineStatusToggle(
+            isOnline: false,
+            isLoading: _isTogglingStatus,
+            onChanged: (_) => _toggleStatus(),
+            showLabel: false,
+          ),
         ],
       ),
       body: Center(
@@ -833,7 +871,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
                 child: ElevatedButton(
                   onPressed: _isTogglingStatus ? null : _toggleStatus,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue.shade700,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -874,19 +912,6 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
         return 'admin_home_page.admin_profile'.tr();
       default:
         return 'admin_home_page.admin_panel'.tr();
-    }
-  }
-
-  Color _getAppBarColor(int index) {
-    switch (index) {
-      case 0:
-        return Colors.blue.shade700;
-      case 1:
-        return Colors.deepOrange;
-      case 2:
-        return Colors.purple.shade700;
-      default:
-        return Colors.blue.shade700;
     }
   }
 }
@@ -930,15 +955,17 @@ class _AdminDeliveryOrdersSectionState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: greyBg,
       body: Column(
         children: [
           Container(
-            color: Colors.deepOrange,
+            color: AppColors.canvas,
             child: TabBar(
               controller: _tabController,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white70,
-              indicatorColor: Colors.white,
+              labelColor: AppColors.primary,
+              unselectedLabelColor: AppColors.muted,
+              indicatorColor: AppColors.primary,
+              indicatorWeight: 2.5,
               tabs: [
                 Tab(
                   icon: const Icon(Icons.pending_actions),

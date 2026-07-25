@@ -17,16 +17,9 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Logo
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class ChangePhonePage extends ConsumerStatefulWidget {
   final int userId;
@@ -343,25 +336,9 @@ void _navigateBasedOnRole(String? role) {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios,
-            color: primaryYellow,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'change_phone_page.title'.tr(),
-          style: TextStyle(
-            color: black,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text('change_phone_page.title'.tr()),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -376,7 +353,7 @@ void _navigateBasedOnRole(String? role) {
                 children: [
                   Icon(
                     Icons.phone_android,
-                    color: primaryYellow,
+                    color: AppColors.primary,
                     size: 28,
                   ),
                   const SizedBox(width: 12),
@@ -436,7 +413,7 @@ void _navigateBasedOnRole(String? role) {
                         hintStyle: TextStyle(
                           color: lightGrey,
                         ),
-                        prefixIcon: Icon(Icons.phone_android, color: primaryYellow),
+                        prefixIcon: Icon(Icons.phone_android, color: AppColors.primary),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
@@ -447,7 +424,7 @@ void _navigateBasedOnRole(String? role) {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: primaryYellow,
+                            color: AppColors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -487,7 +464,8 @@ void _navigateBasedOnRole(String? role) {
                       height: 52,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryYellow,
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -521,8 +499,9 @@ void _navigateBasedOnRole(String? role) {
                       height: 52,
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                            color: primaryYellow,
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(
+                            color: AppColors.primary,
                             width: 1,
                           ),
                           shape: RoundedRectangleBorder(
@@ -532,10 +511,10 @@ void _navigateBasedOnRole(String? role) {
                         onPressed: () => Navigator.pop(context),
                         child: Text(
                           'change_phone_page.cancel'.tr(),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: primaryYellow,
+                            color: AppColors.primary,
                           ),
                         ),
                       ),

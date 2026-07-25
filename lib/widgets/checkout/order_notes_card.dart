@@ -1,14 +1,8 @@
 // lib/widgets/checkout/order_notes_card.dart
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -115,7 +109,7 @@ class OrderNotesCard extends StatelessWidget {
                     fontSize: 13,
                   ),
                   filled: true,
-                  fillColor: greyBg,
+                  fillColor: white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -245,7 +239,7 @@ class OrderNotesCard extends StatelessWidget {
                 fontSize: 13,
               ),
               filled: true,
-              fillColor: greyBg,
+              fillColor: white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,

@@ -5,6 +5,8 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_text_styles.dart';
 
 class ProductCard extends ConsumerWidget {
   final Map<String, dynamic> product;
@@ -98,7 +100,7 @@ class ProductCard extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          colors: [AppColors.primary, AppColors.primary],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
@@ -141,20 +143,25 @@ class ProductCard extends ConsumerWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.shade100,
-            blurRadius: 12,
-            offset: const Offset(0, 3),
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: isBusinessOpen ? () => _showProductModal(context) : null,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -200,7 +207,7 @@ class ProductCard extends ConsumerWidget {
                               children: [
                                 Text(
                                   productName,
-                                  style: TextStyle(
+                                  style: AppTextStyles.cairo(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 16,
                                     color: Colors.black,
@@ -212,7 +219,7 @@ class ProductCard extends ConsumerWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   categoryName,
-                                  style: TextStyle(
+                                  style: AppTextStyles.cairo(
                                     color: Colors.grey.shade600,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
@@ -226,18 +233,19 @@ class ProductCard extends ConsumerWidget {
                             children: [
                               Text(
                                 '${sellingPrice.toStringAsFixed(2)} DH',
-                                style: const TextStyle(
+                                style: AppTextStyles.cairo(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 16,
-                                  color: Color(0xFFC63232),
+                                  color: AppColors.primary,
                                 ),
                               ),
                               if (hasOffer)
                                 Text(
                                   '${basePrice.toStringAsFixed(2)} DH',
-                                  style: TextStyle(
+                                  style: AppTextStyles.cairo(
                                     fontSize: 12,
                                     color: Colors.grey.shade600,
+                                  ).copyWith(
                                     decoration: TextDecoration.lineThrough,
                                   ),
                                 ),
@@ -305,7 +313,7 @@ class ProductCard extends ConsumerWidget {
         width: 120,
         height: 36,
         decoration: BoxDecoration(
-          color: Color(0xFFC63232),
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
@@ -350,7 +358,7 @@ class ProductCard extends ConsumerWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: isBusinessOpen ? Color(0xFFC63232) : Colors.grey.shade300,
+          color: isBusinessOpen ? AppColors.primary : Colors.grey.shade300,
           borderRadius: BorderRadius.circular(18),
         ),
         child: IconButton(

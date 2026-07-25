@@ -27,6 +27,9 @@ import 'package:food_app/services/deep_link_service.dart';
 import 'package:food_app/services/notification_navigation_service.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:food_app/widgets/tracking/tracking_stop_listener.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_theme.dart';
+import 'package:food_app/theme/app_text_styles.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
@@ -289,12 +292,17 @@ class _MyAppState extends ConsumerState<MyApp> {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
-          backgroundColor: const Color(0xFFCFC000),
-          body: Center(
-            child: Image.asset(
-              'assets/images/splash_img.png',
-              width: 280,
-              height: 280,
+          backgroundColor: AppColors.appBar,
+          body: ColoredBox(
+            color: AppColors.appBar,
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: 0.55,
+                child: Image.asset(
+                  'assets/images/splash_img.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
             ),
           ),
         ),
@@ -311,21 +319,17 @@ class _MyAppState extends ConsumerState<MyApp> {
         );
         return Directionality(
           textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-          child: child ?? const SizedBox.shrink(),
+          child: DefaultTextStyle(
+            style: AppTextStyles.cairo(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: AppColors.body,
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
-      theme: ThemeData(
-        primarySwatch: Colors.deepOrange,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-        useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          systemOverlayStyle: SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.dark, // Android
-            statusBarBrightness: Brightness.light, // iOS
-          ),
-        ),
-      ),
+      theme: AppTheme.light,
       locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,

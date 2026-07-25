@@ -64,16 +64,13 @@ final clientIdProvider = Provider<int>((ref) {
   return 0;
 });
 
-/// Client Orders Provider
+/// Client Orders Provider — page size 10, loadMore on scroll.
 final clientOrdersProvider =
-    StateNotifierProvider<ClientOrdersNotifier, AsyncValue<List<ClientOrder>>>((
+    StateNotifierProvider<ClientOrdersNotifier, AsyncValue<ClientOrdersListState>>((
       ref,
     ) {
       final notifier = ClientOrdersNotifier(ref);
-      // Auto-load orders when provider is first used - BUT ONLY IF LOGGED IN
-      final isLoggedIn = ref.read(
-        authStateProvider,
-      ); // ADDED: Check login status
+      final isLoggedIn = ref.read(authStateProvider);
       if (isLoggedIn) {
         final clientId = ref.read(clientIdProvider);
         if (clientId != 0) {
@@ -94,8 +91,36 @@ final activeClientOrdersProvider = StateNotifierProvider<ActiveClientOrdersNotif
   return notifier;
 });
 
+class ClientOrdersListState {
+  const ClientOrdersListState({
+    this.orders = const [],
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.page = 0,
+  });
+
+  final List<ClientOrder> orders;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final int page;
+
+  ClientOrdersListState copyWith({
+    List<ClientOrder>? orders,
+    bool? hasMore,
+    bool? isLoadingMore,
+    int? page,
+  }) {
+    return ClientOrdersListState(
+      orders: orders ?? this.orders,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      page: page ?? this.page,
+    );
+  }
+}
+
 class ClientOrdersNotifier
-    extends StateNotifier<AsyncValue<List<ClientOrder>>> {
+    extends StateNotifier<AsyncValue<ClientOrdersListState>> {
   final Ref ref;
 
   ClientOrdersNotifier(this.ref) : super(const AsyncValue.loading());
@@ -104,23 +129,28 @@ class ClientOrdersNotifier
     int clientId, {
     String caller = 'unknown',
   }) async {
-    // ADDED: Check if user is logged in before loading
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
-      state = const AsyncValue.data([]);
+      state = const AsyncValue.data(ClientOrdersListState());
       return;
     }
 
     state = const AsyncValue.loading();
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
-      final orders = await orderRepo.getClientOrders(
-        clientId,
+      final page = await orderRepo.getClientOrdersPage(
+        page: 1,
         caller: 'ClientOrdersNotifier.load:$caller',
       );
-      state = AsyncValue.data(orders);
+      state = AsyncValue.data(
+        ClientOrdersListState(
+          orders: page.orders,
+          hasMore: page.hasMore,
+          page: 1,
+        ),
+      );
     } catch (e) {
-      state = AsyncValue.data([]);
+      state = const AsyncValue.data(ClientOrdersListState());
     }
   }
 
@@ -128,7 +158,6 @@ class ClientOrdersNotifier
     int clientId, {
     String caller = 'unknown',
   }) async {
-    // ADDED: Check if user is logged in before refreshing
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) {
       return;
@@ -136,21 +165,56 @@ class ClientOrdersNotifier
 
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
-      final orders = await orderRepo.getClientOrders(
-        clientId,
+      final page = await orderRepo.getClientOrdersPage(
+        page: 1,
         caller: 'ClientOrdersNotifier.refresh:$caller',
       );
-      state = AsyncValue.data(orders);
+      state = AsyncValue.data(
+        ClientOrdersListState(
+          orders: page.orders,
+          hasMore: page.hasMore,
+          page: 1,
+        ),
+      );
     } catch (e) {
       // Keep existing state on error
     }
   }
 
+  Future<void> loadMore(int clientId) async {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore || current.isLoadingMore) return;
+    if (clientId == 0) return;
+
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+
+    final nextPage = current.page + 1;
+    final result = await ref.read(orderRepositoryProvider).getClientOrdersPage(
+          page: nextPage,
+          caller: 'ClientOrdersNotifier.loadMore',
+        );
+
+    final existingIds = current.orders.map((e) => e.id).toSet();
+    final appended = [
+      ...current.orders,
+      ...result.orders.where((o) => !existingIds.contains(o.id)),
+    ];
+
+    state = AsyncData(
+      current.copyWith(
+        orders: appended,
+        hasMore: result.hasMore,
+        isLoadingMore: false,
+        page: nextPage,
+      ),
+    );
+  }
+
   void upsertOrder(ClientOrder order) {
     if (order.isEmpty) return;
 
-    final current = state.valueOrNull ?? const <ClientOrder>[];
-    final next = List<ClientOrder>.from(current);
+    final current = state.valueOrNull ?? const ClientOrdersListState();
+    final next = List<ClientOrder>.from(current.orders);
     final index = next.indexWhere((o) => o.id == order.id);
 
     if (index >= 0) {
@@ -160,11 +224,11 @@ class ClientOrdersNotifier
     }
 
     next.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    state = AsyncValue.data(next);
+    state = AsyncValue.data(current.copyWith(orders: next));
   }
 
   void clearOrders() {
-    state = const AsyncValue.data([]);
+    state = const AsyncValue.data(ClientOrdersListState());
   }
 }
 

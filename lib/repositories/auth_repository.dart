@@ -675,15 +675,23 @@ class AuthRepository {
     }
   }
 
+  static const int ownersPageSize = 10;
+
+  /// GET /business-types/{typeId}/subcategories/{subcategoryId}/owners
+  /// page + per_page=10 (same pattern as notifications).
   Future<Map<String, dynamic>> getOwnersByTypeAndSubcategory({
     required int typeId,
     required int subcategoryId,
     int page = 1,
+    int perPage = ownersPageSize,
   }) async {
     try {
       final res = await ApiClient.dio.get(
         '/business-types/$typeId/subcategories/$subcategoryId/owners',
-        queryParameters: {'page': page},
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+        },
       );
       final data = res.data;
 
@@ -693,12 +701,22 @@ class AuthRepository {
           final owners = payload['data'] is List
               ? payload['data'] as List<dynamic>
               : <dynamic>[];
+
+          final currentPage =
+              int.tryParse(payload['current_page']?.toString() ?? '') ?? page;
+          final lastPage =
+              int.tryParse(payload['last_page']?.toString() ?? '') ?? currentPage;
+          final hasMore = payload['next_page_url'] != null ||
+              currentPage < lastPage;
+
           return {
             'success': data['success'] == true,
             'message_key':
                 data['message_key'] ?? 'auth.success.business_owners_fetched',
             'data': owners,
             'pagination': payload,
+            'page': currentPage,
+            'has_more': hasMore,
           };
         }
 
@@ -707,6 +725,8 @@ class AuthRepository {
           'message_key':
               data['message_key'] ?? 'auth.success.business_owners_fetched',
           'data': <dynamic>[],
+          'page': page,
+          'has_more': false,
         };
       }
 

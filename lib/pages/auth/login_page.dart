@@ -20,6 +20,7 @@ import 'package:food_app/providers/delivery_providers.dart';
 import '../home/client_home_page.dart';
 import 'client_register_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -317,7 +318,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: greyBg,
       body: SafeArea(
         child: SlideTransition(
           position: _slideAnimation,
@@ -335,17 +336,17 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           width: 80,
                           height: 80,
                           decoration: BoxDecoration(
-                            color: Colors.deepOrange.withOpacity(0.1),
+                            color: AppColors.primary.withOpacity(0.1),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Colors.deepOrange.withOpacity(0.3),
+                              color: AppColors.primary.withOpacity(0.3),
                               width: 2,
                             ),
                           ),
                           child: const Icon(
                             Icons.lock,
                             size: 40,
-                            color: Color(0xFFC63232),
+                            color: AppColors.primary,
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -391,11 +392,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: const BorderSide(
-                                  color: Colors.deepOrange,
+                                  color: AppColors.primary,
                                 ),
                               ),
                               filled: true,
-                              fillColor: Colors.grey.shade50,
+                              fillColor: white,
                               hintText: 'e.g. 0644567890',
                             ),
                             validator: (val) {
@@ -443,11 +444,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: const BorderSide(
-                                  color: Colors.deepOrange,
+                                  color: AppColors.primary,
                                 ),
                               ),
                               filled: true,
-                              fillColor: Colors.grey.shade50,
+                              fillColor: white,
                             ),
                             validator: (val) {
                               if (val == null || val.isEmpty)
@@ -465,7 +466,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           //       onPressed: () {
                           //         Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage()));
                           //       },
-                          //       child: Text('auth_page.forgot_password_btn'.tr(), style: const TextStyle(color: Color(0xFFC63232), fontWeight: FontWeight.w600)),
+                          //       child: Text('auth_page.forgot_password_btn'.tr(), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
                           //     ),
                           //   ],
                           // ),
@@ -476,7 +477,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                             child: ElevatedButton(
                               onPressed: _isLoading ? null : _login,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFC63232),
+                                backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
@@ -540,7 +541,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                 child: Text(
                                   "auth_page.sign_up".tr(),
                                   style: const TextStyle(
-                                    color: Color(0xFFC63232),
+                                    color: AppColors.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),

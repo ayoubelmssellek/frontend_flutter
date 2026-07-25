@@ -5,6 +5,19 @@ import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/models/client_order_model.dart';
+import 'package:food_app/models/service_request_model.dart';
+
+class ClientOrdersPageResult {
+  const ClientOrdersPageResult({
+    required this.orders,
+    required this.hasMore,
+    required this.page,
+  });
+
+  final List<ClientOrder> orders;
+  final bool hasMore;
+  final int page;
+}
 
 class OrderRepository {
   /// ✅ إنشاء طلب جديد
@@ -170,61 +183,81 @@ class OrderRepository {
     return null;
   }
 
-  Future<List<ClientOrder>> getClientOrders(
-    int clientId, {
+  Future<ClientOrdersPageResult> getClientOrdersPage({
+    int page = 1,
+    int perPage = 10,
     String caller = 'unknown',
   }) async {
     try {
-      // ✅ ADD: Check token first
       final token = await SecureStorage.getToken();
       if (token == null || token.isEmpty) {
-        return []; // Return empty, don't throw error
+        return const ClientOrdersPageResult(orders: [], hasMore: false, page: 1);
       }
 
       await ApiClient.setAuthHeader();
 
-      final res = await ApiClient.dio.get('/client/orders');
+      final res = await ApiClient.dio.get(
+        '/client/orders',
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+        },
+      );
 
-      if (res.statusCode == 200) {
-        final extracted = _extractOrdersList(res.data);
-        if (extracted == null) {
-          return [];
-        }
+      if (res.statusCode != 200) {
+        return ClientOrdersPageResult(orders: [], hasMore: false, page: page);
+      }
 
-        final ordersData = extracted.orders;
-
-        final orders = <ClientOrder>[];
-
-        for (int i = 0; i < ordersData.length; i++) {
-          final orderJson = ordersData[i];
-          try {
-            // Use the fromJson method to parse the order
-            final order = ClientOrder.fromJson(orderJson);
-            orders.add(order);
-          } catch (e) {
-            // Create empty order as fallback
+      final extracted = _extractOrdersList(res.data);
+      final ordersData = extracted?.orders ?? const <dynamic>[];
+      final orders = <ClientOrder>[];
+      for (final orderJson in ordersData) {
+        try {
+          if (orderJson is Map<String, dynamic>) {
+            orders.add(ClientOrder.fromJson(orderJson));
+          } else if (orderJson is Map) {
+            orders.add(ClientOrder.fromJson(Map<String, dynamic>.from(orderJson)));
+          } else {
             orders.add(ClientOrder.empty());
           }
+        } catch (_) {
+          orders.add(ClientOrder.empty());
         }
+      }
 
-        return orders;
-      } else {
-        return [];
-      }
-    } on DioException catch (e) {
-      // ✅ MODIFIED: Don't propagate "token not provided" errors in guest mode
-      if (e.response?.statusCode == 401) {
-        final message =
-            e.response?.data?['message']?.toString().toLowerCase() ?? '';
-        if (message.contains('token not provided') ||
-            message.contains('token absent')) {
-          return []; // Return empty instead of throwing
+      bool hasMore = false;
+      final data = res.data;
+      if (data is Map) {
+        final meta = data['meta'];
+        if (meta is Map) {
+          hasMore = meta['has_more'] == true;
+        } else {
+          hasMore = orders.length >= perPage;
         }
       }
-      return [];
-    } catch (e) {
-      return [];
+
+      return ClientOrdersPageResult(
+        orders: orders,
+        hasMore: hasMore,
+        page: page,
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        return ClientOrdersPageResult(orders: [], hasMore: false, page: page);
+      }
+      return ClientOrdersPageResult(orders: [], hasMore: false, page: page);
+    } catch (_) {
+      return ClientOrdersPageResult(orders: [], hasMore: false, page: page);
     }
+  }
+
+  Future<List<ClientOrder>> getClientOrders(
+    int clientId, {
+    String caller = 'unknown',
+  }) async {
+    // Backward-compatible: first page only (home/upsert paths).
+    final page = await getClientOrdersPage(page: 1, caller: caller);
+    return page.orders;
   }
 
   Future<List<ClientOrder>> getActiveClientOrders(
@@ -361,6 +394,155 @@ class OrderRepository {
       return {'success': false, 'error_key': 'error.no_internet'};
     } catch (e) {
       return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> getOrderMessages(
+    int orderId, {
+    int afterId = 0,
+  }) async {
+    try {
+      await ApiClient.setAuthHeader();
+      final res = await ApiClient.dio.get(
+        '/orders/$orderId/messages',
+        queryParameters: {if (afterId > 0) 'after_id': afterId},
+      );
+      final data = res.data;
+      if (data is! Map || data['success'] != true) {
+        return {
+          'success': false,
+          'error_key': data is Map
+              ? (data['error_key'] ?? 'api.error')
+              : 'api.error',
+          'status_code': res.statusCode,
+        };
+      }
+      final map = data['data'] is Map
+          ? Map<String, dynamic>.from(data['data'] as Map)
+          : <String, dynamic>{};
+      final list = map['messages'];
+      final messages = <ServiceRequestMessage>[];
+      if (list is List) {
+        for (final item in list) {
+          if (item is Map) {
+            messages.add(
+              ServiceRequestMessage.fromJson(Map<String, dynamic>.from(item)),
+            );
+          }
+        }
+      }
+      return {
+        'success': true,
+        'messages': messages,
+        'chat_room_id': map['chat_room_id']?.toString(),
+      };
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'error_key': ErrorMapper.handleDioError(e),
+        'status_code': e.response?.statusCode,
+      };
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> sendOrderMessage(
+    int orderId,
+    String body, {
+    String? clientMsgId,
+  }) async {
+    Future<Map<String, dynamic>> post({required bool includeClientId}) async {
+      try {
+        await ApiClient.setAuthHeader();
+        final res = await ApiClient.dio.post(
+          '/orders/$orderId/messages',
+          data: {
+            'body': body,
+            if (includeClientId &&
+                clientMsgId != null &&
+                clientMsgId.isNotEmpty)
+              'client_msg_id': clientMsgId,
+          },
+        );
+        final data = res.data;
+        if (data is! Map || data['success'] != true) {
+          return {
+            'success': false,
+            'error_key': data is Map
+                ? (data['error_key'] ?? 'api.error')
+                : 'api.error',
+            'status_code': res.statusCode,
+            'raw': data,
+          };
+        }
+        final parsed = _parseSentOrderMessage(data['data']) ??
+            _parseSentOrderMessage(data);
+        return {
+          'success': true,
+          'message': parsed,
+          'data': data['data'],
+          'raw': data,
+        };
+      } on DioException catch (e) {
+        return {
+          'success': false,
+          'error_key': ErrorMapper.handleDioError(e),
+          'status_code': e.response?.statusCode,
+          'data': e.response?.data,
+        };
+      } on SocketException {
+        return {'success': false, 'error_key': 'error.no_internet'};
+      } catch (e) {
+        return {
+          'success': false,
+          'error_key': ErrorMapper.handleGenericError(e),
+        };
+      }
+    }
+
+    var result = await post(includeClientId: true);
+    if (result['success'] != true && result['status_code'] == 422) {
+      result = await post(includeClientId: false);
+    }
+    return result;
+  }
+
+  ServiceRequestMessage? _parseSentOrderMessage(dynamic raw) {
+    if (raw is! Map) return null;
+    final map = Map<String, dynamic>.from(raw);
+    if (map.containsKey('id') &&
+        (map.containsKey('body') || map.containsKey('sender_role'))) {
+      try {
+        return ServiceRequestMessage.fromJson(map);
+      } catch (_) {}
+    }
+    for (final key in ['message', 'data']) {
+      final inner = map[key];
+      if (inner is Map) {
+        try {
+          return ServiceRequestMessage.fromJson(
+            Map<String, dynamic>.from(inner),
+          );
+        } catch (_) {}
+      }
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> fetchFirebaseCustomToken() async {
+    try {
+      await ApiClient.setAuthHeader();
+      final res = await ApiClient.dio.post('/firebase/custom-token');
+      final data = res.data;
+      if (data is! Map || data['success'] != true) return null;
+      final inner = data['data'];
+      if (inner is Map) return Map<String, dynamic>.from(inner);
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 }

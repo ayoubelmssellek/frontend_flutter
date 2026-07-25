@@ -5,6 +5,7 @@ import '../models/reel_feed_state.dart';
 import '../models/reel_restaurant_group.dart';
 import '../repositories/reel_repository.dart';
 import '../widgets/reel_item.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class ReelFeedPage extends StatefulWidget {
   const ReelFeedPage({super.key});
@@ -265,7 +266,7 @@ class _ReelsSourceBadge extends StatelessWidget {
         color: Colors.black.withOpacity(0.58),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF6B35),
+          color: isLive ? const Color(0xFF22C55E) : AppColors.primary,
         ),
       ),
       child: Column(
@@ -319,7 +320,7 @@ class _HorizontalDotsIndicator extends StatelessWidget {
             height: 7,
             decoration: BoxDecoration(
               color: i == currentIndex
-                  ? const Color(0xFFFF6B35)
+                  ? AppColors.primary
                   : Colors.white30,
               borderRadius: BorderRadius.circular(20),
             ),

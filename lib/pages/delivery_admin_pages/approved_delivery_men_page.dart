@@ -15,6 +15,7 @@ import 'package:food_app/pages/delivery_admin_pages/approved_delivery_men_page_w
 import 'package:food_app/providers/delivery_admin_providers/admin_providers.dart';
 import '../../models/delivery_man_model.dart';
 import '../../models/delivery_driver_stats_model.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class ApprovedDeliveryMenPage extends ConsumerWidget {
   const ApprovedDeliveryMenPage({super.key});
@@ -125,7 +126,7 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
       {
         'value': 'pending',
         'label': 'approved_delivery_men_page.status_pending'.tr(),
-        'color': Colors.orange,
+        'color': AppColors.primary,
       },
       {
         'value': 'rejected',
@@ -290,7 +291,7 @@ class ApprovedDeliveryMenPage extends ConsumerWidget {
     final approvedDeliveryMenAsync = ref.watch(approvedDeliveryMenProvider);
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: greyBg,
       body: approvedDeliveryMenAsync.when(
         loading: () => Center(
           child: Column(

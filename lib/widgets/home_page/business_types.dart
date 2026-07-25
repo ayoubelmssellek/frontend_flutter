@@ -4,16 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/pages/home/category_details_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Logo
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -170,7 +162,7 @@ class BusinessTypesSection extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? secondaryRed : greyText,
+                    color: isSelected ? AppColors.navy : greyText,
                   ),
                   textAlign: TextAlign.center,
                   maxLines: 2,

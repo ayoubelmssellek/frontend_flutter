@@ -1,4 +1,4 @@
-// pages/delivery/available_orders_page.dart (Fixed)
+﻿// pages/delivery/available_orders_page.dart (Fixed)
 // ignore_for_file: empty_catches
 
 import 'dart:async';
@@ -22,9 +22,16 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import '../../models/order_model.dart';
-import '../../providers/delivery_providers.dart';
 import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
+import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/providers/location_provider.dart';
+import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/pages/delivery/widgets/available_open_requests_section.dart';
+import 'package:food_app/pages/delivery/widgets/available_orders_list_shell.dart';
+import 'package:food_app/pages/delivery/widgets/available_orders_states.dart';
+
 
 class AvailableOrdersPage extends ConsumerStatefulWidget {
   const AvailableOrdersPage({super.key});
@@ -45,6 +52,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   StreamSubscription<User?>? _firebaseAuthSub;
   StreamSubscription<DatabaseEvent>? _orderEventAddedSub;
   StreamSubscription<DatabaseEvent>? _orderEventChangedSub;
+  StreamSubscription<DatabaseEvent>? _srOpenEventAddedSub;
+  StreamSubscription<DatabaseEvent>? _srOpenEventChangedSub;
   StreamSubscription<RemoteMessage>? _fcmOnMessageSub;
   StreamSubscription<RemoteMessage>? _fcmOnMessageOpenedSub;
   bool _orderEventsListening = false;
@@ -166,6 +175,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     }
     _setupFirebaseMessaging();
     _setupRealtimeOrderEvents();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final loc = ref.read(selectedLocationProvider) ??
+          ref.read(currentLocationProvider).valueOrNull;
+      await ref.read(openServiceRequestsProvider.notifier).load(
+            latitude: loc?.latitude,
+            longitude: loc?.longitude,
+          );
+    });
   }
 
   @override
@@ -291,6 +308,53 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildChanged'),
       onError: (error) => _debug('RTDB onChildChanged error=$error'),
     );
+
+    final srRef = FirebaseDatabase.instanceFor(
+      app: Firebase.app(),
+      databaseURL: FirebaseDatabaseConfig.databaseUrl,
+    ).ref('service_request_open_events');
+    _srOpenEventAddedSub = srRef.onChildAdded.listen(
+      (event) => _handleRealtimeServiceRequestEvent(event),
+      onError: (error) => _debug('SR RTDB onChildAdded error=$error'),
+    );
+    _srOpenEventChangedSub = srRef.onChildChanged.listen(
+      (event) => _handleRealtimeServiceRequestEvent(event),
+      onError: (error) => _debug('SR RTDB onChildChanged error=$error'),
+    );
+  }
+
+  void _handleRealtimeServiceRequestEvent(DatabaseEvent event) {
+    try {
+      final value = event.snapshot.value;
+      if (value is! Map) return;
+      final data = Map<dynamic, dynamic>.from(value);
+      final updatedAt = _parseRealtimeEventTimestamp(data);
+      if (_isOldRealtimeEvent(updatedAt)) return;
+
+      final id = int.tryParse(data['serviceRequestId']?.toString() ?? '') ??
+          int.tryParse(event.snapshot.key ?? '');
+      final action = data['action']?.toString().toLowerCase().trim();
+      if (id == null || action == null) return;
+
+      if (action == 'remove_open') {
+        ref.read(openServiceRequestsProvider.notifier).removeById(id);
+        return;
+      }
+      if (action == 'add_open') {
+        unawaited(_reloadOpenServiceRequests());
+      }
+    } catch (e) {
+      _debug('SR RTDB handler exception=$e');
+    }
+  }
+
+  Future<void> _reloadOpenServiceRequests() async {
+    final loc = ref.read(selectedLocationProvider) ??
+        ref.read(currentLocationProvider).valueOrNull;
+    await ref.read(openServiceRequestsProvider.notifier).load(
+          latitude: loc?.latitude,
+          longitude: loc?.longitude,
+        );
   }
 
   void _handleRealtimeOrderEvent(
@@ -376,10 +440,23 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   void _handleFcmOrderMessage(RemoteMessage message) {
     try {
       final data = message.data;
-      final orderId = _parseNotificationDatabaseOrderId(data);
-      final type = data['type']?.toString().toLowerCase().trim();
+      final type = data['type']?.toString().toLowerCase().trim() ?? '';
       final action = data['action']?.toString().toLowerCase().trim();
       final screen = data['screen']?.toString().toLowerCase().trim();
+
+      if (type == 'new_service_request') {
+        unawaited(_reloadOpenServiceRequests());
+        return;
+      }
+      if (type == 'service_request_cancelled') {
+        final id = int.tryParse(data['id']?.toString() ?? '');
+        if (id != null) {
+          ref.read(openServiceRequestsProvider.notifier).removeById(id);
+        }
+        return;
+      }
+
+      final orderId = _parseNotificationDatabaseOrderId(data);
       _debug(
         'page FCM parsed orderId=$orderId type=$type action=$action screen=$screen data=$data',
       );
@@ -1099,14 +1176,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade100, // Same color for all
+                        color: AppColors.primaryDisabled, // Same color for all
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '${order.totalPrice.toStringAsFixed(2)} MAD',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.orange, // Same color for all
+                          color: AppColors.primary, // Same color for all
                         ),
                       ),
                     ),
@@ -1332,7 +1409,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       _trSafe('order_details_page.total', fallback: 'Total'),
                       '${order.totalPrice.toStringAsFixed(2)} MAD',
                       bold: true,
-                      valueColor: Colors.deepOrange,
+                      valueColor: AppColors.primary,
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -1568,7 +1645,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: Colors.deepOrange.withOpacity(0.08),
+                  color: AppColors.primary.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: ClipRRect(
@@ -1581,14 +1658,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                             return const Icon(
                               Icons.storefront_rounded,
                               size: 18,
-                              color: Colors.deepOrange,
+                              color: AppColors.primary,
                             );
                           },
                         )
                       : const Icon(
                           Icons.storefront_rounded,
                           size: 18,
-                          color: Colors.deepOrange,
+                          color: AppColors.primary,
                         ),
                 ),
               ),
@@ -1620,7 +1697,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     '${subtotal.toStringAsFixed(2)} MAD',
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Colors.deepOrange,
+                      color: AppColors.primary,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -2215,9 +2292,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.deepOrange.shade50,
+                color: AppColors.primaryDisabled.withOpacity(0.35),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.deepOrange.shade200),
+                border: Border.all(color: AppColors.primaryDisabled),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2230,7 +2307,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Colors.deepOrange.shade700,
+                      color: AppColors.primaryActive,
                     ),
                   ),
                   Text(
@@ -2238,7 +2315,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: Colors.deepOrange.shade700,
+                      color: AppColors.primaryActive,
                     ),
                   ),
                 ],
@@ -2262,59 +2339,80 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   @override
   Widget build(BuildContext context) {
     final availableOrders = ref.watch(availableOrdersProvider);
+    final openRequests = ref.watch(openServiceRequestsProvider);
     final visibleOrders = availableOrders.where((order) {
       return order.status != OrderStatus.accepted &&
           !_acceptedOrderIds.contains(order.id) &&
           !_acceptedOrderIds.contains(order.orderNumber);
     }).toList();
 
-    if (_isLoading && visibleOrders.isEmpty) return _buildLoadingState();
-    if (visibleOrders.isEmpty) return _buildEmptyState();
-
-    return NotificationListener<ScrollNotification>(
-      onNotification: (scrollNotification) {
-        return false;
-      },
-      child: RefreshIndicator(
-        onRefresh: _handleRefresh,
-        color: Colors.deepOrange,
-        backgroundColor: Colors.white,
-        child: ListView.builder(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          itemCount: visibleOrders.length,
-          itemBuilder: (context, index) {
-            final order = visibleOrders[index];
-
-            // Check if order is assigned to current user
-            final isAssignedToMe =
-                _currentUserId != null &&
-                order.deliveryDriverId == _currentUserId;
-
-            // Order is "accepted by other" only if:
-            // 1. It's in our accepted/removal list, OR
-            // 2. Status is accepted AND it's NOT assigned to me
-            final isAcceptedByOther =
-                _acceptedOrderIds.contains(order.id) ||
-                (order.status == OrderStatus.accepted && !isAssignedToMe);
-
-            final isAccepting = _acceptingOrderIds.contains(order.id);
-
-            return GestureDetector(
-              onTap: () => _showOrderDetails(order),
-              child: _buildOrderCard(
-                order,
-                isAcceptedByOther,
-                isAccepting,
-                isAssignedToMe,
-              ),
-            );
-          },
+    if (_isLoading && visibleOrders.isEmpty && openRequests.isEmpty) {
+      return const AvailableOrdersLoadingView();
+    }
+    if (visibleOrders.isEmpty && openRequests.isEmpty) {
+      return AvailableOrdersEmptyView(
+        title: _trSafe(
+          'available_orders_page.no_available_orders',
+          fallback: 'No available orders',
         ),
-      ),
+        description: _trSafe(
+          'available_orders_page.no_orders_description',
+          fallback: 'New delivery orders will appear here when available',
+        ),
+        refreshLabel: _trSafe(
+          'available_orders_page.refresh_orders',
+          fallback: 'Refresh Orders',
+        ),
+        onRefresh: _loadAvailableOrders,
+        isLoading: _isLoading,
+      );
+    }
+
+    return AvailableOrdersListShell(
+      controller: _scrollController,
+      onRefresh: () async {
+        await _handleRefresh();
+        final loc = ref.read(selectedLocationProvider) ??
+            ref.read(currentLocationProvider).valueOrNull;
+        await ref.read(openServiceRequestsProvider.notifier).load(
+              latitude: loc?.latitude,
+              longitude: loc?.longitude,
+            );
+      },
+      itemCount: visibleOrders.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return const AvailableOpenRequestsSection();
+        }
+        final order = visibleOrders[index - 1];
+
+        // Check if order is assigned to current user
+        final isAssignedToMe =
+            _currentUserId != null &&
+            order.deliveryDriverId == _currentUserId;
+
+        // Order is "accepted by other" only if:
+        // 1. It's in our accepted/removal list, OR
+        // 2. Status is accepted AND it's NOT assigned to me
+        final isAcceptedByOther =
+            _acceptedOrderIds.contains(order.id) ||
+            (order.status == OrderStatus.accepted && !isAssignedToMe);
+
+        final isAccepting = _acceptingOrderIds.contains(order.id);
+
+        return GestureDetector(
+          onTap: () => _showOrderDetails(order),
+          child: _buildOrderCard(
+            order,
+            isAcceptedByOther,
+            isAccepting,
+            isAssignedToMe,
+          ),
+        );
+      },
     );
   }
+
 
   Widget _buildOrderCard(
     Order order,
@@ -2369,9 +2467,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                   Container(
                     padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Color(
-                        0xFFCFC000,
-                      ), // primaryYellow for assigned badge
+                      color: AppColors.primary, // assigned badge
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
@@ -2450,14 +2546,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade100, // Same as public orders
+                    color: AppColors.primaryDisabled, // Same as public orders
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     '${order.totalPrice.toStringAsFixed(2)} MAD',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: Colors.orange.shade800, // Same as public orders
+                      color: AppColors.primaryActive, // Same as public orders
                     ),
                   ),
                 ),
@@ -2588,7 +2684,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       style: TextStyle(
                         fontSize: 12,
                         color:
-                            Colors.orange.shade700, // Highlight color for notes
+                            AppColors.primaryActive, // Highlight color for notes
                         fontStyle: FontStyle.italic,
                       ),
                       maxLines: 1,
@@ -2766,7 +2862,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       return ElevatedButton(
         onPressed: null,
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepOrange,
+          backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -2781,7 +2877,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       return ElevatedButton(
         onPressed: () => _showAcceptOrderConfirmation(order),
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepOrange,
+          backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -2836,7 +2932,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepOrange, // Same orange for all orders
+              backgroundColor: AppColors.primary, // Same orange for all orders
               foregroundColor: Colors.white,
             ),
             child: Text(
@@ -2855,92 +2951,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     }
   }
 
-  Widget _buildLoadingState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(
-            _trSafe(
-              'available_orders_page.loading_orders',
-              fallback: 'Loading available orders...',
-            ),
-            style: const TextStyle(fontSize: 16, color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.list_alt, size: 80, color: Colors.grey),
-          const SizedBox(height: 16),
-          Text(
-            _trSafe(
-              'available_orders_page.no_available_orders',
-              fallback: 'No available orders',
-            ),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32.0),
-            child: Text(
-              _trSafe(
-                'available_orders_page.no_orders_description',
-                fallback: 'New delivery orders will appear here when available',
-              ),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _loadAvailableOrders,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepOrange,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(
-                    _trSafe(
-                      'available_orders_page.refresh_orders',
-                      fallback: 'Refresh Orders',
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _firebaseAuthSub?.cancel();
     _orderEventAddedSub?.cancel();
     _orderEventChangedSub?.cancel();
+    _srOpenEventAddedSub?.cancel();
+    _srOpenEventChangedSub?.cancel();
     _fcmOnMessageSub?.cancel();
     _fcmOnMessageOpenedSub?.cancel();
     _scrollController.dispose();

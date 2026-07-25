@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../pages/reel_feed_page.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class ReelsHomeSection extends StatelessWidget {
   const ReelsHomeSection({super.key});
@@ -22,7 +23,7 @@ class ReelsHomeSection extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF111111), Color(0xFF2A2A2A), Color(0xFFFF6B35)],
+              colors: [Color(0xFF111111), Color(0xFF2A2A2A), AppColors.primary],
             ),
             boxShadow: [
               BoxShadow(
@@ -119,7 +120,7 @@ class ReelsHomeSection extends StatelessWidget {
                       child: const Text(
                         'Open Reels',
                         style: TextStyle(
-                          color: Color(0xFFFF6B35),
+                          color: AppColors.primary,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),

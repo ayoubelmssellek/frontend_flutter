@@ -8,6 +8,7 @@ import 'order_theme.dart';
 import 'order_helpers.dart';
 import 'order_help_page.dart';
 import '../../pages/home/driver_tracking_map_page.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final ClientOrder order;
@@ -72,8 +73,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     if (!mounted) return;
 
     final ordersAsync = ref.read(clientOrdersProvider);
-    ordersAsync.whenData((orders) {
-      final freshOrder = orders.firstWhere(
+    ordersAsync.whenData((state) {
+      final freshOrder = state.orders.firstWhere(
         (o) => o.id == _currentOrder.id,
         orElse: () => _currentOrder,
       );
@@ -107,7 +108,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -188,6 +189,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 expectedDriverId: _currentOrder.deliveryDriver?.id,
                 driverName: _currentOrder.deliveryDriver?.name,
                 driverPhone: _currentOrder.deliveryDriver?.phone,
+                driverAvatar: _currentOrder.deliveryDriver?.avatar,
                 destinationLabel: _currentOrder.locationName,
                 destinationAddress: _currentOrder.address,
                 destinationLat: _currentOrder.latitude,
@@ -966,7 +968,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFFCFC000),
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     if (hasUnitDiscount)

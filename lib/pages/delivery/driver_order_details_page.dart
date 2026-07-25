@@ -10,6 +10,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import '../../models/order_model.dart';
 import 'order_map_page.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/pages/orders/order_chat_page.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final Order order;
@@ -656,9 +659,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.deepOrange.shade50,
+                color: AppColors.primaryDisabled.withOpacity(0.35),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.deepOrange.shade200),
+                border: Border.all(color: AppColors.primaryDisabled),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -668,7 +671,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Colors.deepOrange.shade700,
+                      color: AppColors.primaryActive,
                     ),
                   ),
                   Text(
@@ -676,7 +679,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: Colors.deepOrange.shade700,
+                      color: AppColors.primaryActive,
                     ),
                   ),
                 ],
@@ -744,7 +747,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: Colors.deepOrange.withOpacity(0.08),
+                  color: AppColors.primary.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: ClipRRect(
@@ -757,14 +760,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             return const Icon(
                               Icons.storefront_rounded,
                               size: 18,
-                              color: Colors.deepOrange,
+                              color: AppColors.primary,
                             );
                           },
                         )
                       : const Icon(
                           Icons.storefront_rounded,
                           size: 18,
-                          color: Colors.deepOrange,
+                          color: AppColors.primary,
                         ),
                 ),
               ),
@@ -793,7 +796,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     '${subtotal.toStringAsFixed(2)} MAD',
                     style: const TextStyle(
                       fontSize: 14,
-                      color: Colors.deepOrange,
+                      color: AppColors.primary,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -971,16 +974,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     );
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text(
           'order_details_page.order'.tr(
             namedArgs: {'id': order.displayId.toString()},
           ),
         ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -1039,9 +1039,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
+                      color: AppColors.primaryDisabled.withOpacity(0.35),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.orange.shade100),
+                      border: Border.all(color: AppColors.primaryDisabled),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1051,14 +1051,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             Icon(
                               Icons.note,
                               size: 16,
-                              color: Colors.orange.shade700,
+                              color: AppColors.primaryActive,
                             ),
                             const SizedBox(width: 8),
                             Text(
                               'order_details_page.additional_notes'.tr(),
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.orange.shade700,
+                                color: AppColors.primaryActive,
                               ),
                             ),
                           ],
@@ -1141,7 +1141,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           'order_details_page.open_delivery_location'.tr(),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.deepOrange,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1179,7 +1179,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             width: 20,
                             height: 20,
                             decoration: BoxDecoration(
-                              color: Colors.deepOrange,
+                              color: AppColors.primary,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Center(
@@ -1230,9 +1230,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
-                        foregroundColor: Colors.deepOrange,
+                        foregroundColor: AppColors.primary,
                         elevation: 0,
-                        side: const BorderSide(color: Colors.deepOrange),
+                        side: const BorderSide(color: AppColors.primary),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -1393,7 +1393,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
-                              color: Colors.deepOrange,
+                              color: AppColors.primary,
                             ),
                           ),
                         ],
@@ -1414,10 +1414,47 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   'order_details_page.name'.tr(),
                   order.customerName,
                 ),
-                _buildInfoRow(
-                  'order_details_page.phone'.tr(),
-                  order.clientPhone,
-                ),
+                if (order.status == OrderStatus.accepted ||
+                    order.status == OrderStatus.delivered) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => OrderChatPage(
+                                  orderId: order.id,
+                                  isDriver: true,
+                                  peerName: order.customerName,
+                                  orderLabel: 'order_details_page.order'.tr(
+                                    namedArgs: {
+                                      'id': order.displayId.toString(),
+                                    },
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                          label: Text(
+                            _tr('order_details_page.chat_customer', 'Chat'),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF25A565),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1553,7 +1590,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   color: const Color(0x1AFF5A1F),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, size: 18, color: Colors.deepOrange),
+                child: Icon(icon, size: 18, color: AppColors.primary),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1611,7 +1648,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   Color _getStatusColor(OrderStatus status) {
     switch (status) {
       case OrderStatus.pending:
-        return Colors.orange;
+        return AppColors.primary;
       case OrderStatus.accepted:
         return Colors.blue;
       case OrderStatus.delivered:

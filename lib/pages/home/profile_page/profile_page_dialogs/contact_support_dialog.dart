@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color palette
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class ContactSupportDialog extends StatelessWidget {
   const ContactSupportDialog({super.key});
+
+  static Future<void> show(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => const ContactSupportDialog(),
+    );
+  }
 
   void _copyToClipboard(BuildContext context, String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
@@ -220,7 +219,7 @@ class ContactSupportDialog extends StatelessWidget {
                           icon: Icon(Icons.copy_rounded, color: primaryYellow, size: 20),
                           onPressed: () => _copyToClipboard(
                             context,
-                            '+212 522 123 456',
+                            '+212 609 054 399',
                             'contact_support.phone'.tr(),
                           ),
                           tooltip: 'contact_support.copy_phone'.tr(),

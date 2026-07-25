@@ -4,16 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/home/profile_page/profile_page_dialogs/delete_account_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/section_widget.dart';
 import 'package:food_app/pages/home/profile_page/widgets/feature_item.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class AdvancedSettingsPage extends ConsumerStatefulWidget {
   final VoidCallback onAccountDeactivated;
@@ -31,7 +23,7 @@ class _AdvancedSettingsPageState extends ConsumerState<AdvancedSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
+      backgroundColor: greyBg,
       appBar: AppBar(
         title: Text(
           tr('advanced_settings.title'),
@@ -44,7 +36,7 @@ class _AdvancedSettingsPageState extends ConsumerState<AdvancedSettingsPage> {
         flexibleSpace: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -70,20 +62,20 @@ class _AdvancedSettingsPageState extends ConsumerState<AdvancedSettingsPage> {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.1),
+                  color: AppColors.primary.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                  border: Border.all(color: AppColors.primary.withOpacity(0.3)),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.warning_rounded, color: Colors.orange, size: 24),
+                    Icon(Icons.warning_rounded, color: AppColors.primary, size: 24),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         tr('advanced_settings.warning_text'),
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.orange.shade700,
+                          color: AppColors.primaryActive,
                           height: 1.4,
                         ),
                       ),

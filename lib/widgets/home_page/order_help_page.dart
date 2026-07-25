@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'order_theme.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class _CancelReasonOption {
   final String key;
@@ -98,7 +99,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_cannotCancelMessage()),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppColors.primary,
         ),
       );
       return;
@@ -114,7 +115,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
               'Please select a cancellation reason or write your own.',
             ),
           ),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppColors.primary,
         ),
       );
       return;
@@ -171,7 +172,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
               'Unable to cancel order now. Please try again.',
             ),
           ),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppColors.primary,
         ),
       );
     } catch (_) {
@@ -184,7 +185,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
               'Something went wrong while cancelling the order.',
             ),
           ),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppColors.primary,
         ),
       );
     } finally {
@@ -204,7 +205,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -294,10 +295,10 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.08),
+                      color: AppColors.primary.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: Colors.orange.withOpacity(0.35),
+                        color: AppColors.primary.withOpacity(0.35),
                       ),
                     ),
                     child: Row(
@@ -305,7 +306,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
                         const Icon(
                           Icons.info_outline,
                           size: 16,
-                          color: Colors.orange,
+                          color: AppColors.primary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -313,7 +314,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
                             _cannotCancelMessage(),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Colors.orange,
+                              color: AppColors.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -469,7 +470,7 @@ class _OrderHelpPageState extends ConsumerState<OrderHelpPage> {
                     ),
                     hintStyle: const TextStyle(fontSize: 13),
                     filled: true,
-                    fillColor: greyBg,
+                    fillColor: white,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide.none,

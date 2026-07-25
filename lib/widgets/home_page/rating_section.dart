@@ -6,16 +6,8 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/rating_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Logo
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 // ✅ ADDED: Sanitization function for rating inputs
 String _sanitizeRatingInput(String input) {
@@ -527,7 +519,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
         borderRadius: BorderRadius.circular(25),
         boxShadow: [
           BoxShadow(
-            color: Color(0xFFC63232).withOpacity(0.3),
+            color: AppColors.primary.withOpacity(0.3),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),

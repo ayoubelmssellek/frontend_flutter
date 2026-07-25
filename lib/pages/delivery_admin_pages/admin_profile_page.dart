@@ -5,6 +5,7 @@ import 'package:food_app/providers/delivery_admin_providers/admin_profile_state.
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../auth/login_page.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class AdminProfilePage extends ConsumerStatefulWidget {
   const AdminProfilePage({super.key});
@@ -261,7 +262,7 @@ class _AdminProfilePageState extends ConsumerState<AdminProfilePage> {
     _handleTokenErrors(profileState, context);
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: greyBg,
       body: profileState.isLoading
           ? _buildSkeletonLoading()
           : profileState.errorMessage != null

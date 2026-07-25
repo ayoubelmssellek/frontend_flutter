@@ -1,6 +1,7 @@
 // widgets/checkout/order_loading_widget.dart
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class OrderLoadingWidget extends StatefulWidget {
   final Duration duration;
@@ -52,7 +53,7 @@ class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTick
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF), // white
+      backgroundColor: greyBg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -105,7 +106,7 @@ class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTick
               const Icon(
                 Icons.delivery_dining,
                 size: 50,
-                color: Color(0xFFC63232), // secondaryRed
+                color: AppColors.primary, // secondaryRed
               ),
               const SizedBox(height: 8),
               Text(
@@ -113,7 +114,7 @@ class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTick
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFC63232), // secondaryRed
+                  color: AppColors.primary, // secondaryRed
                 ),
               ),
             ],
@@ -128,8 +129,8 @@ class _OrderLoadingWidgetState extends State<OrderLoadingWidget> with SingleTick
       children: [
         LinearProgressIndicator(
           value: _progressAnimation.value,
-          backgroundColor: const Color(0xFFF8F8F8), // greyBg
-          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFCFC000)), // primaryYellow
+          backgroundColor: greyBg,
+          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary), // primaryYellow
           minHeight: 8,
           borderRadius: BorderRadius.circular(10),
         ),

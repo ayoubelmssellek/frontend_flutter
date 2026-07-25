@@ -8,12 +8,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/home/search_page.dart';
+import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 // import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
@@ -26,18 +29,11 @@ import 'package:food_app/widgets/home_page/custom_app_bar.dart';
 import 'package:food_app/widgets/home_page/delivery_men_section.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
 import 'package:food_app/widgets/home_page/rating_section.dart';
+import 'package:food_app/widgets/home_page/service_request_home_banner.dart';
 // import 'package:food_app/reel_system/widgets/reels_home_section.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Logo
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 // NetworkService class
 class NetworkService {
@@ -144,7 +140,16 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
 
   Future<void> _checkAuthStatus() async {
     try {
-      final isLogged = ref.read(authStateProvider);
+      var isLogged = ref.read(authStateProvider);
+
+      // Recover if home opened before appStart flipped authState.
+      if (!isLogged) {
+        final hasToken = await SecureStorage.isLoggedIn();
+        if (hasToken) {
+          isLogged = true;
+          ref.read(authStateProvider.notifier).state = true;
+        }
+      }
 
       state = state.copyWith(
         isLoading: true,
@@ -281,6 +286,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   bool _showBannersSection = false;
   bool _showDriversSection = false;
   bool _isPrimingHomeSections = false;
+  bool _ordersLoadInFlight = false;
+  int? _lastLoadedOrdersClientId;
   // bool _showSuggestionBar = false;
   // bool _isCheckingStorage = true;
   // Timer? _suggestionTimer;
@@ -312,43 +319,104 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     if (!_mounted || _isPrimingHomeSections) return;
     _isPrimingHomeSections = true;
 
+    // Ensure splash auth bootstrap finished (token → authState).
     try {
-      final businessTypesResult = await ref.read(businessTypesProvider.future);
+      await ref.read(appStartProvider.future);
+    } catch (_) {}
+
+    // Big-app pattern: mount sections immediately (skeletons), load feed in parallel.
+    final isLoggedIn = ref.read(authStateProvider);
+    if (_mounted) {
+      setState(() {
+        _showOrdersSection = isLoggedIn;
+        _showBannersSection = true;
+        _showDriversSection = true;
+      });
+    }
+    if (isLoggedIn) {
+      unawaited(_ensureActiveOrdersLoaded(caller: 'prime'));
+    }
+
+    try {
+      final lang = context.locale.languageCode;
+
+      final results = await Future.wait([
+        ref.read(businessTypesProvider.future),
+        ref.read(promotionalBannersProvider(lang).future),
+        ref.read(deliveryDriversProvider.notifier).ensureLoaded(),
+      ]);
+
+      if (!_mounted) return;
+
+      final businessTypesResult = results[0] as Map<String, dynamic>;
       if ((businessTypesResult['cache_stale'] ?? false) == true) {
         unawaited(refreshBusinessTypesInBackground(ref));
       }
 
-      if (!_mounted) return;
-      final isLoggedIn = ref.read(authStateProvider);
-      if (isLoggedIn) {
-        setState(() => _showOrdersSection = true);
-        _loadOrdersOnStartup();
-      }
-
-      final lang = context.locale.languageCode;
-      final bannersResult = await ref.read(promotionalBannersProvider(lang).future);
+      final bannersResult = results[1] as Map<String, dynamic>;
       if ((bannersResult['cache_stale'] ?? false) == true) {
         unawaited(refreshPromotionalBanners(ref, languageCode: lang));
       }
-
-      if (_mounted) {
-        setState(() => _showBannersSection = true);
-      }
-
-      await ref.read(deliveryDriversProvider.notifier).ensureLoaded();
-      if (_mounted) {
-        setState(() => _showDriversSection = true);
-      }
     } catch (_) {
-      if (_mounted) {
-        setState(() {
-          _showOrdersSection = ref.read(authStateProvider);
-          _showBannersSection = true;
-          _showDriversSection = true;
-        });
-      }
+      // Sections already mounted; providers surface their own loading/error UI.
     } finally {
       _isPrimingHomeSections = false;
+    }
+  }
+
+  /// Wait for client id (user profile), then fetch active orders.
+  /// Replaces the old fixed 2s delay that often raced and missed first paint.
+  Future<void> _ensureActiveOrdersLoaded({required String caller}) async {
+    if (!_mounted || _ordersLoadInFlight) return;
+
+    final isLoggedIn = ref.read(authStateProvider);
+    if (!isLoggedIn) return;
+
+    if (_mounted && !_showOrdersSection) {
+      setState(() => _showOrdersSection = true);
+    }
+
+    _ordersLoadInFlight = true;
+    try {
+      var clientId = _getClientId();
+
+      if (clientId == 0) {
+        try {
+          await ref.read(currentUserProvider.future);
+        } catch (_) {}
+        clientId = _getClientId();
+      }
+
+      if (clientId == 0) {
+        final homeState = ref.read(clientHomeStateProvider);
+        if (homeState.isLoading || homeState.userData == null) {
+          try {
+            await ref.read(clientHomeStateProvider.notifier).refreshProfile();
+          } catch (_) {}
+          clientId = _getClientId();
+        }
+      }
+
+      // Short poll while profile is still resolving (no fixed 2s miss).
+      for (var i = 0; i < 20 && clientId == 0 && _mounted; i++) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        clientId = _getClientId();
+      }
+
+      if (!_mounted || clientId == 0) return;
+
+      // Load once per client on first open; pull-to-refresh always reloads.
+      if (caller != 'refresh' && _lastLoadedOrdersClientId == clientId) {
+        return;
+      }
+
+      await ref.read(activeClientOrdersProvider.notifier).refreshActiveClientOrders(
+            clientId,
+            caller: 'ClientHome._ensureActiveOrdersLoaded.$caller',
+          );
+      _lastLoadedOrdersClientId = clientId;
+    } finally {
+      _ordersLoadInFlight = false;
     }
   }
 
@@ -427,44 +495,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   // }
 
   void _loadOrdersOnStartup() {
-    if (!_mounted) return;
-
-    final isLoggedIn = ref.read(authStateProvider);
-    if (!isLoggedIn) {
-      return;
-    }
-
-    final clientId = _getClientId();
-
-    if (clientId != 0) {
-      if (_mounted) {
-        ref
-            .read(activeClientOrdersProvider.notifier)
-            .refreshActiveClientOrders(
-          clientId,
-          caller: 'ClientHome._loadOrdersOnStartup.immediate',
-        );
-      }
-    } else {
-      Future.delayed(const Duration(seconds: 2), () {
-        if (!_mounted) return;
-
-        final isStillLoggedIn = ref.read(authStateProvider);
-        if (!isStillLoggedIn) {
-          return;
-        }
-
-        final delayedClientId = _getClientId();
-        if (delayedClientId != 0 && _mounted) {
-          ref
-              .read(activeClientOrdersProvider.notifier)
-              .refreshActiveClientOrders(
-                delayedClientId,
-                caller: 'ClientHome._loadOrdersOnStartup.delayed',
-              );
-        }
-      });
-    }
+    unawaited(_ensureActiveOrdersLoaded(caller: 'startup'));
   }
 
   // void _showStoreSuggestionSheet() async {
@@ -535,30 +566,37 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     final userData = ref.read(currentUserProvider);
     if (userData.hasValue && userData.value != null) {
       final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-      final clientId = userDataMap?['client_id'];
-      if (clientId != null && clientId is int && clientId != 0) {
-        return clientId;
-      }
+      final fromClient = _parsePositiveInt(userDataMap?['client_id']);
+      if (fromClient != 0) return fromClient;
     }
 
     final clientState = ref.read(clientHomeStateProvider);
     if (clientState.userData != null) {
       final userDataMap =
           clientState.userData!['data'] as Map<String, dynamic>?;
-      final clientId = userDataMap?['client_id'];
-      if (clientId != null && clientId is int && clientId != 0) {
-        return clientId;
-      }
+      final fromClient = _parsePositiveInt(userDataMap?['client_id']);
+      if (fromClient != 0) return fromClient;
     }
 
     if (userData.hasValue && userData.value != null) {
       final userDataMap = userData.value!['data'] as Map<String, dynamic>?;
-      final userId = userDataMap?['id'];
-      if (userId != null && userId is int) {
-        return userId;
-      }
+      final fromUser = _parsePositiveInt(userDataMap?['id']);
+      if (fromUser != 0) return fromUser;
     }
 
+    return 0;
+  }
+
+  int _parsePositiveInt(dynamic value) {
+    if (value is int) return value > 0 ? value : 0;
+    if (value is num) {
+      final asInt = value.toInt();
+      return asInt > 0 ? asInt : 0;
+    }
+    if (value is String) {
+      final asInt = int.tryParse(value.trim());
+      return (asInt != null && asInt > 0) ? asInt : 0;
+    }
     return 0;
   }
 
@@ -596,23 +634,19 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
       await Future.wait(refreshOperations);
 
-      final clientId = _getClientId();
-      if (clientId != 0 && _mounted) {
-        await ref
-            .read(activeClientOrdersProvider.notifier)
-            .refreshActiveClientOrders(
-              clientId,
-              caller: 'ClientHome._handleRefresh',
-            );
+      if (_mounted) {
+        await _ensureActiveOrdersLoaded(caller: 'refresh');
       }
 
       if (_mounted) {
-        await ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();
-        await refreshBusinessTypesInBackground(ref);
-        await refreshPromotionalBanners(
-          ref,
-          languageCode: context.locale.languageCode,
-        );
+        await Future.wait([
+          ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers(),
+          refreshBusinessTypesInBackground(ref),
+          refreshPromotionalBanners(
+            ref,
+            languageCode: context.locale.languageCode,
+          ),
+        ]);
       }
 
       if (_mounted) {
@@ -669,6 +703,21 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     }
   }
 
+  void _navigateToChats() {
+    final isLoggedIn = ref.read(authStateProvider);
+    if (!isLoggedIn) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ClientServiceRequestsPage()),
+    );
+  }
+
   void _navigateToProfile() {
     Navigator.push(
       context,
@@ -704,9 +753,12 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         _navigateToSearchPageSimple();
         break;
       case 2:
-        _navigateToCheckout();
+        _navigateToChats();
         break;
       case 3:
+        _navigateToCheckout();
+        break;
+      case 4:
         _navigateToProfile();
         break;
     }
@@ -755,6 +807,33 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     //   storeSuggestionDismissedProvider,
     // );
 
+    ref.listen<bool>(authStateProvider, (previous, next) {
+      if (!_mounted) return;
+      if (next == true) {
+        if (!_showOrdersSection) {
+          setState(() => _showOrdersSection = true);
+        }
+        unawaited(_ensureActiveOrdersLoaded(caller: 'authListen'));
+      } else if (_showOrdersSection) {
+        setState(() => _showOrdersSection = false);
+        _lastLoadedOrdersClientId = null;
+        ref.read(activeClientOrdersProvider.notifier).clearOrders();
+      }
+    });
+
+    ref.listen<ClientHomeState>(clientHomeStateProvider, (previous, next) {
+      if (!_mounted) return;
+      final becameReady = next.isLoggedIn &&
+          next.userData != null &&
+          (previous?.userData == null || previous?.isLoggedIn != true);
+      if (becameReady) {
+        if (!_showOrdersSection) {
+          setState(() => _showOrdersSection = true);
+        }
+        unawaited(_ensureActiveOrdersLoaded(caller: 'homeStateListen'));
+      }
+    });
+
     _handleTokenErrors(clientHomeState, context);
 
     if (clientHomeState.hasTokenError) {
@@ -777,14 +856,14 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           RefreshIndicator(
             onRefresh: _handleRefresh,
             color: primaryYellow,
-            backgroundColor: white,
+            backgroundColor: greyBg,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverToBoxAdapter(
                   child: Container(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
+                      gradient: const LinearGradient(
                         colors: [primaryYellow, accentYellow],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -839,7 +918,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                         children: [
                           if (_hasInternet) ...[
                             const RatingSection(),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 16),
+                            const ServiceRequestHomeBanner(),
                             if (_showOrdersSection) const OrdersSection(),
                             if (_showOrdersSection) const SizedBox(height: 10),
                             if (_showBannersSection) const PromotionalBannersSection(),
@@ -859,7 +939,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                                   ),
                                   const SizedBox(height: 16),
                                   Text(
-                                    'Connect to internet to see content',
+                                    _tr(
+                                      'home_page.connect_to_see_content',
+                                      'Connect to internet to see content',
+                                    ),
                                     style: TextStyle(color: greyText),
                                   ),
                                 ],
@@ -1008,12 +1091,12 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         selectedItemColor: secondaryRed,
         unselectedItemColor: greyText,
         selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
         ),
         unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
-          fontSize: 11,
+          fontWeight: FontWeight.w400,
+          fontSize: 12,
         ),
         items: [
           BottomNavigationBarItem(
@@ -1021,7 +1104,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 0
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1038,7 +1121,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 1
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1055,14 +1138,31 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
                 color: _currentIndex == 2
-                    ? secondaryRed.withOpacity(0.1)
+                    ? secondaryRed.withOpacity(0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.chat_bubble_rounded,
+                size: 22,
+                color: _currentIndex == 2 ? secondaryRed : greyText,
+              ),
+            ),
+            label: _tr('home_page.chats', 'Chats'),
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              decoration: BoxDecoration(
+                color: _currentIndex == 3
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 Icons.shopping_cart_rounded,
                 size: 22,
-                color: _currentIndex == 2 ? secondaryRed : greyText,
+                color: _currentIndex == 3 ? secondaryRed : greyText,
               ),
             ),
             label: _tr('home_page.cart', 'Cart'),
@@ -1071,15 +1171,15 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
             icon: Container(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               decoration: BoxDecoration(
-                color: _currentIndex == 3
-                    ? secondaryRed.withOpacity(0.1)
+                color: _currentIndex == 4
+                    ? secondaryRed.withOpacity(0.12)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 Icons.person_rounded,
                 size: 22,
-                color: _currentIndex == 3 ? secondaryRed : greyText,
+                color: _currentIndex == 4 ? secondaryRed : greyText,
               ),
             ),
             label: _tr('home_page.profile', 'Profile'),

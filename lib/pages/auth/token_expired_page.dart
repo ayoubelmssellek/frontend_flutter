@@ -6,6 +6,7 @@ import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class TokenExpiredPage extends StatefulWidget {
   final String message;
@@ -27,7 +28,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: greyBg,
       body: SafeArea(
         child: Material(
           type: MaterialType.transparency,
@@ -55,13 +56,13 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
                         width: 120,
                         height: 120,
                         decoration: BoxDecoration(
-                          color: Colors.orange.shade50,
+                          color: AppColors.primaryDisabled.withOpacity(0.35),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.warning_amber_rounded,
                           size: 60,
-                          color: Colors.orange.shade600,
+                          color: AppColors.primary,
                         ),
                       ),
                       

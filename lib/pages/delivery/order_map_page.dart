@@ -19,6 +19,7 @@ import 'package:food_app/services/delivery/driver_client_tracking_pause_state.da
 import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 import 'package:food_app/utils/map_marker_assets.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class _RouteSnap {
   final LatLng point;
@@ -112,7 +113,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   static const double _routeRefreshMeters = 60;
 
   // ─── App Colors ──────────────────────────────────────────────────────────────
-  static const Color _yellow = Color(0xFFCFC000);
+  static const Color _yellow = AppColors.primary;
   static const Color _black = Color(0xFF000000);
   static const Color _routeColor = Color(0xFF1565C0); // professional route blue
   static const double _walkingConnectorDashMetersMin = 3.5;
@@ -1175,14 +1176,14 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F7F9),
+      backgroundColor: greyBg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -1346,7 +1347,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                 _statChip(
                   icon: Icons.access_time_rounded,
                   label: _routeDuration!,
-                  color: Colors.deepOrange,
+                  color: AppColors.primary,
                 ),
                 if (_myLocation == null) ...[
                   const SizedBox(width: 10),
@@ -1387,7 +1388,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                     width: 12,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: Colors.deepOrange,
+                      color: AppColors.primary,
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
                       boxShadow: const [
@@ -1448,7 +1449,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepOrange,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -1536,7 +1537,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                       : 'order_map.open_in_browser'.tr(),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepOrange,
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(

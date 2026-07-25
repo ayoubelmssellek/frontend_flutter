@@ -3,16 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class DeactivateAccountPage extends ConsumerStatefulWidget {
   final VoidCallback onAccountDeactivated;
@@ -120,7 +113,7 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Icon(Icons.pause_circle_outline, color: Colors.orange, size: 28),
+            Icon(Icons.pause_circle_outline, color: AppColors.primary, size: 28),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -193,7 +186,7 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
+              backgroundColor: AppColors.primary,
               foregroundColor: white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -209,20 +202,10 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        title: Text(
-          tr('deactivate_account.title'),
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: black,
-          ),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text(tr('deactivate_account.title')),
         centerTitle: false,
-        iconTheme: const IconThemeData(color: black),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -234,8 +217,9 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: greyBg,
+                color: white,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: lightGrey),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -305,7 +289,7 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isSelected ? primaryYellow.withOpacity(0.1) : greyBg,
+                        color: isSelected ? primaryYellow.withOpacity(0.1) : white,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected ? primaryYellow : lightGrey,
@@ -350,7 +334,7 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
                   hintText: tr('deactivate_account.custom_reason_hint'),
                   hintStyle: TextStyle(color: greyText),
                   filled: true,
-                  fillColor: greyBg,
+                  fillColor: white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: lightGrey),
@@ -373,7 +357,7 @@ class _DeactivateAccountPageState extends ConsumerState<DeactivateAccountPage> {
               child: ElevatedButton(
                 onPressed: _isDeactivating ? null : _deactivateAccount,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
+                  backgroundColor: AppColors.primary,
                   foregroundColor: white,
                   disabledBackgroundColor: lightGrey,
                   shape: RoundedRectangleBorder(

@@ -1,13 +1,8 @@
 // lib/widgets/checkout/price_breakdown_card.dart
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -31,6 +26,7 @@ class PriceBreakdownCard extends StatefulWidget {
   final String? selectedDeliveryMan;
   final Function(String)? onDeliveryOptionChanged;
   final VoidCallback? onSelectDeliveryMan;
+  final bool feesLoading;
 
   const PriceBreakdownCard({
     super.key,
@@ -46,6 +42,7 @@ class PriceBreakdownCard extends StatefulWidget {
     this.selectedDeliveryMan,
     this.onDeliveryOptionChanged,
     this.onSelectDeliveryMan,
+    this.feesLoading = false,
   });
 
   @override
@@ -151,6 +148,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
             label: _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
             amount: widget.deliveryFee,
             icon: Icons.delivery_dining,
+            trailingLoading: widget.feesLoading,
           ),
           const SizedBox(height: 10),
 
@@ -355,29 +353,56 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
     required double amount,
     required IconData icon,
     Color? valueColor,
+    String? subtitle,
+    bool trailingLoading = false,
   }) {
     return Row(
+      crossAxisAlignment:
+          subtitle != null ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         Icon(icon, size: 18, color: greyText),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: black,
+                ),
+              ),
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.25,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (trailingLoading)
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else
+          Text(
+            '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+            style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: black,
+              fontWeight: FontWeight.bold,
+              color: valueColor ?? black,
             ),
           ),
-        ),
-        Text(
-          '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: valueColor ?? black,
-          ),
-        ),
       ],
     );
   }

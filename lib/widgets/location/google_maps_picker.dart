@@ -12,14 +12,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../services/location/google_places_service.dart';
 import '../../providers/location_provider.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -318,12 +312,12 @@ class _GoogleMapsLocationPickerState
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
+                color: AppColors.primary.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.location_off,
-                color: Colors.orange,
+                color: AppColors.primary,
                 size: 28,
               ),
             ),
@@ -361,6 +355,7 @@ class _GoogleMapsLocationPickerState
     final isInServiceArea = _currentServiceArea?.isAvailable ?? true;
 
     return Scaffold(
+      backgroundColor: greyBg,
       body: Stack(
         children: [
           // Google Map
@@ -388,7 +383,7 @@ class _GoogleMapsLocationPickerState
               child: Icon(
                 Icons.location_on,
                 size: 50,
-                color: isInServiceArea ? secondaryRed : Colors.orange,
+                color: isInServiceArea ? secondaryRed : AppColors.primary,
                 shadows: const [
                   Shadow(
                     color: Colors.black26,
@@ -409,7 +404,7 @@ class _GoogleMapsLocationPickerState
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.orange,
+                  color: AppColors.primary,
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
@@ -519,190 +514,179 @@ class _GoogleMapsLocationPickerState
             ),
           ),
 
-          // My location button
+          // My location — sits above the fixed confirm panel
           Positioned(
-            bottom: 200,
+            bottom: 270,
             right: 16,
-            child: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
+            child: Material(
+              color: AppColors.canvas,
+              shape: const CircleBorder(),
+              elevation: 2,
+              shadowColor: AppColors.scrim.withValues(alpha: 0.2),
               child: IconButton(
-                icon: const Icon(Icons.my_location, color: secondaryRed),
+                icon: const Icon(Icons.my_location, color: AppColors.primary),
                 onPressed: _getCurrentLocation,
               ),
             ),
           ),
-          DraggableScrollableSheet(
-            initialChildSize: 0.22, // ✅ REDUCED from 0.25
-            minChildSize: 0.22, // ✅ REDUCED from 0.25
-            maxChildSize: 0.35, // ✅ REDUCED from 0.4
-
-            builder: (context, scrollController) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: white,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2),
-                    ),
-                  ],
-                ),
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.only(top: 8),
-                  children: [
-                    // Handle
-                    Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: lightGrey,
-                        borderRadius: BorderRadius.circular(2),
+          // Fixed bottom panel — always shows confirm button (no clipped ListView sheet)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Material(
+              color: AppColors.canvas,
+              elevation: 12,
+              shadowColor: AppColors.scrim.withValues(alpha: 0.18),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.hairline,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
                       ),
-                    ),
-
-                    // Title
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(
-                        _tr('maps.where_to_deliver', 'فين بغيتينا نوصلوك؟'),
+                      const SizedBox(height: 14),
+                      Text(
+                        _tr(
+                          'maps.where_to_deliver',
+                          'Where should we deliver?',
+                        ),
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ), // ✅ REDUCED from 18
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1.25,
+                        ),
                       ),
-                    ),
-
-                    const SizedBox(height: 2), // ✅ REDUCED from 12
-                    // Current location box
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.all(10), // ✅ REDUCED from 12
-                      decoration: BoxDecoration(
-                        color: isInServiceArea
-                            ? lightGrey
-                            : Colors.orange.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: !isInServiceArea
-                            ? Border.all(color: Colors.orange, width: 2)
-                            : null,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.location_on,
-                            color: isInServiceArea
-                                ? secondaryRed
-                                : Colors.orange,
-                            size: 22, // ✅ REDUCED from 24
-                          ),
-                          const SizedBox(width: 10), // ✅ REDUCED from 12
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min, // ✅ ADDED
-                              children: [
-                                Text(
-                                  _tr(
-                                    'maps.selected_location',
-                                    'الموقع المحدد',
-                                  ),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                  ), // ✅ REDUCED from 13
-                                ),
-                                const SizedBox(height: 2), // ✅ REDUCED from 3
-                                _isLoadingAddress
-                                    ? const SizedBox(
-                                        height: 12,
-                                        width: 12,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Text(
-                                        _currentAddress,
-                                        style: TextStyle(
-                                          color: isInServiceArea
-                                              ? greyText
-                                              : Colors.orange,
-                                          fontSize: 11, // ✅ REDUCED from 12
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 12), // ✅ REDUCED from 16
-                    // Confirm button
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        16,
-                        0,
-                        16,
-                        12,
-                      ), // ✅ REDUCED bottom from 16
-                      child: SizedBox(
+                      const SizedBox(height: 12),
+                      Container(
                         width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _isLoadingAddress
-                              ? null
-                              : _confirmLocation,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: secondaryRed,
-                            foregroundColor: white,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                            ), // ✅ REDUCED from 16
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isInServiceArea
+                              ? AppColors.surfaceSoft
+                              : AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isInServiceArea
+                                ? AppColors.hairlineSoft
+                                : AppColors.primary.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AppColors.canvas,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.place_rounded,
+                                color: isInServiceArea
+                                    ? AppColors.primary
+                                    : AppColors.primaryActive,
+                                size: 22,
+                              ),
                             ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _tr(
+                                      'maps.selected_location',
+                                      'Selected location',
+                                    ),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  _isLoadingAddress
+                                      ? const SizedBox(
+                                          height: 16,
+                                          width: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: AppColors.primary,
+                                          ),
+                                        )
+                                      : Text(
+                                          _currentAddress,
+                                          style: TextStyle(
+                                            color: isInServiceArea
+                                                ? AppColors.body
+                                                : AppColors.primary,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            height: 1.3,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: FilledButton(
+                          onPressed:
+                              _isLoadingAddress ? null : _confirmLocation,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            disabledBackgroundColor: AppColors.primaryDisabled,
+                            foregroundColor: AppColors.onPrimary,
                             elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                           child: _isLoadingAddress
                               ? const SizedBox(
-                                  height: 18, // ✅ REDUCED from 20
-                                  width: 18, // ✅ REDUCED from 20
+                                  height: 20,
+                                  width: 20,
                                   child: CircularProgressIndicator(
-                                    color: white,
-                                    strokeWidth: 2,
+                                    color: AppColors.onPrimary,
+                                    strokeWidth: 2.2,
                                   ),
                                 )
                               : Text(
-                                  _tr('maps.confirm_location', 'تأكيد الموقع'),
+                                  _tr(
+                                    'maps.confirm_location',
+                                    'Confirm location',
+                                  ),
                                   style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ), // ✅ REDUCED from 15
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -6,16 +8,9 @@ import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/widgets/home_page/ShopCard.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class CategoryDetailsPage extends ConsumerStatefulWidget {
   final String categoryName;
@@ -47,6 +42,7 @@ String _tr(String key, String fallback) {
 
 class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   int? _selectedSubcategoryId;
+  final ScrollController _shopsScrollController = ScrollController();
 
   @override
   void initState() {
@@ -54,6 +50,34 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     if (widget.initialSubcategoryId != null &&
         widget.initialSubcategoryId! > 0) {
       _selectedSubcategoryId = widget.initialSubcategoryId;
+    }
+    _shopsScrollController.addListener(_onShopsScroll);
+  }
+
+  @override
+  void dispose() {
+    _shopsScrollController.removeListener(_onShopsScroll);
+    _shopsScrollController.dispose();
+    super.dispose();
+  }
+
+  void _onShopsScroll() {
+    if (!_shopsScrollController.hasClients) return;
+    final selectedId = _selectedSubcategoryId;
+    if (selectedId == null) return;
+
+    final pos = _shopsScrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 200) {
+      ref
+          .read(
+            ownersBySubcategoryProvider(
+              OwnersBySubcategoryArgs(
+                typeId: widget.businessTypeId,
+                subcategoryId: selectedId,
+              ),
+            ).notifier,
+          )
+          .loadMore();
     }
   }
 
@@ -127,7 +151,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         name.contains('meal')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFFFF4E8), Color(0xFFFFE2CF)],
-        appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+        appBarColors: [AppColors.primary, AppColors.primaryActive],
         accentIcon: Icons.restaurant_menu_rounded,
       );
     }
@@ -135,7 +159,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     if (name.contains('cafe') || name.contains('coffee')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFFFF7EF), Color(0xFFEBD8C3)],
-        appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+        appBarColors: [AppColors.primary, AppColors.primaryActive],
         accentIcon: Icons.coffee_rounded,
       );
     }
@@ -143,7 +167,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     if (name.contains('supermarket') || name.contains('grocery')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFF0FBEF), Color(0xFFD7F1D5)],
-        appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+        appBarColors: [AppColors.primary, AppColors.primaryActive],
         accentIcon: Icons.local_grocery_store_rounded,
       );
     }
@@ -153,7 +177,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         name.contains('tech')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFF0F6FF), Color(0xFFD9E8FF)],
-        appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+        appBarColors: [AppColors.primary, AppColors.primaryActive],
         accentIcon: Icons.devices_rounded,
       );
     }
@@ -163,7 +187,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         name.contains('para')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFFFF1F5), Color(0xFFFFDEEA)],
-        appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+        appBarColors: [AppColors.primary, AppColors.primaryActive],
         accentIcon: Icons.spa_rounded,
       );
     }
@@ -171,14 +195,14 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     if (name.contains('gift') || name.contains('present')) {
       return const _PageVisualTheme(
         backgroundColors: [Color(0xFFFFF9EC), Color(0xFFFBE8B8)],
-        appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+        appBarColors: [AppColors.primary, AppColors.primaryActive],
         accentIcon: Icons.card_giftcard_rounded,
       );
     }
 
     return const _PageVisualTheme(
       backgroundColors: [Color(0xFFF7F7F7), Color(0xFFEAEAEA)],
-      appBarColors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+      appBarColors: [AppColors.primary, AppColors.primaryActive],
       accentIcon: Icons.storefront_rounded,
     );
   }
@@ -352,34 +376,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     );
 
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        // ✅ UPDATED: Use translated category name in AppBar
-        title: Text(
-          _translateCategoryName(widget.categoryName),
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: black,
-          ),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: const [Color(0xFFCFC000), Color(0xFFFFD600)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: const BorderRadius.only(
-              bottomLeft: Radius.circular(25.0),
-              bottomRight: Radius.circular(25.0),
-            ),
-          ),
-        ),
-        toolbarHeight: kToolbarHeight + 15, // Add 15px height
-        elevation: 0,
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text(_translateCategoryName(widget.categoryName)),
         centerTitle: false,
-        iconTheme: const IconThemeData(color: black),
       ),
       body: subcategoriesAsync.when(
         loading: () => _buildModernLoadingState(),
@@ -390,6 +390,16 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           ),
         ),
         data: (subcategoriesResult) {
+          if ((subcategoriesResult['cache_stale'] ?? false) == true) {
+            unawaited(
+              refreshSubcategoriesInBackground(
+                ref,
+                typeId: widget.businessTypeId,
+                languageCode: context.locale.languageCode,
+              ),
+            );
+          }
+
           if (subcategoriesResult['success'] != true) {
             return _buildModernErrorState(
               _tr(
@@ -410,14 +420,11 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             return _buildSubcategorySelection(subcategories);
           }
 
-          final ownersAsync = ref.watch(
-            ownersBySubcategoryProvider(
-              OwnersBySubcategoryArgs(
-                typeId: widget.businessTypeId,
-                subcategoryId: selectedId,
-              ),
-            ),
+          final ownersArgs = OwnersBySubcategoryArgs(
+            typeId: widget.businessTypeId,
+            subcategoryId: selectedId,
           );
+          final ownersAsync = ref.watch(ownersBySubcategoryProvider(ownersArgs));
 
           return ownersAsync.when(
             loading: () => _buildModernLoadingState(),
@@ -427,19 +434,8 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                 "Failed to load businesses : $err",
               ),
             ),
-            data: (ownersResult) {
-              if (ownersResult['success'] != true) {
-                return _buildModernErrorState(
-                  _tr(
-                    "category_details_page.Failed_to_load_businesses",
-                    "Failed to load businesses",
-                  ),
-                );
-              }
-
-              final owners = ownersResult['data'] as List<dynamic>? ?? [];
-              final shops = owners
-                  .whereType<Map<String, dynamic>>()
+            data: (ownersState) {
+              final shops = ownersState.items
                   .map(Shop.fromJson)
                   .where((shop) => shop.id != 0)
                   .toList();
@@ -456,7 +452,12 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                   Expanded(
                     child: shops.isEmpty
                         ? _buildModernEmptyState()
-                        : _buildModernBusinessesList(context, shops),
+                        : _buildModernBusinessesList(
+                            context,
+                            shops,
+                            isLoadingMore: ownersState.isLoadingMore,
+                            ownersArgs: ownersArgs,
+                          ),
                   ),
                 ],
               );
@@ -550,7 +551,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         .toList();
 
     return Container(
-      color: white,
+      color: greyBg,
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -675,7 +676,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   }) {
     return Container(
       width: double.infinity,
-      color: white,
+      color: greyBg,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Row(
         children: [
@@ -728,15 +729,21 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     );
   }
 
-  Widget _buildModernBusinessesList(BuildContext context, List<Shop> shops) {
+  Widget _buildModernBusinessesList(
+    BuildContext context,
+    List<Shop> shops, {
+    required bool isLoadingMore,
+    required OwnersBySubcategoryArgs ownersArgs,
+  }) {
+    final itemCount = shops.length + (isLoadingMore ? 1 : 0);
+
     return Column(
       children: [
-        // Header with business count
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
           decoration: BoxDecoration(
-            color: white,
+            color: greyBg,
             boxShadow: [
               BoxShadow(
                 color: lightGrey,
@@ -746,8 +753,6 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             ],
           ),
         ),
-
-        // Businesses list
         Expanded(
           child: RefreshIndicator(
             backgroundColor: primaryYellow,
@@ -756,21 +761,29 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ref.invalidate(
                 localizedSubcategoriesProvider(_subcategoriesArgs()),
               );
-              if (_selectedSubcategoryId != null) {
-                ref.invalidate(
-                  ownersBySubcategoryProvider(
-                    OwnersBySubcategoryArgs(
-                      typeId: widget.businessTypeId,
-                      subcategoryId: _selectedSubcategoryId!,
-                    ),
-                  ),
-                );
-              }
+              await ref
+                  .read(ownersBySubcategoryProvider(ownersArgs).notifier)
+                  .refresh();
             },
             child: ListView.builder(
+              controller: _shopsScrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
-              itemCount: shops.length,
+              itemCount: itemCount,
               itemBuilder: (context, index) {
+                if (index >= shops.length) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+
                 final shop = shops[index];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -795,7 +808,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(
-            color: white,
+            color: greyBg,
             boxShadow: [
               BoxShadow(
                 color: lightGrey,
@@ -974,14 +987,16 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                   localizedSubcategoriesProvider(_subcategoriesArgs()),
                 );
                 if (_selectedSubcategoryId != null) {
-                  ref.invalidate(
-                    ownersBySubcategoryProvider(
-                      OwnersBySubcategoryArgs(
-                        typeId: widget.businessTypeId,
-                        subcategoryId: _selectedSubcategoryId!,
-                      ),
-                    ),
-                  );
+                  ref
+                      .read(
+                        ownersBySubcategoryProvider(
+                          OwnersBySubcategoryArgs(
+                            typeId: widget.businessTypeId,
+                            subcategoryId: _selectedSubcategoryId!,
+                          ),
+                        ).notifier,
+                      )
+                      .refresh();
                 }
               },
               style: ElevatedButton.styleFrom(

@@ -1,5 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
+
 class PrivacyPolicyPage extends StatefulWidget {
   const PrivacyPolicyPage({super.key});
 
@@ -8,7 +11,7 @@ class PrivacyPolicyPage extends StatefulWidget {
 }
 
 class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
-  static const Color _goldColor = Color(0xFFCFC000);
+  static const Color _accentColor = AppColors.primary;
   static const Color _bodyTextColor = Color(0xFF666666);
   static const String _inShortLabelFallback = 'In Short';
 
@@ -91,27 +94,15 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
   Widget build(BuildContext context) {
     if (!_stringsReady) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: _goldColor)),
+        backgroundColor: greyBg,
+        body: Center(child: CircularProgressIndicator(color: _accentColor)),
       );
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: _goldColor,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          _tr('privacy.app_bar', 'Privacy Policy'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text(_tr('privacy.app_bar', 'Privacy Policy')),
       ),
       body: ListView(
         controller: _scrollController,

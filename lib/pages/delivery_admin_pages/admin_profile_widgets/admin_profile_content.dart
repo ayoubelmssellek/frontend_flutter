@@ -12,6 +12,8 @@ import 'package:food_app/pages/delivery_admin_pages/admin_profile_widgets/admin_
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/tracking_provider.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_dialogs.dart';
 
 class AdminProfileContent extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -28,111 +30,66 @@ class AdminProfileContent extends StatelessWidget {
   });
 
   void _logout(BuildContext context) {
-    bool isLoading = false;
-
-    showDialog(
+    AppDialog.showLogout(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: Text('admin_profile_page.logout'.tr()),
-            content: isLoading
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 16),
-                      Text('admin_profile_page.logging_out'.tr()),
-                    ],
-                  )
-                : Text('admin_profile_page.logout_confirmation'.tr()),
-            actions: isLoading
-                ? []
-                : [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text('common.cancel'.tr()),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        setState(() => isLoading = true);
+      title: 'profile_page.logout'.tr(),
+      message: 'profile_page.logout_confirmation'.tr(),
+      confirmLabel: 'profile_page.logout'.tr(),
+      cancelLabel: 'common.cancel'.tr(),
+      loadingLabel: 'profile_page.logging_out'.tr(),
+      onLogout: () async {
+        try {
+          await ref.read(trackingControllerProvider.notifier).stopAllTracking(
+                clearRemote: true,
+                markPausedForReminder: true,
+              );
 
-                        try {
-                          await ref
-                              .read(trackingControllerProvider.notifier)
-                              .stopAllTracking(
-                                clearRemote: true,
-                                markPausedForReminder: true,
-                              );
+          ref.read(myOrdersProvider.notifier).state = [];
+          ref.read(availableOrdersProvider.notifier).state = [];
 
-                          ref.read(myOrdersProvider.notifier).state = [];
-                          ref.read(availableOrdersProvider.notifier).state = [];
+          final authRepo = ref.read(authRepositoryProvider);
+          final result = await authRepo.logout();
 
-                          final authRepo = ref.read(authRepositoryProvider);
-                          final result = await authRepo.logout();
+          if (result['success'] == true) {
+            final messageKey = ErrorMapper.extractMessageKey(result);
+            if (messageKey != null && context.mounted) {
+              MessageHandler.showMessage(context, messageKey);
+            }
+            return true;
+          }
 
-                          // ✅ Use MessageHandler to show success message
-                          if (result['success'] == true) {
-                            final messageKey = ErrorMapper.extractMessageKey(
-                              result,
-                            );
-                            if (messageKey != null && context.mounted) {
-                              MessageHandler.showMessage(context, messageKey);
-                            }
-                          } else {
-                            // ✅ Show error message if logout failed
-                            final errorKey = ErrorMapper.extractMessageKey(
-                              result,
-                            );
-                            if (errorKey != null && context.mounted) {
-                              MessageHandler.showMessage(context, errorKey);
-                              return; // Don't navigate if logout failed
-                            }
-                          }
-
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const LoginPage(),
-                              ),
-                              (route) => false,
-                            );
-                          }
-                        } on DioException catch (e) {
-                          // ✅ Handle network errors
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            final errorKey = ErrorMapper.handleDioError(e);
-                            MessageHandler.showMessage(context, errorKey);
-                          }
-                        } on SocketException {
-                          // ✅ Handle network connection errors
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            MessageHandler.showMessage(
-                              context,
-                              'error.no_internet',
-                            );
-                          }
-                        } catch (e) {
-                          // ✅ Handle any other errors
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            MessageHandler.showMessage(
-                              context,
-                              'error.unknown',
-                            );
-                          }
-                        }
-                      },
-                      child: Text('admin_profile_page.logout'.tr()),
-                    ),
-                  ],
-          );
-        },
-      ),
+          final errorKey = ErrorMapper.extractMessageKey(result);
+          if (errorKey != null && context.mounted) {
+            MessageHandler.showMessage(context, errorKey);
+          }
+          return false;
+        } on DioException catch (e) {
+          if (context.mounted) {
+            MessageHandler.showMessage(
+              context,
+              ErrorMapper.handleDioError(e),
+            );
+          }
+          return false;
+        } on SocketException {
+          if (context.mounted) {
+            MessageHandler.showMessage(context, 'error.no_internet');
+          }
+          return false;
+        } catch (_) {
+          if (context.mounted) {
+            MessageHandler.showMessage(context, 'error.unknown');
+          }
+          return false;
+        }
+      },
+      onSuccess: () {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginPage()),
+          (route) => false,
+        );
+      },
     );
   }
 
@@ -140,7 +97,7 @@ class AdminProfileContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: onRefresh,
-      color: Colors.blue,
+      color: AppColors.primary,
       backgroundColor: Colors.white,
       child: CustomScrollView(
         slivers: [
@@ -163,9 +120,9 @@ class AdminProfileContent extends StatelessWidget {
                     child: ElevatedButton.icon(
                       onPressed: () => _logout(context),
                       icon: const Icon(Icons.logout),
-                      label: Text('admin_profile_page.logout'.tr()),
+                      label: Text('profile_page.logout'.tr()),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),

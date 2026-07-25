@@ -6,16 +6,15 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:food_app/models/app_feature_flags_model.dart';
-import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/repositories/tracking_repository.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/google_maps_config.dart';
 import '../../providers/tracking_provider.dart';
 import '../../utils/map_marker_assets.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/pages/orders/order_chat_page.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -42,7 +41,9 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
   final int orderId;
   final String orderLabel;
   final String? driverName;
+  /// Used only as optional SMS fallback (not shown in UI). Prefer in-app chat.
   final String? driverPhone;
+  final String? driverAvatar;
   final String? destinationLabel;
   final String? destinationAddress;
   final double? storeLat;
@@ -61,6 +62,7 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
     this.expectedDriverId,
     this.driverName,
     this.driverPhone,
+    this.driverAvatar,
     this.destinationLabel,
     this.destinationAddress,
     this.storeLat,
@@ -142,7 +144,6 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
     _initialCenterResolved = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.invalidate(featureFlagsProvider);
       _initMarkerIcons();
     });
     _resolveClientPosition();
@@ -411,6 +412,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
 
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
         title: Text(
           '${_tr('driver_tracking_page.title', 'Track Driver')} • ${widget.orderLabel}',
@@ -421,7 +423,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -721,7 +723,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     required int? liveTimestampMs,
   }) {
     const liveColor = Color(0xFF1E88E5);
-    const warnColor = Color(0xFFFF8F00);
+    const warnColor = AppColors.primary;
     const errorColor = Color(0xFFD32F2F);
     const okColor = Color(0xFF25A565);
 
@@ -862,9 +864,8 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     final title = widget.driverName?.trim().isNotEmpty == true
         ? widget.driverName!.trim()
         : _tr('driver_tracking_page.your_driver', 'Your driver');
-    final subtitle = widget.driverPhone?.trim().isNotEmpty == true
-        ? widget.driverPhone!.trim()
-        : isLiveTracking
+    // Do not show phone number — in-app order chat only (no SMS / call).
+    final subtitle = isLiveTracking
         ? _tr(
             'driver_tracking_page.live_tracking_active',
             'Live tracking active',
@@ -956,25 +957,9 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                   ),
                   Builder(
                     builder: (context) {
-                      final flags =
-                          ref.watch(featureFlagsProvider).valueOrNull ??
-                          AppFeatureFlags.defaults();
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (flags.showSmsDriver) ...[
-                            _buildActionIcon(
-                              icon: Icons.chat_bubble_outline_rounded,
-                              onTap: _openDriverChat,
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          if (flags.showCallDriver)
-                            _buildActionIcon(
-                              icon: Icons.call_outlined,
-                              onTap: _callDriver,
-                            ),
-                        ],
+                      return _buildActionIcon(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        onTap: _openOrderChat,
                       );
                     },
                   ),
@@ -1081,50 +1066,18 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     );
   }
 
-  Future<void> _callDriver() async {
-    final phone = widget.driverPhone?.trim();
-    if (phone == null || phone.isEmpty) {
-      _showHint(
-        _tr(
-          'driver_tracking_page.driver_phone_not_available',
-          'Driver phone is not available.',
+  void _openOrderChat() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderChatPage(
+          orderId: widget.orderId,
+          isDriver: false,
+          peerName: widget.driverName,
+          peerAvatar: widget.driverAvatar,
+          orderLabel: widget.orderLabel,
         ),
-      );
-      return;
-    }
-
-    final uri = Uri.parse('tel:$phone');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      _showHint(
-        _tr(
-          'driver_tracking_page.could_not_open_phone',
-          'Could not open phone dialer.',
-        ),
-      );
-    }
-  }
-
-  Future<void> _openDriverChat() async {
-    final phone = widget.driverPhone?.trim();
-    if (phone == null || phone.isEmpty) {
-      _showHint(
-        _tr(
-          'driver_tracking_page.driver_chat_not_available',
-          'Driver chat is not available.',
-        ),
-      );
-      return;
-    }
-
-    final uri = Uri.parse('sms:$phone');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      _showHint(
-        _tr(
-          'driver_tracking_page.could_not_open_messages',
-          'Could not open messages.',
-        ),
-      );
-    }
+      ),
+    );
   }
 
   void _centerOnDriver(LatLng? driverPos) {
@@ -1139,13 +1092,6 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     }
     final target = _initialCenter ?? _fallbackCenter;
     _controller!.animateCamera(CameraUpdate.newLatLngZoom(target, 16));
-  }
-
-  void _showHint(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
-    );
   }
 
   void _animateClientPerspectiveCamera({

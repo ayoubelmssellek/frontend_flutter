@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class StoreSuggestionBottomSheet extends StatefulWidget {
   final Function(String) onSuggestStore;
@@ -221,10 +222,10 @@ RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML ev
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFC63232), width: 2),
+                          borderSide: const BorderSide(color: AppColors.primary, width: 2),
                         ),
                         filled: true,
-                        fillColor: Colors.grey.shade50,
+                        fillColor: white,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
                       // ✅ FIXED: Use the secure validator
@@ -239,7 +240,7 @@ RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML ev
                       child: ElevatedButton(
                         onPressed: _isSubmitting ? null : _submitSuggestion,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFC63232),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(

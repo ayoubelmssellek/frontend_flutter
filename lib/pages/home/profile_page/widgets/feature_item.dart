@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class FeatureItem extends StatelessWidget {
   final IconData icon;
@@ -17,9 +18,7 @@ class FeatureItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Color palette from SearchPage
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color black = Color(0xFF000000);
+            const Color black = Color(0xFF000000);
     const Color white = Color(0xFFFFFFFF);
     const Color greyText = Color(0xFF666666);
 

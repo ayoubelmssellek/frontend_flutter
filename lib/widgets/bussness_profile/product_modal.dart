@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:http/http.dart' as http;
+import 'package:food_app/theme/app_colors.dart';
 
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
@@ -219,7 +220,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          colors: [AppColors.primary, AppColors.primary],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
@@ -287,14 +288,14 @@ class _ProductModalState extends ConsumerState<ProductModal>
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF6B35), Color(0xFFC63232)],
+          colors: [AppColors.primary, AppColors.primary],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFC63232).withOpacity(0.25),
+            color: AppColors.primary.withOpacity(0.25),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -340,7 +341,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
             child: Text(
               discountLabel,
               style: const TextStyle(
-                color: Color(0xFFC63232),
+                color: AppColors.primary,
                 fontWeight: FontWeight.w900,
                 fontSize: 15,
               ),
@@ -787,7 +788,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFC63232).withOpacity(0.9),
+                color: AppColors.primary.withOpacity(0.9),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
@@ -841,7 +842,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFFC63232),
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -987,7 +988,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                               style: TextStyle(
                                 fontSize: 13,
                                 color: _isBusinessOpen
-                                    ? const Color(0xFFC63232)
+                                    ? AppColors.primary
                                     : Colors.grey.shade400,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1197,7 +1198,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
               child: _isBusinessOpen
                   ? ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFC63232),
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

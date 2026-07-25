@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_text_styles.dart';
 
 class CartBottomBar extends ConsumerWidget {
   final Map<String, dynamic> shop;
@@ -21,45 +23,38 @@ class CartBottomBar extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AppColors.canvas,
+        border: Border(top: BorderSide(color: AppColors.hairline)),
+        boxShadow: [],
       ),
-      child: ElevatedButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
-          );
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Color(0xFFC63232),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              tr('cart_bottom_bar.view_cart', namedArgs: {
-                'count': totalItems.toString(),
-                'total': cartTotal.toStringAsFixed(2),
-              }),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
+      child: SafeArea(
+        top: false,
+        child: ElevatedButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
+            );
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.onPrimary,
+            elevation: 0,
+            minimumSize: const Size(double.infinity, 48),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
             ),
-          ],
+            textStyle: AppTextStyles.button,
+          ),
+          child: Text(
+            tr('cart_bottom_bar.view_cart', namedArgs: {
+              'count': totalItems.toString(),
+              'total': cartTotal.toStringAsFixed(2),
+            }),
+            style: AppTextStyles.button,
+          ),
         ),
       ),
     );

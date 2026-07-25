@@ -4,13 +4,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 /// Reminds drivers after they declined live-tracking disclosure.
 class DriverClientTrackingReminder {
   DriverClientTrackingReminder._();
 
-  static const Color _gold = Color(0xFFCFC000);
-  static const Color _red = Color(0xFFC63232);
+  static const Color _gold = AppColors.primary;
+  static const Color _red = AppColors.primary;
   static const Color _surface = Color(0xFF1E1E1E);
 
   static void clearDismissedForOrder() {
@@ -191,9 +192,11 @@ class DriverClientTrackingReminder {
                       _hideSnackBar(hostContext);
                     },
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white70,
+                      // Theme OutlinedButton is white+dark; force contrast on dark card.
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.transparent,
                       side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.35),
+                        color: Colors.white.withValues(alpha: 0.45),
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
@@ -202,7 +205,10 @@ class DriverClientTrackingReminder {
                     ),
                     child: Text(
                       _tr('driver_live_tracking.snackbar_close', 'Close'),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -225,7 +231,10 @@ class DriverClientTrackingReminder {
                     ),
                     child: Text(
                       _tr('driver_live_tracking.snackbar_action', 'Enable'),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),

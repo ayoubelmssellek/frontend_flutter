@@ -10,6 +10,8 @@ import 'package:food_app/pages/home/profile_page/widgets/section_widget.dart';
 import 'package:food_app/services/language_selector.dart';
 import 'package:food_app/utils/notification_popup_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_chrome.dart';
 
 
 class GuestProfile extends ConsumerWidget { // ✅ Change to ConsumerWidget
@@ -47,26 +49,13 @@ class GuestProfile extends ConsumerWidget { // ✅ Change to ConsumerWidget
       Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage()));
     }
 
-    // Color palette from SearchPage
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color accentYellow = Color(0xFFFFD600);
     const Color black = Color(0xFF000000);
     const Color white = Color(0xFFFFFFFF);
 
 return Container(
   width: double.infinity,
   padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-  decoration: BoxDecoration(
-      gradient: LinearGradient(
-            colors: [primaryYellow, accentYellow],
-        
-          ),
-    borderRadius: const BorderRadius.only(
-      bottomLeft: Radius.circular(25.0),
-      bottomRight: Radius.circular(25.0),
-    ),
-  ),
+  decoration: AppChrome.homeHeaderDecoration,
   child: Column(
     children: [
       // Avatar
@@ -244,10 +233,6 @@ return Container(
   }
  
   void _showDeliveryRegistration(BuildContext context) {
-    // Color palette from SearchPage
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color secondaryRed = Color(0xFFC63232);
-    const Color accentYellow = Color(0xFFFFD600);
     const Color black = Color(0xFF000000);
     const Color white = Color(0xFFFFFFFF);
     const Color greyText = Color(0xFF666666);
@@ -279,13 +264,9 @@ return Container(
               // Header with gradient
               Container(
                 padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [primaryYellow, accentYellow],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: const BorderRadius.only(
+                decoration: const BoxDecoration(
+                  color: AppChrome.brand,
+                  borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(24),
                     topRight: Radius.circular(24),
                   ),
@@ -431,17 +412,11 @@ void _showPrivacyPolicy(BuildContext context) {
       _tr("guest_profile_page.Close","Close"),
     );
   }
-    void _showContactSupport(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => const ContactSupportDialog(),
-    );
+  void _showContactSupport(BuildContext context) {
+    ContactSupportDialog.show(context);
   }
 
   void _showStandardDialog(BuildContext context, String title, String content, String buttonText) {
-    // Color palette from SearchPage
-    const Color primaryYellow = Color(0xFFCFC000);
-    const Color accentYellow = Color(0xFFFFD600);
     const Color black = Color(0xFF000000);
     const Color white = Color(0xFFFFFFFF);
     const Color greyText = Color(0xFF666666);
@@ -473,13 +448,9 @@ void _showPrivacyPolicy(BuildContext context) {
               // Header with gradient
               Container(
                 padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [primaryYellow, accentYellow],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: const BorderRadius.only(
+                decoration: const BoxDecoration(
+                  color: AppChrome.brand,
+                  borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(24),
                     topRight: Radius.circular(24),
                   ),
@@ -526,7 +497,7 @@ void _showPrivacyPolicy(BuildContext context) {
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Color(0xFFC63232),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: white,
                           minimumSize: Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(

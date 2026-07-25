@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/utils/privacy_policy.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 /// Google Play–compliant prominent disclosure shown before BACKGROUND_LOCATION
 /// is requested. Driver delivery flow only — never shown to clients/guests.
@@ -39,7 +40,7 @@ class DriverBackgroundLocationDisclosure {
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFC63232).withOpacity(0.08),
+                      color: AppColors.primary.withOpacity(0.08),
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(20),
                       ),
@@ -50,12 +51,12 @@ class DriverBackgroundLocationDisclosure {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFC63232).withOpacity(0.15),
+                            color: AppColors.primary.withOpacity(0.15),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
                             Icons.location_on,
-                            color: Color(0xFFC63232),
+                            color: AppColors.primary,
                             size: 28,
                           ),
                         ),
@@ -151,7 +152,7 @@ class DriverBackgroundLocationDisclosure {
                         ElevatedButton(
                           onPressed: () => Navigator.pop(dialogContext, true),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFC63232),
+                            backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(

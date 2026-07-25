@@ -259,8 +259,27 @@ final subcategoriesProvider = FutureProvider.family<Map<String, dynamic>, int>((
   ref,
   typeId,
 ) async {
+  final cacheKey = HomeFeedCache.subcategoriesKey(typeId, 'ar');
+  final cached = await HomeFeedCache.read(
+    cacheKey,
+    ttl: HomeFeedCache.subcategoriesTtl,
+  );
+  if (cached != null && cached.data is List) {
+    return {
+      'success': true,
+      'message_key': 'auth.success.subcategories_fetched',
+      'data': cached.data,
+      'from_cache': true,
+      'cache_stale': cached.isStale,
+    };
+  }
+
   final repo = ref.read(businessRepositoryProvider);
-  return await repo.getSubcategoriesByBusinessType(typeId);
+  final result = await repo.getSubcategoriesByBusinessType(typeId);
+  if (result['success'] == true && result['data'] is List) {
+    await HomeFeedCache.write(cacheKey, result['data']);
+  }
+  return result;
 });
 
 /// ✅ Subcategories by business type with localized names
@@ -269,22 +288,63 @@ final localizedSubcategoriesProvider =
       ref,
       args,
     ) async {
+      final lang = (args.languageCode ?? 'ar').toLowerCase();
+      final cacheKey = HomeFeedCache.subcategoriesKey(args.typeId, lang);
+      final cached = await HomeFeedCache.read(
+        cacheKey,
+        ttl: HomeFeedCache.subcategoriesTtl,
+      );
+      if (cached != null && cached.data is List) {
+        return {
+          'success': true,
+          'message_key': 'auth.success.subcategories_fetched',
+          'data': cached.data,
+          'from_cache': true,
+          'cache_stale': cached.isStale,
+        };
+      }
+
       final repo = ref.read(businessRepositoryProvider);
-      return await repo.getSubcategoriesByBusinessType(
+      final result = await repo.getSubcategoriesByBusinessType(
         args.typeId,
         languageCode: args.languageCode,
       );
+      if (result['success'] == true && result['data'] is List) {
+        await HomeFeedCache.write(cacheKey, result['data']);
+      }
+      return result;
     });
+
+Future<void> refreshSubcategoriesInBackground(
+  WidgetRef ref, {
+  required int typeId,
+  String? languageCode,
+}) async {
+  final lang = (languageCode ?? 'ar').toLowerCase();
+  final cacheKey = HomeFeedCache.subcategoriesKey(typeId, lang);
+  final repo = ref.read(businessRepositoryProvider);
+  final result = await repo.getSubcategoriesByBusinessType(
+    typeId,
+    languageCode: languageCode,
+  );
+  if (result['success'] == true && result['data'] is List) {
+    await HomeFeedCache.write(cacheKey, result['data']);
+    ref.invalidate(subcategoriesProvider(typeId));
+    ref.invalidate(
+      localizedSubcategoriesProvider(
+        SubcategoriesByTypeArgs(typeId: typeId, languageCode: languageCode),
+      ),
+    );
+  }
+}
 
 class OwnersBySubcategoryArgs {
   final int typeId;
   final int subcategoryId;
-  final int page;
 
   const OwnersBySubcategoryArgs({
     required this.typeId,
     required this.subcategoryId,
-    this.page = 1,
   });
 
   @override
@@ -292,27 +352,116 @@ class OwnersBySubcategoryArgs {
     if (identical(this, other)) return true;
     return other is OwnersBySubcategoryArgs &&
         other.typeId == typeId &&
-        other.subcategoryId == subcategoryId &&
-        other.page == page;
+        other.subcategoryId == subcategoryId;
   }
 
   @override
-  int get hashCode => Object.hash(typeId, subcategoryId, page);
+  int get hashCode => Object.hash(typeId, subcategoryId);
 }
 
-/// ✅ Owners filtered by selected business type + subcategory
-final ownersBySubcategoryProvider =
-    FutureProvider.family<Map<String, dynamic>, OwnersBySubcategoryArgs>((
-      ref,
-      args,
-    ) async {
-  final repo = ref.read(businessRepositoryProvider);
-  return await repo.getOwnersByTypeAndSubcategory(
-    typeId: args.typeId,
-    subcategoryId: args.subcategoryId,
-    page: args.page,
-  );
-});
+class OwnersBySubcategoryState {
+  const OwnersBySubcategoryState({
+    this.items = const [],
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.page = 0,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final int page;
+
+  OwnersBySubcategoryState copyWith({
+    List<Map<String, dynamic>>? items,
+    bool? hasMore,
+    bool? isLoadingMore,
+    int? page,
+  }) {
+    return OwnersBySubcategoryState(
+      items: items ?? this.items,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      page: page ?? this.page,
+    );
+  }
+}
+
+/// Page 1 on open, loadMore on scroll (same pattern as notifications).
+class OwnersBySubcategoryNotifier
+    extends FamilyAsyncNotifier<OwnersBySubcategoryState, OwnersBySubcategoryArgs> {
+  @override
+  Future<OwnersBySubcategoryState> build(OwnersBySubcategoryArgs args) async {
+    final result = await ref.read(businessRepositoryProvider).getOwnersByTypeAndSubcategory(
+          typeId: args.typeId,
+          subcategoryId: args.subcategoryId,
+          page: 1,
+        );
+
+    if (result['success'] != true) {
+      throw Exception(
+        result['error_key']?.toString() ?? 'Failed to load businesses',
+      );
+    }
+
+    final raw = result['data'] as List<dynamic>? ?? const [];
+    final items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+    return OwnersBySubcategoryState(
+      items: items,
+      hasMore: result['has_more'] == true,
+      page: 1,
+    );
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => build(arg));
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore || current.isLoadingMore) return;
+
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+
+    final nextPage = current.page + 1;
+    final result = await ref.read(businessRepositoryProvider).getOwnersByTypeAndSubcategory(
+          typeId: arg.typeId,
+          subcategoryId: arg.subcategoryId,
+          page: nextPage,
+        );
+
+    if (result['success'] != true) {
+      state = AsyncData(current.copyWith(isLoadingMore: false));
+      return;
+    }
+
+    final raw = result['data'] as List<dynamic>? ?? const [];
+    final nextItems =
+        raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+    final existingIds = current.items.map((e) => e['id']?.toString()).toSet();
+    final appended = [
+      ...current.items,
+      ...nextItems.where((i) => !existingIds.contains(i['id']?.toString())),
+    ];
+
+    state = AsyncData(
+      current.copyWith(
+        items: appended,
+        hasMore: result['has_more'] == true,
+        isLoadingMore: false,
+        page: nextPage,
+      ),
+    );
+  }
+}
+
+final ownersBySubcategoryProvider = AsyncNotifierProvider.family<
+    OwnersBySubcategoryNotifier,
+    OwnersBySubcategoryState,
+    OwnersBySubcategoryArgs>(OwnersBySubcategoryNotifier.new);
 
 // Provider for fetching business products
 final businessProductsProvider =

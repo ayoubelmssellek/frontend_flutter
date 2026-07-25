@@ -6,6 +6,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/models/order_model.dart';
 import 'package:food_app/providers/order_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class _DriverCancelReasonOption {
   final String key;
@@ -131,7 +132,7 @@ class _DriverCancelOrderPageState extends ConsumerState<DriverCancelOrderPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
+      backgroundColor: greyBg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -139,7 +140,7 @@ class _DriverCancelOrderPageState extends ConsumerState<DriverCancelOrderPage> {
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -217,7 +218,7 @@ class _DriverCancelOrderPageState extends ConsumerState<DriverCancelOrderPage> {
                       : 'driver_cancel_page.only_accepted'.tr(),
                   style: TextStyle(
                     fontSize: 13,
-                    color: _canCancel ? Colors.grey : Colors.orange,
+                    color: _canCancel ? Colors.grey : AppColors.primary,
                     height: 1.4,
                     fontWeight: _canCancel ? FontWeight.w500 : FontWeight.w700,
                   ),
@@ -254,7 +255,7 @@ class _DriverCancelOrderPageState extends ConsumerState<DriverCancelOrderPage> {
                             color:
                                 _selectedReasonKey == reason.key &&
                                     _customReasonController.text.trim().isEmpty
-                                ? const Color(0xFFCFC000)
+                                ? AppColors.primary
                                 : const Color(0xFFE5E7EB),
                           ),
                         ),
@@ -297,7 +298,7 @@ class _DriverCancelOrderPageState extends ConsumerState<DriverCancelOrderPage> {
                                       _customReasonController.text
                                           .trim()
                                           .isEmpty
-                                  ? const Color(0xFFCFC000)
+                                  ? AppColors.primary
                                   : Colors.grey,
                             ),
                           ],

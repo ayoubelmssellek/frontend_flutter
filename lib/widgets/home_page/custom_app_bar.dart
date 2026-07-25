@@ -11,13 +11,8 @@ import 'package:food_app/providers/notifications_providers.dart';
 import '../../providers/location_provider.dart';
 import '../../config/service_areas_config.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
 
 String _tr(String key, String fallback) {
   try {
@@ -164,7 +159,7 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
 
     final notificationsAsync = ref.watch(notificationsProvider);
     final unreadCount = notificationsAsync.maybeWhen(
-      data: (items) => items.where((item) => !item.isRead).length,
+      data: (state) => state.unreadCount,
       orElse: () => 0,
     );
 
@@ -194,7 +189,7 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                       children: [
                         Icon(
                           Icons.location_on,
-                          color: isInServiceArea ? secondaryRed : Colors.orange,
+                          color: isInServiceArea ? AppColors.navy : AppColors.error,
                           size: 18,
                         ),
                         const SizedBox(width: 6),
@@ -205,8 +200,8 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: isInServiceArea
-                                  ? secondaryRed
-                                  : Colors.orange,
+                                  ? AppColors.navy
+                                  : AppColors.error,
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -219,14 +214,14 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: isInServiceArea ? black : Colors.orange,
+                              color: isInServiceArea ? black : AppColors.error,
                             ),
                           ),
                         ),
                         const SizedBox(width: 2),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          color: isInServiceArea ? secondaryRed : Colors.orange,
+                          color: isInServiceArea ? AppColors.navy : AppColors.error,
                           size: 20,
                         ),
                       ],

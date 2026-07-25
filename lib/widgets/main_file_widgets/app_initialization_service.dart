@@ -14,6 +14,7 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/update_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/widgets/update_dialog.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 
 class AppInitializationService {
   final WidgetRef ref;
@@ -145,6 +146,13 @@ class AppInitializationService {
       final isLogged = await _secureStorage.read(key: 'isLogged');
 
       if (isLogged == 'true') {
+        // Instagram-style: rotate JWT on cold start if near expiry / expired.
+        try {
+          await TokenRefreshService.ensureFreshToken(
+            refreshIfExpiresWithin: const Duration(minutes: 15),
+          );
+        } catch (_) {}
+
         final cached = await _loadCachedUserAndDetermineRoute();
         if (cached.userData != null) {
           unawaited(_refreshUserInBackground());

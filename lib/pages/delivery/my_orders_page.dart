@@ -16,6 +16,7 @@ import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
 import 'driver_cancel_order_page.dart';
 import 'driver_order_details_page.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class MyOrdersPage extends ConsumerStatefulWidget {
   const MyOrdersPage({super.key});
@@ -26,17 +27,22 @@ class MyOrdersPage extends ConsumerStatefulWidget {
 
 class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   bool _isLoading = false;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  int _page = 0;
   bool _hasHandledTokenNavigation = false;
   final Set<int> _updatingOrderIds = {};
+  final _scrollController = ScrollController();
   ProviderSubscription<int>? _reloadTickSub;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
 
     ref.listenManual<int>(myOrdersLoadRequestProvider, (previous, next) {
       if (previous != next && mounted) {
-        _loadMyOrders();
+        _loadMyOrders(reset: true);
       }
     });
 
@@ -45,9 +51,27 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
       next,
     ) {
       if (previous != next && mounted) {
-        _loadMyOrders();
+        _loadMyOrders(reset: true);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _reloadTickSub?.close();
+    _hasHandledTokenNavigation = false;
+    _updatingOrderIds.clear();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 240) {
+      _loadMyOrders(reset: false);
+    }
   }
 
   void _navigateToTokenExpiredPage([String? customMessage]) {
@@ -130,67 +154,77 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     return merged;
   }
 
-  Future<void> _loadMyOrders() async {
-    if (_isLoading) return;
+  Future<void> _loadMyOrders({bool reset = true}) async {
+    if (reset) {
+      if (_isLoading) return;
+      setState(() {
+        _isLoading = true;
+        _page = 0;
+        _hasMore = true;
+      });
+    } else {
+      if (_isLoading || _isLoadingMore || !_hasMore) return;
+      setState(() => _isLoadingMore = true);
+    }
 
-    setState(() => _isLoading = true);
+    final nextPage = reset ? 1 : _page + 1;
 
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
 
-      // ✅ FIX: Now returns Map, need to extract data
-      final result = await deliveryRepo.getMyOrders();
+      final result = await deliveryRepo.getMyOrders(page: nextPage, perPage: 10);
 
-      // ✅ Check if successful
       if (result['success'] == true) {
-        // Extract the orders list from data field
         final dynamic data = result['data'];
+        List<Order> pageOrders = [];
 
         if (data is List<Order>) {
-          // Data is already List<Order> - use it directly
-          final List<Order> orders = data;
-
-          _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
+          pageOrders = data;
         } else if (data is List) {
-          // Data is List<dynamic> - check what's inside
-
           if (data.isNotEmpty) {
-            // Check if items are already Order objects
             if (data.first is Order) {
-              final orders = data.cast<Order>().toList();
-              _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
+              pageOrders = data.cast<Order>().toList();
             } else if (data.first is Map<String, dynamic>) {
-              // Convert Map to Order
-              final List<Order> orders = data
+              pageOrders = data
                   .whereType<Map<String, dynamic>>()
                   .map((json) => Order.fromJson(json))
                   .toList();
-
-              _setOrdersAndSync(_mergeFetchedWithLocalAccepted(orders));
-            } else {
-              _setOrdersAndSync(_mergeFetchedWithLocalAccepted([]));
             }
-          } else {
-            _setOrdersAndSync(_mergeFetchedWithLocalAccepted([]));
           }
+        }
+
+        final hasMore = result['has_more'] == true;
+        if (reset) {
+          _setOrdersAndSync(_mergeFetchedWithLocalAccepted(pageOrders));
         } else {
-          _setOrdersAndSync(_mergeFetchedWithLocalAccepted([]));
+          final existing = ref.read(myOrdersProvider);
+          final existingIds = existing.map((o) => o.id).toSet();
+          final merged = [
+            ...existing,
+            ...pageOrders.where((o) => !existingIds.contains(o.id)),
+          ];
+          _setOrdersAndSync(merged);
+        }
+
+        if (mounted) {
+          setState(() {
+            _page = nextPage;
+            _hasMore = hasMore;
+          });
         }
       } else {
-        // ✅ Show error from backend
         final errorKey = ErrorMapper.extractMessageKey(result);
         MessageHandler.showMessage(
           context,
           errorKey ?? 'my_orders_page.failed_load_orders',
         );
 
-        _setOrdersAndSync([]);
+        if (reset) _setOrdersAndSync([]);
       }
     } catch (e) {
       _handleTokenError(e);
 
       if (mounted && !ErrorHandlerService.isTokenError(e)) {
-        // ✅ Use MessageHandler for errors
         if (e is DioException) {
           final errorKey = ErrorMapper.handleDioError(e);
           MessageHandler.showMessage(context, errorKey);
@@ -200,10 +234,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         }
       }
 
-      _setOrdersAndSync([]);
+      if (reset) _setOrdersAndSync([]);
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
       }
     }
   }
@@ -211,7 +248,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   Color _getStatusColor(OrderStatus status) {
     switch (status) {
       case OrderStatus.pending:
-        return Colors.orange;
+        return AppColors.primary;
       case OrderStatus.accepted:
         return Colors.blue;
       case OrderStatus.delivered:
@@ -296,9 +333,9 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.orange.shade50,
+          color: AppColors.primaryDisabled.withOpacity(0.35),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.orange.shade100),
+          border: Border.all(color: AppColors.primaryDisabled),
         ),
         child: Text(
           lines.join('\n'),
@@ -523,11 +560,24 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
     }
 
     return RefreshIndicator(
-      onRefresh: _loadMyOrders,
+      onRefresh: () => _loadMyOrders(reset: true),
       child: ListView.builder(
+        controller: _scrollController,
         padding: const EdgeInsets.all(16),
-        itemCount: myOrders.length,
+        itemCount: myOrders.length + (_isLoadingMore ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index >= myOrders.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
           final order = myOrders[index];
           return _buildOrderCard(order);
         },
@@ -804,7 +854,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
-                          color: Colors.deepOrange,
+                          color: AppColors.primary,
                         ),
                       ),
                       // ✅ NEW: Show extras count if any
@@ -1199,7 +1249,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: _isLoading ? null : _loadMyOrders,
+              onPressed: _isLoading ? null : () => _loadMyOrders(reset: true),
               icon: _isLoading
                   ? const SizedBox(
                       width: 16,
@@ -1216,7 +1266,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                     : 'my_orders_page.refresh_orders'.tr(),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepOrange,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -1228,13 +1278,5 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _reloadTickSub?.close();
-    _hasHandledTokenNavigation = false;
-    _updatingOrderIds.clear();
-    super.dispose();
   }
 }

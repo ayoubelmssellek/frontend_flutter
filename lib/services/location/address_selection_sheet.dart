@@ -4,14 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'saved_addresses_screen.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -202,12 +196,12 @@ class AddressSelectionSheet extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
-      color: isSelected ? primaryYellow.withOpacity(0.1) : lightGrey,
+      color: isSelected ? primaryYellow.withOpacity(0.12) : white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isSelected ? primaryYellow : Colors.transparent,
-          width: 2,
+          color: isSelected ? primaryYellow : AppColors.hairlineSoft,
+          width: isSelected ? 2 : 1,
         ),
       ),
       child: ListTile(

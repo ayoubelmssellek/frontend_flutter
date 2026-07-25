@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/meal_reel.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class ReelItem extends StatefulWidget {
   const ReelItem({
@@ -117,7 +118,7 @@ class _ReelItemState extends State<ReelItem> {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFFFF6B35);
+    const accent = AppColors.primary;
 
     return GestureDetector(
       onTap: () {
@@ -407,14 +408,14 @@ class _BottomActionBar extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFFF824D), Color(0xFFFF6B35)],
+                      colors: [Color(0xFFFF824D), AppColors.primary],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFFF6B35).withOpacity(0.3),
+                        color: AppColors.primary.withOpacity(0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),

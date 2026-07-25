@@ -16,6 +16,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:http/http.dart' as http;
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_text_styles.dart';
 
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
@@ -57,6 +59,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   late final AnimationController _animationController;
   late final Animation<double> _fadeAnimation;
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _categoryChipsController = ScrollController();
   String _selectedCategory = 'All';
   List<dynamic> _products = [];
   bool _hasOpenedInitialModal = false;
@@ -64,6 +67,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   bool _hasAppliedInitialOffersFilter = false;
   bool _hasHandledInitialDeepLink = false;
   int _activeSection = 0; // 0=Products/All, 1=Packs
+  bool _isProgrammaticCategoryScroll = false;
+  bool _categorySyncScheduled = false;
+  final Map<String, GlobalKey> _categorySectionKeys = {};
+  /// Only used by the sticky chip row (never the in-body duplicate).
+  final Map<String, GlobalKey> _stickyChipKeys = {};
 
   List<dynamic> _packs = [];
   List<dynamic> _offers = [];
@@ -126,10 +134,159 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     } else if (!shouldShowFixedHeader && isAnimatingOrComplete) {
       _headerAnimationController.reverse();
     }
+
+    _scheduleSelectedCategorySync();
+  }
+
+  void _scheduleSelectedCategorySync() {
+    if (_categorySyncScheduled || _isProgrammaticCategoryScroll) return;
+    _categorySyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _categorySyncScheduled = false;
+      _syncSelectedCategoryWithScroll();
+    });
+  }
+
+  void _syncSelectedCategoryWithScroll() {
+    if (!mounted || _isProgrammaticCategoryScroll) return;
+    if (_selectedCategory == _offersFilterKey) return;
+    if (_activeSection != 0) return;
+    if (!_scrollController.hasClients) return;
+
+    final media = MediaQuery.of(context);
+    final probeY = media.padding.top +
+        kToolbarHeight +
+        (_headerAnimationController.value > 0.5 ? 88 : 24);
+
+    // Walk categories in the SAME order as the product sections / chip row.
+    final ordered = _categoryOrderFromProducts(_products);
+    String? activeCategory;
+    double bestTop = double.negativeInfinity;
+
+    for (final category in ordered) {
+      final key = _categorySectionKeys[category];
+      final ctx = key?.currentContext;
+      if (ctx == null || !ctx.mounted) continue;
+      final box = ctx.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+
+      final top = box.localToGlobal(Offset.zero).dy;
+      if (top <= probeY && top >= bestTop) {
+        bestTop = top;
+        activeCategory = category;
+      }
+    }
+
+    if (_scrollController.offset < 180) {
+      activeCategory = 'All';
+    }
+
+    if (activeCategory == null || activeCategory == _selectedCategory) return;
+
+    final selected = activeCategory;
+    setState(() => _selectedCategory = selected);
+    // Wait for the red (selected) chip to rebuild at full width, then center it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollActiveChipIntoView(selected);
+    });
+  }
+
+  void _scrollActiveChipIntoView(String category) {
+    // Prefer exact ensureVisible on the sticky row (keys only exist there).
+    final key = _stickyChipKeys[category];
+    final ctx = key?.currentContext;
+    if (ctx != null && ctx.mounted) {
+      try {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 240),
+          alignment: 0.5, // center chip so the full name is visible
+          curve: Curves.easeOut,
+        );
+      } catch (_) {}
+      return;
+    }
+
+    // Fallback before sticky header mounts: estimate from label length.
+    if (!_categoryChipsController.hasClients) return;
+    final categories = _getCategories(_products);
+    final index = categories.indexOf(category);
+    if (index < 0) return;
+
+    double offset = 0;
+    for (var i = 0; i < index; i++) {
+      offset += _estimateChipWidth(categories[i]);
+    }
+    final viewport = _categoryChipsController.position.viewportDimension;
+    final chipW = _estimateChipWidth(category);
+    final target = (offset - (viewport - chipW) / 2)
+        .clamp(0.0, _categoryChipsController.position.maxScrollExtent);
+
+    _categoryChipsController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+    );
+  }
+
+  double _estimateChipWidth(String category) {
+    if (category == _offersFilterKey) return 120;
+    if (category == 'All') return 72;
+    // padding 32 + ~7.5px per character at fontSize 14 + margin 8
+    return (32 + category.length * 7.5 + 8).clamp(72.0, 220.0);
+  }
+
+  Future<void> _scrollToCategorySection(String category) async {
+    if (category == 'All') {
+      if (!_scrollController.hasClients) return;
+      _isProgrammaticCategoryScroll = true;
+      try {
+        await _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeInOut,
+        );
+      } finally {
+        _isProgrammaticCategoryScroll = false;
+      }
+      return;
+    }
+
+    final key = _categorySectionKeys[category];
+    final ctx = key?.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+
+    _isProgrammaticCategoryScroll = true;
+    try {
+      await Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 320),
+        alignment: 0.02,
+        curve: Curves.easeInOut,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    } catch (_) {
+      // Section may have been disposed mid-scroll; ignore.
+    } finally {
+      if (mounted) _isProgrammaticCategoryScroll = false;
+    }
   }
 
   void _onCategoryChanged(String category) {
     setState(() => _selectedCategory = category);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollActiveChipIntoView(category);
+    });
+
+    // Offers keeps filter mode; other chips scroll to that section in the full list.
+    if (category != _offersFilterKey) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _scrollToCategorySection(category);
+      });
+    }
   }
 
   void _openProductModal(String productId) {
@@ -375,6 +532,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   void dispose() {
     _animationController.dispose();
     _scrollController.dispose();
+    _categoryChipsController.dispose();
     _headerAnimationController.dispose();
     super.dispose();
   }
@@ -408,7 +566,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         : <dynamic>[];
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: greyBg,
       body: Stack(
         children: [
           productsAsync.when(
@@ -507,7 +665,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
     return Material(
       elevation: 8,
-      color: Colors.white,
+      color: primaryYellow,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -515,12 +673,18 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           Container(
             height: kToolbarHeight + MediaQuery.of(context).padding.top,
             padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-            decoration: const BoxDecoration(color: Colors.white),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [primaryYellow, accentYellow],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
             child: Row(
               children: [
                 // Back arrow
                 IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Colors.black),
+                  icon: const Icon(Icons.arrow_back, color: black),
                   onPressed: () => Navigator.pop(context),
                 ),
 
@@ -529,10 +693,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   child: Center(
                     child: Text(
                       widget.shop.name,
-                      style: const TextStyle(
+                      style: AppTextStyles.cairo(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black,
+                        color: black,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -542,17 +706,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
                 IconButton(
                   tooltip: _tr('common.share', 'Share'),
-                  icon: const Icon(Icons.share, color: Colors.black),
+                  icon: const Icon(Icons.share, color: black),
                   onPressed: _shareStore,
                 ),
-
-                // // Share icon
-                // IconButton(
-                //   icon: const Icon(Icons.share, color: Colors.black),
-                //   onPressed: () {
-                //     // Add share functionality here
-                //   },
-                // ),
               ],
             ),
           ),
@@ -572,14 +728,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 children: [
                   Text(
                     _tr('common.categories', 'Categories'),
-                    style: TextStyle(
+                    style: AppTextStyles.cairo(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: Colors.grey.shade800,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _buildCategoryChips(categories),
+                  _buildCategoryChips(categories, attachController: true),
                 ],
               ),
             ),
@@ -772,7 +928,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Color(0xFFC63232), // secondaryRed
+                    backgroundColor: AppColors.primary, // secondaryRed
                     foregroundColor: Colors.white,
                   ),
                   child: Text(
@@ -892,10 +1048,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           duration: const Duration(milliseconds: 180),
           height: 42,
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFC63232) : Colors.white,
+            color: selected ? AppColors.primary : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? const Color(0xFFC63232) : Colors.grey.shade300,
+              color: selected ? AppColors.primary : Colors.grey.shade300,
             ),
           ),
           child: Row(
@@ -986,12 +1142,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFC63232).withOpacity(0.35),
+          color: AppColors.primary.withOpacity(0.35),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFC63232).withOpacity(0.08),
+            color: AppColors.primary.withOpacity(0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -1005,12 +1161,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: const Color(0xFFC63232).withOpacity(0.10),
+                color: AppColors.primary.withOpacity(0.10),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
                 Icons.local_offer_rounded,
-                color: Color(0xFFC63232),
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(width: 12),
@@ -1089,6 +1245,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             ),
           ),
           const SizedBox(height: 12),
+          // No ScrollController here — sticky header owns it (one controller
+          // cannot attach to two ListViews; that caused render-tree crashes).
           _buildCategoryChips(categories),
         ],
       ),
@@ -1127,7 +1285,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 width: 4,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC63232),
+                  color: AppColors.primary,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
@@ -1144,7 +1302,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC63232).withOpacity(0.12),
+                  color: AppColors.primary.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -1152,7 +1310,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFC63232),
+                    color: AppColors.primary,
                   ),
                 ),
               ),
@@ -1233,7 +1391,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: highlight
-            ? Border.all(color: const Color(0xFFC63232), width: 1.4)
+            ? Border.all(color: AppColors.primary, width: 1.4)
             : null,
         boxShadow: [
           BoxShadow(
@@ -1295,7 +1453,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFC63232),
+                          color: AppColors.primary,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1331,7 +1489,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFFC63232),
+                              color: AppColors.primary,
                             ),
                           ),
                           if (hasOffer)
@@ -1368,7 +1526,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                                 child: Text(
                                   '$qty',
                                   style: const TextStyle(
-                                    color: Color(0xFFC63232),
+                                    color: AppColors.primary,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -1392,7 +1550,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             height: 36,
                             decoration: BoxDecoration(
                               color: isBusinessOpen
-                                  ? const Color(0xFFC63232)
+                                  ? AppColors.primary
                                   : Colors.grey.shade300,
                               borderRadius: BorderRadius.circular(18),
                             ),
@@ -1507,7 +1665,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             child: Icon(
                               Icons.inventory_2_rounded,
                               size: 40,
-                              color: Color(0xFFCFC000),
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
@@ -1525,7 +1683,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                         child: Icon(
                           Icons.inventory_2_rounded,
                           size: 40,
-                          color: Color(0xFFCFC000),
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -1567,7 +1725,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFC63232),
+                            color: AppColors.primary,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -1589,7 +1747,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFFC63232),
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1666,14 +1824,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                                         errorBuilder: (_, __, ___) =>
                                             const Icon(
                                               Icons.fastfood_rounded,
-                                              color: Color(0xFFCFC000),
+                                              color: AppColors.primary,
                                               size: 18,
                                             ),
                                       ),
                                     )
                                   : const Icon(
                                       Icons.fastfood_rounded,
-                                      color: Color(0xFFCFC000),
+                                      color: AppColors.primary,
                                       size: 18,
                                     ),
                             ),
@@ -1712,13 +1870,13 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w900,
-                                    color: Color(0xFFC63232),
+                                    color: AppColors.primary,
                                   ),
                                 ),
                               ),
                               Container(
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFC63232),
+                                  color: AppColors.primary,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
@@ -1777,7 +1935,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFC63232),
+                              backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6),
@@ -1811,7 +1969,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         width: 28,
         height: 28,
         decoration: BoxDecoration(
-          color: enabled ? const Color(0xFFC63232) : Colors.grey.shade300,
+          color: enabled ? AppColors.primary : Colors.grey.shade300,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(
@@ -1830,7 +1988,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         child: Icon(
           Icons.inventory_2_rounded,
           size: 42,
-          color: Color(0xFFCFC000),
+          color: AppColors.primary,
         ),
       ),
     );
@@ -1843,20 +2001,32 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     return id == target;
   }
 
-  Widget _buildCategoryChips(List<String> categories) {
+  Widget _buildCategoryChips(
+    List<String> categories, {
+    bool attachController = false,
+  }) {
+    if (attachController) {
+      final keep = categories.toSet();
+      _stickyChipKeys.removeWhere((k, _) => !keep.contains(k));
+    }
+
     return SizedBox(
       height: 40,
       child: ListView.builder(
+        controller: attachController ? _categoryChipsController : null,
         scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         itemCount: categories.length,
         itemBuilder: (context, index) {
           final cat = categories[index];
           final sel = _selectedCategory == cat;
           final isOffers = cat == _offersFilterKey;
 
+          Widget chip;
+
           // Special design for Offers chip
           if (isOffers) {
-            return Container(
+            chip = Container(
               margin: const EdgeInsets.only(right: 8),
               child: Material(
                 color: Colors.transparent,
@@ -1875,8 +2045,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                       gradient: sel
                           ? LinearGradient(
                               colors: [
-                                const Color(0xFFFF6B35),
-                                const Color(0xFFC63232),
+                                AppColors.primary,
+                                AppColors.primary,
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
@@ -1885,16 +2055,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                       color: sel ? null : Colors.transparent,
                       border: Border.all(
                         color: sel
-                            ? const Color(0xFFFF6B35)
+                            ? AppColors.primary
                             : Colors.grey.shade300,
                         width: 1.5,
                       ),
                       boxShadow: sel
                           ? [
                               BoxShadow(
-                                color: const Color(
-                                  0xFFC63232,
-                                ).withOpacity(0.35),
+                                color: AppColors.primary.withOpacity(0.35),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
@@ -1947,47 +2115,55 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 ),
               ),
             );
-          }
-
-          // Regular category chip
-          final chip = Container(
-            margin: const EdgeInsets.only(right: 8),
-            child: Material(
-              color: sel ? const Color(0xFFC63232) : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-              child: InkWell(
+          } else {
+            // Regular category chip — only the active (scrolled/tapped) one is red
+            chip = Container(
+              margin: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: sel ? AppColors.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(20),
-                onTap: () => _onCategoryChanged(cat),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: sel
-                          ? const Color(0xFFC63232)
-                          : Colors.grey.shade300,
-                      width: 1.5,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _onCategoryChanged(cat),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
                     ),
-                    color: sel ? const Color(0xFFC63232) : Colors.transparent,
-                  ),
-                  child: Text(
-                    cat == 'All' ? _tr('common.all_categories', 'All') : cat,
-                    style: TextStyle(
-                      color: sel ? Colors.white : Colors.grey.shade700,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: sel
+                            ? AppColors.primary
+                            : Colors.grey.shade300,
+                        width: 1.5,
+                      ),
+                      color: sel ? AppColors.primary : Colors.transparent,
+                    ),
+                    child: Text(
+                      cat == 'All'
+                          ? _tr('common.all_categories', 'All')
+                          : cat,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                        color: sel ? Colors.white : Colors.grey.shade700,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
+            );
+          }
 
-          return chip;
+          // Keys only on sticky row — avoids duplicate GlobalKey crashes.
+          if (!attachController) return chip;
+          final chipKey = _stickyChipKeys.putIfAbsent(cat, GlobalKey.new);
+          return KeyedSubtree(key: chipKey, child: chip);
         },
       ),
     );
@@ -2005,6 +2181,17 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }).toList();
   }
 
+  /// First-seen category order from products — must match scroll sections.
+  List<String> _categoryOrderFromProducts(List<dynamic> products) {
+    final ordered = <String>[];
+    final seen = <String>{};
+    for (final product in _getNonExtraProducts(products)) {
+      final name = product['category_name']?.toString() ?? 'Other';
+      if (seen.add(name)) ordered.add(name);
+    }
+    return ordered;
+  }
+
   // Update the _getCategories method to filter out Extra
   List<String> _getCategories(List<dynamic> products) {
     final categories = <String>['All'];
@@ -2012,10 +2199,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     if (nonExtraProducts.any(_productHasOffer)) {
       categories.add(_offersFilterKey);
     }
-    final uniqueCategories = nonExtraProducts
-        .map((product) => product['category_name']?.toString() ?? 'Other')
-        .toSet();
-    categories.addAll(uniqueCategories.toList());
+    categories.addAll(_categoryOrderFromProducts(products));
     return categories;
   }
 
@@ -2024,15 +2208,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     // First filter out extra products
     final nonExtraProducts = _getNonExtraProducts(products);
 
-    if (_selectedCategory == 'All') return nonExtraProducts;
-
+    // Only Offers chip filters the list. Other chips scroll+highlight.
     if (_selectedCategory == _offersFilterKey) {
       return nonExtraProducts.where(_productHasOffer).toList();
     }
 
-    return nonExtraProducts
-        .where((p) => p['category_name'] == _selectedCategory)
-        .toList();
+    return nonExtraProducts;
   }
 
   bool _productHasOffer(dynamic product) {
@@ -2067,13 +2248,17 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   // Update _groupProductsByCategory to filter out extra products
   Map<String, List<dynamic>> _groupProductsByCategory(List<dynamic> products) {
-    final Map<String, List<dynamic>> grouped = {};
     final nonExtraProducts = _getNonExtraProducts(products);
+    final order = _categoryOrderFromProducts(products);
+    final grouped = <String, List<dynamic>>{
+      for (final c in order) c: <dynamic>[],
+    };
 
     for (final p in nonExtraProducts) {
       final c = p['category_name']?.toString() ?? 'Other';
-      grouped.putIfAbsent(c, () => []).add(p);
+      grouped.putIfAbsent(c, () => <dynamic>[]).add(p);
     }
+    grouped.removeWhere((_, items) => items.isEmpty);
     return grouped;
   }
 
@@ -2094,17 +2279,21 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 width: 4,
                 height: 20,
                 decoration: BoxDecoration(
-                  color: Color(0xFFC63232), // secondaryRed
+                  color: category == _selectedCategory
+                      ? AppColors.primary
+                      : Colors.grey.shade400,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               const SizedBox(width: 12),
               Text(
                 sectionTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: category == _selectedCategory
+                      ? AppColors.primary
+                      : Colors.black87,
                 ),
               ),
               const Spacer(),
@@ -2139,20 +2328,22 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     // Maps are product items.
     final List<dynamic> flatItems = [];
 
-    if (_selectedCategory == 'All') {
+    if (_selectedCategory == _offersFilterKey) {
+      final sectionLabel = _tr('common.offers', 'Offers');
+      flatItems.add('h:$sectionLabel');
+      flatItems.addAll(filtered);
+      flatItems.add(null);
+    } else {
+      // Always keep full grouped menu so scroll can sync the top chips.
       final grouped = _groupProductsByCategory(filtered);
+      // Drop stale GlobalKeys (deactivated sections cause render-tree crashes).
+      final keep = grouped.keys.toSet();
+      _categorySectionKeys.removeWhere((k, _) => !keep.contains(k));
       for (final entry in grouped.entries) {
         flatItems.add('h:${entry.key}');
         flatItems.addAll(entry.value);
         flatItems.add(null); // spacer after each category
       }
-    } else {
-      final sectionLabel = _selectedCategory == _offersFilterKey
-          ? _tr('common.offers', 'Offers')
-          : _selectedCategory;
-      flatItems.add('h:$sectionLabel');
-      flatItems.addAll(filtered);
-      flatItems.add(null);
     }
 
     return SliverList(
@@ -2161,13 +2352,24 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         if (item == null) return const SizedBox(height: 16);
         if (item is String && item.startsWith('h:')) {
           final label = item.substring(2);
-          return _buildCategoryHeader(
-            label,
-            // count = number of product items before the next header/spacer
-            flatItems
-                .skip(index + 1)
-                .takeWhile((e) => e is! String && e != null)
-                .length,
+          final sectionKeyName = _selectedCategory == _offersFilterKey
+              ? _offersFilterKey
+              : label;
+          final sectionKey =
+              _categorySectionKeys.putIfAbsent(sectionKeyName, GlobalKey.new);
+          return KeyedSubtree(
+            key: sectionKey,
+            child: _buildCategoryHeader(
+              label,
+              // count = number of product items before the next header/spacer
+              flatItems
+                  .skip(index + 1)
+                  .takeWhile((e) => e is! String && e != null)
+                  .length,
+              isActive: _selectedCategory != 'All' &&
+                  (_selectedCategory == sectionKeyName ||
+                      _selectedCategory == label),
+            ),
           );
         }
         return Padding(
@@ -2183,29 +2385,34 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   /// Header row for a category section (extracted from _buildProductCategorySection).
-  Widget _buildCategoryHeader(String label, int count) {
+  Widget _buildCategoryHeader(String label, int count, {bool isActive = false}) {
+    final accent = isActive ? AppColors.primary : Colors.grey.shade400;
+    final titleColor = isActive ? AppColors.primary : Colors.black87;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Row(
         children: [
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
             width: 4,
             height: 20,
             decoration: BoxDecoration(
-              color: const Color(0xFFC63232),
+              color: accent,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: titleColor,
+              ),
             ),
           ),
-          const Spacer(),
           Text(
             '$count ${_tr('common.items', 'items')}',
             style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
@@ -2243,12 +2450,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFC63232).withOpacity(0.35),
+          color: AppColors.primary.withOpacity(0.35),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFC63232).withOpacity(0.1),
+            color: AppColors.primary.withOpacity(0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -2260,7 +2467,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: const BoxDecoration(
-              color: Color(0xFFC63232),
+              color: AppColors.primary,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(12),
                 bottomRight: Radius.circular(12),

@@ -20,16 +20,8 @@ import 'package:food_app/widgets/checkout/delivery_man_selection_widget.dart';
 import 'package:food_app/widgets/checkout/order_loading_widget.dart';
 import 'package:food_app/pages/cart/step3_order_confirmation_page.dart';
 import 'package:food_app/widgets/checkout/user_info_card.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 String _tr(String key, String fallback) {
   try {
@@ -62,14 +54,12 @@ class _Step2PaymentReviewPageState
   bool _isSubmittingOrder = false;
   _PromoResult? _promoResult;
   String _promoInputValue = '';
+  fees.CheckoutFeeSnapshot? _lastExactFees;
 
   @override
   void initState() {
     super.initState();
     _promoInputValue = widget.promoCode?.trim().toUpperCase() ?? '';
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      fees.refreshDeliveryFees(ref);
-    });
   }
 
   @override
@@ -85,17 +75,38 @@ class _Step2PaymentReviewPageState
     final double baseSubtotal = cartService.subtotal;
     final feesAsync = ref.watch(fees.deliveryFeesProvider);
     final int numberOfShops = cartService.getNumberOfShops();
-    final double baseDeliveryFee = fees.getDeliveryFee(
-      feesAsync,
-      numberOfShops,
+    final shopIds = cartService.getBusinessOwnerIds();
+    final selectedLocation = ref.watch(selectedLocationProvider);
+
+    AsyncValue<Map<String, dynamic>>? quoteAsync;
+    if (selectedLocation != null && shopIds.isNotEmpty) {
+      quoteAsync = ref.watch(
+        fees.deliveryFeeQuoteProvider(
+          fees.DeliveryFeeQuoteArgs(
+            latitude: selectedLocation.latitude,
+            longitude: selectedLocation.longitude,
+            businessOwnerIds: shopIds,
+          ),
+        ),
+      );
+    }
+
+    final feeSnap = fees.resolveCheckoutFees(
+      feesAsync: feesAsync,
+      quoteAsync: quoteAsync,
+      numberOfShops: numberOfShops,
+      previous: _lastExactFees,
     );
-    final double baseServiceFee = fees.getServiceFee(feesAsync);
+    if (feeSnap.isExact && !feeSnap.isLoading) {
+      _lastExactFees = feeSnap;
+    }
+    final double baseDeliveryFee = feeSnap.deliveryFee;
+    final double baseServiceFee = feeSnap.serviceFee;
     final double subtotal = _promoResult?.subtotal ?? baseSubtotal;
     final double deliveryFee = _promoResult?.deliveryFee ?? baseDeliveryFee;
     final double serviceFee = _promoResult?.serviceFee ?? baseServiceFee;
     final double total =
         _promoResult?.total ?? (subtotal + deliveryFee + serviceFee);
-    final selectedLocation = ref.watch(selectedLocationProvider);
 
     return Scaffold(
       backgroundColor: greyBg,
@@ -131,7 +142,7 @@ class _Step2PaymentReviewPageState
             ),
             const SizedBox(height: 12),
 
-            // 2️⃣ Price Breakdown with Delivery Options
+            // 2️⃣ Price Breakdown (driver selection UI hidden; logic kept for later)
             PriceBreakdownCard(
               subtotal: subtotal,
               deliveryFee: deliveryFee,
@@ -140,13 +151,14 @@ class _Step2PaymentReviewPageState
               totalOverride: _promoResult?.total,
               appliedPromoCode: _promoResult?.code,
               promoValidated: _promoResult?.validated ?? false,
-              showDeliveryOptions: true,
+              showDeliveryOptions: false,
               selectedDeliveryOption: _selectedDeliveryOption,
               selectedDeliveryMan: _selectedDeliveryDriver?.name,
               onDeliveryOptionChanged: (option) {
                 setState(() => _selectedDeliveryOption = option);
               },
               onSelectDeliveryMan: _selectDeliveryMan,
+              feesLoading: feeSnap.isLoading,
             ),
             const SizedBox(height: 100),
           ],
@@ -430,14 +442,8 @@ class _Step2PaymentReviewPageState
       return;
     }
 
-    if (_selectedDeliveryOption == 'choose' &&
-        _selectedDeliveryDriver == null) {
-      MessageHandler.showMessage(
-        context,
-        'checkout_page.please_select_a_delivery_driver',
-      );
-      return;
-    }
+    // Driver pick UI is hidden; do not block checkout on missing driver.
+    // Logic still supports _selectedDeliveryOption == 'choose' if re-enabled later.
 
     final typedPromoCode = _promoInputValue.trim().toUpperCase();
     final appliedPromoCode = _promoResult?.validated == true

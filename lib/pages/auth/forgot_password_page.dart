@@ -9,16 +9,9 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/reset_password_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'verify_page.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Logo
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -235,22 +228,9 @@ Future<void> _handleForgotPassword(String firebaseUid, String phone) async {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: secondaryRed),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          "forgot_password_page.title".tr(),
-          style: const TextStyle(
-            color: black,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text("forgot_password_page.title".tr()),
       ),
       body: SafeArea(
         child: SlideTransition(
@@ -323,7 +303,7 @@ Future<void> _handleForgotPassword(String firebaseUid, String phone) async {
                           borderSide: const BorderSide(color: primaryYellow),
                         ),
                         filled: true,
-                        fillColor: greyBg,
+                        fillColor: white,
                         hintText: 'forgot_password_page.phone_hint'.tr(),
                         hintStyle: const TextStyle(color: lightGrey),
                         contentPadding: const EdgeInsets.symmetric(

@@ -11,6 +11,8 @@ import 'package:food_app/providers/tracking_provider.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_dialogs.dart';
 
 class DeliveryProfileContent extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -27,80 +29,50 @@ class DeliveryProfileContent extends StatelessWidget {
   });
 
   void _logout(BuildContext context) {
-    bool isLoading = false;
-
-    showDialog(
+    AppDialog.showLogout(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: Text('delivery_profile_page.logout'.tr()),
-            content: isLoading
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 16),
-                      Text('delivery_profile_page.logging_out'.tr()),
-                    ],
-                  )
-                : Text('delivery_profile_page.logout_confirmation'.tr()),
-            actions: isLoading
-                ? []
-                : [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text('common.cancel'.tr()),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        setState(() => isLoading = true);
+      title: 'profile_page.logout'.tr(),
+      message: 'profile_page.logout_confirmation'.tr(),
+      confirmLabel: 'profile_page.logout'.tr(),
+      cancelLabel: 'common.cancel'.tr(),
+      loadingLabel: 'profile_page.logging_out'.tr(),
+      onLogout: () async {
+        try {
+          await ref.read(trackingControllerProvider.notifier).stopAllTracking(
+                clearRemote: true,
+                markPausedForReminder: true,
+              );
 
-                        try {
-                          await ref
-                              .read(trackingControllerProvider.notifier)
-                              .stopAllTracking(
-                                clearRemote: true,
-                                markPausedForReminder: true,
-                              );
+          ref.read(myOrdersProvider.notifier).state = [];
+          ref.read(availableOrdersProvider.notifier).state = [];
 
-                          ref.read(myOrdersProvider.notifier).state = [];
-                          ref.read(availableOrdersProvider.notifier).state = [];
-
-                          final authRepo = ref.read(authRepositoryProvider);
-                          await authRepo.logout();
-
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const LoginPage(),
-                              ),
-                              (route) => false,
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            if (e is DioException) {
-                              final errorKey = ErrorMapper.handleDioError(e);
-                              MessageHandler.showMessage(context, errorKey);
-                            } else {
-                              final errorKey = ErrorMapper.handleGenericError(
-                                e,
-                              );
-                              MessageHandler.showMessage(context, errorKey);
-                            }
-                          }
-                        }
-                      },
-                      child: Text('delivery_profile_page.logout'.tr()),
-                    ),
-                  ],
-          );
-        },
-      ),
+          final authRepo = ref.read(authRepositoryProvider);
+          await authRepo.logout();
+          return true;
+        } catch (e) {
+          if (context.mounted) {
+            if (e is DioException) {
+              MessageHandler.showMessage(
+                context,
+                ErrorMapper.handleDioError(e),
+              );
+            } else {
+              MessageHandler.showMessage(
+                context,
+                ErrorMapper.handleGenericError(e),
+              );
+            }
+          }
+          return false;
+        }
+      },
+      onSuccess: () {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginPage()),
+          (route) => false,
+        );
+      },
     );
   }
 
@@ -108,7 +80,7 @@ class DeliveryProfileContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: onRefresh,
-      color: Colors.deepOrange,
+      color: AppColors.primary,
       backgroundColor: Colors.white,
       child: CustomScrollView(
         slivers: [
@@ -126,9 +98,9 @@ class DeliveryProfileContent extends StatelessWidget {
                     child: ElevatedButton.icon(
                       onPressed: () => _logout(context),
                       icon: const Icon(Icons.logout),
-                      label: Text('delivery_profile_page.logout'.tr()),
+                      label: Text('profile_page.logout'.tr()),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),

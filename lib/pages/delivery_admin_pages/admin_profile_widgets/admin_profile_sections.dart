@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/utils/privacy_policy.dart';
+import 'package:food_app/pages/auth/edit_profile_page.dart';
 import 'package:food_app/pages/delivery_admin_pages/admin_profile_widgets/admin_profile_dialogs.dart';
+import 'package:food_app/providers/delivery_admin_providers/admin_profile_state.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class AdminProfileSections extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -15,27 +18,21 @@ class AdminProfileSections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = userData['data'] ?? {};
-    
     return Column(
       children: [
-        // Profile Management Section
         _buildProfileManagementSection(context, userData),
         const SizedBox(height: 16),
-
-        // Security Section
-        _buildSecuritySection(context, user),
-        const SizedBox(height: 16),
-
-        // Settings Section
         _buildSettingsSection(context),
       ],
     );
   }
 
-  Widget _buildProfileManagementSection(BuildContext context, Map<String, dynamic> userData) {
+  Widget _buildProfileManagementSection(
+    BuildContext context,
+    Map<String, dynamic> userData,
+  ) {
     final user = userData['data'] ?? {};
-    
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -57,45 +54,39 @@ class AdminProfileSections extends StatelessWidget {
             'admin_profile_page.update_profile_info'.tr(),
             Icons.person_outline,
             Colors.blue,
-            () => AdminProfileDialogs.showUpdateProfileDialog(context, userData, ref),
-          ),
-          _buildInfoItem('admin_profile_page.full_name'.tr(), user['name'] ?? 'admin_profile_page.not_provided'.tr()),
-          _buildInfoItem('admin_profile_page.phone'.tr(), user['number_phone'] ?? 'admin_profile_page.not_provided'.tr()),
-          _buildInfoItem('admin_profile_page.role'.tr(), user['role_name']?.toString().replaceAll('_', ' ') ?? 'admin'),
-        ],
-      ),
-    );
-  }
+            () {
+              final nested = userData['data'];
+              final profileUser = nested is Map<String, dynamic>
+                  ? Map<String, dynamic>.from(nested)
+                  : Map<String, dynamic>.from(userData);
 
-  Widget _buildSecuritySection(BuildContext context, Map<String, dynamic> user) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'admin_profile_page.security'.tr(),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey.shade800,
-              ),
-            ),
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => EditProfilePage(
+                    role: EditProfileRole.admin,
+                    user: profileUser,
+                    onUpdated: () {
+                      ref
+                          .read(adminProfileStateProvider.notifier)
+                          .refreshProfile();
+                    },
+                  ),
+                ),
+              );
+            },
           ),
-          const Divider(height: 1),
-          _buildMenuButton(
-            'admin_profile_page.change_password'.tr(),
-            Icons.lock_outline,
-            Colors.orange,
-            () => AdminProfileDialogs.navigateToChangePasswordPage(context),
+          _buildInfoItem(
+            'admin_profile_page.full_name'.tr(),
+            user['name'] ?? 'admin_profile_page.not_provided'.tr(),
           ),
-          _buildMenuButton(
-            'admin_profile_page.change_phone'.tr(),
-            Icons.phone_android,
-            Colors.green,
-            () => AdminProfileDialogs.showChangePhoneDialog(context, user, ref),
+          _buildInfoItem(
+            'admin_profile_page.phone'.tr(),
+            user['number_phone'] ?? 'admin_profile_page.not_provided'.tr(),
+          ),
+          _buildInfoItem(
+            'admin_profile_page.role'.tr(),
+            user['role_name']?.toString().replaceAll('_', ' ') ?? 'admin',
           ),
         ],
       ),
@@ -132,13 +123,7 @@ class AdminProfileSections extends StatelessWidget {
             Colors.blue,
             () => AdminProfileDialogs.showContactSupport(context),
           ),
-          // _buildMenuButton(
-          //   'admin_profile_page.send_feedback'.tr(),
-          //   Icons.feedback,
-          //   Colors.grey,
-          //   () => AdminProfileDialogs.showFeedback(context),
-          // ),
-         _buildMenuButton(
+          _buildMenuButton(
             'delivery_profile_sections.privacy_policy'.tr(),
             Icons.privacy_tip,
             Colors.green,
@@ -149,7 +134,12 @@ class AdminProfileSections extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuButton(String title, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildMenuButton(
+    String title,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return ListTile(
       leading: Container(
         width: 40,
@@ -197,7 +187,8 @@ class AdminProfileSections extends StatelessWidget {
       ),
     );
   }
-    void _showPrivacyPolicy(BuildContext context) {
+
+  void _showPrivacyPolicy(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => PrivacyPolicyPage()),

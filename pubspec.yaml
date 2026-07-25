@@ -66,6 +66,7 @@ dependencies:
   flutter_dotenv: ^6.0.0
   app_links: ^6.4.0
   share_plus: ^10.0.2
+  google_fonts: ^6.2.1
 
 
 dev_dependencies:
@@ -158,21 +159,23 @@ flutter_launcher_icons:
 
 
 
-# Configuration for splash screen
+# Configuration for splash screen — one yellow page, logo centered
 flutter_native_splash:
   color: "#CFC000"
   image: assets/images/splash_img.png
-  
-  # Make splash fullscreen (ignore safe area)
   fullscreen: true
-  
-  # Android configuration (works for all versions including 12 & 13)
+
   android: true
   android_gravity: center
-  
-  # iOS configuration
+
   ios: true
-  ios_content_mode: scaleAspectFit
-  
-  # Web configuration (optional)
-  web: false  
+  ios_content_mode: center
+
+  # Android 12+ masks the icon in a circle — bake logo onto yellow so it
+  # blends with the page color (one continuous design).
+  android_12:
+    color: "#CFC000"
+    image: assets/images/splash_android12.png
+    icon_background_color: "#CFC000"
+
+  web: false

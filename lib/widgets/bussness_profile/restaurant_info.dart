@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/models/shop_model.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class RestaurantInfo extends StatefulWidget {
   final Shop shop;
@@ -190,7 +191,7 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
                 const Icon(
                   Icons.local_offer_rounded,
                   size: 16,
-                  color: Color(0xFFC63232),
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -198,7 +199,7 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFC63232),
+                    color: AppColors.primary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -297,17 +298,17 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            const Color(0xFFC63232).withOpacity(0.10),
-            const Color(0xFFFF6B35).withOpacity(0.06),
+            AppColors.primary.withOpacity(0.10),
+            AppColors.primary.withOpacity(0.06),
           ],
         ),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFC63232).withOpacity(0.24),
+          color: AppColors.primary.withOpacity(0.24),
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFC63232).withOpacity(0.10),
+            color: AppColors.primary.withOpacity(0.10),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -323,13 +324,13 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
                 width: 26,
                 height: 26,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC63232).withOpacity(0.14),
+                  color: AppColors.primary.withOpacity(0.14),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   Icons.local_offer_rounded,
                   size: 14,
-                  color: Color(0xFFC63232),
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(width: 8),
@@ -354,7 +355,7 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: 13,
-                color: const Color(0xFFC63232),
+                color: AppColors.primary,
                 fontWeight: FontWeight.w800,
             ),
           ),

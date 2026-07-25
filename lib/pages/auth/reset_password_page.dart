@@ -6,6 +6,8 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class ResetPasswordPage extends ConsumerStatefulWidget {
   final int userId;
@@ -177,12 +179,12 @@ for (final pattern in maliciousPatterns) {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: Colors.grey.shade50,
+      fillColor: white,
       prefixIcon: Icon(icon, color: Colors.grey.shade500),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.deepOrange),
+        borderSide: const BorderSide(color: AppColors.primary),
       ),
     );
   }
@@ -190,22 +192,9 @@ for (final pattern in maliciousPatterns) {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.deepOrange),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          "common.reset_password".tr(),
-          style: TextStyle(
-            color: Colors.grey.shade800,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text("common.reset_password".tr()),
       ),
       body: SafeArea(
         child: SlideTransition(
@@ -288,7 +277,7 @@ for (final pattern in maliciousPatterns) {
                         height: 56,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.deepOrange,
+                            backgroundColor: AppColors.primary,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
                           onPressed: _isLoading ? null : _resetPassword,

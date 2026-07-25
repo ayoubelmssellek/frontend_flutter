@@ -11,6 +11,7 @@ class CachedJsonPayload {
 
 class HomeFeedCache {
   static const Duration businessTypesTtl = Duration(hours: 6);
+  static const Duration subcategoriesTtl = Duration(hours: 6);
   static const Duration bannersTtl = Duration(minutes: 10);
   static const Duration driversTtl = Duration(minutes: 5);
 
@@ -19,6 +20,9 @@ class HomeFeedCache {
 
   static String bannersKey(String languageCode) =>
       'cache.home.banners.${languageCode.toLowerCase()}';
+
+  static String subcategoriesKey(int typeId, String languageCode) =>
+      'cache.catalog.subcategories.$typeId.${languageCode.toLowerCase()}';
 
   static String get businessTypesKey => _businessTypesKey;
   static String get driversKey => _driversKey;

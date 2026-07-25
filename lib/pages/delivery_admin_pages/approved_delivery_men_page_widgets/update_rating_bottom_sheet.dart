@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/delivery_admin_providers/admin_providers.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class UpdateRatingBottomSheet extends ConsumerStatefulWidget {
   final int driverId;
@@ -187,9 +188,9 @@ class _UpdateRatingBottomSheetState
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.orange.shade400),
+                borderSide: BorderSide(color: AppColors.primary),
               ),
-              prefixIcon: Icon(Icons.edit, color: Colors.orange),
+              prefixIcon: Icon(Icons.edit, color: AppColors.primary),
               hintText: 'common.enter_rating'.tr(),
             ),
             keyboardType: TextInputType.number,
@@ -209,7 +210,7 @@ class _UpdateRatingBottomSheetState
                 : ElevatedButton(
                     onPressed: _updateRating,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange,
+                      backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

@@ -8,13 +8,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/delivery/driver_background_location_disclosure.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
 
 String _tr(String key, String fallback) {
   try {
@@ -501,12 +496,12 @@ class LocationPermissionHandler {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
+                color: AppColors.primary.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.location_off,
-                color: Colors.orange,
+                color: AppColors.primary,
                 size: 28,
               ),
             ),

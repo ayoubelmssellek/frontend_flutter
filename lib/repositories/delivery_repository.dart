@@ -328,17 +328,27 @@ class DeliveryRepository {
     }
   }
 
-  // Get my orders - UPDATED to Map pattern
-  Future<Map<String, dynamic>> getMyOrders() async {
+  // Get my orders - UPDATED to Map pattern (paginated)
+  Future<Map<String, dynamic>> getMyOrders({
+    int page = 1,
+    int perPage = 10,
+  }) async {
     const endpoint = '/delivery-driver/orders';
     try {
-      final response = await ApiClient.dio.get(endpoint);
+      final response = await ApiClient.dio.get(
+        endpoint,
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+        },
+      );
 
       if (response.statusCode == 200) {
         final dynamic data = response.data;
         List<Order> orders = [];
+        bool hasMore = false;
 
-        // ✅ Handle array response
+        // ✅ Handle array response (legacy)
         if (data is List) {
           for (var item in data) {
             if (item is Map<String, dynamic>) {
@@ -351,6 +361,8 @@ class DeliveryRepository {
             'success': true,
             'message_key': 'delivery.success.my_orders_fetched',
             'data': orders,
+            'has_more': false,
+            'page': page,
           };
         }
         // ✅ Handle object response
@@ -370,7 +382,18 @@ class DeliveryRepository {
               try {
                 orders.add(Order.fromJson(item));
               } catch (e) {}
+            } else if (item is Map) {
+              try {
+                orders.add(Order.fromJson(Map<String, dynamic>.from(item)));
+              } catch (e) {}
             }
+          }
+
+          final meta = data['meta'];
+          if (meta is Map) {
+            hasMore = meta['has_more'] == true;
+          } else {
+            hasMore = orders.length >= perPage;
           }
 
           return {
@@ -378,6 +401,8 @@ class DeliveryRepository {
             'message_key':
                 data['message_key'] ?? 'delivery.success.my_orders_fetched',
             'data': orders,
+            'has_more': hasMore,
+            'page': page,
           };
         }
         // ✅ Handle other cases
@@ -386,6 +411,8 @@ class DeliveryRepository {
             'success': true,
             'message_key': 'delivery.success.my_orders_fetched',
             'data': [],
+            'has_more': false,
+            'page': page,
           };
         }
       } else {
@@ -398,6 +425,8 @@ class DeliveryRepository {
               type: DioExceptionType.badResponse,
             ),
           ),
+          'has_more': false,
+          'page': page,
         };
       }
     } on DioException catch (e) {

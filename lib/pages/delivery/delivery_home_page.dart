@@ -19,7 +19,11 @@ import 'available_orders_page.dart';
 import 'my_orders_page.dart';
 import 'delivery_profile_page.dart';
 import 'not_approved_page.dart';
+import 'package:food_app/pages/delivery/driver_messages_page.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_status_chrome.dart';
 
 // MODIFIED: Simplified NetworkService for Delivery Page
 class DeliveryNetworkService {
@@ -237,6 +241,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
   final List<Widget> _pages = [
     const AvailableOrdersPage(),
+    const DriverMessagesPage(),
     const MyOrdersPage(),
     const DeliveryProfilePage(),
   ];
@@ -290,7 +295,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   // MODIFIED: Build No Internet Widget (simple)
   Widget _buildNoInternetWidget() {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: greyBg,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -298,7 +303,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // Simple WiFi Off Icon
-              Icon(Icons.wifi_off_rounded, size: 80, color: Colors.deepOrange),
+              Icon(Icons.wifi_off_rounded, size: 80, color: AppColors.primary),
 
               const SizedBox(height: 24),
 
@@ -601,10 +606,24 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     // MODIFIED: Show No Internet Widget if no connection
     if (!_hasInternet) {
       return Scaffold(
+        backgroundColor: greyBg,
         appBar: AppBar(
-          title: Text('delivery_home_page.delivery_partner'.tr()),
-          backgroundColor: Colors.deepOrange,
-          foregroundColor: Colors.white,
+          title: Text(
+            'delivery_home_page.delivery_partner'.tr(),
+            style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: primaryYellow,
+          foregroundColor: black,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [primaryYellow, accentYellow],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
+          iconTheme: const IconThemeData(color: black),
         ),
         body: _buildNoInternetWidget(),
       );
@@ -703,36 +722,44 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     int deliveryManId,
   ) {
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
-        title: Text('delivery_home_page.delivery_partner'.tr()),
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
+        title: Text(
+          'delivery_home_page.delivery_partner'.tr(),
+          style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: primaryYellow,
+        foregroundColor: black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primaryYellow, accentYellow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: black),
         actions: [
-          _isTogglingStatus
-              ? const Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : Switch(
-                  value: deliveryStatus == DeliveryManStatus.online,
-                  onChanged: (value) => _toggleStatus(),
-                  activeColor: Colors.green,
-                ),
-          const SizedBox(width: 16),
+          AppOnlineStatusToggle(
+            isOnline: deliveryStatus == DeliveryManStatus.online,
+            isLoading: _isTogglingStatus,
+            onChanged: (_) => _toggleStatus(),
+            onlineLabel: 'delivery_home_page.online'.tr(),
+            offlineLabel: 'delivery_home_page.offline'.tr(),
+            showLabel: false,
+          ),
         ],
       ),
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
+        selectedItemColor: secondaryRed,
+        unselectedItemColor: greyText,
+        backgroundColor: white,
+        type: BottomNavigationBarType.fixed,
         onTap: (index) {
-          if (index == 1 && ref.read(myOrdersLoadRequestProvider) == 0) {
+          if (index == 2 && ref.read(myOrdersLoadRequestProvider) == 0) {
             ref.read(myOrdersLoadRequestProvider.notifier).state = 1;
           }
           if (mounted) {
@@ -743,6 +770,10 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           BottomNavigationBarItem(
             icon: const Icon(Icons.list_alt),
             label: 'delivery_home_page.available'.tr(),
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: 'service_requests.messages_title'.tr(),
           ),
           BottomNavigationBarItem(
             icon: const Icon(Icons.delivery_dining),
@@ -760,16 +791,30 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
   Widget _buildLoadingState() {
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
-        title: Text('delivery_home_page.delivery_partner'.tr()),
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
+        title: Text(
+          'delivery_home_page.delivery_partner'.tr(),
+          style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: primaryYellow,
+        foregroundColor: black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primaryYellow, accentYellow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: black),
       ),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const CircularProgressIndicator(),
+            const CircularProgressIndicator(color: primaryYellow),
             const SizedBox(height: 16),
             Text('delivery_home_page.loading_dashboard'.tr()),
           ],
@@ -782,10 +827,24 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     final homeNotifier = ref.read(deliveryHomeStateProvider.notifier);
 
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
-        title: Text('delivery_home_page.error_loading_profile'.tr()),
-        backgroundColor: Colors.red,
-        foregroundColor: Colors.white,
+        title: Text(
+          'delivery_home_page.error_loading_profile'.tr(),
+          style: const TextStyle(color: black, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: primaryYellow,
+        foregroundColor: black,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primaryYellow, accentYellow],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        iconTheme: const IconThemeData(color: black),
       ),
       body: Center(
         child: Padding(
@@ -812,7 +871,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               ElevatedButton(
                 onPressed: () => homeNotifier.refreshProfile(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepOrange,
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                 ),
                 child: Text('common.retry'.tr()),
@@ -826,29 +885,16 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
   Widget _buildGlobalOfflineState() {
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text('delivery_home_page.offline_title'.tr()),
-        backgroundColor: Colors.grey,
-        foregroundColor: Colors.white,
         actions: [
-          _isTogglingStatus
-              ? const Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
-                )
-              : Switch(
-                  value: false,
-                  onChanged: (value) => _toggleStatus(),
-                  activeColor: Colors.green,
-                ),
-          const SizedBox(width: 16),
+          AppOnlineStatusToggle(
+            isOnline: false,
+            isLoading: _isTogglingStatus,
+            onChanged: (_) => _toggleStatus(),
+            showLabel: false,
+          ),
         ],
       ),
       body: Center(
@@ -883,7 +929,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
                 child: ElevatedButton(
                   onPressed: _isTogglingStatus ? null : _toggleStatus,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.deepOrange,
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

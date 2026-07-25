@@ -12,12 +12,13 @@ import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-const Color _bg = Color(0xFFF5F6F8);
-const Color _text = Color(0xFF101828);
-const Color _muted = Color(0xFF667085);
-const Color _brand = Color(0xFFCFC000);
-const Color _brandDark = Color(0xFFA69A00);
+const Color _bg = greyBg;
+const Color _text = AppColors.ink;
+const Color _muted = AppColors.muted;
+const Color _brand = AppColors.primary;
+const Color _brandDark = AppColors.primaryActive;
 const Color _card = Colors.white;
 
 class SearchPage extends ConsumerStatefulWidget {
@@ -389,7 +390,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final bool showDiscover = _query.isEmpty;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: greyBg,
       body: Column(
         children: [
           _buildTopBar(),
@@ -409,7 +410,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+          colors: [primaryYellow, accentYellow],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -848,7 +849,7 @@ class _RestaurantRow extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFFFF8F00), Color(0xFFE65100)],
+                      colors: [primaryYellow, accentYellow],
                     ),
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -957,7 +958,7 @@ class _ProductRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFFFF8F00), Color(0xFFE65100)],
+                    colors: [primaryYellow, accentYellow],
                   ),
                   borderRadius: BorderRadius.circular(8),
                 ),

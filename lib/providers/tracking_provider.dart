@@ -39,6 +39,8 @@ class TrackingController extends StateNotifier<Set<int>> {
   Timer? _iosFallbackPoller;
   Timer? _notificationStopWatcher;
   bool _handlingNotificationStop = false;
+  /// Blocks GPS→Firebase writes while a user/notification stop is in progress.
+  bool _sharingStopped = false;
 
   int? _activeOrderId;
   int? _activeDriverId;
@@ -104,6 +106,7 @@ class TrackingController extends StateNotifier<Set<int>> {
     final hasAccess = await _ensureLocationAccess();
     if (!hasAccess) return false;
 
+    _sharingStopped = false;
     _activeOrderId = orderId;
     _activeDriverId = driverId;
     await TrackingCleanupScheduler.cancel(orderId);
@@ -283,13 +286,9 @@ class TrackingController extends StateNotifier<Set<int>> {
   }
 
   Future<void> _handleNotificationStopRequestIfNeeded() async {
-    if (_handlingNotificationStop ||
-        _activeOrderId == null ||
-        _activeDriverId == null ||
-        (Platform.isAndroid && !_androidUsesCustomForeground) ||
-        (!Platform.isAndroid && !Platform.isIOS)) {
-      return;
-    }
+    if (_handlingNotificationStop) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (Platform.isAndroid && !_androidUsesCustomForeground) return;
 
     final stopRequested =
         await TrackingForegroundService.consumeStopTrackingRequest();
@@ -297,6 +296,7 @@ class TrackingController extends StateNotifier<Set<int>> {
 
     _handlingNotificationStop = true;
     try {
+      await DriverClientTrackingPauseState.markPausedByUser();
       await stopAllTrackingByUser(clearRemote: true);
     } finally {
       _handlingNotificationStop = false;
@@ -304,6 +304,7 @@ class TrackingController extends StateNotifier<Set<int>> {
   }
 
   Future<void> _onPosition(Position pos) async {
+    if (_sharingStopped) return;
     final orderId = _activeOrderId;
     final driverId = _activeDriverId;
     if (orderId == null || driverId == null) return;
@@ -334,6 +335,7 @@ class TrackingController extends StateNotifier<Set<int>> {
   }
 
   Future<void> _pushPositionToFirebase(int orderId, int driverId) async {
+    if (_sharingStopped) return;
     try {
       final pos = await _resolveTrackingPosition();
       final now = DateTime.now();
@@ -460,13 +462,17 @@ class TrackingController extends StateNotifier<Set<int>> {
     bool stoppedByDriver = false,
     bool markPausedForReminder = false,
   }) async {
+    // Freeze GPS writes immediately so a late stream event cannot overwrite
+    // the "stoppedByDriver" Firebase status with an active point.
+    _sharingStopped = true;
+
     var activeOrderId = _activeOrderId;
     var activeDriverId = _activeDriverId;
     if (activeOrderId == null || activeDriverId == null) {
       final session = await ActiveTrackingSessionStore.load();
       if (session != null) {
-        activeOrderId = session.orderId;
-        activeDriverId = session.driverId;
+        activeOrderId ??= session.orderId;
+        activeDriverId ??= session.driverId;
       }
     }
 
@@ -475,6 +481,16 @@ class TrackingController extends StateNotifier<Set<int>> {
       ...trackedOrderIds,
       if (activeOrderId != null) activeOrderId,
     };
+
+    // Capture last known points before tearing down.
+    final lastPoints = Map<int, _TrackedPoint>.from(_lastSentPointByOrder);
+
+    // Stop the stream first — prevents race with markTrackingStoppedByDriver.
+    _lastSentPointByOrder.clear();
+    _lastSentAtByOrder.clear();
+    _lastStreamEventAtByOrder.clear();
+    state = <int>{};
+    await _tearDownPositionStream(clearRemote: false);
 
     if (markPausedForReminder && remoteOrderIds.isNotEmpty) {
       await DriverClientTrackingPauseState.markPausedByUser();
@@ -485,7 +501,7 @@ class TrackingController extends StateNotifier<Set<int>> {
       if (stoppedByDriver && activeOrderId != null && activeDriverId != null) {
         final orderId = activeOrderId;
         try {
-          final last = _lastSentPointByOrder[orderId];
+          final last = lastPoints[orderId];
           var lat = last?.lat ?? 0.0;
           var lng = last?.lng ?? 0.0;
           if (last == null) {
@@ -521,21 +537,11 @@ class TrackingController extends StateNotifier<Set<int>> {
           _writeDeniedOrders.add(orderId);
         } catch (_) {}
       }
-
-      if (!stoppedByDriver || stoppedOrderId != null) {
-        await ActiveTrackingSessionStore.clear();
-      }
     }
 
-    _lastSentPointByOrder.clear();
-    _lastSentAtByOrder.clear();
-    _lastStreamEventAtByOrder.clear();
-
-    state = <int>{};
-    await _tearDownPositionStream(clearRemote: false);
-    if (!clearRemote) {
-      await ActiveTrackingSessionStore.clear();
-    }
+    // Always clear the local session when the driver stops sharing so GPS
+    // toggles cannot auto-resume after a notification stop.
+    await ActiveTrackingSessionStore.clear();
   }
 
   Future<void> pauseTrackingTemporarily({bool clearRemote = false}) async {
@@ -569,6 +575,7 @@ class TrackingController extends StateNotifier<Set<int>> {
 
   Future<bool> resumeActiveSession() async {
     if (_sharedPositionSub != null) return true;
+    if (await DriverClientTrackingPauseState.isPausedByUser()) return false;
     final session = await ActiveTrackingSessionStore.load();
     if (session == null) return false;
     return startTrackingForOrder(

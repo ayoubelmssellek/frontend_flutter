@@ -7,6 +7,7 @@ import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/core/image_helper.dart'; // ADDED: Import ImageHelper
 import 'package:food_app/widgets/home_page/client_order_details_page.dart';
 import 'package:food_app/widgets/home_page/order_helpers.dart' as order_home;
+import 'package:food_app/theme/app_colors.dart';
 
 class ClientOrdersPage extends ConsumerStatefulWidget {
   const ClientOrdersPage({super.key});
@@ -30,13 +31,33 @@ String _tr(String key, String fallback) {
 class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
   OrderStatus? _selectedFilter;
   bool _isLoading = false;
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadOrders();
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 240) return;
+
+    final clientId = ref.read(clientIdProvider);
+    if (clientId != 0) {
+      ref.read(clientOrdersProvider.notifier).loadMore(clientId);
+    }
   }
 
   Future<void> _loadOrders() async {
@@ -44,7 +65,6 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
 
     setState(() => _isLoading = true);
     try {
-      // ADDED: Check if user is logged in before loading orders
       final isLoggedIn = ref.read(authStateProvider);
       if (!isLoggedIn) {
         return;
@@ -55,7 +75,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
         await ref
             .read(clientOrdersProvider.notifier)
             .loadClientOrders(clientId);
-      } else {}
+      }
     } catch (e) {
     } finally {
       if (mounted) {
@@ -148,6 +168,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     final clientOrdersAsync = ref.watch(clientOrdersProvider);
 
     return Scaffold(
+      backgroundColor: greyBg,
       appBar: AppBar(
         title: Text(
           _tr('orders_page.title', 'My Orders'),
@@ -161,7 +182,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
         flexibleSpace: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
+              colors: [primaryYellow, accentYellow],
             ),
           ),
         ),
@@ -197,18 +218,18 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: clientOrdersAsync.when(
-                    data: (orders) {
-                      final filteredOrders = _filterOrders(orders);
+                    data: (state) {
+                      final filteredOrders = _filterOrders(state.orders);
                       return Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFC63232).withOpacity(0.1),
+                          color: AppColors.primary.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: const Color(0xFFC63232).withOpacity(0.2),
+                            color: AppColors.primary.withOpacity(0.2),
                           ),
                         ),
                         child: Row(
@@ -217,15 +238,15 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                             Icon(
                               Icons.shopping_bag_rounded,
                               size: 18,
-                              color: const Color(0xFFC63232),
+                              color: AppColors.primary,
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              _getOrderCountText(orders),
+                              _getOrderCountText(filteredOrders),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFC63232),
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
@@ -283,21 +304,36 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
             child: clientOrdersAsync.when(
               loading: () => _buildLoadingState(),
               error: (error, stack) => _buildEmptyState(),
-              data: (orders) {
-                final filteredOrders = _filterOrders(orders);
+              data: (state) {
+                final filteredOrders = _filterOrders(state.orders);
 
                 if (filteredOrders.isEmpty) {
                   return _buildEmptyState();
                 }
 
+                final showLoader = state.isLoadingMore && _selectedFilter == null;
+
                 return RefreshIndicator(
                   onRefresh: _refreshOrders,
                   backgroundColor: Colors.white,
-                  color: const Color(0xFFC63232),
+                  color: AppColors.primary,
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.all(16),
-                    itemCount: filteredOrders.length,
+                    itemCount: filteredOrders.length + (showLoader ? 1 : 0),
                     itemBuilder: (context, index) {
+                      if (index >= filteredOrders.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        );
+                      }
                       final order = filteredOrders[index];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 16),
@@ -446,7 +482,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: [
-                                      const Color(0xFFC63232).withOpacity(0.1),
+                                      AppColors.primary.withOpacity(0.1),
                                       const Color(0xFFFF8E53).withOpacity(0.05),
                                     ],
                                   ),
@@ -457,7 +493,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFFC63232),
+                                    color: AppColors.primary,
                                   ),
                                 ),
                               ),
@@ -556,14 +592,14 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                         Icon(
                                           Icons.storefront_rounded,
                                           size: 10,
-                                          color: const Color(0xFFC63232),
+                                          color: AppColors.primary,
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
                                           '+ ${uniqueStores.length - 1} ${_tr('order.more_stores', 'more stores')}',
                                           style: const TextStyle(
                                             fontSize: 11,
-                                            color: Color(0xFFC63232),
+                                            color: AppColors.primary,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -588,21 +624,21 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                       Icon(
                         Icons.note_rounded,
                         size: 14,
-                        color: Colors.orange.shade700,
+                        color: AppColors.primaryActive,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
+                            color: AppColors.primaryDisabled.withOpacity(0.35),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             order.notes!,
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.orange.shade800,
+                              color: AppColors.primaryActive,
                               fontStyle: FontStyle.italic,
                             ),
                             maxLines: 2,
@@ -671,7 +707,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                 firstItem.productName,
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFFC63232),
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 maxLines: 1,
@@ -793,7 +829,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFFC63232),
+                              color: AppColors.primary,
                               letterSpacing: -0.5,
                             ),
                           ),
@@ -844,7 +880,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
-                                const Color(0xFFC63232).withOpacity(0.1),
+                                AppColors.primary.withOpacity(0.1),
                                 const Color(0xFFFF8E53).withOpacity(0.05),
                               ],
                             ),
@@ -857,7 +893,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                 width: 18,
                                 height: 18,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFC63232),
+                                  color: AppColors.primary,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -1001,7 +1037,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFFCFC000),
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     if (hasUnitDiscount)
@@ -1346,13 +1382,13 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                                 const Icon(
                                                   Icons.storefront_rounded,
                                                   size: 10,
-                                                  color: Color(0xFFC63232),
+                                                  color: AppColors.primary,
                                                 ),
                                       )
                                     : const Icon(
                                         Icons.storefront_rounded,
                                         size: 10,
-                                        color: Color(0xFFC63232),
+                                        color: AppColors.primary,
                                       ),
                               ),
                             ),
@@ -1361,7 +1397,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                               item.businessName,
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFFC63232),
+                                color: AppColors.primary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -1442,7 +1478,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: const Color(0xFFC63232).withOpacity(0.1),
+              color: AppColors.primary.withOpacity(0.1),
               borderRadius: BorderRadius.circular(6),
             ),
             child: const Center(
@@ -1451,7 +1487,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFFC63232),
+                  color: AppColors.primary,
                 ),
               ),
             ),
@@ -1607,13 +1643,13 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: const Color(0xFFC63232).withOpacity(0.1),
+                color: AppColors.primary.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.shopping_bag_outlined,
                 size: 60,
-                color: Color(0xFFC63232),
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 24),
@@ -1638,12 +1674,12 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [const Color(0xFFC63232), const Color(0xFFFF8E53)],
+                  colors: [AppColors.primary, const Color(0xFFFF8E53)],
                 ),
                 borderRadius: BorderRadius.circular(25),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFC63232).withOpacity(0.3),
+                    color: AppColors.primary.withOpacity(0.3),
                     blurRadius: 8,
                     offset: const Offset(0, 4),
                   ),
@@ -1710,7 +1746,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     switch (actualStatus) {
       case OrderStatus.pending:
         return LinearGradient(
-          colors: [const Color(0xFFCFC000), const Color(0xFFFFD600)],
+          colors: [primaryYellow, accentYellow],
         );
       case OrderStatus.accepted:
         return LinearGradient(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 
 class NotSupportedPage extends StatelessWidget {
@@ -19,7 +20,7 @@ class NotSupportedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: greyBg,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32.0),
@@ -98,7 +99,7 @@ class NotSupportedPage extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.orange.shade700,
+                  color: AppColors.primaryActive,
                 ),
               ),
             ],

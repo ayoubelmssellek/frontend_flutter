@@ -4,14 +4,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Colors
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 const Color darkGrey = Color(0xFF424242);
 
 String _tr(String key, String fallback) {
@@ -29,17 +24,15 @@ class SavedAddressesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final savedAddressesAsync = ref.watch(savedAddressesProvider);
+    final hasAddresses = savedAddressesAsync.maybeWhen(
+      data: (addresses) => addresses.isNotEmpty,
+      orElse: () => false,
+    );
 
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        title: Text(
-          _tr('saved_addresses.title', 'العناوين المحفوظة'),
-          style: const TextStyle(color: black, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: primaryYellow,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: black),
+      backgroundColor: AppColors.pageBg,
+      appBar: AppChrome.bar(
+        title: Text(_tr('saved_addresses.title', 'العناوين المحفوظة')),
       ),
       body: savedAddressesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -52,7 +45,7 @@ class SavedAddressesScreen extends ConsumerWidget {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
             itemCount: addresses.length,
             itemBuilder: (context, index) {
               final address = addresses[index];
@@ -61,15 +54,37 @@ class SavedAddressesScreen extends ConsumerWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addNewAddress(context, ref),
-        backgroundColor: secondaryRed,
-        icon: const Icon(Icons.add, color: white),
-        label: Text(
-          _tr('saved_addresses.add_new', 'إضافة عنوان'),
-          style: const TextStyle(color: white, fontWeight: FontWeight.bold),
-        ),
-      ),
+      bottomNavigationBar: hasAddresses
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: () => _addNewAddress(context, ref),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
+                      disabledBackgroundColor: AppColors.primaryDisabled,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 22),
+                    label: Text(
+                      _tr('saved_addresses.add_new', 'إضافة عنوان'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -84,8 +99,9 @@ class SavedAddressesScreen extends ConsumerWidget {
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: lightGrey,
+                color: white,
                 shape: BoxShape.circle,
+                border: Border.all(color: AppColors.hairlineSoft),
               ),
               child: const Icon(
                 Icons.location_on_outlined,
@@ -114,18 +130,19 @@ class SavedAddressesScreen extends ConsumerWidget {
             const SizedBox(height: 32),
             ElevatedButton.icon(
               onPressed: () => _addNewAddress(context, ref),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_rounded),
               label: Text(_tr('saved_addresses.add_address', 'إضافة عنوان')),
               style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
+                  horizontal: 28,
                   vertical: 14,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
+                elevation: 0,
               ),
             ),
           ],
@@ -142,8 +159,11 @@ class SavedAddressesScreen extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      color: lightGrey,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.hairlineSoft),
+      ),
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
         leading: Container(
@@ -224,14 +244,13 @@ class SavedAddressesScreen extends ConsumerWidget {
   }
 
   Future<void> _addNewAddress(BuildContext context, WidgetRef ref) async {
-    // Open Google Maps picker
     final location = await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const GoogleMapsLocationPicker()),
     );
 
     if (location != null && context.mounted) {
-      // Continue with address type selection (will implement in integration)
+      ref.read(locationActionsProvider).selectLocation(location);
     }
   }
 

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/providers/delivery_admin_providers/admin_providers.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 // ─────────────────────────────────────────────
 //  LIST PAGE  (search + compact rows)
@@ -343,7 +345,8 @@ class _BusinessOwnerDetailPageState
         _owner['business_name']?.toString() ?? 'Unknown';
 
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
         title: Text(
           name,
           maxLines: 1,
@@ -386,7 +389,7 @@ class _BusinessOwnerDetailPageState
                           label: 'business_owners_page.opening_time'.tr(),
                           time: openingTime,
                           icon: Icons.wb_sunny_outlined,
-                          color: Colors.orange,
+                          color: AppColors.primary,
                           onTap: () =>
                               _pickTime('opening_time', openingTime),
                         ),

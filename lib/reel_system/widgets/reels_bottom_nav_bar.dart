@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class ReelsBottomNavBar extends StatelessWidget {
   const ReelsBottomNavBar({super.key, this.currentIndex = 0});
@@ -7,7 +8,7 @@ class ReelsBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFFFF6B35);
+    const accent = AppColors.primary;
 
     final items = const [
       (Icons.play_circle_fill_rounded, 'Feed'),

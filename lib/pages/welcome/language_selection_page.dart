@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class LanguagePage extends StatefulWidget {
   const LanguagePage({super.key});
@@ -101,7 +102,7 @@ class _LanguagePageState extends State<LanguagePage> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: greyBg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),

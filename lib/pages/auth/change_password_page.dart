@@ -8,16 +8,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/core/secure_storage.dart';
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
-// Color Palette from Logo
-const Color primaryYellow = Color(0xFFCFC000);
-const Color secondaryRed = Color(0xFFC63232);
-const Color accentYellow = Color(0xFFFFD600);
-const Color black = Color(0xFF000000);
-const Color white = Color(0xFFFFFFFF);
-const Color greyBg = Color(0xFFF8F8F8);
-const Color greyText = Color(0xFF666666);
-const Color lightGrey = Color(0xFFF0F0F0);
 
 class ChangePasswordPage extends ConsumerStatefulWidget {
   const ChangePasswordPage({super.key});
@@ -223,22 +216,9 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'delivery_profile_page.change_password'.tr(),
-          style: const TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text('delivery_profile_page.change_password'.tr()),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -284,7 +264,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow),
+                      borderSide: const BorderSide(color: AppColors.primary),
                     ),
                     prefixIcon: const Icon(Icons.lock, color: greyText),
                     suffixIcon: IconButton(
@@ -299,7 +279,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                       },
                     ),
                     filled: true,
-                    fillColor: greyBg,
+                    fillColor: white,
                   ),
                   obscureText: _obscureCurrentPassword,
                   // ✅ FIXED: Use proper validation
@@ -319,7 +299,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow),
+                      borderSide: const BorderSide(color: AppColors.primary),
                     ),
                     prefixIcon: const Icon(Icons.lock_outline, color: greyText),
                     suffixIcon: IconButton(
@@ -334,7 +314,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                       },
                     ),
                     filled: true,
-                    fillColor: greyBg,
+                    fillColor: white,
                   ),
                   obscureText: _obscureNewPassword,
                   // ✅ FIXED: Use proper validation
@@ -365,7 +345,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: primaryYellow),
+                      borderSide: const BorderSide(color: AppColors.primary),
                     ),
                     prefixIcon: const Icon(Icons.lock_outline, color: greyText),
                     suffixIcon: IconButton(
@@ -380,7 +360,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                       },
                     ),
                     filled: true,
-                    fillColor: greyBg,
+                    fillColor: white,
                   ),
                   obscureText: _obscureConfirmPassword,
                   validator: _validateConfirmPassword,
@@ -394,13 +374,13 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _changePassword,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryYellow,
+                      backgroundColor: AppColors.primary,
                       foregroundColor: white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                       elevation: 2,
-                      shadowColor: primaryYellow.withOpacity(0.3),
+                      shadowColor: AppColors.primary.withOpacity(0.3),
                     ),
                     child: _isLoading
                         ? const SizedBox(

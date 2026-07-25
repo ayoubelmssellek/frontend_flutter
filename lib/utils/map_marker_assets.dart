@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 /// Shared map marker PNGs (Google Fonts 96px exports in [assets/images/]).
 abstract final class MapMarkerAssets {
@@ -17,7 +18,7 @@ abstract final class MapMarkerAssets {
   static const String mopedPackage =
       'assets/images/moped_package_96dp_E3E3E3_FILL0_wght400_GRAD0_opsz48.png';
 
-  static const Color brandYellow = Color(0xFFCFC000);
+  static const Color brandYellow = AppColors.primary;
   static const Color clientRed = Color(0xFFC62828);
 
   /// Lighter than route polyline blue (#1565C0) so the driver pin stays visible.

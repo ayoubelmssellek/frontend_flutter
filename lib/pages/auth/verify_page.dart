@@ -21,6 +21,8 @@ import 'package:food_app/pages/auth/reset_password_page.dart';
 import 'package:food_app/core/message_handler.dart'; // 🔥 ADDED
 import 'package:food_app/core/error_mapper.dart'; // 🔥 ADDED
 import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
+import 'package:food_app/theme/app_chrome.dart';
+import 'package:food_app/theme/app_colors.dart';
 
 class VerifyPage extends ConsumerStatefulWidget {
   final String flowType;
@@ -941,22 +943,14 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+      backgroundColor: greyBg,
+      appBar: AppChrome.bar(
+        title: Text(_getPageTitle()),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)),
+          icon: const Icon(Icons.arrow_back_ios),
           onPressed: _isLoading ? null : () => Navigator.pop(context),
         ),
-        title: Text(
-          _getPageTitle(),
-          style: const TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.w700,
-            fontSize: 20,
-          ),
-        ),
+        automaticallyImplyLeading: false,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -976,17 +970,17 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFCFC000).withOpacity(0.1), // primaryYellow
+                    color: AppColors.primary.withOpacity(0.1), // primaryYellow
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: const Color(0xFFCFC000).withOpacity(0.3), // primaryYellow
+                      color: AppColors.primary.withOpacity(0.3), // primaryYellow
                       width: 2,
                     ),
                   ),
                   child: Icon(
                     _getPageIcon(),
                     size: 30,
-                    color: const Color(0xFFC63232), // secondaryRed
+                    color: AppColors.primary, // secondaryRed
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -1016,19 +1010,19 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFC63232).withOpacity(0.1), // secondaryRed
+                        color: AppColors.primary.withOpacity(0.1), // secondaryRed
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFC63232)), // secondaryRed
+                        border: Border.all(color: AppColors.primary), // secondaryRed
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.warning, color: Color(0xFFC63232)), // secondaryRed
+                          const Icon(Icons.warning, color: AppColors.primary), // secondaryRed
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               blockMessage,
                               style: const TextStyle(
-                                color: Color(0xFFC63232), // secondaryRed
+                                color: AppColors.primary, // secondaryRed
                                 fontSize: 14,
                               ),
                             ),
@@ -1049,7 +1043,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFC63232), // secondaryRed
+                    color: AppColors.primary, // secondaryRed
                     letterSpacing: 8,
                   ),
                   enabled: !_isFirebaseBlocked && !_isLoading,
@@ -1067,7 +1061,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide(
                         color: _errorMessage != null ? 
-                          const Color(0xFFC63232) : // secondaryRed
+                          AppColors.primary : // secondaryRed
                           const Color(0xFFF0F0F0), // lightGrey
                         width: 2,
                       ),
@@ -1075,26 +1069,26 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: const BorderSide(
-                        color: Color(0xFFCFC000), // primaryYellow
+                        color: AppColors.primary, // primaryYellow
                         width: 2,
                       ),
                     ),
                     filled: true,
                     fillColor: _errorMessage != null ? 
-                      const Color(0xFFC63232).withOpacity(0.05) : // secondaryRed with opacity
-                      const Color(0xFFF8F8F8), // greyBg
+                      AppColors.primary.withOpacity(0.05) :
+                      white,
                     contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: const BorderSide(
-                        color: Color(0xFFC63232), // secondaryRed
+                        color: AppColors.primary, // secondaryRed
                         width: 2,
                       ),
                     ),
                     focusedErrorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: const BorderSide(
-                        color: Color(0xFFC63232), // secondaryRed
+                        color: AppColors.primary, // secondaryRed
                         width: 2,
                       ),
                     ),
@@ -1110,7 +1104,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                     child: Text(
                       _errorMessage!,
                       style: const TextStyle(
-                        color: Color(0xFFC63232), // secondaryRed
+                        color: AppColors.primary, // secondaryRed
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1126,14 +1120,14 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _isFirebaseBlocked || _isLoading ? 
                         const Color(0xFFF0F0F0) : // lightGrey when disabled
-                        const Color(0xFFCFC000), // primaryYellow when enabled
+                        AppColors.primary, // primaryYellow when enabled
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
                       elevation: 2,
                       shadowColor: _isFirebaseBlocked || _isLoading ? 
                         Colors.transparent : 
-                        const Color(0xFFCFC000).withOpacity(0.3), // primaryYellow
+                        AppColors.primary.withOpacity(0.3), // primaryYellow
                     ),
                     onPressed: _isFirebaseBlocked || _isLoading ? null : _verifyCode,
                     child: _isLoading
@@ -1165,7 +1159,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                       Text(
                         tr('verify.firebase_blocked_temporarily'),
                         style: const TextStyle(
-                          color: Color(0xFFC63232), // secondaryRed
+                          color: AppColors.primary, // secondaryRed
                           fontWeight: FontWeight.w500,
                           fontSize: 12,
                         ),
@@ -1185,7 +1179,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                             TextSpan(
                               text: "$_countdown ",
                               style: const TextStyle(
-                                color: Color(0xFFCFC000), // primaryYellow
+                                color: AppColors.primary, // primaryYellow
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12,
                               ),
@@ -1207,7 +1201,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 3,
-                          valueColor: AlwaysStoppedAnimation(Color(0xFFCFC000)), // primaryYellow
+                          valueColor: AlwaysStoppedAnimation(AppColors.primary), // primaryYellow
                         ),
                       )
                     else
@@ -1229,7 +1223,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                               style: TextStyle(
                                 color: _isFirebaseBlocked ? 
                                   const Color(0xFFF0F0F0) : // lightGrey when disabled
-                                  const Color(0xFFCFC000), // primaryYellow when enabled
+                                  AppColors.primary, // primaryYellow when enabled
                                 fontWeight: FontWeight.w700,
                                 fontSize: 12,
                                 decoration: TextDecoration.underline,
