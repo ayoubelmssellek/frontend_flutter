@@ -17,6 +17,7 @@ class Shop {
   final int isAvailable; // ✅ NEW: 1 = available, 0 = temporarily closed by owner
   final bool hasActiveOffers; // ✅ BACKEND SENDS THIS
   final String? offerBadgeText; // ✅ BACKEND SENDS THIS (e.g., "-20%")
+  final bool requiresAgeVerification;
 
   Shop({
     required this.id,
@@ -36,6 +37,7 @@ class Shop {
     required this.isAvailable, // ✅ NEW: Required field
     this.hasActiveOffers = false,
     this.offerBadgeText,
+    this.requiresAgeVerification = false,
   });
 
   // Convert from JSON (API response)
@@ -54,6 +56,12 @@ class Shop {
         rawOfferBadgeText.toLowerCase() == 'null')
       ? null
       : rawOfferBadgeText;
+    final rawResponsibility = json['requires_responsibility_verification'] ??
+        json['requires_age_verification'];
+    final requiresAge = rawResponsibility is bool
+        ? rawResponsibility
+        : (rawResponsibility?.toString() == '1' ||
+            rawResponsibility?.toString().toLowerCase() == 'true');
     
     return Shop(
       id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
@@ -83,6 +91,7 @@ class Shop {
       isAvailable: isAvailable, // ✅ Store the value
       hasActiveOffers: hasActiveOffers,
       offerBadgeText: offerBadgeText,
+      requiresAgeVerification: requiresAge,
     );
   }
 
@@ -105,6 +114,7 @@ class Shop {
       'number_phone': phone,
       'has_active_offers': hasActiveOffers,
       'offer_badge_text': offerBadgeText,
+      'requires_age_verification': requiresAgeVerification,
     };
   }
 

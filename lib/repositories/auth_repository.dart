@@ -533,6 +533,31 @@ class AuthRepository {
     }
   }
 
+  Future<Map<String, dynamic>> getWeighableStore() async {
+    try {
+      final res = await ApiClient.dio.get('/weighable-store');
+      final data = res.data;
+      if (data is Map<String, dynamic> &&
+          data['success'] == true &&
+          data['data'] is Map) {
+        return {
+          'success': true,
+          'data': Map<String, dynamic>.from(data['data'] as Map),
+        };
+      }
+      return {
+        'success': false,
+        'error_key': data is Map
+            ? (data['error_key']?.toString() ?? 'error.not_found')
+            : 'error.not_found',
+      };
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
+    }
+  }
+
   Future<Map<String, dynamic>> getBusinessById(int id) async {
     if (id <= 0) {
       return {'success': false, 'error_key': 'error.invalid_data'};
@@ -676,6 +701,77 @@ class AuthRepository {
   }
 
   static const int ownersPageSize = 10;
+
+  /// GET /business-types/{typeId}/owners (no subcategory — supermarket style).
+  Future<Map<String, dynamic>> getOwnersByType({
+    required int typeId,
+    int page = 1,
+    int perPage = ownersPageSize,
+  }) async {
+    try {
+      final res = await ApiClient.dio.get(
+        '/business-types/$typeId/owners',
+        queryParameters: {
+          'page': page,
+          'per_page': perPage,
+        },
+      );
+      final data = res.data;
+
+      if (data is Map<String, dynamic>) {
+        final payload = data['data'];
+        if (payload is Map<String, dynamic>) {
+          final owners = payload['data'] is List
+              ? payload['data'] as List<dynamic>
+              : <dynamic>[];
+
+          final currentPage =
+              int.tryParse(payload['current_page']?.toString() ?? '') ?? page;
+          final lastPage =
+              int.tryParse(payload['last_page']?.toString() ?? '') ?? currentPage;
+          final hasMore = payload['next_page_url'] != null ||
+              currentPage < lastPage;
+
+          return {
+            'success': data['success'] == true,
+            'message_key':
+                data['message_key'] ?? 'auth.success.business_owners_fetched',
+            'data': owners,
+            'pagination': payload,
+            'page': currentPage,
+            'has_more': hasMore,
+          };
+        }
+
+        return {
+          'success': data['success'] == true,
+          'data': data['data'] is List ? data['data'] : <dynamic>[],
+          'has_more': false,
+          'page': page,
+        };
+      }
+
+      return {
+        'success': false,
+        'error_key': 'error.unknown',
+        'data': <dynamic>[],
+      };
+    } on DioException catch (e) {
+      return {
+        'success': false,
+        'error_key': e.response?.data is Map
+            ? (e.response!.data['error_key']?.toString() ?? 'error.unknown')
+            : 'error.unknown',
+        'data': <dynamic>[],
+      };
+    } catch (_) {
+      return {
+        'success': false,
+        'error_key': 'error.unknown',
+        'data': <dynamic>[],
+      };
+    }
+  }
 
   /// GET /business-types/{typeId}/subcategories/{subcategoryId}/owners
   /// page + per_page=10 (same pattern as notifications).

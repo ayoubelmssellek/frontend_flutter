@@ -62,6 +62,52 @@ class ServiceRequestChatLocalStore {
     await prefs.setString(_messagesKey(requestId), payload);
   }
 
+  /// After background outbox delivery, upgrade pending local bubble → sent.
+  Future<void> markMessageDelivered(
+    int requestId,
+    String clientMsgId, {
+    ServiceRequestMessage? server,
+  }) async {
+    final current = await loadMessages(requestId);
+    if (current.isEmpty && server == null) return;
+    final next = <ServiceRequestMessage>[];
+    var found = false;
+    for (final m in current) {
+      if (m.resolvedClientMsgId == clientMsgId) {
+        found = true;
+        if (server != null) {
+          next.add(
+            server.copyWith(
+              clientMsgId: clientMsgId,
+              localStatus: 'sent',
+              meta: {
+                ...?server.meta,
+                'client_msg_id': clientMsgId,
+              },
+            ),
+          );
+        } else {
+          next.add(m.copyWith(localStatus: 'sent'));
+        }
+      } else {
+        next.add(m);
+      }
+    }
+    if (!found && server != null) {
+      next.add(
+        server.copyWith(
+          clientMsgId: clientMsgId,
+          localStatus: 'sent',
+          meta: {
+            ...?server.meta,
+            'client_msg_id': clientMsgId,
+          },
+        ),
+      );
+    }
+    await saveMessages(requestId, next);
+  }
+
   List<Map<String, dynamic>>? peekClientList() =>
       _memClientList == null ? null : List<Map<String, dynamic>>.from(_memClientList!);
 

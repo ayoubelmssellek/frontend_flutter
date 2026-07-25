@@ -2,7 +2,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/models/delivery_driver_model.dart';
@@ -32,6 +32,8 @@ String _tr(String key, String fallback) {
   }
 }
 
+enum _CheckoutDeliverTo { myself, someoneElse }
+
 class Step2PaymentReviewPage extends ConsumerStatefulWidget {
   final String notes;
   final String? promoCode;
@@ -55,11 +57,26 @@ class _Step2PaymentReviewPageState
   _PromoResult? _promoResult;
   String _promoInputValue = '';
   fees.CheckoutFeeSnapshot? _lastExactFees;
+  _CheckoutDeliverTo _deliverTo = _CheckoutDeliverTo.myself;
+  final TextEditingController _recipientCtrl = TextEditingController();
+  final TextEditingController _recipientPhoneCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _promoInputValue = widget.promoCode?.trim().toUpperCase() ?? '';
+  }
+
+  @override
+  void dispose() {
+    _recipientCtrl.dispose();
+    _recipientPhoneCtrl.dispose();
+    super.dispose();
+  }
+
+  bool _isValidRecipientPhone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 9 && digits.length <= 15;
   }
 
   @override
@@ -140,6 +157,9 @@ class _Step2PaymentReviewPageState
                 _promoInputValue = value;
               },
             ),
+            const SizedBox(height: 12),
+
+            _buildDeliverToSection(),
             const SizedBox(height: 12),
 
             // 2️⃣ Price Breakdown (driver selection UI hidden; logic kept for later)
@@ -394,7 +414,127 @@ class _Step2PaymentReviewPageState
     );
   }
 
+  Widget _buildDeliverToSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _tr('checkout.who_for', 'Who is this for?'),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _CheckoutDeliverChip(
+                  selected: _deliverTo == _CheckoutDeliverTo.myself,
+                  icon: Icons.person_outline,
+                  label: _tr('checkout.for_me', 'For me'),
+                  onTap: () =>
+                      setState(() => _deliverTo = _CheckoutDeliverTo.myself),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _CheckoutDeliverChip(
+                  selected: _deliverTo == _CheckoutDeliverTo.someoneElse,
+                  icon: Icons.card_giftcard_outlined,
+                  label: _tr('checkout.gift_someone', 'Gift / someone else'),
+                  onTap: () => setState(
+                    () => _deliverTo = _CheckoutDeliverTo.someoneElse,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_deliverTo == _CheckoutDeliverTo.someoneElse) ...[
+            const SizedBox(height: 12),
+            Text(
+              _tr(
+                'checkout.gift_location_hint',
+                'Make sure the delivery pin is their address.',
+              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _recipientCtrl,
+              textAlign: TextAlign.start,
+              decoration: InputDecoration(
+                labelText: _tr('checkout.recipient_name', 'Recipient name'),
+                hintText: _tr('checkout.recipient_hint', 'e.g. Amina'),
+                filled: true,
+                fillColor: greyBg,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _recipientPhoneCtrl,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.start,
+              decoration: InputDecoration(
+                labelText: _tr('checkout.recipient_phone', 'Recipient phone'),
+                hintText: _tr('checkout.recipient_phone_hint', '06XXXXXXXX'),
+                helperText: _tr(
+                  'checkout.recipient_phone_helper',
+                  'Driver needs this to reach the recipient',
+                ),
+                filled: true,
+                fillColor: greyBg,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Future<void> _processOrder() async {
+    if (_deliverTo == _CheckoutDeliverTo.someoneElse) {
+      if (_recipientCtrl.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _tr('checkout.recipient_required', 'Who should receive it?'),
+            ),
+          ),
+        );
+        return;
+      }
+      if (!_isValidRecipientPhone(_recipientPhoneCtrl.text)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _tr(
+                'checkout.recipient_phone_required',
+                'Enter the recipient phone number',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     final cartService = ref.read(cartServiceProvider);
     final userAsync = ref.read(currentUserProvider);
 
@@ -500,7 +640,19 @@ class _Step2PaymentReviewPageState
 
       if (orderResult['success'] == true) {
         final apiResponse = orderResult['data'] ?? orderResult;
-        await cartService.clearCart();
+        // Keep weighable cart lines — they belong to request flow, not this order.
+        final weighableKeys = cartService.variablePriceItems
+            .map((e) => e['unique_key']?.toString() ?? '')
+            .where((k) => k.isNotEmpty)
+            .toSet();
+        if (weighableKeys.isEmpty) {
+          await cartService.clearCart();
+        } else {
+          final fixedKeys = cartService.fixedPriceItems
+              .map((e) => e['unique_key']?.toString() ?? '')
+              .where((k) => k.isNotEmpty);
+          await cartService.removeKeys(fixedKeys);
+        }
 
         Navigator.of(context).pop(); // Close loading
 
@@ -559,6 +711,24 @@ class _Step2PaymentReviewPageState
         _cleanNullable(location.city) ??
         '';
 
+    final giftNotes = <String>[];
+    if (_deliverTo == _CheckoutDeliverTo.someoneElse) {
+      final name = _recipientCtrl.text.trim();
+      final phone = _recipientPhoneCtrl.text.trim();
+      giftNotes.add(
+        name.isNotEmpty
+            ? 'Gift / deliver to: $name'
+            : 'Gift / deliver to someone else',
+      );
+      if (phone.isNotEmpty) {
+        giftNotes.add('Recipient phone: $phone');
+      }
+    }
+    final savedNotes = _cleanNullable(addressDetails.locationNotes);
+    if (savedNotes != null) giftNotes.add(savedNotes);
+    final mergedLocationNotes =
+        giftNotes.isEmpty ? null : giftNotes.join('\n');
+
     return {
       "client_id": user['client_id'],
       "delivery_driver_id": deliveryDriverId,
@@ -569,12 +739,12 @@ class _Step2PaymentReviewPageState
       if (addressDetails.floor != null) "floor": addressDetails.floor,
       if (addressDetails.buildingName != null)
         "building_name": addressDetails.buildingName,
-      if (addressDetails.locationNotes != null)
-        "location_notes": addressDetails.locationNotes,
+      if (mergedLocationNotes != null) "location_notes": mergedLocationNotes,
       if (orderFormat['products'] is List) "products": orderFormat['products'],
       if (orderFormat['packs'] is List) "packs": orderFormat['packs'],
       if (orderFormat['promo_code'] != null)
         "promo_code": orderFormat['promo_code'],
+      if (widget.notes.isNotEmpty) "additional_notes": widget.notes,
       if (widget.notes.isNotEmpty) "notes": widget.notes,
     };
   }
@@ -1101,6 +1271,68 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
                 : const SizedBox.shrink(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CheckoutDeliverChip extends StatelessWidget {
+  const _CheckoutDeliverChip({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? AppColors.primary.withValues(alpha: 0.1)
+          : Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected
+                  ? AppColors.primary.withValues(alpha: 0.55)
+                  : Colors.grey.shade300,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? AppColors.primary : Colors.grey.shade700,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: selected ? AppColors.primary : Colors.black87,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

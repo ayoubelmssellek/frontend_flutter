@@ -12,6 +12,7 @@ import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 
 /// Embedded in [DeliveryHomePage] IndexedStack (no nested Scaffold).
 class DriverServiceRequestsPage extends ConsumerStatefulWidget {
@@ -36,6 +37,8 @@ class _DriverServiceRequestsPageState
   StreamSubscription<RemoteMessage>? _fcmSub;
   StreamSubscription<DatabaseEvent>? _rtdbSub;
   StreamSubscription<DatabaseEvent>? _rtdbAddedSub;
+  Timer? _apiFallbackTimer;
+  bool _rtdbLive = false;
 
   @override
   void initState() {
@@ -46,6 +49,22 @@ class _DriverServiceRequestsPageState
       _loadMine(silent: true);
       _listenRealtime();
     });
+  }
+
+  void _startApiFallback() {
+    if (_apiFallbackTimer != null || _rtdbLive) return;
+    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted || _rtdbLive) {
+        _stopApiFallback();
+        return;
+      }
+      unawaited(_loadOpen(silent: true));
+    });
+  }
+
+  void _stopApiFallback() {
+    _apiFallbackTimer?.cancel();
+    _apiFallbackTimer = null;
   }
 
   Future<void> _listenRealtime() async {
@@ -61,12 +80,22 @@ class _DriverServiceRequestsPageState
         app: Firebase.app(),
         databaseURL: FirebaseDatabaseConfig.databaseUrl,
       ).ref('service_request_open_events');
-      _rtdbSub = eventsRef.onChildChanged.listen(_handleSrOpenEvent);
-      _rtdbAddedSub = eventsRef.onChildAdded.listen(_handleSrOpenEvent);
-    } catch (_) {}
+      _rtdbSub = eventsRef.onChildChanged.listen(
+        _handleSrOpenEvent,
+        onError: (_) => _startApiFallback(),
+      );
+      _rtdbAddedSub = eventsRef.onChildAdded.listen(
+        _handleSrOpenEvent,
+        onError: (_) => _startApiFallback(),
+      );
+    } catch (_) {
+      _startApiFallback();
+    }
   }
 
   void _handleSrOpenEvent(DatabaseEvent event) {
+    _rtdbLive = true;
+    _stopApiFallback();
     final value = event.snapshot.value;
     if (value is! Map) return;
     final id = int.tryParse('${value['serviceRequestId'] ?? ''}');
@@ -99,6 +128,7 @@ class _DriverServiceRequestsPageState
   }
 
   Future<void> _loadMine({bool silent = false}) async {
+    await ref.read(driverServiceRequestsProvider.notifier).ensureHydrated();
     final hasData = ref.read(driverServiceRequestsProvider).isNotEmpty;
     if (!silent || (!hasData && !_mineLoadedOnce)) {
       if (mounted) setState(() => _refreshingMine = true);
@@ -228,6 +258,7 @@ class _DriverServiceRequestsPageState
 
   @override
   void dispose() {
+    _stopApiFallback();
     _tabs.dispose();
     _fcmSub?.cancel();
     _rtdbSub?.cancel();
@@ -426,11 +457,9 @@ class _RequestCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            request.description,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          ServiceRequestShoppingDetails(
+            request: request,
+            compact: true,
           ),
           const SizedBox(height: 6),
           Row(

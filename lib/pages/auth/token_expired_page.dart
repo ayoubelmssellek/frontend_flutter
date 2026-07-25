@@ -2,13 +2,15 @@
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 
-class TokenExpiredPage extends StatefulWidget {
+class TokenExpiredPage extends ConsumerStatefulWidget {
   final String message;
   final bool allowGuestMode;
 
@@ -19,10 +21,10 @@ class TokenExpiredPage extends StatefulWidget {
   });
 
   @override
-  State<TokenExpiredPage> createState() => _TokenExpiredPageState();
+  ConsumerState<TokenExpiredPage> createState() => _TokenExpiredPageState();
 }
 
-class _TokenExpiredPageState extends State<TokenExpiredPage> {
+class _TokenExpiredPageState extends ConsumerState<TokenExpiredPage> {
   bool _isNavigating = false; // Flag to prevent multiple navigations
 
   @override
@@ -258,6 +260,7 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
     
     try {
       await _clearAuthData();
+      ref.read(authStateProvider.notifier).state = false;
       
       // Navigate to login
       Navigator.of(context).pushAndRemoveUntil(
@@ -283,6 +286,8 @@ class _TokenExpiredPageState extends State<TokenExpiredPage> {
     try {
       await _clearAuthData();
       await ApiClient.clearAuthHeader();
+      // Keep Riverpod in sync so home shows guest UI + working bottom nav.
+      ref.read(authStateProvider.notifier).state = false;
       
       // Navigate to home page
       Navigator.of(context).pushReplacement(

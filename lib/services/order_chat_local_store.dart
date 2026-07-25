@@ -1,19 +1,20 @@
 import 'dart:convert';
 
+import 'package:food_app/models/client_order_model.dart';
+import 'package:food_app/models/order_model.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Order chat local store + outbound queue.
+/// Order chat local store + outbound queue + inbox list cache.
 ///
 /// In-memory cache makes reopen instant; SharedPreferences survives process death.
 class OrderChatLocalStore {
   OrderChatLocalStore._();
-  static final OrderChatLocalStore instance =
-      OrderChatLocalStore._();
+  static final OrderChatLocalStore instance = OrderChatLocalStore._();
 
   static const _outboxKey = 'order_chat.outbox.v1';
-  static const _clientListKey = 'order_chat.client_list.v1';
-  static const _driverMineKey = 'order_chat.driver_mine.v1';
+  static const _clientListKey = 'order_chat.client_list.v2';
+  static const _driverMineKey = 'order_chat.driver_mine.v2';
 
   final Map<int, List<ServiceRequestMessage>> _memMessages = {};
   List<Map<String, dynamic>>? _memClientList;
@@ -62,13 +63,63 @@ class OrderChatLocalStore {
     await prefs.setString(_messagesKey(orderId), payload);
   }
 
-  List<Map<String, dynamic>>? peekClientList() =>
-      _memClientList == null ? null : List<Map<String, dynamic>>.from(_memClientList!);
-
-  Future<List<Map<String, dynamic>>> loadClientList() async {
-    if (_memClientList != null) {
-      return List<Map<String, dynamic>>.from(_memClientList!);
+  /// After background outbox delivery, upgrade pending local bubble → sent.
+  Future<void> markMessageDelivered(
+    int orderId,
+    String clientMsgId, {
+    ServiceRequestMessage? server,
+  }) async {
+    final current = await loadMessages(orderId);
+    if (current.isEmpty && server == null) return;
+    final next = <ServiceRequestMessage>[];
+    var found = false;
+    for (final m in current) {
+      if (m.resolvedClientMsgId == clientMsgId) {
+        found = true;
+        if (server != null) {
+          next.add(
+            server.copyWith(
+              clientMsgId: clientMsgId,
+              localStatus: 'sent',
+              meta: {
+                ...?server.meta,
+                'client_msg_id': clientMsgId,
+              },
+            ),
+          );
+        } else {
+          next.add(m.copyWith(localStatus: 'sent'));
+        }
+      } else {
+        next.add(m);
+      }
     }
+    if (!found && server == null) {
+      // nothing
+    } else if (!found && server != null) {
+      next.add(
+        server.copyWith(
+          clientMsgId: clientMsgId,
+          localStatus: 'sent',
+          meta: {
+            ...?server.meta,
+            'client_msg_id': clientMsgId,
+          },
+        ),
+      );
+    }
+    await saveMessages(orderId, next);
+  }
+
+  List<ClientOrder>? peekClientOrders() {
+    if (_memClientList == null) return null;
+    return _parseClientOrders(_memClientList!);
+  }
+
+  Future<List<ClientOrder>> loadClientOrders() async {
+    final peeked = peekClientOrders();
+    if (peeked != null) return peeked;
+
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_clientListKey);
     if (raw == null || raw.isEmpty) return const [];
@@ -80,28 +131,32 @@ class OrderChatLocalStore {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       _memClientList = list;
-      return List<Map<String, dynamic>>.from(list);
+      return _parseClientOrders(list);
     } catch (_) {
       return const [];
     }
   }
 
-  Future<void> saveClientList(List<ServiceRequestModel> requests) async {
-    final list = requests.map((r) => r.toJson()).toList();
+  Future<void> saveClientOrders(List<ClientOrder> orders) async {
+    final list = orders.map((o) {
+      final map = o.toJson();
+      map['order_id'] = o.displayOrderId;
+      return map;
+    }).toList();
     _memClientList = list;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_clientListKey, jsonEncode(list));
   }
 
-  List<Map<String, dynamic>>? peekDriverMine() =>
-      _memDriverMine == null
-          ? null
-          : List<Map<String, dynamic>>.from(_memDriverMine!);
+  List<Order>? peekDriverMine() {
+    if (_memDriverMine == null) return null;
+    return _parseDriverOrders(_memDriverMine!);
+  }
 
-  Future<List<Map<String, dynamic>>> loadDriverMine() async {
-    if (_memDriverMine != null) {
-      return List<Map<String, dynamic>>.from(_memDriverMine!);
-    }
+  Future<List<Order>> loadDriverMine() async {
+    final peeked = peekDriverMine();
+    if (peeked != null) return peeked;
+
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_driverMineKey);
     if (raw == null || raw.isEmpty) return const [];
@@ -113,17 +168,38 @@ class OrderChatLocalStore {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       _memDriverMine = list;
-      return List<Map<String, dynamic>>.from(list);
+      return _parseDriverOrders(list);
     } catch (_) {
       return const [];
     }
   }
 
-  Future<void> saveDriverMine(List<ServiceRequestModel> requests) async {
-    final list = requests.map((r) => r.toJson()).toList();
+  Future<void> saveDriverMine(List<Order> orders) async {
+    final list = orders.map((o) => o.toJson()).toList();
     _memDriverMine = list;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_driverMineKey, jsonEncode(list));
+  }
+
+  List<ClientOrder> _parseClientOrders(List<Map<String, dynamic>> raw) {
+    final out = <ClientOrder>[];
+    for (final map in raw) {
+      try {
+        final order = ClientOrder.fromJson(map);
+        if (!order.isEmpty) out.add(order);
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  List<Order> _parseDriverOrders(List<Map<String, dynamic>> raw) {
+    final out = <Order>[];
+    for (final map in raw) {
+      try {
+        out.add(Order.fromJson(map));
+      } catch (_) {}
+    }
+    return out;
   }
 
   Future<List<OrderChatOutboxEntry>> loadOutbox() async {

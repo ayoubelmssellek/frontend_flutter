@@ -194,6 +194,8 @@ class ServiceRequestModel {
   final String description;
   final String status;
   final List<String> photos;
+  /// Structured shopping list for weighable / no-price requests.
+  final List<Map<String, dynamic>> items;
   final double? latitude;
   final double? longitude;
   final String? addressApprox;
@@ -209,6 +211,7 @@ class ServiceRequestModel {
   final ServiceRequestQuote? acceptedQuote;
   final ServiceRequestParty? client;
   final ServiceRequestParty? driver;
+  final String? acceptedAt;
   final String? createdAt;
   final String? updatedAt;
   final String? expiresAt;
@@ -219,6 +222,7 @@ class ServiceRequestModel {
     required this.description,
     required this.status,
     this.photos = const [],
+    this.items = const [],
     this.latitude,
     this.longitude,
     this.addressApprox,
@@ -234,6 +238,7 @@ class ServiceRequestModel {
     this.acceptedQuote,
     this.client,
     this.driver,
+    this.acceptedAt,
     this.createdAt,
     this.updatedAt,
     this.expiresAt,
@@ -246,6 +251,7 @@ class ServiceRequestModel {
   bool get isDelivered => status == 'delivered';
   bool get isCompleted => status == 'completed';
   bool get isCancelled => status == 'cancelled';
+  bool get hasShoppingItems => items.isNotEmpty;
   bool get canChat =>
       chatAvailable &&
       const {'claimed', 'quoted', 'accepted', 'delivered', 'completed'}
@@ -261,6 +267,14 @@ class ServiceRequestModel {
       }
     }
 
+    final items = <Map<String, dynamic>>[];
+    final itemsRaw = json['items'];
+    if (itemsRaw is List) {
+      for (final row in itemsRaw) {
+        if (row is Map) items.add(Map<String, dynamic>.from(row));
+      }
+    }
+
     Map<String, dynamic>? asMap(dynamic v) {
       if (v is Map<String, dynamic>) return v;
       if (v is Map) return Map<String, dynamic>.from(v);
@@ -273,6 +287,7 @@ class ServiceRequestModel {
       description: (json['description'] ?? '').toString(),
       status: (json['status'] ?? 'open').toString(),
       photos: photos,
+      items: items,
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
       addressApprox: json['address_approx']?.toString(),
@@ -292,6 +307,7 @@ class ServiceRequestModel {
           : null,
       client: ServiceRequestParty.fromJson(asMap(json['client'])),
       driver: ServiceRequestParty.fromJson(asMap(json['driver'])),
+      acceptedAt: json['accepted_at']?.toString(),
       createdAt: json['created_at']?.toString(),
       updatedAt: json['updated_at']?.toString(),
       expiresAt: json['expires_at']?.toString(),
@@ -304,6 +320,7 @@ class ServiceRequestModel {
         'description': description,
         'status': status,
         'photos': photos,
+        'items': items,
         'latitude': latitude,
         'longitude': longitude,
         'address_approx': addressApprox,
@@ -334,5 +351,6 @@ class ServiceRequestModel {
         'created_at': createdAt,
         'updated_at': updatedAt,
         'expires_at': expiresAt,
+        'accepted_at': acceptedAt,
       };
 }

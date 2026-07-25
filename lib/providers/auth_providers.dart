@@ -463,6 +463,95 @@ final ownersBySubcategoryProvider = AsyncNotifierProvider.family<
     OwnersBySubcategoryState,
     OwnersBySubcategoryArgs>(OwnersBySubcategoryNotifier.new);
 
+class OwnersByTypeArgs {
+  const OwnersByTypeArgs({required this.typeId});
+
+  final int typeId;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is OwnersByTypeArgs && other.typeId == typeId;
+  }
+
+  @override
+  int get hashCode => typeId.hashCode;
+}
+
+class OwnersByTypeNotifier
+    extends FamilyAsyncNotifier<OwnersBySubcategoryState, OwnersByTypeArgs> {
+  @override
+  Future<OwnersBySubcategoryState> build(OwnersByTypeArgs args) async {
+    final result = await ref.read(businessRepositoryProvider).getOwnersByType(
+          typeId: args.typeId,
+          page: 1,
+        );
+
+    if (result['success'] != true) {
+      throw Exception(
+        result['error_key']?.toString() ?? 'Failed to load businesses',
+      );
+    }
+
+    final raw = result['data'] as List<dynamic>? ?? const [];
+    final items =
+        raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+    return OwnersBySubcategoryState(
+      items: items,
+      hasMore: result['has_more'] == true,
+      page: 1,
+    );
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => build(arg));
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore || current.isLoadingMore) return;
+
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+
+    final nextPage = current.page + 1;
+    final result = await ref.read(businessRepositoryProvider).getOwnersByType(
+          typeId: arg.typeId,
+          page: nextPage,
+        );
+
+    if (result['success'] != true) {
+      state = AsyncData(current.copyWith(isLoadingMore: false));
+      return;
+    }
+
+    final raw = result['data'] as List<dynamic>? ?? const [];
+    final nextItems =
+        raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+    final existingIds = current.items.map((e) => e['id']?.toString()).toSet();
+    final appended = [
+      ...current.items,
+      ...nextItems.where((i) => !existingIds.contains(i['id']?.toString())),
+    ];
+
+    state = AsyncData(
+      OwnersBySubcategoryState(
+        items: appended,
+        hasMore: result['has_more'] == true,
+        page: nextPage,
+        isLoadingMore: false,
+      ),
+    );
+  }
+}
+
+final ownersByTypeProvider = AsyncNotifierProvider.family<
+    OwnersByTypeNotifier,
+    OwnersBySubcategoryState,
+    OwnersByTypeArgs>(OwnersByTypeNotifier.new);
+
 // Provider for fetching business products
 final businessProductsProvider =
     FutureProvider.family<Map<String, dynamic>, String>((

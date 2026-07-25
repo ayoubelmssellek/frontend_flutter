@@ -5,8 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/core/api_client.dart';
 import 'package:food_app/pages/auth/login_page.dart';
-import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/client_profile.dart';
 import 'package:food_app/pages/home/profile_page/widgets/guest_profile.dart';
@@ -287,6 +288,9 @@ class ProfileStateNotifier extends StateNotifier<ProfileState> {
   Future<void> setGuestMode() async {
     // Clear secure storage
     await SecureStorage.deleteToken();
+    try {
+      await ApiClient.clearAuthHeader();
+    } catch (_) {}
 
     // ✅ Update state - create fresh state to ensure clean transition
     state = const ProfileState(
@@ -392,10 +396,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               MaterialPageRoute(builder: (_) => SearchPage()),
             );
           } else if (index == 2) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => Step1DeliveryDetailsPage()),
-            );
+            openCartCheckoutOrWeighableRequest(context, ref);
           } else if (index == 3) {
             Navigator.pushReplacement(
               context,

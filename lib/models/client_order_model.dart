@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
+import 'package:food_app/utils/product_pricing.dart';
 
 String _parseShopAvatar(dynamic value) {
   if (value == null) return '';
@@ -610,6 +611,8 @@ class ClientOrderItem {
   final String? packName;
   final String? offerTargetType;
   final String? offerTargetName;
+  final bool isVariablePrice;
+  final String? unit;
 
   const ClientOrderItem({
     required this.orderItemId,
@@ -631,12 +634,20 @@ class ClientOrderItem {
     this.packName,
     this.offerTargetType,
     this.offerTargetName,
+    this.isVariablePrice = false,
+    this.unit,
   });
 
   bool get isPackItem => sourceType == 'pack' || sourceType == 'pack_item';
   bool get hasOfferTarget =>
       (offerTargetType?.trim().isNotEmpty ?? false) ||
       (offerTargetName?.trim().isNotEmpty ?? false);
+
+  String get quantityLabel => formatOrderQty(
+        quantity,
+        isVariablePrice: isVariablePrice,
+        unit: unit,
+      );
 
   String get packGroupKey {
     if (packId != null) return 'pack_$packId';
@@ -734,12 +745,14 @@ class ClientOrderItem {
         offerTargetName: ClientOrder._parseNullableString(
           json['offer_target_name'],
         ),
+        isVariablePrice: ClientOrder._parseBool(json['is_variable_price']),
+        unit: ClientOrder._parseNullableString(json['unit']),
       );
 
       return item;
     } catch (e) {
       // Return a fallback item
-      return ClientOrderItem(
+      return const ClientOrderItem(
         orderItemId: 0,
         productId: 0,
         productName: 'Error Loading Item',
@@ -757,6 +770,8 @@ class ClientOrderItem {
         sourceType: 'product',
         offerTargetType: null,
         offerTargetName: null,
+        isVariablePrice: false,
+        unit: null,
       );
     }
   }
@@ -780,6 +795,8 @@ class ClientOrderItem {
     'pack_name': packName,
     'offer_target_type': offerTargetType,
     'offer_target_name': offerTargetName,
+    'is_variable_price': isVariablePrice,
+    'unit': unit,
   };
 
   // Calculate item subtotal including extras
@@ -819,6 +836,8 @@ class ClientOrderItem {
     String? packName,
     String? offerTargetType,
     String? offerTargetName,
+    bool? isVariablePrice,
+    String? unit,
   }) {
     return ClientOrderItem(
       orderItemId: orderItemId ?? this.orderItemId,
@@ -840,6 +859,8 @@ class ClientOrderItem {
       packName: packName ?? this.packName,
       offerTargetType: offerTargetType ?? this.offerTargetType,
       offerTargetName: offerTargetName ?? this.offerTargetName,
+      isVariablePrice: isVariablePrice ?? this.isVariablePrice,
+      unit: unit ?? this.unit,
     );
   }
 }

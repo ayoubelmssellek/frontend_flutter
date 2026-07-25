@@ -339,6 +339,11 @@ class _BusinessOwnerDetailPageState
         _owner['is_active'] == true || _owner['is_active'] == 1;
     final bool isAvailable =
         _owner['is_available'] == true || _owner['is_available'] == 1;
+    final bool needsResponsibility =
+        _owner['requires_responsibility_verification'] == true ||
+        _owner['requires_responsibility_verification'] == 1 ||
+        _owner['requires_age_verification'] == true ||
+        _owner['requires_age_verification'] == 1;
     final String openingTime = _owner['opening_time']?.toString() ?? '--:--';
     final String closingTime = _owner['closing_time']?.toString() ?? '--:--';
     final String name =
@@ -436,6 +441,16 @@ class _BusinessOwnerDetailPageState
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  _ToggleRow(
+                    label: 'business_owners_page.responsibility_verification'
+                        .tr(),
+                    value: needsResponsibility,
+                    activeColor: Colors.deepOrange,
+                    onChanged: (val) => _updateField({
+                      'requires_responsibility_verification': val,
+                    }),
                   ),
                 ],
               ),

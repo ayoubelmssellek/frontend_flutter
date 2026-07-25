@@ -7,6 +7,7 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/repositories/delivery_repository.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/home_feed_cache.dart';
+import 'package:food_app/services/order_chat_local_store.dart';
 import '../models/order_model.dart';
 import '../models/delivery_driver_model.dart';
 import '../core/api_client.dart';
@@ -113,7 +114,47 @@ class DeliveryDriversNotifier
 
 // Order Providers
 final availableOrdersProvider = StateProvider<List<Order>>((ref) => []);
-final myOrdersProvider = StateProvider<List<Order>>((ref) => []);
+
+/// Driver "my orders" inbox — hydrate from disk so Messages opens instantly.
+final myOrdersProvider =
+    StateNotifierProvider<MyOrdersNotifier, List<Order>>((ref) {
+  return MyOrdersNotifier();
+});
+
+class MyOrdersNotifier extends StateNotifier<List<Order>> {
+  MyOrdersNotifier()
+      : super(OrderChatLocalStore.instance.peekDriverMine() ?? const []) {
+    unawaited(ensureHydrated());
+  }
+
+  final _store = OrderChatLocalStore.instance;
+  Future<void>? _hydrateFuture;
+
+  /// Disk → memory before first Messages paint (client chat parity).
+  Future<void> ensureHydrated() {
+    return _hydrateFuture ??= _hydrateFromCache();
+  }
+
+  Future<void> _hydrateFromCache() async {
+    final cached = await _store.loadDriverMine();
+    if (cached.isEmpty) return;
+    if (state.isNotEmpty) return;
+    // Apply without re-writing prefs (already on disk).
+    super.state = cached;
+  }
+
+  /// Compatible with former StateController.update API.
+  void update(List<Order> Function(List<Order> state) cb) {
+    state = cb(state);
+  }
+
+  @override
+  set state(List<Order> value) {
+    super.state = value;
+    unawaited(_store.saveDriverMine(value));
+  }
+}
+
 final myOrdersReloadTickProvider = StateProvider<int>((ref) => 0);
 
 /// Increment when the driver opens the My orders tab (lazy load).

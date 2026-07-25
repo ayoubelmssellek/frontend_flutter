@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/models/order_model.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
@@ -19,24 +20,30 @@ class DriverMessagesPage extends ConsumerStatefulWidget {
 }
 
 class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
-  bool _loading = false;
+  /// Thin indicator only — never wipe the list while refreshing.
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh(silent: true));
   }
 
-  Future<void> _refresh() async {
-    if (_loading) return;
-    setState(() => _loading = true);
+  Future<void> _refresh({bool silent = false}) async {
+    if (_refreshing) return;
+    if (!silent && mounted) setState(() => _refreshing = true);
     try {
+      // Cache first (same as client Chats) — no empty flash after hot restart.
+      await Future.wait([
+        ref.read(myOrdersProvider.notifier).ensureHydrated(),
+        ref.read(driverServiceRequestsProvider.notifier).ensureHydrated(),
+      ]);
       await Future.wait([
         ref.read(driverServiceRequestsProvider.notifier).load(),
         _ensureMyOrdersLoaded(),
       ]);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _refreshing = false);
     }
   }
 
@@ -55,8 +62,9 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
             .map((e) => Order.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
-      if (pageOrders.isEmpty) return;
       final existing = ref.read(myOrdersProvider);
+      // Keep cached inbox if network returns empty (offline / transient).
+      if (pageOrders.isEmpty) return;
       final byId = {for (final o in existing) o.id: o};
       for (final o in pageOrders) {
         byId[o.id] = o;
@@ -67,13 +75,7 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
 
   List<Order> get _chatOrders {
     final orders = ref.watch(myOrdersProvider);
-    return orders
-        .where(
-          (o) =>
-              o.status == OrderStatus.accepted ||
-              o.status == OrderStatus.delivered,
-        )
-        .toList()
+    return orders.where(ChatInboxRules.driverOrderInInbox).toList()
       ..sort((a, b) {
         final at = a.acceptedDate ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
         final bt = b.acceptedDate ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -84,15 +86,8 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
   @override
   Widget build(BuildContext context) {
     final mineRequests = ref.watch(driverServiceRequestsProvider);
-    final chatRequests = mineRequests
-        .where(
-          (r) =>
-              r.status == 'claimed' ||
-              r.status == 'quoted' ||
-              r.status == 'accepted' ||
-              r.status == 'delivered',
-        )
-        .toList();
+    final chatRequests =
+        mineRequests.where(ChatInboxRules.serviceRequestInInbox).toList();
     final orders = _chatOrders;
     final empty = orders.isEmpty && chatRequests.isEmpty;
 
@@ -116,7 +111,7 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
                       ),
                     ),
                   ),
-                  if (_loading)
+                  if (_refreshing)
                     const SizedBox(
                       width: 18,
                       height: 18,
@@ -127,9 +122,11 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
             ),
           ),
         ),
+        if (_refreshing && !empty)
+          const LinearProgressIndicator(minHeight: 2),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: _refresh,
+            onRefresh: () => _refresh(silent: false),
             child: empty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -179,9 +176,11 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
                                     isDriver: true,
                                     peerName: order.customerName,
                                     orderLabel: order.displayId,
+                                    allowSend:
+                                        ChatInboxRules.driverOrderInInbox(order),
                                   ),
                                 ),
-                              );
+                              ).then((_) => _refresh(silent: true));
                             },
                           ),
                           const SizedBox(height: 10),
@@ -216,7 +215,7 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
                                     initialRequest: req,
                                   ),
                                 ),
-                              ).then((_) => _refresh());
+                              ).then((_) => _refresh(silent: true));
                             },
                           ),
                           const SizedBox(height: 10),

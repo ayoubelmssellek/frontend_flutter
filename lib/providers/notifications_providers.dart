@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/notification_item.dart';
 import 'package:food_app/repositories/notifications_repository.dart';
+import 'package:food_app/services/notifications_local_store.dart';
 
 final notificationsRepositoryProvider = Provider(
   (ref) => NotificationsRepository(),
@@ -38,10 +39,40 @@ class NotificationsListState {
   }
 }
 
-/// AsyncNotifier — page 1 on open, loadMore on scroll.
+/// AsyncNotifier — hydrate from cache first, then silent network refresh.
 class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
-  @override
-  Future<NotificationsListState> build() async {
+  final _store = NotificationsLocalStore.instance;
+
+  NotificationsListState? _parseCached(Map<String, dynamic>? cached) {
+    if (cached == null) return null;
+    final rawItems = cached['items'];
+    if (rawItems is! List) return null;
+    final items = <NotificationItem>[];
+    for (final e in rawItems) {
+      if (e is! Map) continue;
+      try {
+        items.add(NotificationItem.fromJson(Map<String, dynamic>.from(e)));
+      } catch (_) {}
+    }
+    return NotificationsListState(
+      items: items,
+      hasMore: cached['has_more'] == true,
+      page: int.tryParse('${cached['page']}') ?? (items.isEmpty ? 0 : 1),
+      unreadCount: int.tryParse('${cached['unread_count']}') ??
+          items.where((i) => !i.isRead).length,
+    );
+  }
+
+  Future<void> _persist(NotificationsListState list) async {
+    await _store.save(
+      items: list.items,
+      hasMore: list.hasMore,
+      unreadCount: list.unreadCount,
+      page: list.page,
+    );
+  }
+
+  Future<NotificationsListState> _fetchPage1() async {
     final result = await ref
         .read(notificationsRepositoryProvider)
         .fetchNotifications(page: 1);
@@ -54,6 +85,18 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
     );
   }
 
+  @override
+  Future<NotificationsListState> build() async {
+    final cached = _parseCached(await _store.load());
+    if (cached != null && cached.items.isNotEmpty) {
+      Future.microtask(() => refresh(silent: true));
+      return cached;
+    }
+    final fresh = await _fetchPage1();
+    await _persist(fresh);
+    return fresh;
+  }
+
   Future<void> markAsRead(String itemId) async {
     final current = state.valueOrNull;
     if (current == null) return;
@@ -61,17 +104,17 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
     final wasUnread =
         current.items.any((item) => item.id == itemId && !item.isRead);
 
-    state = AsyncData(
-      current.copyWith(
-        items: current.items.map((item) {
-          if (item.id == itemId) return item.copyWith(isRead: true);
-          return item;
-        }).toList(),
-        unreadCount: wasUnread
-            ? (current.unreadCount > 0 ? current.unreadCount - 1 : 0)
-            : current.unreadCount,
-      ),
+    final next = current.copyWith(
+      items: current.items.map((item) {
+        if (item.id == itemId) return item.copyWith(isRead: true);
+        return item;
+      }).toList(),
+      unreadCount: wasUnread
+          ? (current.unreadCount > 0 ? current.unreadCount - 1 : 0)
+          : current.unreadCount,
     );
+    state = AsyncData(next);
+    await _persist(next);
 
     final id = int.tryParse(itemId);
     if (id != null) {
@@ -79,20 +122,21 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
     }
   }
 
-  Future<void> refresh() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      final result = await ref
-          .read(notificationsRepositoryProvider)
-          .fetchNotifications(page: 1);
-      return NotificationsListState(
-        items: result.items,
-        hasMore: result.hasMore,
-        page: 1,
-        unreadCount: result.unreadCount ??
-            result.items.where((i) => !i.isRead).length,
-      );
-    });
+  Future<void> refresh({bool silent = false}) async {
+    final hasData = state.valueOrNull?.items.isNotEmpty ?? false;
+    if (!silent && !hasData) {
+      state = const AsyncLoading();
+    }
+
+    try {
+      final next = await _fetchPage1();
+      state = AsyncData(next);
+      await _persist(next);
+    } catch (_) {
+      if (!hasData) {
+        state = const AsyncData(NotificationsListState());
+      }
+    }
   }
 
   Future<void> loadMore() async {
@@ -112,15 +156,15 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
       ...result.items.where((i) => !existingIds.contains(i.id)),
     ];
 
-    state = AsyncData(
-      current.copyWith(
-        items: appended,
-        hasMore: result.hasMore,
-        isLoadingMore: false,
-        page: nextPage,
-        unreadCount: result.unreadCount ?? current.unreadCount,
-      ),
+    final next = current.copyWith(
+      items: appended,
+      hasMore: result.hasMore,
+      isLoadingMore: false,
+      page: nextPage,
+      unreadCount: result.unreadCount ?? current.unreadCount,
     );
+    state = AsyncData(next);
+    await _persist(next);
   }
 }
 

@@ -1,4 +1,4 @@
-﻿// pages/delivery/available_orders_page.dart (Fixed)
+// pages/delivery/available_orders_page.dart (Fixed)
 // ignore_for_file: empty_catches
 
 import 'dart:async';
@@ -23,6 +23,7 @@ import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import '../../models/order_model.dart';
 import '../../services/error_handler_service.dart';
+import 'package:food_app/utils/product_pricing.dart';
 import '../../pages/auth/token_expired_page.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/location_provider.dart';
@@ -58,8 +59,37 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   StreamSubscription<RemoteMessage>? _fcmOnMessageOpenedSub;
   bool _orderEventsListening = false;
   int? _orderEventsListenStartedAtMs;
+  Timer? _apiFallbackTimer;
+  bool _rtdbLive = false;
 
   void _debug(String message) {}
+
+  void _startApiFallback() {
+    if (_apiFallbackTimer != null || _rtdbLive) return;
+    _debug('API fallback START (Firebase down)');
+    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted || _rtdbLive) {
+        _stopApiFallback();
+        return;
+      }
+      unawaited(_loadAvailableOrders());
+      unawaited(_reloadOpenServiceRequests());
+    });
+  }
+
+  void _stopApiFallback() {
+    if (_apiFallbackTimer != null) {
+      _debug('API fallback STOP');
+    }
+    _apiFallbackTimer?.cancel();
+    _apiFallbackTimer = null;
+  }
+
+  void _markRtdbLive() {
+    if (_rtdbLive) return;
+    _rtdbLive = true;
+    _stopApiFallback();
+  }
 
   Map<String, dynamic> _parseFcmJsonMap(dynamic value) {
     if (value is Map<String, dynamic>) return value;
@@ -281,6 +311,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       _startRealtimeOrderEvents();
     } catch (e) {
       _debug('Firebase anonymous auth failed: $e');
+      _startApiFallback();
     }
   }
 
@@ -302,11 +333,19 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
     _orderEventAddedSub = eventsRef.onChildAdded.listen(
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildAdded'),
-      onError: (error) => _debug('RTDB onChildAdded error=$error'),
+      onError: (error) {
+        _debug('RTDB onChildAdded error=$error');
+        _rtdbLive = false;
+        _startApiFallback();
+      },
     );
     _orderEventChangedSub = eventsRef.onChildChanged.listen(
       (event) => _handleRealtimeOrderEvent(event, stream: 'onChildChanged'),
-      onError: (error) => _debug('RTDB onChildChanged error=$error'),
+      onError: (error) {
+        _debug('RTDB onChildChanged error=$error');
+        _rtdbLive = false;
+        _startApiFallback();
+      },
     );
 
     final srRef = FirebaseDatabase.instanceFor(
@@ -315,16 +354,25 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     ).ref('service_request_open_events');
     _srOpenEventAddedSub = srRef.onChildAdded.listen(
       (event) => _handleRealtimeServiceRequestEvent(event),
-      onError: (error) => _debug('SR RTDB onChildAdded error=$error'),
+      onError: (error) {
+        _debug('SR RTDB onChildAdded error=$error');
+        _rtdbLive = false;
+        _startApiFallback();
+      },
     );
     _srOpenEventChangedSub = srRef.onChildChanged.listen(
       (event) => _handleRealtimeServiceRequestEvent(event),
-      onError: (error) => _debug('SR RTDB onChildChanged error=$error'),
+      onError: (error) {
+        _debug('SR RTDB onChildChanged error=$error');
+        _rtdbLive = false;
+        _startApiFallback();
+      },
     );
   }
 
   void _handleRealtimeServiceRequestEvent(DatabaseEvent event) {
     try {
+      _markRtdbLive();
       final value = event.snapshot.value;
       if (value is! Map) return;
       final data = Map<dynamic, dynamic>.from(value);
@@ -362,6 +410,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     required String stream,
   }) {
     try {
+      _markRtdbLive();
       final value = event.snapshot.value;
       if (value is! Map) {
         _debug(
@@ -396,9 +445,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       }
 
       if (status == 'accepted' ||
+          status == 'cancelled' ||
           action == 'remove_order' ||
           action == 'remove_available_order') {
-        _debug('RTDB remove orderId=$orderId');
+        _debug('RTDB remove orderId=$orderId status=$status action=$action');
         _handleOrderAcceptedByOtherDriver(orderId);
       } else {
         _debug(
@@ -476,6 +526,12 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       if (type == 'new_order' || action == 'add_order') {
         _debug('page FCM add orderId=$orderId');
         _handleNewOrderNotification(message, orderId);
+      } else if (type == 'order_cancelled' ||
+          type == 'order_canceled' ||
+          action == 'remove_order' ||
+          action == 'remove_available_order') {
+        _debug('page FCM remove cancelled orderId=$orderId');
+        _handleOrderAcceptedByOtherDriver(orderId);
       } else {
         _debug('page FCM ignored orderId=$orderId type=$type action=$action');
       }
@@ -1940,7 +1996,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${item.quantity}x',
+                            item.quantityLabel,
                             style: TextStyle(
                               color: Colors.grey.shade600,
                               fontSize: 13,
@@ -1948,13 +2004,15 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                             ),
                           ),
                           Text(
-                            '${item.unitPrice.toStringAsFixed(2)} MAD',
+                            item.isVariablePrice
+                                ? variablePriceLabel(unit: item.unit)
+                                : '${item.unitPrice.toStringAsFixed(2)} MAD',
                             style: TextStyle(
                               color: Colors.grey.shade700,
                               fontSize: 13,
                             ),
                           ),
-                          if (hasUnitDiscount)
+                          if (hasUnitDiscount && !item.isVariablePrice)
                             Text(
                               '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
                               style: TextStyle(
@@ -1967,7 +2025,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       )
                     else
                       Text(
-                        '${item.quantity}x • ${_trSafe('available_orders_page.included_in_pack', fallback: 'Included in pack')}',
+                        '${item.quantityLabel} • ${_trSafe('available_orders_page.included_in_pack', fallback: 'Included in pack')}',
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 13,
@@ -2746,7 +2804,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       child: Row(
                         children: [
                           Text(
-                            '${item.quantity}x ',
+                            '${item.quantityLabel} ',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -2954,6 +3012,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stopApiFallback();
     _firebaseAuthSub?.cancel();
     _orderEventAddedSub?.cancel();
     _orderEventChangedSub?.cancel();

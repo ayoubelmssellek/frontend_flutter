@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,6 +14,7 @@ import 'order_map_page.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
+import 'package:food_app/utils/product_pricing.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final Order order;
@@ -339,7 +341,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${item.quantity}x',
+                            item.quantityLabel,
                             style: TextStyle(
                               color: Colors.grey.shade600,
                               fontSize: 13,
@@ -347,13 +349,15 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             ),
                           ),
                           Text(
-                            '${item.unitPrice.toStringAsFixed(2)} MAD',
+                            item.isVariablePrice
+                                ? variablePriceLabel(unit: item.unit)
+                                : '${item.unitPrice.toStringAsFixed(2)} MAD',
                             style: TextStyle(
                               color: Colors.grey.shade700,
                               fontSize: 13,
                             ),
                           ),
-                          if (hasUnitDiscount)
+                          if (hasUnitDiscount && !item.isVariablePrice)
                             Text(
                               '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
                               style: TextStyle(
@@ -366,7 +370,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       )
                     else
                       Text(
-                        '${item.quantity}x • ${'order_details_page.included_in_pack'.tr()}',
+                        '${item.quantityLabel} • ${'order_details_page.included_in_pack'.tr()}',
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 13,
@@ -1433,6 +1437,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                       'id': order.displayId.toString(),
                                     },
                                   ),
+                                  allowSend:
+                                      ChatInboxRules.driverOrderInInbox(order),
                                 ),
                               ),
                             );

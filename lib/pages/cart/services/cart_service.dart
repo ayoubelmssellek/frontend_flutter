@@ -28,6 +28,103 @@ int get totalItems {
 
   return total;
 }
+
+  static bool itemIsVariablePrice(Map<String, dynamic>? item) {
+    if (item == null) return false;
+    final raw = item['is_variable_price'];
+    if (raw is bool) return raw;
+    final s = raw?.toString().toLowerCase().trim();
+    if (s == '1' || s == 'true' || s == 'yes') return true;
+    if (s == '0' || s == 'false' || s == 'no') return false;
+
+    // Fallback only when the flag was never saved: require an explicit kg unit
+    // (do NOT treat empty/null unit as kg — that blocked normal checkout).
+    final unit = item['unit']?.toString().toLowerCase().trim() ?? '';
+    if (unit.isEmpty) return false;
+    final isKg = unit == 'kg' ||
+        unit == 'kgs' ||
+        unit == 'كيلو' ||
+        unit == 'كغ' ||
+        unit == 'كلغ';
+    if (!isKg) return false;
+    final price = double.tryParse(item['price']?.toString() ?? '') ?? 0;
+    final finalPrice =
+        double.tryParse(item['final_price']?.toString() ?? '') ?? price;
+    return price <= 0 && finalPrice <= 0;
+  }
+
+  /// Weighables (no fixed MAD) — must go through service request, not order.
+  List<Map<String, dynamic>> get variablePriceItems {
+    final out = <Map<String, dynamic>>[];
+    _cartItems.forEach((key, item) {
+      if (itemIsVariablePrice(item)) {
+        out.add({
+          ...Map<String, dynamic>.from(item),
+          'unique_key': key,
+        });
+      }
+    });
+    return out;
+  }
+
+  List<Map<String, dynamic>> get fixedPriceItems {
+    final out = <Map<String, dynamic>>[];
+    _cartItems.forEach((key, item) {
+      if (!itemIsVariablePrice(item)) {
+        out.add({
+          ...Map<String, dynamic>.from(item),
+          'unique_key': key,
+        });
+      }
+    });
+    return out;
+  }
+
+  bool get hasVariablePriceItems => variablePriceItems.isNotEmpty;
+  bool get hasFixedPriceItems => fixedPriceItems.isNotEmpty;
+  bool get hasOnlyVariablePriceItems =>
+      hasVariablePriceItems && !hasFixedPriceItems;
+
+  /// True when adding [isVariable] would mix priced + no-price lines.
+  bool wouldMixPriceTypes({required bool addingVariable}) {
+    if (isEmpty) return false;
+    if (addingVariable) return hasFixedPriceItems;
+    return hasVariablePriceItems;
+  }
+
+  /// Checkout UI: never list no-price (request-only) lines.
+  Map<String, List<Map<String, dynamic>>> get groupedFixedCartItems {
+    final Map<String, List<Map<String, dynamic>>> grouped = {};
+    _cartItems.forEach((key, item) {
+      if (itemIsVariablePrice(item)) return;
+      final businessOwnerId =
+          item['business_owner_id']?.toString() ?? 'unknown';
+      final itemWithTotal = Map<String, dynamic>.from(item);
+      itemWithTotal['unique_key'] = key;
+      itemWithTotal['uniqueKey'] = key;
+      itemWithTotal['totalPrice'] = _calculateItemTotalPrice(item);
+      grouped.putIfAbsent(businessOwnerId, () => []).add(itemWithTotal);
+    });
+    return grouped;
+  }
+
+  Future<void> removeKeys(Iterable<String> keys) async {
+    var changed = false;
+    for (final key in keys) {
+      if (_cartItems.remove(key) != null) changed = true;
+    }
+    if (!changed) return;
+    _markMutated();
+    await saveCart(_cartItems);
+    notifyListeners();
+  }
+
+  Future<void> removeVariablePriceItems() async {
+    final keys = variablePriceItems
+        .map((e) => e['unique_key']?.toString() ?? '')
+        .where((k) => k.isNotEmpty);
+    await removeKeys(keys);
+  }
   double get subtotal {
     double total = 0.0;
     _cartItems.forEach((key, item) {
@@ -65,10 +162,19 @@ int get totalItems {
   double _calculateItemTotalPrice(Map<String, dynamic> item) {
     double total = 0.0;
     
-    // Main product price
-    final price = double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
-    final quantity = item['quantity'] ?? 1;
-    total += price * quantity;
+    // Variable-price weighables contribute 0 until weighed at fulfillment.
+    final isVariable = () {
+      final raw = item['is_variable_price'];
+      if (raw is bool) return raw;
+      final s = raw?.toString().toLowerCase().trim();
+      return s == '1' || s == 'true' || s == 'yes';
+    }();
+
+    if (!isVariable) {
+      final price = double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
+      final quantity = item['quantity'] ?? 1;
+      total += price * quantity;
+    }
     
     // Extras prices
     final selectedExtras = item['selected_extras'] as List<dynamic>?;
@@ -148,12 +254,38 @@ int get totalItems {
     return ids.toList();
   }
 
-  Future<void> initializeCart() async {
+  Future<void>? _initFuture;
+  bool _initialized = false;
+  /// Bumps on any in-memory cart write so a late disk load cannot wipe it.
+  int _mutationEpoch = 0;
+
+  /// Await disk hydrate (safe to call repeatedly).
+  Future<void> ensureInitialized() {
+    return _initFuture ??= _doInitialize();
+  }
+
+  Future<void> _doInitialize() async {
+    final epochAtStart = _mutationEpoch;
     final loadedCart = await loadCart();
-    _cartItems.clear();
-    _cartItems.addAll(loadedCart);
+    // A write (or clear) happened while prefs were loading — keep memory; disk
+    // already got the newer saveCart from that write.
+    if (_mutationEpoch != epochAtStart) {
+      _initialized = true;
+      notifyListeners();
+      return;
+    }
+    _cartItems
+      ..clear()
+      ..addAll(loadedCart);
+    _initialized = true;
     notifyListeners();
   }
+
+  bool get isInitialized => _initialized;
+
+  void _markMutated() => _mutationEpoch++;
+
+  Future<void> initializeCart() => ensureInitialized();
 
 Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
   final String productId = product['id'].toString();
@@ -176,9 +308,15 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
   
   
   if (_cartItems.containsKey(uniqueKey)) {
-    // Update existing item
+    // Update existing item — keep / refresh weighable flags.
     final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
     _cartItems[uniqueKey]!['quantity'] = currentQuantity + quantity;
+    if (product.containsKey('is_variable_price')) {
+      _cartItems[uniqueKey]!['is_variable_price'] = product['is_variable_price'];
+    }
+    if (product.containsKey('unit')) {
+      _cartItems[uniqueKey]!['unit'] = product['unit'];
+    }
   } else {
     // Add new item
     _cartItems[uniqueKey] = {
@@ -190,6 +328,8 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
       'restaurantName': restaurantName,
       'business_owner_id': businessOwnerId,
       'selected_extras': product['selected_extras'] ?? [],
+      'is_variable_price': product['is_variable_price'] ?? false,
+      'unit': product['unit'],
       // offer snapshot
       'has_offer': product['has_offer'] ?? false,
       'discount_amount': product['discount_amount'] ?? 0,
@@ -209,7 +349,8 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
      'closing_time': product['closing_time']?.toString(),
     };
   }
-  
+
+  _markMutated();
   await saveCart(_cartItems);
   notifyListeners();
 }
@@ -265,6 +406,7 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
     };
   }
 
+  _markMutated();
   await saveCart(_cartItems);
   notifyListeners();
 }
@@ -272,6 +414,7 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
   // ✅ NEW: Update item with complete data (for modal updates)
   Future<void> updateItemWithData(String uniqueKey, Map<String, dynamic> itemData) async {
     _cartItems[uniqueKey] = Map<String, dynamic>.from(itemData);
+    _markMutated();
     await saveCart(_cartItems);
     notifyListeners();
   }
@@ -280,6 +423,7 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
     if (_cartItems.containsKey(uniqueKey)) {
       final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
       _cartItems[uniqueKey]!['quantity'] = currentQuantity + 1;
+      _markMutated();
       await saveCart(_cartItems);
       notifyListeners();
     }
@@ -293,6 +437,7 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
       } else {
         _cartItems.remove(uniqueKey);
       }
+      _markMutated();
       await saveCart(_cartItems);
       notifyListeners();
     }
@@ -300,12 +445,14 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
 
   Future<void> removeItem(String uniqueKey) async {
     _cartItems.remove(uniqueKey);
+    _markMutated();
     await saveCart(_cartItems);
     notifyListeners();
   }
 
   Future<void> clearCart() async {
     _cartItems.clear();
+    _markMutated();
     await clearCartStorage();
     notifyListeners();
   }
@@ -316,6 +463,9 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
     final List<Map<String, dynamic>> orderPacks = [];
 
     for (final item in _cartItems.values) {
+      // Never create a prepaid order line for weighables — request flow only.
+      if (itemIsVariablePrice(item)) continue;
+
       final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
       final businessOwnerId =
           int.tryParse(item['business_owner_id']?.toString() ?? '1') ?? 1;

@@ -12,7 +12,8 @@ import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/tracking_provider.dart';
-import '../../services/delivery/delivery_driver_id_resolver.dart';
+import 'package:food_app/services/chat_outbox_sync.dart';
+import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import '../../services/delivery/driver_client_tracking_flow.dart';
 import '../../services/delivery/delivery_orders_bootstrap.dart';
 import 'available_orders_page.dart';
@@ -272,6 +273,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   Future<void> _initConnectivity() async {
     // Check initial connection
     _hasInternet = await _networkService.isConnected();
+    unawaited(ChatOutboxSync.instance.start());
 
     // Listen for changes
     _connectionSubscription = _networkService.connectionStream.listen(
@@ -281,6 +283,9 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         setState(() {
           _hasInternet = hasConnection;
         });
+        if (hasConnection) {
+          unawaited(ChatOutboxSync.instance.flushAll());
+        }
       },
       onError: (error) {
         if (mounted) {

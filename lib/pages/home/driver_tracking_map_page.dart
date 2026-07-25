@@ -55,6 +55,9 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
   /// Assigned driver for this order — used to ignore stale/wrong Firebase nodes.
   final int? expectedDriverId;
 
+  /// When set (e.g. service-request chat), replaces the default grocery order chat.
+  final VoidCallback? onOpenChat;
+
   const DriverTrackingMapPage({
     super.key,
     required this.orderId,
@@ -70,6 +73,7 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
     this.storeLabel,
     this.destinationLat,
     this.destinationLng,
+    this.onOpenChat,
   });
 
   @override
@@ -1067,6 +1071,11 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   }
 
   void _openOrderChat() {
+    final custom = widget.onOpenChat;
+    if (custom != null) {
+      custom();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => OrderChatPage(
@@ -1075,6 +1084,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           peerName: widget.driverName,
           peerAvatar: widget.driverAvatar,
           orderLabel: widget.orderLabel,
+          allowSend: true,
         ),
       ),
     );

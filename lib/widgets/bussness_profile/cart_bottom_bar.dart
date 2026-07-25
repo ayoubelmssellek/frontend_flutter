@@ -1,8 +1,8 @@
 // lib/pages/restaurant_profile/widgets/cart_bottom_bar.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
-import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
@@ -20,6 +20,7 @@ class CartBottomBar extends ConsumerWidget {
 
     final totalItems = cartService.itemCount;
     final cartTotal = cartService.subtotal;
+    final onlyWeighable = cartService.hasOnlyVariablePriceItems;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -31,12 +32,7 @@ class CartBottomBar extends ConsumerWidget {
       child: SafeArea(
         top: false,
         child: ElevatedButton(
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
-            );
-          },
+          onPressed: () => openCartCheckoutOrWeighableRequest(context, ref),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.onPrimary,
@@ -49,10 +45,15 @@ class CartBottomBar extends ConsumerWidget {
             textStyle: AppTextStyles.button,
           ),
           child: Text(
-            tr('cart_bottom_bar.view_cart', namedArgs: {
-              'count': totalItems.toString(),
-              'total': cartTotal.toStringAsFixed(2),
-            }),
+            onlyWeighable
+                ? tr(
+                    'cart_bottom_bar.view_cart_request',
+                    namedArgs: {'count': totalItems.toString()},
+                  )
+                : tr('cart_bottom_bar.view_cart', namedArgs: {
+                    'count': totalItems.toString(),
+                    'total': cartTotal.toStringAsFixed(2),
+                  }),
             style: AppTextStyles.button,
           ),
         ),

@@ -1,12 +1,17 @@
 // lib/widgets/bussness_profile/product_card.dart
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
+import 'package:food_app/providers/age_verification_provider.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
+import 'package:food_app/widgets/age_gate_dialog.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
+import 'package:food_app/utils/product_pricing.dart';
 
 class ProductCard extends ConsumerWidget {
   final Map<String, dynamic> product;
@@ -34,6 +39,17 @@ class ProductCard extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       builder: (context) => ProductModal(product: product, shop: shop),
     );
+  }
+
+  Future<void> _onOpen(BuildContext context, WidgetRef ref) async {
+    final locked =
+        shop.requiresAgeVerification && !ref.read(ageVerifiedProvider);
+    if (locked) {
+      final ok = await ensureAgeVerified(context, ref: ref);
+      if (!ok || !context.mounted) return;
+    }
+    if (!context.mounted) return;
+    _showProductModal(context);
   }
 
   double _parsePrice(dynamic value) {
@@ -122,6 +138,8 @@ class ProductCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isBusinessOpen = shop.isOpen;
     final cartService = ref.watch(cartServiceProvider);
+    final ageVerified = ref.watch(ageVerifiedProvider);
+    final contentLocked = shop.requiresAgeVerification && !ageVerified;
     final String productId = product['id'].toString();
     final String businessOwnerId = shop.id.toString();
     final int quantity = cartService.getItemQuantity(
@@ -131,7 +149,9 @@ class ProductCard extends ConsumerWidget {
 
     final sellingPrice = _sellingPrice(product);
     final basePrice = _basePrice(product);
-    final hasOffer = _hasOffer(product) && basePrice > sellingPrice;
+    final variablePrice = productIsVariablePrice(product);
+    final hasOffer =
+        !variablePrice && _hasOffer(product) && basePrice > sellingPrice;
     final productName =
         product['product_name'] ?? product['name'] ?? 'Unknown Product';
     final categoryName = product['category_name'] ?? 'General';
@@ -162,7 +182,7 @@ class ProductCard extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: isBusinessOpen ? () => _showProductModal(context) : null,
+          onTap: isBusinessOpen ? () => _onOpen(context, ref) : null,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -170,6 +190,7 @@ class ProductCard extends ConsumerWidget {
               children: [
                 // Product Image
                 Stack(
+                  alignment: Alignment.center,
                   children: [
                     Container(
                       width: 80,
@@ -180,15 +201,43 @@ class ProductCard extends ConsumerWidget {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: CustomNetworkImage(
-                          imageUrl: imageUrl,
-                          width: 80,
-                          height: 80,
-                          fit: BoxFit.cover,
-                          placeholder: 'restaurant',
-                        ),
+                        child: contentLocked
+                            ? ImageFiltered(
+                                imageFilter: ImageFilter.blur(
+                                  sigmaX: 8,
+                                  sigmaY: 8,
+                                ),
+                                child: CustomNetworkImage(
+                                  imageUrl: imageUrl,
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                  placeholder: 'restaurant',
+                                ),
+                              )
+                            : CustomNetworkImage(
+                                imageUrl: imageUrl,
+                                width: 80,
+                                height: 80,
+                                fit: BoxFit.cover,
+                                placeholder: 'restaurant',
+                              ),
                       ),
                     ),
+                    if (contentLocked)
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.lock_outline,
+                          size: 20,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(width: 16),
@@ -231,26 +280,37 @@ class ProductCard extends ConsumerWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(
-                                '${sellingPrice.toStringAsFixed(2)} DH',
-                                style: AppTextStyles.cairo(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              if (hasOffer)
+                              if (variablePrice)
                                 Text(
-                                  '${basePrice.toStringAsFixed(2)} DH',
+                                  variablePriceLabel(unit: productUnit(product)),
+                                  textAlign: TextAlign.end,
                                   style: AppTextStyles.cairo(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade600,
-                                  ).copyWith(
-                                    decoration: TextDecoration.lineThrough,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              else ...[
+                                Text(
+                                  '${sellingPrice.toStringAsFixed(2)} DH',
+                                  style: AppTextStyles.cairo(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                    color: AppColors.primary,
                                   ),
                                 ),
-                              if (hasOffer)
-                                _buildOfferBadge(product),
+                                if (hasOffer)
+                                  Text(
+                                    '${basePrice.toStringAsFixed(2)} DH',
+                                    style: AppTextStyles.cairo(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade600,
+                                    ).copyWith(
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                                  ),
+                                if (hasOffer) _buildOfferBadge(product),
+                              ],
                             ],
                           ),
                         ],
@@ -367,7 +427,8 @@ class ProductCard extends ConsumerWidget {
             size: 18,
             color: isBusinessOpen ? Colors.white : Colors.grey.shade500,
           ),
-          onPressed: isBusinessOpen ? () => _showProductModal(context) : null,
+          onPressed:
+              isBusinessOpen ? () => _onOpen(context, ref) : null,
           padding: EdgeInsets.zero,
         ),
       );

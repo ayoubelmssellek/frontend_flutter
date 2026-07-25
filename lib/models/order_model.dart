@@ -1,5 +1,6 @@
 // models/order_model.dart
 import 'package:flutter/foundation.dart';
+import 'package:food_app/utils/product_pricing.dart';
 
 enum OrderStatus { pending, accepted, delivered, cancelled }
 
@@ -705,6 +706,8 @@ class OrderItem {
   final double price;
   final Map<String, OrderExtra>? extras;
   final double totalPrice;
+  final bool isVariablePrice;
+  final String? unit;
 
   const OrderItem({
     required this.orderItemId,
@@ -729,13 +732,21 @@ class OrderItem {
     required this.price,
     this.extras,
     required this.totalPrice,
+    this.isVariablePrice = false,
+    this.unit,
   });
 
   bool get hasBusinessCoordinates =>
       businessLatitude != null && businessLongitude != null;
 
+  String get quantityLabel => formatOrderQty(
+        quantity,
+        isVariablePrice: isVariablePrice,
+        unit: unit,
+      );
+
   factory OrderItem.empty() {
-    return OrderItem(
+    return const OrderItem(
       orderItemId: 0,
       packId: null,
       packName: null,
@@ -758,6 +769,8 @@ class OrderItem {
       price: 0.0,
       extras: null,
       totalPrice: 0.0,
+      isVariablePrice: false,
+      unit: null,
     );
   }
 
@@ -854,6 +867,8 @@ class OrderItem {
               json['price'] ??
               (unitPrice * quantity),
         ),
+        isVariablePrice: Order._parseBool(json['is_variable_price']),
+        unit: Order._parseNullableString(json['unit']),
       );
 
       return item;
@@ -884,6 +899,8 @@ class OrderItem {
       'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
       'unit_price': unitPrice.toStringAsFixed(2),
       'price': price.toStringAsFixed(2),
+      'is_variable_price': isVariablePrice,
+      'unit': unit,
       'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
       'total_price': totalPrice.toStringAsFixed(2),
     };

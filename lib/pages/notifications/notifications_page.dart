@@ -26,7 +26,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(notificationsProvider.notifier).refresh();
+      ref.read(notificationsProvider.notifier).refresh(silent: true);
     });
   }
 
@@ -72,7 +72,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             return RefreshIndicator(
               color: AppColors.primary,
               onRefresh: () =>
-                  ref.read(notificationsProvider.notifier).refresh(),
+                  ref.read(notificationsProvider.notifier).refresh(silent: false),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
@@ -137,7 +137,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
           return RefreshIndicator(
             color: AppColors.primary,
-            onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
+            onRefresh: () => ref.read(notificationsProvider.notifier).refresh(silent: false),
             child: ListView.separated(
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -190,7 +190,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         },
         loading: () => RefreshIndicator(
           color: AppColors.primary,
-          onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
+          onRefresh: () => ref.read(notificationsProvider.notifier).refresh(silent: false),
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -201,7 +201,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         ),
         error: (_, __) => RefreshIndicator(
           color: AppColors.primary,
-          onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
+          onRefresh: () => ref.read(notificationsProvider.notifier).refresh(silent: false),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [

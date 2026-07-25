@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/repositories/service_request_repository.dart';
@@ -40,12 +42,30 @@ final clientServiceRequestsProvider =
 );
 
 class ClientServiceRequestsNotifier extends StateNotifier<List<ServiceRequestModel>> {
-  ClientServiceRequestsNotifier(this._repo) : super(const []) {
-    _hydrateFromCache();
+  ClientServiceRequestsNotifier(this._repo) : super(_peekClientOrEmpty()) {
+    unawaited(ensureHydrated());
   }
 
   final ServiceRequestRepository _repo;
   final _store = ServiceRequestChatLocalStore.instance;
+  Future<void>? _hydrateFuture;
+
+  static List<ServiceRequestModel> _peekClientOrEmpty() {
+    final peeked = ServiceRequestChatLocalStore.instance.peekClientList();
+    if (peeked == null || peeked.isEmpty) return const [];
+    final items = <ServiceRequestModel>[];
+    for (final map in peeked) {
+      try {
+        items.add(ServiceRequestModel.fromJson(map));
+      } catch (_) {}
+    }
+    return items;
+  }
+
+  /// Disk → memory before first Chats paint.
+  Future<void> ensureHydrated() {
+    return _hydrateFuture ??= _hydrateFromCache();
+  }
 
   Future<void> _hydrateFromCache() async {
     final cached = await _store.loadClientList();
@@ -79,12 +99,30 @@ final driverServiceRequestsProvider =
 );
 
 class DriverServiceRequestsNotifier extends StateNotifier<List<ServiceRequestModel>> {
-  DriverServiceRequestsNotifier(this._repo) : super(const []) {
-    _hydrateFromCache();
+  DriverServiceRequestsNotifier(this._repo) : super(_peekDriverOrEmpty()) {
+    unawaited(ensureHydrated());
   }
 
   final ServiceRequestRepository _repo;
   final _store = ServiceRequestChatLocalStore.instance;
+  Future<void>? _hydrateFuture;
+
+  static List<ServiceRequestModel> _peekDriverOrEmpty() {
+    final peeked = ServiceRequestChatLocalStore.instance.peekDriverMine();
+    if (peeked == null || peeked.isEmpty) return const [];
+    final items = <ServiceRequestModel>[];
+    for (final map in peeked) {
+      try {
+        items.add(ServiceRequestModel.fromJson(map));
+      } catch (_) {}
+    }
+    return items;
+  }
+
+  /// Disk → memory before first Messages paint (client chat parity).
+  Future<void> ensureHydrated() {
+    return _hydrateFuture ??= _hydrateFromCache();
+  }
 
   Future<void> _hydrateFromCache() async {
     final cached = await _store.loadDriverMine();

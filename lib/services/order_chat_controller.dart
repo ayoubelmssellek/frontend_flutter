@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:food_app/config/firebase_database_config.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/repositories/order_repository.dart';
+import 'package:food_app/services/chat_outbox_sync.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:uuid/uuid.dart';
 
@@ -48,11 +49,11 @@ class OrderChatController {
   StreamSubscription<DatabaseEvent>? _sub;
   StreamSubscription<DatabaseEvent>? _metaSub;
   StreamSubscription<List<ConnectivityResult>>? _netSub;
+  StreamSubscription<ChatOutboxDeliveredEvent>? _outboxDeliveredSub;
   final _controller = StreamController<List<ServiceRequestMessage>>.broadcast();
   final _requestSyncController = StreamController<String>.broadcast();
 
   final Map<String, ServiceRequestMessage> _byKey = {};
-  final Set<String> _inFlight = {};
   Timer? _pollTimer;
   Timer? _retryTimer;
   int _orderId = 0;
@@ -191,9 +192,9 @@ class OrderChatController {
 
     final live = await _attachRtdb(orderId, chatRoomId: chatRoomId);
     if (live) {
-      _log('MODE = Firebase RTDB live + slow API safety poll');
-      // Keep a slow poll so peer messages still appear if RTDB publish fails.
-      _startPollingFallback(orderId, interval: const Duration(seconds: 12));
+      // Firebase is the live path — do not keep querying MySQL/API.
+      _stopPolling();
+      _log('MODE = Firebase RTDB live (no API poll)');
     } else {
       _log('MODE = API poll fallback (RTDB unavailable)');
       _startPollingFallback(orderId);
@@ -253,6 +254,7 @@ class OrderChatController {
       await _attachRoomMeta(room);
 
       _rtdbLive = true;
+      _stopPolling();
       _log('RTDB LIVE ✓');
       return true;
     } catch (e) {
@@ -318,15 +320,49 @@ class OrderChatController {
 
       _log('connectivity: online rtdbLive=$_rtdbLive');
       unawaited(_flushOutbox());
+      unawaited(ChatOutboxSync.instance.flushAll());
       unawaited(() async {
         if (_rtdbLive && _sub != null) return;
         final live = await _attachRtdb(_orderId, chatRoomId: _chatRoomId);
-        if (!live) {
+        if (live) {
+          _stopPolling();
+        } else {
           await _loadFromApi(_orderId);
           _startPollingFallback(_orderId);
         }
       }());
     });
+
+    await _outboxDeliveredSub?.cancel();
+    _outboxDeliveredSub =
+        ChatOutboxSync.instance.deliveredStream.listen((event) {
+      if (event.kind != ChatOutboxKind.order) return;
+      if (event.threadId != _orderId) return;
+      _applyDelivered(event.clientMsgId, event.server);
+    });
+  }
+
+  void _applyDelivered(String clientMsgId, ServiceRequestMessage? server) {
+    final key = 'c:$clientMsgId';
+    if (server != null && server.id > 0) {
+      _upsertServerMessage(
+        server.copyWith(
+          clientMsgId: clientMsgId,
+          localStatus: 'sent',
+          meta: {
+            ...?server.meta,
+            'client_msg_id': clientMsgId,
+          },
+        ),
+      );
+    } else {
+      final cur = _byKey[key];
+      if (cur != null && cur.isLocalOnly) {
+        _byKey[key] = cur.copyWith(localStatus: 'sent');
+      }
+    }
+    _emit();
+    unawaited(_persistCurrent());
   }
 
   void _stopPolling() {
@@ -335,10 +371,10 @@ class OrderChatController {
     _pollTimer = null;
   }
 
-  /// API poll backup. Faster when RTDB is down; slower safety net when RTDB is live.
+  /// API poll only when RTDB is unavailable. Never while Firebase is live.
   void _startPollingFallback(
     int orderId, {
-    Duration interval = const Duration(seconds: 8),
+    Duration interval = const Duration(seconds: 15),
   }) {
     _pollTimer?.cancel();
     _log(
@@ -346,7 +382,12 @@ class OrderChatController {
       '(rtdbLive=$_rtdbLive)',
     );
     _pollTimer = Timer.periodic(interval, (_) async {
-      _log('API poll tick rtdbLive=$_rtdbLive');
+      if (_rtdbLive) {
+        _log('API poll SKIP — RTDB live again');
+        _stopPolling();
+        return;
+      }
+      _log('API poll tick (RTDB down)');
       await _loadFromApi(orderId);
       await _flushOutbox();
     });
@@ -568,88 +609,38 @@ class OrderChatController {
   }
 
   Future<bool> _deliverOne(OrderChatOutboxEntry entry) async {
-    if (_inFlight.contains(entry.clientMsgId)) return false;
-    _inFlight.add(entry.clientMsgId);
+    if (ChatOutboxSync.instance.isInFlight(entry.clientMsgId)) return false;
 
     final key = 'c:${entry.clientMsgId}';
-    try {
-      final local = _byKey[key];
-      if (local != null) {
-        _byKey[key] = local.copyWith(localStatus: 'sending');
-        _emit();
-      }
+    final local = _byKey[key];
+    if (local != null) {
+      _byKey[key] = local.copyWith(localStatus: 'sending');
+      _emit();
+    }
 
-      final result = await _repo.sendOrderMessage(
-        entry.orderId,
-        entry.body,
-        clientMsgId: entry.clientMsgId,
-      );
-
-      ServiceRequestMessage? server;
-      if (result['message'] is ServiceRequestMessage) {
-        server = result['message'] as ServiceRequestMessage;
-      }
-
-      if (result['success'] == true && server != null) {
-        _log(
-          'SEND ✓ API id=${server.id} body="${_short(entry.body)}" '
-          '(RTDB will push to peer)',
-        );
-        _upsertServerMessage(
-          server.copyWith(
-            clientMsgId: entry.clientMsgId,
-            meta: {
-              ...?server.meta,
-              'client_msg_id': entry.clientMsgId,
-            },
-          ),
-        );
-        await _store.removeOutbox(entry.clientMsgId);
-        _emit();
-        await _persistCurrent();
-        return true;
-      }
-
-      // API may have saved the row even if parse failed — refresh & reconcile.
-      if (result['success'] == true) {
-        _log('SEND API success but parse null → reload history');
-        await _loadFromApi(entry.orderId);
-        final stillLocal = _byKey[key]?.isLocalOnly ?? false;
-        if (!stillLocal) {
-          await _store.removeOutbox(entry.clientMsgId);
-          return true;
+    final ok = await ChatOutboxSync.instance.deliverOrder(entry);
+    if (ok) {
+      _applyDelivered(entry.clientMsgId, null);
+      final refreshed = await _store.loadMessages(entry.orderId);
+      for (final m in refreshed) {
+        if (m.resolvedClientMsgId == entry.clientMsgId) {
+          _upsertServerMessage(m.copyWith(localStatus: 'sent'));
+          break;
         }
       }
-
-      final statusCode = result['status_code'];
-      final hardFail = statusCode is int && statusCode >= 400;
-      final errorKey = result['error_key']?.toString();
-      _log(
-        'SEND ✗ status=$statusCode hardFail=$hardFail '
-        'key=$errorKey body="${_short(entry.body)}"',
-      );
-      final current = _byKey[key];
-      if (current != null && current.isLocalOnly) {
-        _byKey[key] = current.copyWith(
-          localStatus: hardFail ? 'failed' : 'pending',
-        );
-        _emit();
-        await _persistCurrent();
-      }
-      // Don't retry negotiation-blocked free chat — composer unlocks after accept.
-      if (hardFail &&
-          (errorKey == 'api.use_structured_offer_for_price' ||
-              errorKey == 'api.chat_locked_until_price_agreed' ||
-              errorKey == 'api.chat_not_available' ||
-              errorKey == 'api.not_found' ||
-              statusCode == 404)) {
-        await _store.removeOutbox(entry.clientMsgId);
-      }
-      if (!hardFail) _scheduleRetry();
-      return false;
-    } finally {
-      _inFlight.remove(entry.clientMsgId);
+      _emit();
+      await _persistCurrent();
+      return true;
     }
+
+    final current = _byKey[key];
+    if (current != null && current.isLocalOnly) {
+      _byKey[key] = current.copyWith(localStatus: 'pending');
+      _emit();
+      await _persistCurrent();
+    }
+    _scheduleRetry();
+    return false;
   }
 
   Future<void> _flushOutbox() async {
@@ -687,6 +678,8 @@ class OrderChatController {
     _metaSub = null;
     await _netSub?.cancel();
     _netSub = null;
+    await _outboxDeliveredSub?.cancel();
+    _outboxDeliveredSub = null;
     _pollTimer?.cancel();
     _pollTimer = null;
     _retryTimer?.cancel();

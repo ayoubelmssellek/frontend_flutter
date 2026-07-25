@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/config/firebase_database_config.dart';
 import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/models/service_request_model.dart';
@@ -15,11 +20,27 @@ import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
+import 'package:food_app/pages/cart/services/cart_service.dart';
+import 'package:food_app/providers/cart/cart_provider.dart';
+import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/utils/store_navigation_helper.dart';
+import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/models/shop_model.dart';
+import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 
 enum _DeliverTo { myself, someoneElse }
 
 class CreateServiceRequestPage extends ConsumerStatefulWidget {
-  const CreateServiceRequestPage({super.key});
+  const CreateServiceRequestPage({
+    super.key,
+    this.weighableCartItems,
+  });
+
+  /// When set, this is a "buy by kg from cart" request — not freeform errand.
+  final List<Map<String, dynamic>>? weighableCartItems;
 
   @override
   ConsumerState<CreateServiceRequestPage> createState() =>
@@ -30,6 +51,7 @@ class _CreateServiceRequestPageState
     extends ConsumerState<CreateServiceRequestPage> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
   final _recipientCtrl = TextEditingController();
   final _recipientPhoneCtrl = TextEditingController();
 
@@ -41,10 +63,82 @@ class _CreateServiceRequestPageState
   final _imagePicker = ImagePicker();
   final List<File> _photos = [];
   static const _maxPhotos = 5;
+  bool _openingStore = false;
+
+  /// Live cart weighables (disk-backed). Falls back to nav snapshot until hydrate.
+  List<Map<String, dynamic>> _weighablesFrom(CartService cart) {
+    final live = cart.variablePriceItems;
+    if (live.isNotEmpty) return live;
+    final seed = widget.weighableCartItems;
+    if (seed != null && seed.isNotEmpty && !cart.isInitialized) {
+      return List<Map<String, dynamic>>.from(seed);
+    }
+    return live;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(ref.read(cartServiceProvider).ensureInitialized());
+    });
+  }
+
+  Future<void> _openWeighableStore() async {
+    if (_openingStore) return;
+    setState(() => _openingStore = true);
+    try {
+      final cart = ref.read(cartServiceProvider);
+      await cart.ensureInitialized();
+      if (!mounted) return;
+      final fromCart = _weighablesFrom(cart)
+          .map((e) => int.tryParse(e['business_owner_id']?.toString() ?? ''))
+          .whereType<int>()
+          .where((id) => id > 0)
+          .toList();
+      if (fromCart.isNotEmpty) {
+        await openStoreProfileById(
+          context: context,
+          ref: ref,
+          storeId: fromCart.first,
+        );
+        return;
+      }
+
+      final result =
+          await ref.read(authRepositoryProvider).getWeighableStore();
+      if (!mounted) return;
+      if (result['success'] == true && result['data'] is Map) {
+        final shop = Shop.fromJson(
+          Map<String, dynamic>.from(result['data'] as Map),
+        );
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => RestaurantProfile(shop: shop, business: null),
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            srTr(
+              'weighable_store_unavailable',
+              'No weighable-products store found right now',
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingStore = false);
+    }
+  }
 
   @override
   void dispose() {
     _descriptionCtrl.dispose();
+    _noteCtrl.dispose();
     _recipientCtrl.dispose();
     _recipientPhoneCtrl.dispose();
     super.dispose();
@@ -182,6 +276,24 @@ class _CreateServiceRequestPageState
   Future<void> _submit() async {
     if (_submitting) return;
 
+    if (!ref.read(authStateProvider)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            srTr(
+              'login_to_send_request',
+              'Log in to send your request to drivers',
+            ),
+          ),
+        ),
+      );
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const LoginPage()),
+      );
+      return;
+    }
+
     final formOk = _formKey.currentState?.validate() ?? false;
     if (_pickedLocation == null) {
       setState(
@@ -247,8 +359,39 @@ class _CreateServiceRequestPageState
       photoPaths.add(path);
     }
 
+    final cart = ref.read(cartServiceProvider);
+    await cart.ensureInitialized();
+    if (!mounted) return;
+    final weighables =
+        List<Map<String, dynamic>>.from(_weighablesFrom(cart));
+    final isWeighableFlow = weighables.isNotEmpty;
+
+    final description = isWeighableFlow
+        ? () {
+            final base = buildWeighableRequestDescription(weighables);
+            final note = _noteCtrl.text.trim();
+            if (note.isEmpty) return base;
+            return '$base\n\n${srTr('weighable_desc_note', 'Note: {note}', namedArgs: {'note': note})}';
+          }()
+        : _descriptionCtrl.text.trim();
+
+    if (!isWeighableFlow && description.length < 10) {
+      if (mounted) setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            srTr(
+              'what_needed_min',
+              'Please write at least 10 characters',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
     final result = await repo.create({
-      'description': _descriptionCtrl.text.trim(),
+      'description': description,
       'latitude': location.latitude,
       'longitude': location.longitude,
       'address_full': addressFull,
@@ -258,12 +401,38 @@ class _CreateServiceRequestPageState
         'location_notes': locationNotes,
       if (_deliverTo == _DeliverTo.someoneElse) 'is_gift': true,
       if (photoPaths.isNotEmpty) 'photos': photoPaths,
+      if (isWeighableFlow)
+        'items': weighables.map((item) {
+          final qty = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+          final unit = (item['unit']?.toString().trim().isNotEmpty == true)
+              ? item['unit'].toString().trim()
+              : 'kg';
+          return {
+            'product_id':
+                int.tryParse(item['id']?.toString() ?? '') ?? null,
+            'name': item['product_name']?.toString() ??
+                item['name']?.toString() ??
+                'Item',
+            'qty': qty,
+            'unit': unit,
+            'image': item['image']?.toString() ??
+                item['product_image']?.toString(),
+            'store': item['restaurantName']?.toString(),
+          };
+        }).toList(),
     });
 
     if (!mounted) return;
     setState(() => _submitting = false);
 
     if (result['success'] == true && result['request'] is ServiceRequestModel) {
+      if (isWeighableFlow) {
+        final keys = weighables
+            .map((e) => e['unique_key']?.toString() ?? '')
+            .where((k) => k.isNotEmpty);
+        await ref.read(cartServiceProvider).removeKeys(keys);
+      }
+      if (!mounted) return;
       final req = result['request'] as ServiceRequestModel;
       Navigator.pushReplacement(
         context,
@@ -285,6 +454,11 @@ class _CreateServiceRequestPageState
 
   @override
   Widget build(BuildContext context) {
+    // Touch cart so weighable items rebuild when disk hydrate finishes.
+    final cart = ref.watch(cartServiceProvider);
+    final weighables = _weighablesFrom(cart);
+    final isWeighableFlow = weighables.isNotEmpty;
+
     final savedCount =
         ref.watch(savedAddressesProvider).valueOrNull?.length ?? 0;
     final hasLocation = _pickedLocation != null;
@@ -311,13 +485,93 @@ class _CreateServiceRequestPageState
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                srTr(
-                  'create_intro',
-                  'Describe what you need, then pick where to deliver — same as checkout.',
-                ),
+                isWeighableFlow
+                    ? srTr(
+                        'weighable_with_items_intro',
+                        'These cart items have no fixed price. Request a driver service with them — price is agreed in chat after weighing.',
+                      )
+                    : srTr(
+                        'create_intro',
+                        'Describe what you need, then pick where to deliver — same as checkout.',
+                      ),
                 textAlign: TextAlign.start,
                 style: const TextStyle(color: AppColors.body, height: 1.4),
               ),
+              if (!isWeighableFlow) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _openingStore ? null : _openWeighableStore,
+                  icon: _openingStore
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.storefront_outlined, size: 18),
+                  label: Text(
+                    srTr(
+                      'browse_weighable_store',
+                      'Browse weighable products store',
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: BorderSide(
+                      color: AppColors.primary.withValues(alpha: 0.55),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+              if (isWeighableFlow) ...[
+                const SizedBox(height: 16),
+                Text(
+                  srTr('weighable_items_heading', 'Items to buy'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final item in weighables) ...[
+                  _WeighableCartTile(item: item),
+                  const SizedBox(height: 8),
+                ],
+                TextButton(
+                  onPressed: _openingStore ? null : _openWeighableStore,
+                  child: Text(
+                    srTr('add_more_from_store', 'Add more from store'),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TextFormField(
+                  controller: _noteCtrl,
+                  maxLines: 2,
+                  maxLength: 300,
+                  textAlign: TextAlign.start,
+                  textDirection: srTextDirection(context),
+                  decoration: InputDecoration(
+                    labelText: srTr(
+                      'weighable_note_optional',
+                      'Note for driver (optional)',
+                    ),
+                    hintText: srTr(
+                      'weighable_note_hint',
+                      'e.g. Prefer ripe ones, from the market near …',
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Text(
                 srTr('who_for', 'Who is this for?'),
@@ -560,33 +814,35 @@ class _CreateServiceRequestPageState
                 ),
               ],
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _descriptionCtrl,
-                maxLines: 5,
-                maxLength: 2000,
-                textAlign: TextAlign.start,
-                textDirection: srTextDirection(context),
-                decoration: InputDecoration(
-                  labelText: srTr('what_needed', 'What do you need?'),
-                  hintText: srTr(
-                    'what_needed_hint',
-                    'e.g. Buy flowers and deliver as a gift to this address…',
+              if (!isWeighableFlow)
+                TextFormField(
+                  controller: _descriptionCtrl,
+                  maxLines: 5,
+                  maxLength: 2000,
+                  textAlign: TextAlign.start,
+                  textDirection: srTextDirection(context),
+                  decoration: InputDecoration(
+                    labelText: srTr('what_needed', 'What do you need?'),
+                    hintText: srTr(
+                      'what_needed_hint',
+                      'e.g. Buy flowers and deliver as a gift to this address…',
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    alignLabelWithHint: true,
                   ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  alignLabelWithHint: true,
+                  validator: (v) {
+                    if (isWeighableFlow) return null;
+                    if (v == null || v.trim().length < 10) {
+                      return srTr(
+                        'what_needed_min',
+                        'Please write at least 10 characters',
+                      );
+                    }
+                    return null;
+                  },
                 ),
-                validator: (v) {
-                  if (v == null || v.trim().length < 10) {
-                    return srTr(
-                      'what_needed_min',
-                      'Please write at least 10 characters',
-                    );
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
+              if (!isWeighableFlow) const SizedBox(height: 16),
               Text(
                 srTr('add_photos', 'Photos (optional)'),
                 style: const TextStyle(
@@ -597,10 +853,15 @@ class _CreateServiceRequestPageState
               ),
               const SizedBox(height: 4),
               Text(
-                srTr(
-                  'photos_hint',
-                  'Add up to 5 photos so the driver sees what you need.',
-                ),
+                isWeighableFlow
+                    ? srTr(
+                        'weighable_photos_hint',
+                        'Optional — e.g. a photo of the produce counter or what you want.',
+                      )
+                    : srTr(
+                        'photos_hint',
+                        'Add up to 5 photos so the driver sees what you need.',
+                      ),
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
               const SizedBox(height: 10),
@@ -695,7 +956,12 @@ class _CreateServiceRequestPageState
                           ),
                         )
                       : Text(
-                          srTr('send_to_drivers', 'Send to drivers'),
+                          isWeighableFlow
+                              ? srTr(
+                                  'request_service_with_items',
+                                  'Request service with these items',
+                                )
+                              : srTr('send_to_drivers', 'Send to drivers'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
@@ -704,6 +970,97 @@ class _CreateServiceRequestPageState
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _WeighableCartTile extends StatelessWidget {
+  const _WeighableCartTile({required this.item});
+
+  final Map<String, dynamic> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final name =
+        item['product_name']?.toString() ?? item['name']?.toString() ?? 'Item';
+    final qty = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+    final store = item['restaurantName']?.toString().trim() ?? '';
+    final image = item['image']?.toString() ?? '';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: image.trim().isEmpty
+                  ? ColoredBox(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      child: const Icon(Icons.scale, color: AppColors.primary),
+                    )
+                  : Image.network(
+                      ImageHelper.getImageUrl(image),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => ColoredBox(
+                        color: AppColors.primary.withValues(alpha: 0.08),
+                        child: const Icon(
+                          Icons.scale,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  formatProductAmount(qty, item),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                if (store.isNotEmpty)
+                  Text(
+                    store,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            variablePriceLabel(unit: productUnit(item)),
+            style: const TextStyle(fontSize: 11, color: AppColors.muted),
+          ),
+        ],
       ),
     );
   }
@@ -779,65 +1136,188 @@ class _ServiceRequestWaitingPageState
     extends ConsumerState<ServiceRequestWaitingPage>
     with SingleTickerProviderStateMixin {
   late ServiceRequestModel _request;
-  bool _polling = true;
+  bool _active = true;
+  bool _openingChat = false;
+  bool _cancelledFromRtdb = false;
   late final AnimationController _pulse;
-  late final DateTime _startedAt;
+  StreamSubscription<DatabaseEvent>? _rtdbSub;
+  StreamSubscription<RemoteMessage>? _fcmSub;
+  Timer? _apiFallbackTimer;
 
   @override
   void initState() {
     super.initState();
     _request = widget.request;
-    _startedAt = DateTime.now();
     _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
-    _poll();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_startRealtimeWait());
+    });
   }
 
-  /// Light status check only — not a continuous stream of writes.
-  /// Interval grows over time so many waiting clients do not hammer the API.
-  Duration _pollDelay() {
-    final secs = DateTime.now().difference(_startedAt).inSeconds;
-    if (secs < 30) return const Duration(seconds: 5);
-    if (secs < 120) return const Duration(seconds: 8);
-    return const Duration(seconds: 12);
-  }
-
-  Future<void> _poll() async {
-    final repo = ref.read(serviceRequestRepositoryProvider);
-    while (mounted && _polling) {
-      await Future<void>.delayed(_pollDelay());
-      if (!mounted || !_polling) break;
-      final result = await repo.show(_request.id);
-      if (result['success'] == true &&
-          result['request'] is ServiceRequestModel) {
-        final next = result['request'] as ServiceRequestModel;
-        if (!mounted) return;
-        setState(() => _request = next);
-        if (next.canChat ||
-            next.isClaimed ||
-            next.isQuoted ||
-            next.isAccepted) {
-          _polling = false;
-          if (!mounted) return;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ServiceRequestChatPage(
-                requestId: next.id,
-                isDriver: false,
-                initialRequest: next,
-              ),
-            ),
-          );
-          return;
-        }
-        if (next.isCancelled) {
-          _polling = false;
-          return;
-        }
+  void _startApiFallback() {
+    if (_apiFallbackTimer != null || !_active) return;
+    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!_active || !mounted) {
+        _stopApiFallback();
+        return;
       }
+      unawaited(_fetchAndOpenChat(onlyIfReady: true));
+    });
+  }
+
+  void _stopApiFallback() {
+    _apiFallbackTimer?.cancel();
+    _apiFallbackTimer = null;
+  }
+
+  Future<void> _startRealtimeWait() async {
+    if (!_active || !mounted) return;
+
+    // FCM backup if RTDB is delayed / offline for this device.
+    _fcmSub = FirebaseMessaging.onMessage.listen((msg) {
+      final type = msg.data['type']?.toString();
+      if (type == 'service_request_claimed' ||
+          type == 'service_request_quoted' ||
+          type == 'service_request_accepted') {
+        unawaited(_fetchAndOpenChat());
+      }
+    });
+
+    final authed = await _ensureFirebaseAuth();
+    if (!_active || !mounted) return;
+    if (!authed) {
+      // Firebase unavailable → last resort API poll.
+      _startApiFallback();
+      return;
+    }
+
+    try {
+      final eventsRef = FirebaseDatabase.instanceFor(
+        app: Firebase.app(),
+        databaseURL: FirebaseDatabaseConfig.databaseUrl,
+      ).ref('service_request_open_events/${_request.id}');
+
+      _rtdbSub = eventsRef.onValue.listen(
+        (event) {
+          // RTDB is alive — do not hammer MySQL.
+          _stopApiFallback();
+          final value = event.snapshot.value;
+          if (value is! Map) return;
+          _handleOpenEvent(Map<Object?, Object?>.from(value));
+        },
+        onError: (_) {
+          // Firebase down → last resort API poll.
+          _startApiFallback();
+        },
+      );
+    } catch (_) {
+      _startApiFallback();
+    }
+  }
+
+  Future<bool> _ensureFirebaseAuth() async {
+    try {
+      final current = FirebaseAuth.instance.currentUser;
+      if (current != null && !current.isAnonymous) return true;
+
+      final creds = await ref
+          .read(serviceRequestRepositoryProvider)
+          .fetchFirebaseCustomToken();
+      final token = creds?['token']?.toString().trim() ?? '';
+      if (token.isNotEmpty) {
+        await FirebaseAuth.instance.signInWithCustomToken(token);
+        return FirebaseAuth.instance.currentUser != null;
+      }
+
+      if (FirebaseAuth.instance.currentUser == null) {
+        await FirebaseAuth.instance.signInAnonymously();
+      }
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return FirebaseAuth.instance.currentUser != null;
+    }
+  }
+
+  void _handleOpenEvent(Map<Object?, Object?> raw) {
+    if (!_active || _openingChat) return;
+    final status = '${raw['status'] ?? ''}'.toLowerCase();
+    final action = '${raw['action'] ?? ''}'.toLowerCase();
+
+    if (status == 'cancelled' ||
+        (action == 'remove_open' && status == 'cancelled')) {
+      if (!mounted) return;
+      setState(() => _cancelledFromRtdb = true);
+      _active = false;
+      _stopApiFallback();
+      return;
+    }
+
+    final claimed = status == 'claimed' ||
+        status == 'quoted' ||
+        status == 'accepted' ||
+        (action == 'remove_open' && status == 'claimed');
+    if (claimed) {
+      unawaited(_fetchAndOpenChat());
+    }
+  }
+
+  Future<void> _fetchAndOpenChat({bool onlyIfReady = false}) async {
+    if (!_active || _openingChat) return;
+    _openingChat = true;
+    try {
+      final result =
+          await ref.read(serviceRequestRepositoryProvider).show(_request.id);
+      if (!mounted || !_active) return;
+      if (result['success'] != true ||
+          result['request'] is! ServiceRequestModel) {
+        _openingChat = false;
+        return;
+      }
+      final next = result['request'] as ServiceRequestModel;
+      setState(() => _request = next);
+
+      if (next.isCancelled) {
+        _active = false;
+        _cancelledFromRtdb = true;
+        _stopApiFallback();
+        return;
+      }
+
+      final ready = next.canChat ||
+          next.isClaimed ||
+          next.isQuoted ||
+          next.isAccepted;
+      if (!ready) {
+        if (!onlyIfReady) {
+          // Event said claimed but API not ready yet — retry once shortly.
+          await Future<void>.delayed(const Duration(milliseconds: 800));
+          if (!mounted || !_active) return;
+          _openingChat = false;
+          await _fetchAndOpenChat(onlyIfReady: true);
+          return;
+        }
+        _openingChat = false;
+        return;
+      }
+
+      _active = false;
+      _stopApiFallback();
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ServiceRequestChatPage(
+            requestId: next.id,
+            isDriver: false,
+            initialRequest: next,
+          ),
+        ),
+      );
+    } catch (_) {
+      _openingChat = false;
     }
   }
 
@@ -850,21 +1330,25 @@ class _ServiceRequestWaitingPageState
     );
     if (!mounted) return;
     if (cancelled == true) {
-      _polling = false;
+      _active = false;
+      _stopApiFallback();
       Navigator.pop(context);
     }
   }
 
   @override
   void dispose() {
-    _polling = false;
+    _active = false;
+    _stopApiFallback();
+    _rtdbSub?.cancel();
+    _fcmSub?.cancel();
     _pulse.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final cancelled = _request.isCancelled;
+    final cancelled = _cancelledFromRtdb || _request.isCancelled;
     final address = (_request.addressApprox ?? _request.addressFull ?? '')
         .trim();
 
@@ -937,7 +1421,7 @@ class _ServiceRequestWaitingPageState
                   Text(
                     srTr(
                       'waiting_hint',
-                      'Nearby drivers were notified. Checking for an accept every few seconds.',
+                      'Nearby drivers were notified. You will open chat as soon as one accepts.',
                     ),
                     textAlign: TextAlign.center,
                     style: const TextStyle(

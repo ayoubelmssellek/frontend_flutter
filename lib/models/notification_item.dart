@@ -95,4 +95,15 @@ class NotificationItem {
       storeId: storeId ?? this.storeId,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'body': body,
+        'created_at': createdAt.toIso8601String(),
+        'is_read': isRead,
+        'image': image,
+        'read_at': readAt?.toIso8601String(),
+        'store_id': storeId,
+      };
 }

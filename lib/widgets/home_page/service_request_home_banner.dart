@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/pages/service_requests/create_service_request_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 
@@ -13,10 +14,7 @@ class ServiceRequestHomeBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final loggedIn = ref.watch(authStateProvider);
-    if (!loggedIn) return const SizedBox.shrink();
-
-    // Depend on locale so the banner rebuilds immediately on language change.
+    // Guests can see & open the flow; submit still requires login.
     context.locale;
 
     return Padding(
@@ -36,6 +34,14 @@ class ServiceRequestHomeBanner extends ConsumerWidget {
             );
           },
           onLongPress: () {
+            final loggedIn = ref.read(authStateProvider);
+            if (!loggedIn) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+              );
+              return;
+            }
             Navigator.push(
               context,
               MaterialPageRoute(

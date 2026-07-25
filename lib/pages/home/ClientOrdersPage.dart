@@ -1067,7 +1067,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                             ),
                           ),
                           Text(
-                            '${item.quantity}x',
+                            item.quantityLabel,
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),
@@ -1084,7 +1084,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           ),
                         ] else
                           Text(
-                            '${item.quantity}x • ${_tr('order.included_in_pack', 'Included in pack')}',
+                            '${item.quantityLabel} • ${_tr('order.included_in_pack', 'Included in pack')}',
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),
@@ -1281,7 +1281,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                '${item.quantity}x',
+                                item.quantityLabel,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -1323,7 +1323,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                         else
                           Flexible(
                             child: Text(
-                              '${item.quantity}x • ${_tr('order.included_in_pack', 'Included in pack')}',
+                              '${item.quantityLabel} • ${_tr('order.included_in_pack', 'Included in pack')}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF757575),

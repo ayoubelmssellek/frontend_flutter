@@ -5,19 +5,84 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
+import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/delivery/order_map_page.dart';
+import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/pages/service_requests/driver_request_history_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import 'package:food_app/services/service_request_chat_controller.dart';
 import 'package:food_app/services/service_request_chat_local_store.dart';
+import 'package:food_app/services/tracking/service_request_tracking_ids.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_dialogs.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
-import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+
+/// Client tracks the driver; driver navigates to the delivery pin.
+void openServiceRequestDeliveryMap({
+  required BuildContext context,
+  required ServiceRequestModel request,
+  required bool isDriver,
+  int? currentDriverId,
+  VoidCallback? onClientOpenChat,
+}) {
+  final lat = request.latitude;
+  final lng = request.longitude;
+  if (lat == null || lng == null) return;
+
+  final address = (request.addressFull?.trim().isNotEmpty == true)
+      ? request.addressFull!.trim()
+      : (request.addressApprox?.trim().isNotEmpty == true
+          ? request.addressApprox!.trim()
+          : srTr('delivery_location', 'Delivery location'));
+  final trackingKey =
+      ServiceRequestTrackingIds.trackingKeyFor(request.id);
+  final label = request.publicId.isNotEmpty
+      ? request.publicId
+      : '#${request.id}';
+
+  if (isDriver) {
+    final driverId = currentDriverId ?? request.driver?.id;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderMapPage(
+          address: address,
+          title: srTr('delivery_location', 'Delivery location'),
+          latitude: lat,
+          longitude: lng,
+          orderId: trackingKey,
+          driverId: (driverId != null && driverId > 0) ? driverId : null,
+          destinationKind: OrderMapDestinationKind.customer,
+        ),
+      ),
+    );
+    return;
+  }
+
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => DriverTrackingMapPage(
+        orderId: trackingKey,
+        orderLabel: label,
+        expectedDriverId: request.driver?.id,
+        driverName: request.driver?.name,
+        driverAvatar: request.driver?.avatar,
+        destinationLabel: srTr('delivery_location', 'Delivery location'),
+        destinationAddress: address,
+        destinationLat: lat,
+        destinationLng: lng,
+        onOpenChat: onClientOpenChat ?? () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
+}
 
 /// WhatsApp-style request chat — opens instantly, no blocking loader.
 class ServiceRequestChatPage extends ConsumerStatefulWidget {
@@ -60,13 +125,14 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   Timer? _requestSyncDebounce;
   bool _requestRefreshInFlight = false;
   bool _requestRefreshQueued = false;
+  bool _driverLiveTrackingKicked = false;
 
   @override
   void initState() {
     super.initState();
     _chat = ServiceRequestChatController();
     _request = widget.initialRequest;
-    _composerEnabled = _canCompose(_request?.status);
+    _composerEnabled = _canCompose(_request);
     _scrollController.addListener(_onScrollPositionChanged);
 
     // Instant paint from memory before first frame (WhatsApp msgstore).
@@ -130,9 +196,11 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     _stickToBottom = pos.maxScrollExtent - pos.pixels <= 120;
   }
 
-  /// Free chat only after both sides accept a price.
-  bool _canCompose(String? status) {
-    return const {'accepted', 'delivered'}.contains(status);
+  /// Free chat only after both sides accept a price, while still active.
+  bool _canCompose(ServiceRequestModel? req) {
+    if (req == null) return false;
+    if (req.status != 'accepted') return false;
+    return ChatInboxRules.serviceRequestChatOpen(req);
   }
 
   bool _isNegotiating(ServiceRequestModel? req) {
@@ -160,7 +228,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
               next.acceptedQuote?.id != _request?.acceptedQuote?.id;
           setState(() {
             _request = next;
-            _composerEnabled = _canCompose(next.status);
+            _composerEnabled = _canCompose(next);
           });
           // Only re-attach when room actually changes. Comparing to
           // widget.initialRequest caused an infinite start loop because that
@@ -184,6 +252,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
               );
             }
           }
+          _maybeKickDriverLiveTracking(next);
         }
       } while (_requestRefreshQueued && mounted);
     } finally {
@@ -193,6 +262,22 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
 
   Future<void> _refreshRequest() async {
     await _refreshRequestInBackground();
+  }
+
+  void _maybeKickDriverLiveTracking(ServiceRequestModel req) {
+    if (!widget.isDriver || !req.isAccepted || _driverLiveTrackingKicked) {
+      return;
+    }
+    final driverId =
+        ref.read(currentDeliveryManIdProvider) ?? req.driver?.id;
+    if (driverId == null || driverId <= 0) return;
+    _driverLiveTrackingKicked = true;
+    DriverClientTrackingFlow.onDeliveryActionAfterFrame(
+      context,
+      ref: ref,
+      orderId: ServiceRequestTrackingIds.trackingKeyFor(req.id),
+      driverId: driverId,
+    );
   }
 
   Future<void> _send() async {
@@ -341,7 +426,11 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
         .acceptQuote(widget.requestId, asDriver: widget.isDriver);
     if (mounted) {
       setState(() => _acting = false);
-      if (result['success'] == true) await _refreshRequest();
+      if (result['success'] == true) {
+        await _refreshRequest();
+        final req = _request;
+        if (req != null) _maybeKickDriverLiveTracking(req);
+      }
     }
   }
 
@@ -364,6 +453,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
       child: _SendOfferSheet(
         requestId: widget.requestId,
         asDriver: widget.isDriver,
+        request: _request,
       ),
     );
     if (result == null || !mounted) return;
@@ -581,14 +671,23 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
         ),
         body: Column(
           children: [
-            if (req != null) _RequestContextBanner(request: req),
+            if (req != null)
+              _RequestContextBanner(
+                request: req,
+                isDriver: widget.isDriver,
+                currentDriverId: widget.isDriver
+                    ? ref.watch(currentDeliveryManIdProvider)
+                    : null,
+              ),
             if (req?.acceptedQuote != null &&
                 (req!.isAccepted || req.isDelivered || req.isCompleted))
               _AgreedPriceStrip(
                 quote: req.acceptedQuote!,
-                address: req.addressFull,
-                latitude: req.latitude,
-                longitude: req.longitude,
+                request: req,
+                isDriver: widget.isDriver,
+                currentDriverId: widget.isDriver
+                    ? ref.watch(currentDeliveryManIdProvider)
+                    : null,
               ),
             // Bubbles stay WhatsApp-style (mine on right) even in Arabic UI.
             Expanded(
@@ -685,10 +784,12 @@ class _SendOfferSheet extends ConsumerStatefulWidget {
   const _SendOfferSheet({
     required this.requestId,
     required this.asDriver,
+    this.request,
   });
 
   final int requestId;
   final bool asDriver;
+  final ServiceRequestModel? request;
 
   @override
   ConsumerState<_SendOfferSheet> createState() => _SendOfferSheetState();
@@ -812,6 +913,24 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+          if (widget.request != null &&
+              (widget.request!.hasShoppingItems ||
+                  widget.request!.photos.isNotEmpty)) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F7F7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ServiceRequestShoppingDetails(
+                request: widget.request!,
+                compact: true,
+                showDescription: false,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           _OfferField(
             controller: _itemsCtrl,
             label: srTr('items_amount', 'Task / purchases (DH)'),
@@ -966,8 +1085,14 @@ class _OfferField extends StatelessWidget {
 }
 
 class _RequestContextBanner extends StatelessWidget {
-  const _RequestContextBanner({required this.request});
+  const _RequestContextBanner({
+    required this.request,
+    required this.isDriver,
+    this.currentDriverId,
+  });
   final ServiceRequestModel request;
+  final bool isDriver;
+  final int? currentDriverId;
 
   bool get _locationRevealed =>
       request.isAccepted || request.isDelivered || request.isCompleted;
@@ -994,20 +1119,11 @@ class _RequestContextBanner extends StatelessWidget {
   }
 
   void _openInAppMap(BuildContext context) {
-    if (!_hasCoords) return;
-    final address = _fullAddress ??
-        request.addressApprox ??
-        srTr('delivery_location', 'Delivery location');
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => OrderMapPage(
-          address: address,
-          title: srTr('delivery_location', 'Delivery location'),
-          latitude: request.latitude,
-          longitude: request.longitude,
-          destinationKind: OrderMapDestinationKind.customer,
-        ),
-      ),
+    openServiceRequestDeliveryMap(
+      context: context,
+      request: request,
+      isDriver: isDriver,
+      currentDriverId: currentDriverId,
     );
   }
 
@@ -1025,12 +1141,14 @@ class _RequestContextBanner extends StatelessWidget {
             ),
             builder: (sheetContext) => Directionality(
               textDirection: srTextDirection(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                     Text(
                       srTr('request_details', 'Request details'),
                       textAlign: TextAlign.start,
@@ -1040,12 +1158,7 @@ class _RequestContextBanner extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      request.description,
-                      textAlign: TextAlign.start,
-                      textDirection: srTextDirection(context),
-                      style: const TextStyle(height: 1.4),
-                    ),
+                    ServiceRequestShoppingDetails(request: request),
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -1150,12 +1263,16 @@ class _RequestContextBanner extends StatelessWidget {
                           },
                           icon: const Icon(Icons.map_outlined),
                           label: Text(
-                            srTr('open_in_app_map', 'Open in-app map'),
+                            isDriver
+                                ? srTr('open_in_app_map', 'Open in-app map')
+                                : srTr('track_driver', 'Track driver'),
                           ),
                         ),
                       ),
                     ],
                   ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1397,36 +1514,32 @@ class _NegotiationBottomBar extends StatelessWidget {
 class _AgreedPriceStrip extends StatelessWidget {
   const _AgreedPriceStrip({
     required this.quote,
-    this.address,
-    this.latitude,
-    this.longitude,
+    required this.request,
+    required this.isDriver,
+    this.currentDriverId,
   });
   final ServiceRequestQuote quote;
-  final String? address;
-  final double? latitude;
-  final double? longitude;
+  final ServiceRequestModel request;
+  final bool isDriver;
+  final int? currentDriverId;
 
   void _openInAppMap(BuildContext context) {
-    if (latitude == null || longitude == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => OrderMapPage(
-          address: (address != null && address!.trim().isNotEmpty)
-              ? address!
-              : srTr('delivery_location', 'Delivery location'),
-          title: srTr('delivery_location', 'Delivery location'),
-          latitude: latitude,
-          longitude: longitude,
-          destinationKind: OrderMapDestinationKind.customer,
-        ),
-      ),
+    openServiceRequestDeliveryMap(
+      context: context,
+      request: request,
+      isDriver: isDriver,
+      currentDriverId: currentDriverId,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasAddress = address != null && address!.trim().isNotEmpty;
-    final hasCoords = latitude != null && longitude != null;
+    final address = request.addressFull;
+    final hasAddress = address != null && address.trim().isNotEmpty;
+    final hasCoords = request.latitude != null && request.longitude != null;
+    final mapLink = isDriver
+        ? srTr('open_in_app_map_arrow', 'Open in-app map →')
+        : srTr('track_driver_arrow', 'Track driver →');
     return Container(
       width: double.infinity,
       color: const Color(0xFFE7F5E8),
@@ -1451,7 +1564,7 @@ class _AgreedPriceStrip extends StatelessWidget {
           if (hasAddress) ...[
             const SizedBox(height: 2),
             Text(
-              address!,
+              address,
               textAlign: TextAlign.start,
               textDirection: srTextDirection(context),
               style: const TextStyle(
@@ -1466,7 +1579,7 @@ class _AgreedPriceStrip extends StatelessWidget {
             GestureDetector(
               onTap: () => _openInAppMap(context),
               child: Text(
-                srTr('open_in_app_map_arrow', 'Open in-app map →'),
+                mapLink,
                 textAlign: TextAlign.start,
                 style: const TextStyle(
                   fontSize: 12,

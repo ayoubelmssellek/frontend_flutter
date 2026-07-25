@@ -24,7 +24,8 @@ class DeliveryFeesRepository {
           '[CheckoutFee] GET /delivery-fees '
           'rates_store=$store cache_hit=$hit '
           'base=${data['base_delivery_fee']} '
-          'per_km=${data['per_km_fee']} '
+          'per_500m=${data['per_km_fee']} '
+          '(column per_km_fee = MAD per 500m, not per km) '
           'service=${data['service_fee']} '
           'extra_shop=${data['additional_shop_fee']}',
         );
@@ -92,7 +93,7 @@ class DeliveryFeesRepository {
         '[CheckoutFee] quote OK '
         'rates_store=${data['rates_store']} cache_hit=${data['rates_cache_hit']} '
         'distance_km=${data['distance_km']} '
-        'per_km=${data['per_km_fee']} '
+        'per_500m=${data['per_km_fee']} '
         'base=${data['base_delivery_fee']} '
         'distance_component=${data['distance_component']} '
         'shops=${data['shops_count']} '

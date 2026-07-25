@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/cart/step2_payment_review_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/pages/service_requests/create_service_request_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
+import 'package:food_app/providers/delivery_fees_providers.dart';
 import 'package:food_app/widgets/checkout/order_notes_card.dart';
 import 'package:food_app/widgets/checkout/cart_items_widget.dart';
 import 'package:food_app/pages/auth/login_page.dart';
@@ -34,6 +36,26 @@ class _Step1DeliveryDetailsPageState
   final FocusNode _notesFocusNode = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    // Prefetch fee rates as soon as checkout opens (Redis→DB on server).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(deliveryFeesProvider);
+      final cart = ref.read(cartServiceProvider);
+      if (cart.hasOnlyVariablePriceItems && mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => CreateServiceRequestPage(
+              weighableCartItems: cart.variablePriceItems,
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _notesController.dispose();
     _notesFocusNode.dispose();
@@ -42,31 +64,27 @@ class _Step1DeliveryDetailsPageState
 
   @override
   Widget build(BuildContext context) {
-    final userAsync = ref.watch(currentUserProvider);
+    // Keep fee rates warm while on checkout step 1.
+    ref.watch(deliveryFeesProvider);
+
     final cartService = ref.watch(cartServiceProvider);
+    final loggedIn = ref.watch(authStateProvider);
 
     // ✅ EMPTY CART CHECK
     if (cartService.isEmpty) {
       return _buildEmptyCartPage(context);
     }
 
+    // authState is the source of truth — don't block checkout on profile fetch.
+    final showGuest = !loggedIn;
+
     return Scaffold(
       backgroundColor: greyBg,
       appBar: _buildAppBar(context),
-      body: userAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => _buildGuestView(context),
-        data: (userData) {
-          final isLoggedIn = userData['success'] == true;
-
-          if (!isLoggedIn) {
-            return _buildGuestView(context);
-          }
-
-          return _buildAuthenticatedView(context);
-        },
-      ),
-      bottomNavigationBar: _buildBottomButton(context, userAsync),
+      body: showGuest
+          ? _buildGuestView(context)
+          : _buildAuthenticatedView(context),
+      bottomNavigationBar: _buildBottomButton(context, showGuest: showGuest),
     );
   }
 
@@ -213,12 +231,10 @@ class _Step1DeliveryDetailsPageState
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1️⃣ Cart Items
           const CartItemsWidget(),
           const SizedBox(height: 12),
-
-          // 2️⃣ Order Notes (Optional)
           OrderNotesCard(
             controller: _notesController,
             focusNode: _notesFocusNode,
@@ -231,65 +247,57 @@ class _Step1DeliveryDetailsPageState
   }
 
   Widget? _buildBottomButton(
-    BuildContext context,
-    AsyncValue<dynamic> userAsync,
-  ) {
+    BuildContext context, {
+    required bool showGuest,
+  }) {
     final cartService = ref.watch(cartServiceProvider);
 
     // ✅ Don't show button if cart is empty
     if (cartService.isEmpty) return null;
 
-    return userAsync.when(
-      loading: () => null,
-      error: (_, __) => _buildGuestBottomButton(context),
-      data: (userData) {
-        final isLoggedIn = userData['success'] == true;
+    if (showGuest) {
+      return _buildGuestBottomButton(context);
+    }
 
-        if (!isLoggedIn) {
-          return _buildGuestBottomButton(context);
-        }
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: white,
-            boxShadow: [
-              BoxShadow(
-                color: black.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, -2),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: white,
+        boxShadow: [
+          BoxShadow(
+            color: black.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
           ),
-          child: SafeArea(
-            child: ElevatedButton(
-              onPressed: () => _continueToPayment(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _tr('checkout.continue', 'المتابعة'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward, size: 20),
-                ],
-              ),
+        ],
+      ),
+      child: SafeArea(
+        child: ElevatedButton(
+          onPressed: () => _continueToPayment(context),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: secondaryRed,
+            foregroundColor: white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
-        );
-      },
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _tr('checkout.continue', 'المتابعة'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward, size: 20),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -339,8 +347,9 @@ class _Step1DeliveryDetailsPageState
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            Step2PaymentReviewPage(notes: _notesController.text.trim()),
+        builder: (_) => Step2PaymentReviewPage(
+          notes: _notesController.text.trim(),
+        ),
       ),
     );
   }

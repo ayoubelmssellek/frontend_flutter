@@ -19,6 +19,7 @@ class OrderChatPage extends StatefulWidget {
     this.peerName,
     this.peerAvatar,
     this.orderLabel,
+    this.allowSend = true,
   });
 
   final int orderId;
@@ -26,6 +27,8 @@ class OrderChatPage extends StatefulWidget {
   final String? peerName;
   final String? peerAvatar;
   final String? orderLabel;
+  /// False when delivered/cancelled or accepted > 24h.
+  final bool allowSend;
 
   @override
   State<OrderChatPage> createState() => _OrderChatPageState();
@@ -99,6 +102,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
   }
 
   Future<void> _send() async {
+    if (!widget.allowSend) return;
     final text = _textController.text.trim();
     if (text.isEmpty) return;
     _textController.clear();
@@ -218,12 +222,34 @@ class _OrderChatPageState extends State<OrderChatPage> {
             ),
             Directionality(
               textDirection: srTextDirection(context),
-              child: _Composer(
-                controller: _textController,
-                focusNode: _focusNode,
-                onSend: _send,
-                hint: _tr('order_chat.hint', 'Type a message'),
-              ),
+              child: widget.allowSend
+                  ? _Composer(
+                      controller: _textController,
+                      focusNode: _focusNode,
+                      onSend: _send,
+                      hint: _tr('order_chat.hint', 'Type a message'),
+                    )
+                  : Material(
+                      color: Colors.white,
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                          child: Text(
+                            _tr(
+                              'order_chat.closed',
+                              'This chat is closed.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFF667781),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),

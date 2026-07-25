@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,53 +43,74 @@ String _tr(String key, String fallback) {
 class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   int? _selectedSubcategoryId;
   final ScrollController _shopsScrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  /// When true: hide app bar + subcategory chips; keep search pinned.
+  bool _chromeCollapsed = false;
+
+  static const double _collapseScrollThreshold = 12;
 
   @override
   void initState() {
     super.initState();
+    // Optional deep-link filter; otherwise show all shops for this type.
     if (widget.initialSubcategoryId != null &&
         widget.initialSubcategoryId! > 0) {
       _selectedSubcategoryId = widget.initialSubcategoryId;
     }
     _shopsScrollController.addListener(_onShopsScroll);
+    _searchController.addListener(() {
+      final q = _searchController.text.trim();
+      if (q == _searchQuery) return;
+      setState(() => _searchQuery = q);
+    });
   }
 
   @override
   void dispose() {
     _shopsScrollController.removeListener(_onShopsScroll);
     _shopsScrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   void _onShopsScroll() {
     if (!_shopsScrollController.hasClients) return;
-    final selectedId = _selectedSubcategoryId;
-    if (selectedId == null) return;
 
     final pos = _shopsScrollController.position;
-    if (pos.pixels >= pos.maxScrollExtent - 200) {
+    final collapsed = pos.pixels > _collapseScrollThreshold;
+    if (collapsed != _chromeCollapsed) {
+      setState(() => _chromeCollapsed = collapsed);
+    }
+
+    if (pos.pixels < pos.maxScrollExtent - 200) return;
+
+    final selectedId = _selectedSubcategoryId;
+    if (selectedId == null) {
       ref
           .read(
-            ownersBySubcategoryProvider(
-              OwnersBySubcategoryArgs(
-                typeId: widget.businessTypeId,
-                subcategoryId: selectedId,
-              ),
+            ownersByTypeProvider(
+              OwnersByTypeArgs(typeId: widget.businessTypeId),
             ).notifier,
           )
           .loadMore();
+      return;
     }
+
+    ref
+        .read(
+          ownersBySubcategoryProvider(
+            OwnersBySubcategoryArgs(
+              typeId: widget.businessTypeId,
+              subcategoryId: selectedId,
+            ),
+          ).notifier,
+        )
+        .loadMore();
   }
 
-  String _subcategoryNameById(List<dynamic> subcategories, int id) {
-    for (final entry in subcategories) {
-      if (entry is! Map) continue;
-      final entryId = int.tryParse(entry['id']?.toString() ?? '');
-      if (entryId == id) {
-        return entry['name']?.toString() ?? '';
-      }
-    }
-    return '';
+  void _selectSubcategoryFilter(int? id) {
+    setState(() => _selectedSubcategoryId = id);
   }
 
   SubcategoriesByTypeArgs _subcategoriesArgs() {
@@ -100,6 +121,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   }
 
   void _navigateToShopPage(BuildContext context, Shop shop) {
+    if (!context.mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -108,7 +130,15 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     );
   }
 
-  // ✅ ADDED: Translate category name
+  List<Shop> _filterShopsBySearch(List<Shop> shops) {
+    final q = _searchQuery.toLowerCase();
+    if (q.isEmpty) return shops;
+    return shops
+        .where((s) => s.name.toLowerCase().contains(q))
+        .toList();
+  }
+
+  // âœ… ADDED: Translate category name
   String _translateCategoryName(String categoryName) {
     final lowerName = categoryName.toLowerCase();
 
@@ -116,27 +146,27 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     if (lowerName.contains('restaurant') ||
         lowerName.contains('food') ||
         lowerName.contains('meal')) {
-      return _tr('categories.restaurants', 'مطاعم');
+      return _tr('categories.restaurants', 'Ù…Ø·Ø§Ø¹Ù…');
     } else if (lowerName.contains('shop') ||
         lowerName.contains('store') ||
         lowerName.contains('boutique')) {
-      return _tr('categories.shop', 'متجر');
+      return _tr('categories.shop', 'Ù…ØªØ¬Ø±');
     } else if (lowerName.contains('electronic') ||
         lowerName.contains('electronics') ||
         lowerName.contains('tech')) {
-      return _tr('categories.electronics', 'إلكترونيات');
+      return _tr('categories.electronics', 'Ø¥Ù„ÙƒØªØ±ÙˆÙ†ÙŠØ§Øª');
     } else if (lowerName.contains('supermarket') ||
         lowerName.contains('grocery') ||
         lowerName.contains('groceries')) {
-      return _tr('categories.supermarket', 'سوبرماركت');
+      return _tr('categories.supermarket', 'Ø³ÙˆØ¨Ø±Ù…Ø§Ø±ÙƒØª');
     } else if (lowerName.contains('gift') || lowerName.contains('present')) {
-      return _tr('categories.gifts', 'هدايا');
+      return _tr('categories.gifts', 'Ù‡Ø¯Ø§ÙŠØ§');
     } else if (lowerName.contains('para') ||
         lowerName.contains('parapharmacy') ||
         lowerName.contains('beauty') ||
         lowerName.contains('beuty') ||
         lowerName.contains('cosmetic')) {
-      return _tr('categories.parapharmacy_beauty', ' صحة وجمال  ');
+      return _tr('categories.parapharmacy_beauty', ' ØµØ­Ø© ÙˆØ¬Ù…Ø§Ù„  ');
     } else {
       // If no specific translation, return original name
       return categoryName;
@@ -377,10 +407,12 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
 
     return Scaffold(
       backgroundColor: greyBg,
-      appBar: AppChrome.bar(
-        title: Text(_translateCategoryName(widget.categoryName)),
-        centerTitle: false,
-      ),
+      appBar: _chromeCollapsed
+          ? null
+          : AppChrome.bar(
+              title: Text(_translateCategoryName(widget.categoryName)),
+              centerTitle: false,
+            ),
       body: subcategoriesAsync.when(
         loading: () => _buildModernLoadingState(),
         error: (err, stack) => _buildModernErrorState(
@@ -390,7 +422,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           ),
         ),
         data: (subcategoriesResult) {
-          if ((subcategoriesResult['cache_stale'] ?? false) == true) {
+          if ((subcategoriesResult['from_cache'] ?? false) == true) {
             unawaited(
               refreshSubcategoriesInBackground(
                 ref,
@@ -411,67 +443,326 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
 
           final subcategories =
               subcategoriesResult['data'] as List<dynamic>? ?? [];
-          if (subcategories.isEmpty) {
-            return _buildModernEmptyState();
-          }
 
-          final selectedId = _selectedSubcategoryId;
-          if (selectedId == null) {
-            return _buildSubcategorySelection(subcategories);
-          }
+          // Always open the shops page. Subcategories are top filters only
+          // (no extra grid click), matching the reference layout.
+          return _buildShopsBrowseBody(subcategories);
+        },
+      ),
+    );
+  }
 
-          final ownersArgs = OwnersBySubcategoryArgs(
-            typeId: widget.businessTypeId,
-            subcategoryId: selectedId,
-          );
-          final ownersAsync = ref.watch(ownersBySubcategoryProvider(ownersArgs));
+  Widget _buildShopsBrowseBody(List<dynamic> subcategories) {
+    final selectedId = _selectedSubcategoryId;
 
-          return ownersAsync.when(
-            loading: () => _buildModernLoadingState(),
-            error: (err, stack) => _buildModernErrorState(
+    final AsyncValue<OwnersBySubcategoryState> ownersAsync;
+    OwnersBySubcategoryArgs? subArgs;
+    if (selectedId == null) {
+      ownersAsync = ref.watch(
+        ownersByTypeProvider(
+          OwnersByTypeArgs(typeId: widget.businessTypeId),
+        ),
+      );
+    } else {
+      subArgs = OwnersBySubcategoryArgs(
+        typeId: widget.businessTypeId,
+        subcategoryId: selectedId,
+      );
+      ownersAsync = ref.watch(ownersBySubcategoryProvider(subArgs));
+    }
+
+    return ownersAsync.when(
+      loading: () => Column(
+        children: [
+          _buildShopsHeader(subcategories),
+          Expanded(child: _buildModernLoadingState()),
+        ],
+      ),
+      error: (err, stack) => Column(
+        children: [
+          _buildShopsHeader(subcategories),
+          Expanded(
+            child: _buildModernErrorState(
               _tr(
                 "category_details_page.Failed_to_load_businesses : $err",
                 "Failed to load businesses : $err",
               ),
             ),
-            data: (ownersState) {
-              final shops = ownersState.items
-                  .map(Shop.fromJson)
-                  .where((shop) => shop.id != 0)
-                  .toList();
+          ),
+        ],
+      ),
+      data: (ownersState) {
+        final shops = _filterShopsBySearch(
+          ownersState.items
+              .map((e) {
+                final map = Map<String, dynamic>.from(e);
+                map['business_type'] ??= widget.categoryName;
+                return Shop.fromJson(map);
+              })
+              .where((shop) => shop.id != 0)
+              .toList(),
+        );
 
-              return Column(
-                children: [
-                  _buildSubcategoriesSection(
-                    subcategories,
-                    selectedName: _subcategoryNameById(
-                      subcategories,
-                      selectedId,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildShopsHeader(subcategories),
+            Expanded(
+              child: shops.isEmpty
+                  ? _buildModernEmptyState()
+                  : _buildModernBusinessesList(
+                      context,
+                      shops,
+                      isLoadingMore: ownersState.isLoadingMore,
+                      ownersArgs: subArgs,
+                      directTypeId:
+                          selectedId == null ? widget.businessTypeId : null,
                     ),
-                  ),
-                  Expanded(
-                    child: shops.isEmpty
-                        ? _buildModernEmptyState()
-                        : _buildModernBusinessesList(
-                            context,
-                            shops,
-                            isLoadingMore: ownersState.isLoadingMore,
-                            ownersArgs: ownersArgs,
-                          ),
-                  ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildShopsHeader(List<dynamic> subcategories) {
+    final typeTitle = _translateCategoryName(widget.categoryName);
+    final searchField = TextField(
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: _tr(
+          'category_details_page.search_in_shops',
+          'Search in {type}',
+        ).replaceAll('{type}', typeTitle),
+        prefixIcon: const Icon(Icons.search_rounded),
+        filled: true,
+        fillColor: white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primary),
+        ),
+      ),
+    );
+
+    return ColoredBox(
+      color: greyBg,
+      child: SafeArea(
+        bottom: false,
+        // Only pad for status bar when the app bar is hidden.
+        top: _chromeCollapsed,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                _chromeCollapsed ? 4 : 16,
+                _chromeCollapsed ? 8 : 12,
+                16,
+                8,
+              ),
+              child: Row(
+                children: [
+                  if (_chromeCollapsed) ...[
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(child: searchField),
                 ],
-              );
-            },
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: (!_chromeCollapsed && subcategories.isNotEmpty)
+                  ? _buildSubcategoryFilterRow(subcategories)
+                  : const SizedBox.shrink(),
+            ),
+            const SizedBox(height: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubcategoryFilterRow(List<dynamic> subcategories) {
+    final cards = subcategories
+        .whereType<Map>()
+        .map((entry) {
+          final id = int.tryParse(entry['id']?.toString() ?? '');
+          if (id == null) return null;
+          return {
+            'id': id,
+            'name': (entry['name']?.toString() ?? '').trim(),
+            'image': entry['image']?.toString(),
+          };
+        })
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    if (cards.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 108,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        itemCount: cards.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _buildSubcategoryFilterItem(
+              id: null,
+              name: _tr('common.all', 'All'),
+              image: null,
+              selected: _selectedSubcategoryId == null,
+              theme: const _SubcategoryTheme(
+                icon: Icons.apps_rounded,
+                gradientColors: [Color(0xFF455A64), Color(0xFF78909C)],
+                textColor: white,
+              ),
+            );
+          }
+
+          final card = cards[index - 1];
+          final id = card['id'] as int;
+          final name = (card['name'] as String).isEmpty
+              ? _tr('common.all', 'All')
+              : card['name'] as String;
+          return _buildSubcategoryFilterItem(
+            id: id,
+            name: name,
+            image: card['image'] as String?,
+            selected: _selectedSubcategoryId == id,
+            theme: _subcategoryTheme(name),
           );
         },
       ),
     );
   }
 
+  Widget _buildSubcategoryFilterItem({
+    required int? id,
+    required String name,
+    required String? image,
+    required bool selected,
+    required _SubcategoryTheme theme,
+  }) {
+    return InkWell(
+      onTap: () => _selectSubcategoryFilter(id),
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 76,
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? AppColors.primary : Colors.transparent,
+                  width: 2.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipOval(
+                child: image != null && image.isNotEmpty
+                    ? CustomNetworkImage(
+                        imageUrl: image,
+                        fit: BoxFit.cover,
+                        placeholder: 'default',
+                        errorBuilder: (_, __, ___) =>
+                            _subcategoryFilterFallback(theme),
+                      )
+                    : _subcategoryFilterFallback(theme),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? AppColors.primary : black,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _subcategoryFilterFallback(_SubcategoryTheme theme) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: theme.gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(child: Icon(theme.icon, size: 28, color: theme.textColor)),
+    );
+  }
+
   // Returns a themed icon + gradient pair based on subcategory name keywords
   _SubcategoryTheme _subcategoryTheme(String name) {
     final n = name.toLowerCase();
-    if (n.contains('cafe') || n.contains('coffee') || n.contains('قهوة')) {
+    if (n.contains('vape') ||
+        n.contains('tobacco') ||
+        n.contains('cigarette') ||
+        n.contains('ÙÙŠØ¨') ||
+        n.contains('ØªØ¨Øº') ||
+        n.contains('Ø³Ø¬Ø§Ø¦Ø±')) {
+      return _SubcategoryTheme(
+        icon: Icons.smoking_rooms_rounded,
+        gradientColors: [const Color(0xFF3E2723), const Color(0xFF6D4C41)],
+        textColor: white,
+      );
+    } else if (n.contains('kitchen') ||
+        n.contains('cooking') ||
+        n.contains('spice') ||
+        n.contains('oil') ||
+        n.contains('flour') ||
+        n.contains('grain') ||
+        n.contains('Ù…Ø·Ø¨Ø®') ||
+        n.contains('Ø·Ø¨Ø®') ||
+        n.contains('ØªÙˆØ§Ø¨Ù„') ||
+        n.contains('Ø²ÙŠØª') ||
+        n.contains('Ø¯Ù‚ÙŠÙ‚')) {
+      return _SubcategoryTheme(
+        icon: Icons.soup_kitchen_rounded,
+        gradientColors: [const Color(0xFF1B5E20), const Color(0xFF43A047)],
+        textColor: white,
+      );
+    } else if (n.contains('cafe') || n.contains('coffee') || n.contains('Ù‚Ù‡ÙˆØ©')) {
       return _SubcategoryTheme(
         icon: Icons.local_cafe_rounded,
         gradientColors: [const Color(0xFF6B3F2A), const Color(0xFFA0522D)],
@@ -480,7 +771,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     } else if (n.contains('street') ||
         n.contains('fast') ||
         n.contains('burger') ||
-        n.contains('شارع')) {
+        n.contains('Ø´Ø§Ø±Ø¹')) {
       return _SubcategoryTheme(
         icon: Icons.fastfood_rounded,
         gradientColors: [const Color(0xFFB85C00), const Color(0xFFE07B39)],
@@ -489,7 +780,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     } else if (n.contains('snack') ||
         n.contains('sweet') ||
         n.contains('dessert') ||
-        n.contains('حلو')) {
+        n.contains('Ø­Ù„Ùˆ')) {
       return _SubcategoryTheme(
         icon: Icons.bakery_dining_rounded,
         gradientColors: [const Color(0xFF5D2E8C), const Color(0xFF9B5DCC)],
@@ -514,13 +805,13 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     } else if (n.contains('grill') ||
         n.contains('bbq') ||
         n.contains('meat') ||
-        n.contains('لحم')) {
+        n.contains('Ù„Ø­Ù…')) {
       return _SubcategoryTheme(
         icon: Icons.outdoor_grill_rounded,
         gradientColors: [const Color(0xFF7D2B2B), const Color(0xFFC0392B)],
         textColor: white,
       );
-    } else if (n.contains('restaurant') || n.contains('مطعم')) {
+    } else if (n.contains('restaurant') || n.contains('Ù…Ø·Ø¹Ù…')) {
       return _SubcategoryTheme(
         icon: Icons.restaurant_rounded,
         gradientColors: [const Color(0xFF2C3E50), const Color(0xFF4A6741)],
@@ -535,205 +826,12 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     }
   }
 
-  Widget _buildSubcategorySelection(List<dynamic> subcategories) {
-    final cards = subcategories
-        .whereType<Map>()
-        .map((entry) {
-          final id = int.tryParse(entry['id']?.toString() ?? '');
-          if (id == null) return null;
-          return {
-            'id': id,
-            'name': (entry['name']?.toString() ?? '').trim(),
-            'image': entry['image']?.toString(),
-          };
-        })
-        .whereType<Map<String, dynamic>>()
-        .toList();
-
-    return Container(
-      color: greyBg,
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-              child: Text(
-                _tr('category_details_page.choose_subcategory', 'اختر تصنيفًا'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: greyText,
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.88,
-              ),
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final card = cards[index];
-                final id = card['id'] as int;
-                final rawName = (card['name'] as String).isEmpty
-                    ? _tr('common.all', 'الكل')
-                    : card['name'] as String;
-                final name = rawName;
-                final image = card['image'] as String?;
-                final theme = _subcategoryTheme(rawName);
-
-                return GestureDetector(
-                  onTap: () {
-                    if (!mounted) return;
-                    setState(() => _selectedSubcategoryId = id);
-                  },
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Background: real image or themed gradient
-                        image != null && image.isNotEmpty
-                            ? CustomNetworkImage(
-                                imageUrl: image,
-                                fit: BoxFit.cover,
-                                placeholder: 'default',
-                                errorBuilder: (_, __, ___) =>
-                                    _subcategoryFallback(theme),
-                              )
-                            : _subcategoryFallback(theme),
-
-                        // Dark gradient overlay at bottom
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.transparent,
-                                  Colors.black.withOpacity(0.18),
-                                  Colors.black.withOpacity(0.68),
-                                ],
-                                stops: const [0.35, 0.6, 1.0],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // Name overlaid at bottom without covering the image artwork.
-                        Positioned(
-                          left: 12,
-                          right: 12,
-                          bottom: 12,
-                          child: Text(
-                            name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: white,
-                              height: 1.2,
-                              shadows: [
-                                Shadow(color: Colors.black54, blurRadius: 4),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }, childCount: cards.length),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _subcategoryFallback(_SubcategoryTheme theme) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: theme.gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Center(child: Icon(theme.icon, size: 52, color: theme.textColor)),
-    );
-  }
-
-  Widget _buildSubcategoriesSection(
-    List<dynamic> subcategories, {
-    String? selectedName,
-  }) {
-    return Container(
-      width: double.infinity,
-      color: greyBg,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF8DA),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFEFE2A0)),
-              ),
-              child: Text(
-                selectedName?.isNotEmpty == true
-                    ? selectedName!
-                    : _tr('category_details_page.subcategory', 'Subcategory'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: black,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          TextButton.icon(
-            onPressed: () {
-              if (!mounted) return;
-              setState(() {
-                _selectedSubcategoryId = null;
-              });
-            },
-            icon: const Icon(Icons.grid_view_rounded, size: 16),
-            label: Text(
-              _tr('category_details_page.change_subcategory', 'Change'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: secondaryRed,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              backgroundColor: secondaryRed.withOpacity(0.08),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildModernBusinessesList(
     BuildContext context,
     List<Shop> shops, {
     required bool isLoadingMore,
-    required OwnersBySubcategoryArgs ownersArgs,
+    OwnersBySubcategoryArgs? ownersArgs,
+    int? directTypeId,
   }) {
     final itemCount = shops.length + (isLoadingMore ? 1 : 0);
 
@@ -761,9 +859,19 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               ref.invalidate(
                 localizedSubcategoriesProvider(_subcategoriesArgs()),
               );
-              await ref
-                  .read(ownersBySubcategoryProvider(ownersArgs).notifier)
-                  .refresh();
+              if (directTypeId != null) {
+                await ref
+                    .read(
+                      ownersByTypeProvider(
+                        OwnersByTypeArgs(typeId: directTypeId),
+                      ).notifier,
+                    )
+                    .refresh();
+              } else if (ownersArgs != null) {
+                await ref
+                    .read(ownersBySubcategoryProvider(ownersArgs).notifier)
+                    .refresh();
+              }
             },
             child: ListView.builder(
               controller: _shopsScrollController,
@@ -997,6 +1105,14 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                         ).notifier,
                       )
                       .refresh();
+                } else {
+                  ref
+                      .read(
+                        ownersByTypeProvider(
+                          OwnersByTypeArgs(typeId: widget.businessTypeId),
+                        ).notifier,
+                      )
+                      .refresh();
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -1043,11 +1159,11 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               child: Icon(Icons.search_off_rounded, size: 50, color: greyText),
             ),
             const SizedBox(height: 24),
-            // ✅ UPDATED: Use translated category name in empty state message
+            // âœ… UPDATED: Use translated category name in empty state message
             Text(
               _tr(
                 "category_details_page.no_category_found",
-                "لم يتم العثور على {category}",
+                "Ù„Ù… ÙŠØªÙ… Ø§Ù„Ø¹Ø«ÙˆØ± Ø¹Ù„Ù‰ {category}",
               ).replaceAll(
                 '{category}',
                 _translateCategoryName(widget.categoryName),

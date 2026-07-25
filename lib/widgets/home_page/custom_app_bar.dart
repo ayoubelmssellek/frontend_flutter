@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/saved_address_model.dart';
+import 'package:food_app/pages/home/search_page.dart';
 import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
@@ -10,9 +11,7 @@ import 'package:food_app/pages/notifications/notifications_page.dart';
 import 'package:food_app/providers/notifications_providers.dart';
 import '../../providers/location_provider.dart';
 import '../../config/service_areas_config.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:food_app/theme/app_colors.dart';
-
 
 String _tr(String key, String fallback) {
   try {
@@ -35,25 +34,23 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
   final LocationPermissionHandler _permissionHandler =
       LocationPermissionHandler();
   bool _hasShownInitialDialog = false;
-  bool _isWaitingForGPS = false; // ✅ NEW
+  bool _isWaitingForGPS = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this); // ✅ NEW
+    WidgetsBinding.instance.addObserver(this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _autoFetchLocationIfNeeded();
     });
   }
 
-  // ✅ NEW: Detect when user returns from settings
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
 
     if (state == AppLifecycleState.resumed && _isWaitingForGPS) {
-      // User returned, check if GPS is now on
       _checkAndFetchLocation();
     }
   }
@@ -96,41 +93,30 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
         await ref.read(locationActionsProvider).getCurrentLocation();
       } catch (_) {}
     } else {
-      // Do not keep resume polling after denied/settings-guide flows.
       _isWaitingForGPS = false;
     }
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this); // ✅ NEW
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Watch current location from stream
     final locationAsync = ref.watch(currentLocationProvider);
-
-    // Get last known location
     final lastKnown = ref.watch(lastKnownLocationProvider);
-
-    // Watch selected location (for checkout)
     final selectedLocation = ref.watch(selectedLocationProvider);
-
-    // Watch service area status
     final serviceArea = ref.watch(currentServiceAreaProvider);
     final isInServiceArea = serviceArea?.isAvailable ?? true;
 
-    // Priority: selectedLocation > currentLocation > lastKnown > default
     String displayText = _tr('maps.select_location', 'اختر الموقع');
     bool showLoading = false;
 
-    // Check selected location first
     if (selectedLocation != null) {
       displayText = selectedLocation.fullAddress;
     } else {
-      // Fall back to location stream
       locationAsync.when(
         data: (location) {
           if (location != null) {
@@ -163,14 +149,20 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
       orElse: () => 0,
     );
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    // Location stays start-aligned; must not grow past the app bar midpoint.
+    final locationMaxWidth = (screenWidth / 2) - 16;
+
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(
           children: [
-            Expanded(
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: locationMaxWidth),
               child: GestureDetector(
                 onTap: () => _openLocationOptions(context),
+                behavior: HitTestBehavior.opaque,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -178,21 +170,23 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                     Text(
                       _tr('maps.deliver_to', 'التوصيل إلى'),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         color: greyText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.location_on,
-                          color: isInServiceArea ? AppColors.navy : AppColors.error,
-                          size: 18,
+                          color: isInServiceArea
+                              ? AppColors.navy
+                              : AppColors.error,
+                          size: 16,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         if (showLoading) ...[
                           SizedBox(
                             width: 12,
@@ -204,7 +198,7 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                                   : AppColors.error,
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 4),
                         ],
                         Flexible(
                           child: Text(
@@ -212,8 +206,8 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                               color: isInServiceArea ? black : AppColors.error,
                             ),
                           ),
@@ -221,8 +215,10 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                         const SizedBox(width: 2),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          color: isInServiceArea ? AppColors.navy : AppColors.error,
-                          size: 20,
+                          color: isInServiceArea
+                              ? AppColors.navy
+                              : AppColors.error,
+                          size: 18,
                         ),
                       ],
                     ),
@@ -230,18 +226,38 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const Spacer(),
+            IconButton(
+              tooltip: _tr('home_page.search', 'Search'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SearchPage()),
+                );
+              },
+              icon: const Icon(
+                Icons.search_rounded,
+                color: black,
+                size: 24,
+              ),
+            ),
             IconButton(
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const NotificationsPage(),
+                  ),
                 );
               },
               icon: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(Icons.notifications_rounded, color: black, size: 24),
+                  const Icon(
+                    Icons.notifications_rounded,
+                    color: black,
+                    size: 24,
+                  ),
                   if (unreadCount > 0)
                     Positioned(
                       top: -4,
@@ -275,14 +291,11 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
   }
 
   Future<void> _openLocationOptions(BuildContext context) async {
-    // Check if user has saved addresses
     final savedAddresses = await ref.read(savedAddressesProvider.future);
 
     if (savedAddresses.isEmpty) {
-      // No saved addresses, go straight to map
       _openMapPicker(context);
     } else {
-      // Show options: Select saved or add new
       _showLocationOptionsSheet(context);
     }
   }
@@ -310,8 +323,6 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Title
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
@@ -322,10 +333,7 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                   ),
                 ),
               ),
-
               const SizedBox(height: 16),
-
-              // Option 1: Saved addresses
               ListTile(
                 leading: Container(
                   width: 40,
@@ -366,10 +374,7 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                   }
                 },
               ),
-
               const Divider(height: 1),
-
-              // Option 2: Add new address
               ListTile(
                 leading: Container(
                   width: 40,
@@ -393,7 +398,6 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
                   _openMapPicker(context);
                 },
               ),
-
               const SizedBox(height: 16),
             ],
           ),

@@ -922,7 +922,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${item.quantity}x ${item.productName}',
+                            '${item.quantityLabel} ${item.productName}',
                             style: const TextStyle(fontSize: 12),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

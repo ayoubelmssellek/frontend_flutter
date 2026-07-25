@@ -1,4 +1,5 @@
 // lib/pages/restaurant_profile/restaurant_profile.dart
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,12 +13,16 @@ import 'package:food_app/widgets/bussness_profile/restaurant_header.dart';
 import 'package:food_app/widgets/bussness_profile/restaurant_info.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/widgets/bussness_profile/product_card.dart';
+import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
+import 'package:food_app/pages/restaurant_profile/market_category_browse_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:http/http.dart' as http;
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
+import 'package:food_app/providers/age_verification_provider.dart';
+import 'package:food_app/widgets/age_gate_dialog.dart';
 
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
@@ -122,6 +127,13 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
     // Add scroll listener to detect when to show fixed header
     _scrollController.addListener(_handleScroll);
+
+    // Age-restricted shops: enter freely; products stay locked until confirmed.
+    if (widget.shop.requiresAgeVerification) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(hydrateAgeVerifiedProvider(ref));
+      });
+    }
   }
 
   void _handleScroll() {
@@ -152,6 +164,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     if (_selectedCategory == _offersFilterKey) return;
     if (_activeSection != 0) return;
     if (!_scrollController.hasClients) return;
+    // Market catalog uses pill → grid (not scroll-sync highlight), otherwise
+    // scrolling a rail would leave "All" overview mid-gesture.
+    if (isMarketCatalog(_products, shop: widget.shop)) return;
 
     final media = MediaQuery.of(context);
     final probeY = media.padding.top +
@@ -274,11 +289,31 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   void _onCategoryChanged(String category) {
+    final market = isMarketCatalog(_products, shop: widget.shop);
     setState(() => _selectedCategory = category);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollActiveChipIntoView(category);
     });
+
+    // Market: category pill / tile opens a 2-col grid — jump content under chips.
+    if (market) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || !_scrollController.hasClients) return;
+        _isProgrammaticCategoryScroll = true;
+        try {
+          final target = category == 'All' ? 0.0 : 160.0;
+          await _scrollController.animateTo(
+            target.clamp(0.0, _scrollController.position.maxScrollExtent),
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeInOut,
+          );
+        } finally {
+          if (mounted) _isProgrammaticCategoryScroll = false;
+        }
+      });
+      return;
+    }
 
     // Offers keeps filter mode; other chips scroll to that section in the full list.
     if (category != _offersFilterKey) {
@@ -289,7 +324,24 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }
   }
 
-  void _openProductModal(String productId) {
+  void _openMarketCategoryBrowse(String category) {
+    final products = _getNonExtraProducts(_products)
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MarketCategoryBrowsePage(
+          shop: widget.shop,
+          products: products,
+          initialCategory: category,
+          offersKey: _offersFilterKey,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openProductModal(String productId) async {
     Map<String, dynamic>? product;
     for (final p in _products) {
       if (p is! Map) continue;
@@ -301,15 +353,22 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       }
     }
 
-    if (product != null && mounted) {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) =>
-            ProductModal(product: product!, shop: widget.shop),
-      );
+    if (product == null || !mounted) return;
+
+    if (widget.shop.requiresAgeVerification &&
+        !ref.read(ageVerifiedProvider)) {
+      final ok = await ensureAgeVerified(context, ref: ref);
+      if (!ok || !mounted) return;
     }
+
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) =>
+          ProductModal(product: product!, shop: widget.shop),
+    );
   }
 
   String _buildStoreShareUrl() {
@@ -539,6 +598,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   @override
   Widget build(BuildContext context) {
+    // Keep provider in sync for locked product cards.
+    ref.watch(ageVerifiedProvider);
+
     final productsAsync = ref.watch(
       businessProductsProvider(widget.shop.id.toString()),
     );
@@ -715,29 +777,44 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
           if (_activeSection == 0 || (!_storeHasOffers && !_storeHasPacks))
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border(
                   top: BorderSide(color: Colors.grey.shade200, width: 1),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _tr('common.categories', 'Categories'),
-                    style: AppTextStyles.cairo(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.grey.shade800,
+              child: isMarketCatalog(_products, shop: widget.shop)
+                  ? MarketCategoryPills(
+                      categories: categories,
+                      selected: _selectedCategory,
+                      onSelected: _onCategoryChanged,
+                      controller: _categoryChipsController,
+                      chipKeys: _stickyChipKeys,
+                      offersKey: _offersFilterKey,
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _tr('common.categories', 'Categories'),
+                            style: AppTextStyles.cairo(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _buildCategoryChips(
+                            categories,
+                            attachController: true,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildCategoryChips(categories, attachController: true),
-                ],
-              ),
             ),
         ],
       ),
@@ -989,10 +1066,13 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         if (hasPacks)
           SliverToBoxAdapter(child: _buildSectionsRow(hasPacks: hasPacks)),
 
-        // Section 1: Products with categories
-        if (_activeSection == 0)
+        // Market catalog (Carrefour/Marjane-style) — header untouched above.
+        if (_activeSection == 0 && isMarketCatalog(products, shop: widget.shop)) ...[
+          ..._buildMarketCatalogSlivers(products),
+        ] else if (_activeSection == 0) ...[
           SliverToBoxAdapter(child: _buildCategoriesContent(products)),
-        if (_activeSection == 0) _buildProductsSliver(products),
+          _buildProductsSliver(products),
+        ],
 
         // Section 2: Packs only
         if (_activeSection == 1)
@@ -1001,6 +1081,125 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         const SliverToBoxAdapter(child: SizedBox(height: 14)),
       ],
     );
+  }
+
+  List<Widget> _buildMarketCatalogSlivers(List<dynamic> products) {
+    final categories = _getCategories(products);
+    final filtered = _getFilteredProducts(products);
+    final grouped = _groupProductsByCategory(filtered);
+    final showOverview = _selectedCategory == 'All';
+
+    final typedGrouped = <String, List<Map<String, dynamic>>>{};
+    for (final e in grouped.entries) {
+      typedGrouped[e.key] = e.value
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    }
+
+    final slivers = <Widget>[
+      SliverToBoxAdapter(
+        child: Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+          child: MarketCategoryPills(
+            categories: categories,
+            selected: _selectedCategory,
+            onSelected: _onCategoryChanged,
+            offersKey: _offersFilterKey,
+          ),
+        ),
+      ),
+    ];
+
+    if (_selectedCategory == _offersFilterKey) {
+      final offerProducts = filtered
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Container(
+            color: Colors.white,
+            child: MarketProductGrid(
+              title: _tr('common.offers', 'Offers'),
+              products: offerProducts,
+              shop: widget.shop,
+            ),
+          ),
+        ),
+      );
+      return slivers;
+    }
+
+    if (showOverview) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: Container(
+            color: Colors.white,
+            child: MarketShopByCategoryGrid(
+              grouped: grouped,
+              onCategoryTap: _openMarketCategoryBrowse,
+            ),
+          ),
+        ),
+      );
+
+      final keep = typedGrouped.keys.toSet();
+      _categorySectionKeys.removeWhere((k, _) => !keep.contains(k));
+
+      for (final entry in typedGrouped.entries) {
+        final sectionKey =
+            _categorySectionKeys.putIfAbsent(entry.key, GlobalKey.new);
+        slivers.add(
+          SliverToBoxAdapter(
+            child: KeyedSubtree(
+              key: sectionKey,
+              child: Container(
+                color: Colors.white,
+                child: MarketCategoryRail(
+                  title: entry.key,
+                  products: entry.value,
+                  shop: widget.shop,
+                  onSeeAll: () => _openMarketCategoryBrowse(entry.key),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    } else {
+      final list = typedGrouped[_selectedCategory] ??
+          filtered
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .where(
+                (p) =>
+                    (p['category_name']?.toString() ?? 'Other') ==
+                    _selectedCategory,
+              )
+              .toList();
+      final sectionKey =
+          _categorySectionKeys.putIfAbsent(_selectedCategory, GlobalKey.new);
+      slivers.add(
+        SliverToBoxAdapter(
+          child: KeyedSubtree(
+            key: sectionKey,
+            child: Container(
+              color: Colors.white,
+              child: MarketProductGrid(
+                title: _selectedCategory,
+                products: list,
+                shop: widget.shop,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 24)));
+    return slivers;
   }
 
   Widget _buildSectionsRow({required bool hasPacks}) {

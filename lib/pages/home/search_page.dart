@@ -13,6 +13,7 @@ import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/product_pricing.dart';
 
 const Color _bg = greyBg;
 const Color _text = AppColors.ink;
@@ -373,6 +374,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
     final shop = Shop.fromJson(data);
     final productId = product['id']?.toString();
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -914,10 +916,11 @@ class _ProductRow extends StatelessWidget {
     final name =
         item['name']?.toString() ?? 'search_page.product_fallback'.tr();
     final image = item['image']?.toString() ?? '';
+    final variablePrice = productIsVariablePrice(item);
     final price = double.tryParse(item['price']?.toString() ?? '0') ?? 0;
     final basePrice =
         double.tryParse(item['base_price']?.toString() ?? '') ?? price;
-    final hasOffer = _asBool(item['has_offer']);
+    final hasOffer = !variablePrice && _asBool(item['has_offer']);
     final badgeText = _offerBadgeText();
     final category = (item['category'] is Map<String, dynamic>)
         ? (item['category']['name']?.toString() ?? '')
@@ -987,22 +990,34 @@ class _ProductRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (hasOffer && basePrice > price)
+            if (variablePrice)
               Text(
-                basePrice.toStringAsFixed(2),
+                variablePriceLabel(unit: productUnit(item)),
+                textAlign: TextAlign.end,
                 style: const TextStyle(
-                  color: _muted,
+                  color: _brandDark,
+                  fontWeight: FontWeight.w700,
                   fontSize: 11,
-                  decoration: TextDecoration.lineThrough,
+                ),
+              )
+            else ...[
+              if (hasOffer && basePrice > price)
+                Text(
+                  basePrice.toStringAsFixed(2),
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    decoration: TextDecoration.lineThrough,
+                  ),
+                ),
+              Text(
+                price > 0 ? price.toStringAsFixed(2) : '-',
+                style: const TextStyle(
+                  color: _brandDark,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            Text(
-              price > 0 ? price.toStringAsFixed(2) : '-',
-              style: const TextStyle(
-                color: _brandDark,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            ],
           ],
         ),
       ),

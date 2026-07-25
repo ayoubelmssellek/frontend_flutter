@@ -10,6 +10,7 @@ import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/product_pricing.dart';
 
 
 class CartItemsWidget extends ConsumerWidget {
@@ -23,7 +24,7 @@ class CartItemsWidget extends ConsumerWidget {
       return _buildEmptyCart();
     }
 
-    final groupedCartItems = cartService.groupedCartItems;
+    final groupedCartItems = cartService.groupedFixedCartItems;
 
     if (groupedCartItems.isEmpty) {
       return _buildEmptyCart();
@@ -302,7 +303,8 @@ class CartItemsWidget extends ConsumerWidget {
     final cartService = ref.read(cartServiceProvider);
     final String itemKey =
         item['unique_key']?.toString() ?? item['id']?.toString() ?? '';
-    final int quantity = (item['quantity'] as int?) ?? 0;
+    final int quantity =
+        int.tryParse(item['quantity']?.toString() ?? '') ?? 0;
     final double basePrice =
         double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
 
@@ -344,6 +346,7 @@ class CartItemsWidget extends ConsumerWidget {
 
     final selectedExtras = item['selected_extras'] as List<dynamic>? ?? [];
     final hasExtras = selectedExtras.isNotEmpty;
+    final variablePrice = productIsVariablePrice(item);
 
     if (itemKey.isEmpty) {
       return const SizedBox.shrink();
@@ -449,14 +452,22 @@ class CartItemsWidget extends ConsumerWidget {
                           runSpacing: 4,
                           children: [
                             Text(
-                              '${totalPrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
-                              style: const TextStyle(
-                                color: secondaryRed,
+                              variablePrice
+                                  ? variablePriceLabel(
+                                      unit: productUnit(item),
+                                    )
+                                  : '${totalPrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                              style: TextStyle(
+                                color: variablePrice
+                                    ? AppColors.primary
+                                    : secondaryRed,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                               ),
                             ),
-                            if (hasOffer && originalPrice > basePrice)
+                            if (!variablePrice &&
+                                hasOffer &&
+                                originalPrice > basePrice)
                               Text(
                                 '${(originalPrice * quantity).toStringAsFixed(2)} ${'common.currency'.tr()}',
                                 style: const TextStyle(
@@ -495,7 +506,12 @@ class CartItemsWidget extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      _buildQuantityControls(cartService, itemKey, quantity),
+                      _buildQuantityControls(
+                        cartService,
+                        itemKey,
+                        quantity,
+                        item,
+                      ),
                     ],
                   ),
                 ],
@@ -629,6 +645,7 @@ class CartItemsWidget extends ConsumerWidget {
     CartService cartService,
     String itemKey,
     int quantity,
+    Map<String, dynamic> item,
   ) {
     return Container(
       decoration: BoxDecoration(
@@ -662,7 +679,7 @@ class CartItemsWidget extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              '$quantity',
+              formatProductAmount(quantity, item),
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12,

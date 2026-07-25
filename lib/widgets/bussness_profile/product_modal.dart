@@ -10,7 +10,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:http/http.dart' as http;
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/product_pricing.dart';
 
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
@@ -109,9 +111,10 @@ class _ProductModalState extends ConsumerState<ProductModal>
     );
 
     if (existingItem != null) {
-      final existingQuantity = existingItem['quantity'] ?? 1;
+      final existingQuantity =
+          int.tryParse(existingItem['quantity']?.toString() ?? '') ?? 1;
       setState(() {
-        _quantity = existingQuantity;
+        _quantity = existingQuantity < 1 ? 1 : existingQuantity;
       });
 
       final selectedExtras = existingItem['selected_extras'] as List<dynamic>?;
@@ -455,6 +458,17 @@ class _ProductModalState extends ConsumerState<ProductModal>
         return;
       }
 
+      final addingVariable = productIsVariablePrice(widget.product);
+      final isNewLine = !cartService.cartItems.containsKey(uniqueKey);
+      if (isNewLine &&
+          cartService.wouldMixPriceTypes(addingVariable: addingVariable)) {
+        if (mounted) {
+          setState(() => _isUpdatingCart = false);
+          await showCannotMixPriceTypesDialog(context);
+        }
+        return;
+      }
+
       final selectedExtrasList = [];
       _selectedExtras.forEach((extraId, quantity) {
         if (quantity > 0) {
@@ -476,7 +490,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
             widget.product['product_name'] ??
             widget.product['name'] ??
             tr('product_modal.unknown_product'),
-        'price': _getBasePrice(),
+        'price': productIsVariablePrice(widget.product) ? 0 : _getBasePrice(),
         'quantity': _quantity,
         'image':
             widget.product['product_image']?.toString() ??
@@ -485,13 +499,27 @@ class _ProductModalState extends ConsumerState<ProductModal>
         'restaurantName': widget.shop.name,
         'business_owner_id': businessOwnerId,
         'selected_extras': selectedExtrasList,
+        'is_variable_price': productIsVariablePrice(widget.product),
+        'unit': productUnit(widget.product),
         // offer snapshot
-        'has_offer': widget.product['has_offer'] ?? false,
-        'discount_amount': widget.product['discount_amount'] ?? 0,
-        'final_price': widget.product['final_price'] ?? _getBasePrice(),
-        'base_price': widget.product['base_price'] ?? _getBasePrice(),
-        'applied_offer_id': widget.product['applied_offer_id'],
-        'offer': widget.product['offer'],
+        'has_offer': productIsVariablePrice(widget.product)
+            ? false
+            : (widget.product['has_offer'] ?? false),
+        'discount_amount': productIsVariablePrice(widget.product)
+            ? 0
+            : (widget.product['discount_amount'] ?? 0),
+        'final_price': productIsVariablePrice(widget.product)
+            ? 0
+            : (widget.product['final_price'] ?? _getBasePrice()),
+        'base_price': productIsVariablePrice(widget.product)
+            ? 0
+            : (widget.product['base_price'] ?? _getBasePrice()),
+        'applied_offer_id': productIsVariablePrice(widget.product)
+            ? null
+            : widget.product['applied_offer_id'],
+        'offer': productIsVariablePrice(widget.product)
+            ? null
+            : widget.product['offer'],
         // shop fields
         'shop_avatar': widget.shop.avatarImage,
         'shop_cover': widget.shop.coverImage,
@@ -834,17 +862,30 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 ),
               ),
               const SizedBox(width: 12),
-              Text(
-                tr(
-                  'product_modal.price_dh',
-                  namedArgs: {'price': basePrice.toStringAsFixed(2)},
+              if (productIsVariablePrice(widget.product))
+                Flexible(
+                  child: Text(
+                    variablePriceLabel(unit: productUnit(widget.product)),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  tr(
+                    'product_modal.price_dh',
+                    namedArgs: {'price': basePrice.toStringAsFixed(2)},
+                  ),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
                 ),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
             ],
           ),
 
@@ -1127,7 +1168,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  tr('product_modal.quantity'),
+                  productAmountLabel(widget.product),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -1161,7 +1202,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Text(
-                          _quantity.toString(),
+                          formatProductAmount(_quantity, widget.product),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -1220,15 +1261,17 @@ class _ProductModalState extends ConsumerState<ProductModal>
                           : Text(
                               _quantity == 0
                                   ? buttonText
-                                  : tr(
-                                      'product_modal.button_with_total',
-                                      namedArgs: {
-                                        'action': buttonText,
-                                        'quantity': _quantity.toString(),
-                                        'total': _getTotalPrice()
-                                            .toStringAsFixed(2),
-                                      },
-                                    ),
+                                  : productIsVariablePrice(widget.product)
+                                      ? '$buttonText · ${formatProductAmount(_quantity, widget.product)} · ${variablePriceLabel(unit: productUnit(widget.product))}'
+                                      : tr(
+                                          'product_modal.button_with_total',
+                                          namedArgs: {
+                                            'action': buttonText,
+                                            'quantity': _quantity.toString(),
+                                            'total': _getTotalPrice()
+                                                .toStringAsFixed(2),
+                                          },
+                                        ),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,

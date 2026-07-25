@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/repositories/order_repository.dart';
+import 'package:food_app/services/order_chat_local_store.dart';
 
 /// Repository Providers
 final orderRepositoryProvider = Provider((ref) => OrderRepository());
@@ -122,8 +125,38 @@ class ClientOrdersListState {
 class ClientOrdersNotifier
     extends StateNotifier<AsyncValue<ClientOrdersListState>> {
   final Ref ref;
+  final _store = OrderChatLocalStore.instance;
+  Future<void>? _hydrateFuture;
 
-  ClientOrdersNotifier(this.ref) : super(const AsyncValue.loading());
+  ClientOrdersNotifier(this.ref) : super(_initialState()) {
+    unawaited(ensureHydrated());
+  }
+
+  static AsyncValue<ClientOrdersListState> _initialState() {
+    final peeked = OrderChatLocalStore.instance.peekClientOrders();
+    if (peeked != null && peeked.isNotEmpty) {
+      return AsyncValue.data(ClientOrdersListState(orders: peeked));
+    }
+    // Same as request chats: empty data, never AsyncLoading flash.
+    return const AsyncValue.data(ClientOrdersListState());
+  }
+
+  /// Disk → memory before first Chats paint.
+  Future<void> ensureHydrated() {
+    return _hydrateFuture ??= _hydrateFromCache();
+  }
+
+  Future<void> _hydrateFromCache() async {
+    final cached = await _store.loadClientOrders();
+    if (cached.isEmpty) return;
+    final current = state.valueOrNull;
+    if (current != null && current.orders.isNotEmpty) return;
+    state = AsyncValue.data(ClientOrdersListState(orders: cached));
+  }
+
+  Future<void> _persist(ClientOrdersListState listState) async {
+    await _store.saveClientOrders(listState.orders);
+  }
 
   Future<void> loadClientOrders(
     int clientId, {
@@ -135,22 +168,25 @@ class ClientOrdersNotifier
       return;
     }
 
-    state = const AsyncValue.loading();
+    // Never AsyncLoading — keep cached/empty list visible (WhatsApp-style).
     try {
       final orderRepo = ref.read(orderRepositoryProvider);
       final page = await orderRepo.getClientOrdersPage(
         page: 1,
         caller: 'ClientOrdersNotifier.load:$caller',
       );
-      state = AsyncValue.data(
-        ClientOrdersListState(
-          orders: page.orders,
-          hasMore: page.hasMore,
-          page: 1,
-        ),
+      final next = ClientOrdersListState(
+        orders: page.orders,
+        hasMore: page.hasMore,
+        page: 1,
       );
+      state = AsyncValue.data(next);
+      await _persist(next);
     } catch (e) {
-      state = const AsyncValue.data(ClientOrdersListState());
+      // Keep whatever is already on screen.
+      if (state.valueOrNull == null) {
+        state = const AsyncValue.data(ClientOrdersListState());
+      }
     }
   }
 
@@ -169,13 +205,13 @@ class ClientOrdersNotifier
         page: 1,
         caller: 'ClientOrdersNotifier.refresh:$caller',
       );
-      state = AsyncValue.data(
-        ClientOrdersListState(
-          orders: page.orders,
-          hasMore: page.hasMore,
-          page: 1,
-        ),
+      final next = ClientOrdersListState(
+        orders: page.orders,
+        hasMore: page.hasMore,
+        page: 1,
       );
+      state = AsyncValue.data(next);
+      await _persist(next);
     } catch (e) {
       // Keep existing state on error
     }
@@ -200,14 +236,14 @@ class ClientOrdersNotifier
       ...result.orders.where((o) => !existingIds.contains(o.id)),
     ];
 
-    state = AsyncData(
-      current.copyWith(
-        orders: appended,
-        hasMore: result.hasMore,
-        isLoadingMore: false,
-        page: nextPage,
-      ),
+    final next = current.copyWith(
+      orders: appended,
+      hasMore: result.hasMore,
+      isLoadingMore: false,
+      page: nextPage,
     );
+    state = AsyncData(next);
+    await _persist(next);
   }
 
   void upsertOrder(ClientOrder order) {
@@ -224,11 +260,14 @@ class ClientOrdersNotifier
     }
 
     next.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    state = AsyncValue.data(current.copyWith(orders: next));
+    final listState = current.copyWith(orders: next);
+    state = AsyncValue.data(listState);
+    _persist(listState);
   }
 
   void clearOrders() {
     state = const AsyncValue.data(ClientOrdersListState());
+    _persist(const ClientOrdersListState());
   }
 }
 

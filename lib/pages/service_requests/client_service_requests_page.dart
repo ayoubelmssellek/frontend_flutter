@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
@@ -11,6 +10,8 @@ import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class _ChatThread {
   const _ChatThread({
@@ -46,6 +47,11 @@ class _ClientServiceRequestsPageState
 
   Future<void> _load({bool silent = false}) async {
     if (!silent && mounted) setState(() => _refreshing = true);
+    // Cache first — request + order sections (parity with driver Messages).
+    await Future.wait([
+      ref.read(clientServiceRequestsProvider.notifier).ensureHydrated(),
+      ref.read(clientOrdersProvider.notifier).ensureHydrated(),
+    ]);
     await Future.wait([
       ref.read(clientServiceRequestsProvider.notifier).load(),
       _loadOrderChats(),
@@ -64,13 +70,7 @@ class _ClientServiceRequestsPageState
   List<ClientOrder> _chatOrders() {
     final state = ref.watch(clientOrdersProvider).valueOrNull;
     final orders = state?.orders ?? const <ClientOrder>[];
-    return orders
-        .where(
-          (o) =>
-              o.status == OrderStatus.accepted ||
-              o.status == OrderStatus.delivered,
-        )
-        .toList()
+    return orders.where(ChatInboxRules.clientOrderInInbox).toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
@@ -80,12 +80,13 @@ class _ClientServiceRequestsPageState
     return DateTime.tryParse(raw);
   }
 
-  /// One row per driver (WhatsApp-style). Open (no driver) stays per-request.
+  /// One row per driver (WhatsApp-style). Only active inbox threads.
   List<_ChatThread> _groupThreads(List<ServiceRequestModel> items) {
+    final active = items.where(ChatInboxRules.serviceRequestInInbox).toList();
     final openRows = <_ChatThread>[];
     final byDriver = <int, List<ServiceRequestModel>>{};
 
-    for (final r in items) {
+    for (final r in active) {
       final driverId = r.driver?.id ?? 0;
       if (driverId <= 0 || r.isOpen) {
         openRows.add(
@@ -172,6 +173,7 @@ class _ClientServiceRequestsPageState
           peerName: order.deliveryDriver?.name,
           peerAvatar: order.deliveryDriver?.avatar,
           orderLabel: '#${order.displayOrderId}',
+          allowSend: ChatInboxRules.clientOrderInInbox(order),
         ),
       ),
     ).then((_) => _load(silent: true));
@@ -259,42 +261,6 @@ class _ClientServiceRequestsPageState
                 )
               : null,
         ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        floatingActionButton: Material(
-          color: AppColors.primary,
-          elevation: 4,
-          shadowColor: Colors.black26,
-          borderRadius: BorderRadius.circular(28),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(28),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const CreateServiceRequestPage(),
-                ),
-              ).then((_) => _load(silent: true));
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.add_rounded, color: Colors.white, size: 22),
-                  const SizedBox(width: 8),
-                  Text(
-                    srTr('new_request', 'New request'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
         body: RefreshIndicator(
           color: AppColors.primary,
           onRefresh: () => _load(silent: false),
@@ -331,7 +297,7 @@ class _ClientServiceRequestsPageState
                 )
               : ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 90),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
                   children: [
                     if (orderChats.isNotEmpty) ...[
                       _sectionHeader(srTr('order_chats', 'Order chats')),

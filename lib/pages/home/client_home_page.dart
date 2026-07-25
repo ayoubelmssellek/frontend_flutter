@@ -6,27 +6,27 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
-import 'package:food_app/pages/cart/step1_delivery_details_page.dart';
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
-import 'package:food_app/pages/home/search_page.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 // import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
 import 'package:food_app/providers/order_providers.dart';
-import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/rating_providers.dart';
+import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/chat_outbox_sync.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/widgets/home_page/business_types.dart';
 import 'package:food_app/widgets/home_page/custom_app_bar.dart';
-import 'package:food_app/widgets/home_page/delivery_men_section.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
 import 'package:food_app/widgets/home_page/rating_section.dart';
 import 'package:food_app/widgets/home_page/service_request_home_banner.dart';
@@ -284,7 +284,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   bool _mounted = true;
   bool _showOrdersSection = false;
   bool _showBannersSection = false;
-  bool _showDriversSection = false;
   bool _isPrimingHomeSections = false;
   bool _ordersLoadInFlight = false;
   int? _lastLoadedOrdersClientId;
@@ -330,11 +329,11 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       setState(() {
         _showOrdersSection = isLoggedIn;
         _showBannersSection = true;
-        _showDriversSection = true;
       });
     }
     if (isLoggedIn) {
       unawaited(_ensureActiveOrdersLoaded(caller: 'prime'));
+      _ensureChatSourcesLoaded();
     }
 
     try {
@@ -343,7 +342,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       final results = await Future.wait([
         ref.read(businessTypesProvider.future),
         ref.read(promotionalBannersProvider(lang).future),
-        ref.read(deliveryDriversProvider.notifier).ensureLoaded(),
       ]);
 
       if (!_mounted) return;
@@ -431,6 +429,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
   Future<void> _initConnectivity() async {
     _hasInternet = await _networkService.isConnected();
+    unawaited(ChatOutboxSync.instance.start());
 
     _connectionSubscription = _networkService.connectionStream.listen(
       (hasConnection) {
@@ -439,6 +438,9 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         setState(() {
           _hasInternet = hasConnection;
         });
+        if (hasConnection) {
+          unawaited(ChatOutboxSync.instance.flushAll());
+        }
       },
       onError: (error) {
         if (_mounted) {
@@ -640,7 +642,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
       if (_mounted) {
         await Future.wait([
-          ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers(),
           refreshBusinessTypesInBackground(ref),
           refreshPromotionalBanners(
             ref,
@@ -715,6 +716,101 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ClientServiceRequestsPage()),
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  bool get _hasActiveChats {
+    // Guests must not get a Chats tab from leftover disk cache — it breaks
+    // bottom-nav indexing and taps feel dead / wrong.
+    if (!ref.watch(authStateProvider)) return false;
+    final orders =
+        ref.watch(clientOrdersProvider).valueOrNull?.orders ?? const [];
+    if (orders.any(ChatInboxRules.clientOrderInInbox)) return true;
+    final reqs = ref.watch(clientServiceRequestsProvider);
+    return reqs.any(ChatInboxRules.serviceRequestInInbox);
+  }
+
+  void _ensureChatSourcesLoaded() {
+    final isLoggedIn = ref.read(authStateProvider);
+    if (!isLoggedIn) return;
+    unawaited(ref.read(clientServiceRequestsProvider.notifier).load());
+    final clientId = ref.read(clientIdProvider);
+    if (clientId != 0) {
+      unawaited(
+        ref
+            .read(clientOrdersProvider.notifier)
+            .refreshClientOrders(clientId, caller: 'homeChatsTab'),
+      );
+    }
+  }
+
+  void _handleTabNavigation(int visualIndex) {
+    if (!_hasInternet && _mounted) {
+      MessageHandler.showMessage(context, 'error.no_internet');
+      return;
+    }
+
+    final showChats = _hasActiveChats;
+    // Visual without chats: 0 home, 1 cart, 2 profile
+    // Visual with chats: 0 home, 1 chats, 2 cart, 3 profile
+    final int logical;
+    if (showChats) {
+      logical = visualIndex;
+    } else {
+      logical = visualIndex == 0 ? 0 : visualIndex + 1;
+    }
+
+    switch (logical) {
+      case 0:
+        setState(() => _currentIndex = 0);
+        break;
+      case 1:
+        _navigateToChats();
+        break;
+      case 2:
+        _navigateToCheckout();
+        break;
+      case 3:
+        _navigateToProfile();
+        break;
+    }
+  }
+
+  int _visualBottomIndex(bool showChats) {
+    if (showChats) return _currentIndex.clamp(0, 3);
+    // Logical: 0 home, 1 chats, 2 cart, 3 profile → visual without chats
+    if (_currentIndex <= 0) return 0;
+    if (_currentIndex == 1) return 0; // chats gone → highlight home
+    return (_currentIndex - 1).clamp(0, 2);
+  }
+
+  BottomNavigationBarItem _navItem({
+    required int logicalIndex,
+    required int visualSelected,
+    required bool showChats,
+    required IconData icon,
+    required String label,
+  }) {
+    final visualIndex = showChats
+        ? logicalIndex
+        : (logicalIndex == 0 ? 0 : logicalIndex - 1);
+    final selected = visualSelected == visualIndex;
+    return BottomNavigationBarItem(
+      icon: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? secondaryRed.withOpacity(0.12) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          icon,
+          size: 22,
+          color: selected ? secondaryRed : greyText,
+        ),
+      ),
+      label: label,
     );
   }
 
@@ -726,42 +822,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   }
 
   void _navigateToCheckout() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const Step1DeliveryDetailsPage()),
-    );
-  }
-
-  void _navigateToSearchPageSimple() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const SearchPage()),
-    );
-  }
-
-  void _handleTabNavigation(int index) {
-    if (!_hasInternet && _mounted) {
-      MessageHandler.showMessage(context, 'error.no_internet');
-      return;
-    }
-
-    switch (index) {
-      case 0:
-        setState(() => _currentIndex = index);
-        break;
-      case 1:
-        _navigateToSearchPageSimple();
-        break;
-      case 2:
-        _navigateToChats();
-        break;
-      case 3:
-        _navigateToCheckout();
-        break;
-      case 4:
-        _navigateToProfile();
-        break;
-    }
+    openCartCheckoutOrWeighableRequest(context, ref);
   }
 
   Widget _buildNoInternetWidget() {
@@ -836,8 +897,14 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
 
     _handleTokenErrors(clientHomeState, context);
 
+    // Never leave guests on a blank scaffold with no bottom nav while
+    // token-expired navigation is scheduled.
     if (clientHomeState.hasTokenError) {
-      return const Scaffold(body: SizedBox.shrink());
+      return Scaffold(
+        backgroundColor: greyBg,
+        body: const Center(child: CircularProgressIndicator()),
+        bottomNavigationBar: _buildBottomNavBar(),
+      );
     }
 
     if (!_hasInternet) {
@@ -925,7 +992,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                             if (_showBannersSection) const PromotionalBannersSection(),
                             // const ReelsHomeSection(),
                             if (_showBannersSection) const SizedBox(height: 10),
-                            if (_showDriversSection) const DeliveryMenSection(),
                             const SizedBox(height: 32),
                           ] else ...[
                             const SizedBox(height: 100),
@@ -1072,6 +1138,40 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   }
 
   Widget _buildBottomNavBar() {
+    final showChats = _hasActiveChats;
+    final visualSelected = _visualBottomIndex(showChats);
+    final items = <BottomNavigationBarItem>[
+      _navItem(
+        logicalIndex: 0,
+        visualSelected: visualSelected,
+        showChats: showChats,
+        icon: Icons.home_rounded,
+        label: _tr('home_page.home', 'Home'),
+      ),
+      if (showChats)
+        _navItem(
+          logicalIndex: 1,
+          visualSelected: visualSelected,
+          showChats: showChats,
+          icon: Icons.chat_bubble_rounded,
+          label: _tr('home_page.chats', 'Chats'),
+        ),
+      _navItem(
+        logicalIndex: 2,
+        visualSelected: visualSelected,
+        showChats: showChats,
+        icon: Icons.shopping_cart_rounded,
+        label: _tr('home_page.cart', 'Cart'),
+      ),
+      _navItem(
+        logicalIndex: 3,
+        visualSelected: visualSelected,
+        showChats: showChats,
+        icon: Icons.person_rounded,
+        label: _tr('home_page.profile', 'Profile'),
+      ),
+    ];
+
     return Container(
       decoration: BoxDecoration(
         color: white,
@@ -1084,7 +1184,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         ],
       ),
       child: BottomNavigationBar(
-        currentIndex: _currentIndex,
+        currentIndex: visualSelected.clamp(0, items.length - 1),
         onTap: (index) => _handleTabNavigation(index),
         type: BottomNavigationBarType.fixed,
         backgroundColor: white,
@@ -1098,93 +1198,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           fontWeight: FontWeight.w400,
           fontSize: 12,
         ),
-        items: [
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: _currentIndex == 0
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.home_rounded,
-                size: 22,
-                color: _currentIndex == 0 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.home', 'Home'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: _currentIndex == 1
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.search_rounded,
-                size: 22,
-                color: _currentIndex == 1 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.search', 'Search'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: _currentIndex == 2
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.chat_bubble_rounded,
-                size: 22,
-                color: _currentIndex == 2 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.chats', 'Chats'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: _currentIndex == 3
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.shopping_cart_rounded,
-                size: 22,
-                color: _currentIndex == 3 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.cart', 'Cart'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: _currentIndex == 4
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.person_rounded,
-                size: 22,
-                color: _currentIndex == 4 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.profile', 'Profile'),
-          ),
-        ],
+        items: items,
       ),
     );
   }

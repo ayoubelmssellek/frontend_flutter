@@ -999,7 +999,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             ),
                           ),
                           Text(
-                            '${item.quantity}x',
+                            item.quantityLabel,
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),
@@ -1016,7 +1016,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           ),
                         ] else
                           Text(
-                            '${item.quantity}x • ${orderTr('order.included_in_pack', 'Included in pack')}',
+                            '${item.quantityLabel} • ${orderTr('order.included_in_pack', 'Included in pack')}',
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),

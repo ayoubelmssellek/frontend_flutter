@@ -6,6 +6,7 @@ import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 
 /// Open service requests block shown on the Available (orders) tab.
 class AvailableOpenRequestsSection extends ConsumerStatefulWidget {
@@ -99,24 +100,90 @@ class _AvailableOpenRequestsSectionState
           );
         } else if (key == 'api.already_accepted') {
           await _showGoneDialog(
-            title: srTr('request_taken_title', 'Already taken'),
+            title: srTr('already_taken_title', 'Already taken'),
             body: srTr(
-              'request_taken_body',
-              'Another driver already accepted this request.',
+              'already_taken_body',
+              'Another driver already claimed this request.',
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(key.isNotEmpty ? key : 'Could not claim request'),
+              content: Text(
+                key.isNotEmpty
+                    ? key
+                    : srTr('claim_failed', 'Could not accept request'),
+              ),
             ),
           );
         }
-        await _load();
       }
     } finally {
       if (mounted) setState(() => _claiming.remove(req.id));
     }
+  }
+
+  void _showDetails(ServiceRequestModel req) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  req.publicId.isNotEmpty ? req.publicId : '#${req.id}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: ServiceRequestShoppingDetails(request: req),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _claiming.contains(req.id)
+                      ? null
+                      : () {
+                          Navigator.pop(ctx);
+                          _claim(req);
+                        },
+                  child: Text(srTr('accept', 'Accept')),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -137,58 +204,100 @@ class _AvailableOpenRequestsSectionState
         ),
         const SizedBox(height: 8),
         for (final req in open.take(10)) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.hairline),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        req.publicId.isNotEmpty ? req.publicId : '#${req.id}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        req.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.muted,
+          InkWell(
+            onTap: () => _showDetails(req),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                req.publicId.isNotEmpty
+                                    ? req.publicId
+                                    : '#${req.id}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (req.hasShoppingItems)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.appBar.withValues(
+                                    alpha: 0.35,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  srTr('shopping_badge', 'Shopping'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  onPressed:
-                      _claiming.contains(req.id) ? null : () => _claim(req),
-                  child: _claiming.contains(req.id)
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                        const SizedBox(height: 4),
+                        Text(
+                          req.hasShoppingItems
+                              ? srTr(
+                                  'shopping_preview',
+                                  '{count} items to buy — tap for list',
+                                  namedArgs: {
+                                    'count': '${req.items.length}',
+                                  },
+                                )
+                              : req.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.muted,
                           ),
-                        )
-                      : Text(srTr('accept', 'Accept')),
-                ),
-              ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    onPressed:
+                        _claiming.contains(req.id) ? null : () => _claim(req),
+                    child: _claiming.contains(req.id)
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(srTr('accept', 'Accept')),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
