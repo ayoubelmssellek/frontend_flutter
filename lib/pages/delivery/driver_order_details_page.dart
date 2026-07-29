@@ -14,7 +14,9 @@ import 'order_map_page.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
+import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/widgets/gift_delivery_banner.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final Order order;
@@ -340,37 +342,54 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         spacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            item.quantityLabel,
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          Text(
-                            item.isVariablePrice
-                                ? variablePriceLabel(unit: item.unit)
-                                : '${item.unitPrice.toStringAsFixed(2)} MAD',
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          if (hasUnitDiscount && !item.isVariablePrice)
+                          if (item.isVariablePrice) ...[
                             Text(
-                              '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                              item.budgetHint.isNotEmpty
+                                  ? item.budgetHint
+                                  : formatOrderBudgetHint(
+                                      isVariablePrice: true,
+                                      budgetAmount: item.resolvedBudgetAmount,
+                                    ),
                               style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey.shade500,
-                                decoration: TextDecoration.lineThrough,
+                                color: Colors.grey.shade700,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ] else ...[
+                            if (item.quantityLabel.isNotEmpty)
+                              Text(
+                                item.quantityLabel,
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            Text(
+                              '${item.unitPrice.toStringAsFixed(2)} MAD',
+                              style: TextStyle(
+                                color: Colors.grey.shade700,
+                                fontSize: 13,
+                              ),
+                            ),
+                            if (hasUnitDiscount)
+                              Text(
+                                '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade500,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                          ],
                         ],
                       )
                     else
                       Text(
-                        '${item.quantityLabel} • ${'order_details_page.included_in_pack'.tr()}',
+                        item.quantityLabel.isNotEmpty
+                            ? '${item.quantityLabel} • ${'order_details_page.included_in_pack'.tr()}'
+                            : 'order_details_page.included_in_pack'.tr(),
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 13,
@@ -1084,6 +1103,25 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             const SizedBox(height: 14),
 
             // Delivery Information
+            Builder(
+              builder: (_) {
+                  final gift = GiftDeliveryInfo.fromPayload(
+                    isGift: order.isGift,
+                    recipientName: order.recipientName,
+                    recipientPhone: order.recipientPhone,
+                    locationNotes: order.locationNotes,
+                    senderName: order.clientName,
+                    recipientAddress: order.address,
+                  );
+                  if (!gift.isGift) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: GiftDeliveryBanner(
+                      info: gift,
+                    ),
+                  );
+              },
+            ),
             _buildSection(
               title: 'order_details_page.delivery_information'.tr(),
               icon: Icons.location_on,
@@ -1092,7 +1130,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   final label = order.locationName?.trim();
                   final floor = order.floor?.trim();
                   final building = order.buildingName?.trim();
-                  final notes = order.locationNotes?.trim();
+                  final gift = GiftDeliveryInfo.fromPayload(
+                    isGift: order.isGift,
+                    recipientName: order.recipientName,
+                    recipientPhone: order.recipientPhone,
+                    locationNotes: order.locationNotes,
+                    senderName: order.clientName,
+                  );
+                  final notes = gift.addressNotes?.trim();
 
                   return <Widget>[
                     _buildInfoRow(
@@ -1468,7 +1513,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       child: ElevatedButton.icon(
                         onPressed: () => _showCallDialog(context),
                         icon: const Icon(Icons.phone, size: 18),
-                        label: Text('order_details_page.call_customer'.tr()),
+                        label: Text(
+                          order.isGift
+                              ? _tr(
+                                  'order_details_page.call_sender',
+                                  'Call sender',
+                                )
+                              : 'order_details_page.call_customer'.tr(),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
                           foregroundColor: Colors.white,
@@ -1480,6 +1532,32 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         ),
                       ),
                     ),
+                    if (order.isGift &&
+                        (order.recipientPhone?.trim().isNotEmpty ??
+                            false)) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showCallRecipientDialog(context),
+                          icon: const Icon(Icons.phone_forwarded, size: 18),
+                          label: Text(
+                            _tr(
+                              'order_details_page.call_recipient',
+                              'Call recipient',
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -1488,6 +1566,88 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _callPhone(BuildContext context, String phoneNumber) async {
+    final cleanPhoneNumber = phoneNumber.replaceAll(RegExp(r'[^\d+]'), '');
+    var formattedPhoneNumber = cleanPhoneNumber;
+    if (!cleanPhoneNumber.startsWith('+')) {
+      if (cleanPhoneNumber.startsWith('0')) {
+        formattedPhoneNumber = '+212${cleanPhoneNumber.substring(1)}';
+      } else {
+        formattedPhoneNumber = '+212$cleanPhoneNumber';
+      }
+    }
+    final phoneUri = Uri.parse('tel:$formattedPhoneNumber');
+    try {
+      final launched = await launchUrl(
+        phoneUri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        MessageHandler.showMessage(
+          context,
+          'order_details_page.could_not_open_phone',
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        MessageHandler.showMessage(
+          context,
+          'order_details_page.error_opening_phone',
+        );
+      }
+    }
+  }
+
+  Future<void> _showCallRecipientDialog(BuildContext context) async {
+    final phone = order.recipientPhone?.trim() ?? '';
+    if (phone.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          _tr('order_details_page.call_recipient', 'Call recipient'),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _tr(
+                'order_details_page.want_call_recipient',
+                'Call the recipient?',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${order.recipientName?.trim().isNotEmpty == true ? order.recipientName!.trim() : _tr('gift_delivery.someone_else', 'Someone else')}\n$phone',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.blue,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('common.cancel'.tr()),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('order_details_page.call'.tr()),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await _callPhone(context, phone);
+    }
   }
 
   String _formatDate(DateTime date) {

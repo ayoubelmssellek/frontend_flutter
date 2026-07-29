@@ -14,6 +14,7 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 const Color _bg = greyBg;
 const Color _text = AppColors.ink;
@@ -256,12 +257,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         );
         _loadingResults = false;
       });
+      AppAnalytics.searchSubmit(
+        query: q,
+        productCount: _products.length,
+        shopCount: _restaurants.length,
+        surface: 'home',
+      );
       await _saveRecentSearch(q);
     } else {
       setState(() {
         _loadingResults = false;
         _error = 'search_page.search_failed'.tr();
       });
+      AppAnalytics.searchSubmit(
+        query: q,
+        productCount: 0,
+        shopCount: 0,
+        surface: 'home',
+      );
     }
   }
 

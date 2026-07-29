@@ -6,6 +6,8 @@ import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 
 /// Open service requests block shown on the Available (orders) tab.
@@ -158,6 +160,27 @@ class _AvailableOpenRequestsSectionState
                   ),
                 ),
                 const SizedBox(height: 12),
+                Builder(
+                  builder: (_) {
+                    final gift = GiftDeliveryInfo.fromPayload(
+                      isGift: req.isGift,
+                      recipientName: req.recipientName,
+                      recipientPhone: req.recipientPhone,
+                      locationNotes: req.locationNotes,
+                      senderName: req.client?.name,
+                      recipientAddress:
+                          req.addressFull ?? req.addressApprox,
+                    );
+                    if (!gift.isGift) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: GiftDeliveryBanner(
+                        info: gift,
+                        compact: true,
+                      ),
+                    );
+                  },
+                ),
                 Flexible(
                   child: SingleChildScrollView(
                     child: ServiceRequestShoppingDetails(request: req),
@@ -253,8 +276,48 @@ class _AvailableOpenRequestsSectionState
                                   ),
                                 ),
                               ),
+                            if (req.isGift) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF4EC),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: const Color(0xFFFFD4B8),
+                                  ),
+                                ),
+                                child: Text(
+                                  srTr('gift_badge', 'Someone else'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
+                        if (req.isGift &&
+                            (req.recipientName?.trim().isNotEmpty ?? false)) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            srTr(
+                              'gift_to',
+                              'To: {name}',
+                              namedArgs: {'name': req.recipientName!.trim()},
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 4),
                         Text(
                           req.hasShoppingItems

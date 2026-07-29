@@ -29,6 +29,8 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/pages/delivery/widgets/available_open_requests_section.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_list_shell.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_states.dart';
@@ -137,6 +139,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       'floor': data['floor'],
       'building_name': data['building_name'],
       'location_notes': data['location_notes'],
+      'is_gift': data['is_gift'],
+      'recipient_name': data['recipient_name'],
+      'recipient_phone': data['recipient_phone'],
       'latitude': data['latitude'],
       'longitude': data['longitude'],
       'enable_driver_tracking': data['enable_driver_tracking'],
@@ -1284,6 +1289,26 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       ),
                       value: order.customerPhone,
                     ),
+                  Builder(
+                    builder: (_) {
+                      final gift = GiftDeliveryInfo.fromPayload(
+                        isGift: order.isGift,
+                        recipientName: order.recipientName,
+                        recipientPhone: order.recipientPhone,
+                        locationNotes: order.locationNotes,
+                        senderName: order.clientName,
+                        recipientAddress: order.address,
+                      );
+                      if (!gift.isGift) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 4),
+                        child: GiftDeliveryBanner(
+                          info: gift,
+                          compact: true,
+                        ),
+                      );
+                    },
+                  ),
                   // Delivery Address
                   _buildDetailRow(
                     icon: Icons.location_on,
@@ -1591,7 +1616,14 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     final label = _cleanOrderText(order.locationName);
     final floor = _cleanOrderText(order.floor);
     final building = _cleanOrderText(order.buildingName);
-    final notes = _cleanOrderText(order.locationNotes);
+    final gift = GiftDeliveryInfo.fromPayload(
+      isGift: order.isGift,
+      recipientName: order.recipientName,
+      recipientPhone: order.recipientPhone,
+      locationNotes: order.locationNotes,
+      senderName: order.clientName,
+    );
+    final notes = _cleanOrderText(gift.addressNotes);
 
     if (label == null && floor == null && building == null && notes == null) {
       return const <Widget>[];
@@ -1995,37 +2027,57 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         spacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            item.quantityLabel,
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          Text(
-                            item.isVariablePrice
-                                ? variablePriceLabel(unit: item.unit)
-                                : '${item.unitPrice.toStringAsFixed(2)} MAD',
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          if (hasUnitDiscount && !item.isVariablePrice)
+                          if (item.isVariablePrice) ...[
                             Text(
-                              '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                              item.budgetHint.isNotEmpty
+                                  ? item.budgetHint
+                                  : formatOrderBudgetHint(
+                                      isVariablePrice: true,
+                                      budgetAmount: item.resolvedBudgetAmount,
+                                    ),
                               style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey.shade500,
-                                decoration: TextDecoration.lineThrough,
+                                color: Colors.grey.shade700,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                          ] else ...[
+                            if (item.quantityLabel.isNotEmpty)
+                              Text(
+                                item.quantityLabel,
+                                style: TextStyle(
+                                  color: Colors.grey.shade600,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            Text(
+                              '${item.unitPrice.toStringAsFixed(2)} MAD',
+                              style: TextStyle(
+                                color: Colors.grey.shade700,
+                                fontSize: 13,
+                              ),
+                            ),
+                            if (hasUnitDiscount)
+                              Text(
+                                '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade500,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                          ],
                         ],
                       )
                     else
                       Text(
-                        '${item.quantityLabel} • ${_trSafe('available_orders_page.included_in_pack', fallback: 'Included in pack')}',
+                        item.quantityLabel.isNotEmpty
+                            ? '${item.quantityLabel} • ${_trSafe('available_orders_page.included_in_pack', fallback: 'Included in pack')}'
+                            : _trSafe(
+                                'available_orders_page.included_in_pack',
+                                fallback: 'Included in pack',
+                              ),
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 13,
@@ -2804,7 +2856,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       child: Row(
                         children: [
                           Text(
-                            '${item.quantityLabel} ',
+                            item.isVariablePrice
+                                ? (item.budgetHint.isNotEmpty
+                                    ? '${item.budgetHint} '
+                                    : '')
+                                : (item.quantityLabel.isNotEmpty
+                                    ? '${item.quantityLabel} '
+                                    : ''),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,

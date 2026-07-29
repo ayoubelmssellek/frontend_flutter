@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/repositories/service_request_repository.dart';
 import 'package:food_app/services/service_request_chat_local_store.dart';
@@ -86,7 +87,7 @@ class ClientServiceRequestsNotifier extends StateNotifier<List<ServiceRequestMod
     if (result['success'] == true) {
       final list = List<ServiceRequestModel>.from(
         result['requests'] as List<ServiceRequestModel>? ?? const [],
-      );
+      ).where(ChatInboxRules.serviceRequestInInbox).toList();
       state = list;
       await _store.saveClientList(list);
     }
@@ -143,7 +144,7 @@ class DriverServiceRequestsNotifier extends StateNotifier<List<ServiceRequestMod
     if (result['success'] == true) {
       final list = List<ServiceRequestModel>.from(
         result['requests'] as List<ServiceRequestModel>? ?? const [],
-      );
+      ).where(ChatInboxRules.serviceRequestInInbox).toList();
       state = list;
       await _store.saveDriverMine(list);
     }

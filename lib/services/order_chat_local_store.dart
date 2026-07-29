@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/models/order_model.dart';
 import 'package:food_app/models/service_request_model.dart';
@@ -15,10 +16,14 @@ class OrderChatLocalStore {
   static const _outboxKey = 'order_chat.outbox.v1';
   static const _clientListKey = 'order_chat.client_list.v2';
   static const _driverMineKey = 'order_chat.driver_mine.v2';
+  static const _clientInboxKey = 'order_chat.client_inbox.v1';
+  static const _driverInboxKey = 'order_chat.driver_inbox.v1';
 
   final Map<int, List<ServiceRequestMessage>> _memMessages = {};
   List<Map<String, dynamic>>? _memClientList;
   List<Map<String, dynamic>>? _memDriverMine;
+  List<Map<String, dynamic>>? _memClientInbox;
+  List<Map<String, dynamic>>? _memDriverInbox;
 
   String _messagesKey(int orderId) => 'order_chat.msgs.v1.$orderId';
 
@@ -179,6 +184,95 @@ class OrderChatLocalStore {
     _memDriverMine = list;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_driverMineKey, jsonEncode(list));
+  }
+
+  List<ClientOrder>? peekClientInbox() {
+    if (_memClientInbox == null) return null;
+    return _parseClientOrders(_memClientInbox!)
+        .where(ChatInboxRules.clientOrderInInbox)
+        .toList();
+  }
+
+  Future<List<ClientOrder>> loadClientInbox() async {
+    final peeked = peekClientInbox();
+    if (peeked != null) return peeked;
+
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_clientInboxKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final list = decoded
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      _memClientInbox = list;
+      return _parseClientOrders(list)
+          .where(ChatInboxRules.clientOrderInInbox)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveClientInbox(List<ClientOrder> orders) async {
+    final live = orders.where(ChatInboxRules.clientOrderInInbox).toList();
+    final list = live.map((o) {
+      final map = o.toJson();
+      map['order_id'] = o.displayOrderId;
+      return map;
+    }).toList();
+    _memClientInbox = list;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_clientInboxKey, jsonEncode(list));
+  }
+
+  List<Order>? peekDriverInbox() {
+    if (_memDriverInbox == null) return null;
+    return _parseDriverOrders(_memDriverInbox!)
+        .where(ChatInboxRules.driverOrderInInbox)
+        .toList();
+  }
+
+  Future<List<Order>> loadDriverInbox() async {
+    final peeked = peekDriverInbox();
+    if (peeked != null) return peeked;
+
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_driverInboxKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final list = decoded
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      _memDriverInbox = list;
+      return _parseDriverOrders(list)
+          .where(ChatInboxRules.driverOrderInInbox)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveDriverInbox(List<Order> orders) async {
+    final live = orders.where(ChatInboxRules.driverOrderInInbox).toList();
+    final list = live.map((o) => o.toJson()).toList();
+    _memDriverInbox = list;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_driverInboxKey, jsonEncode(list));
+  }
+
+  /// Drop local message bubbles for orders that left the chat inbox.
+  Future<void> clearMessagesForOrders(Iterable<int> orderIds) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final id in orderIds) {
+      _memMessages.remove(id);
+      await prefs.remove(_messagesKey(id));
+    }
   }
 
   List<ClientOrder> _parseClientOrders(List<Map<String, dynamic>> raw) {

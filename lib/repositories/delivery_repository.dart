@@ -332,6 +332,7 @@ class DeliveryRepository {
   Future<Map<String, dynamic>> getMyOrders({
     int page = 1,
     int perPage = 10,
+    bool chatInbox = false,
   }) async {
     const endpoint = '/delivery-driver/orders';
     try {
@@ -340,6 +341,7 @@ class DeliveryRepository {
         queryParameters: {
           'page': page,
           'per_page': perPage,
+          if (chatInbox) 'chat_inbox': 1,
         },
       );
 

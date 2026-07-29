@@ -367,11 +367,14 @@ class MarketProductTile extends ConsumerWidget {
     required this.product,
     required this.shop,
     this.compact = true,
+    this.promoLabel,
   });
 
   final Map<String, dynamic> product;
   final Shop shop;
   final bool compact;
+  /// Optional label under the image (e.g. "On offer" / "مدعوم").
+  final String? promoLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -480,6 +483,19 @@ class MarketProductTile extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
+          if (promoLabel != null && promoLabel!.trim().isNotEmpty) ...[
+            Text(
+              promoLabel!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0D9488),
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
           Text(
             name,
             maxLines: 2,

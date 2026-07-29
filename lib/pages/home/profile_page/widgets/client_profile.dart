@@ -7,7 +7,7 @@ import 'package:food_app/pages/home/profile_page/profile_page_dialogs/delete_acc
 import 'package:food_app/utils/privacy_policy.dart';
 import 'package:food_app/pages/auth/edit_profile_page.dart';
 import 'package:food_app/pages/home/ClientOrdersPage.dart';
-import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
+import 'package:food_app/pages/service_requests/client_service_request_history_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/feature_item.dart';
 import 'package:food_app/pages/home/profile_page/widgets/section_widget.dart';
@@ -166,11 +166,21 @@ void _navigateToAdvancedSettings(BuildContext context) {
               child: Text(_tr("profile_page.refresh", "Refresh")),
             ),
             const SizedBox(height: 16),
-            TextButton(
+            ElevatedButton.icon(
               onPressed: widget.onLogout,
-              child: Text(
-                _tr("profile_page.logout", "Logout"),
-                style: TextStyle(color: Colors.red),
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(_tr("profile_page.logout", "Logout")),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 30,
+                  vertical: 15,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -303,7 +313,9 @@ void _navigateToAdvancedSettings(BuildContext context) {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ClientServiceRequestsPage()),
+              MaterialPageRoute(
+                builder: (_) => const ClientServiceRequestHistoryPage(),
+              ),
             );
           },
         ),
@@ -385,13 +397,12 @@ void _navigateToAdvancedSettings(BuildContext context) {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red.shade50,
-            foregroundColor: Colors.red,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.onPrimary,
             elevation: 0,
             padding: const EdgeInsets.symmetric(vertical: 15),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Colors.red.shade200),
             ),
           ),
         ),

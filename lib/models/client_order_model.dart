@@ -26,6 +26,9 @@ class ClientOrder {
   final String? floor;
   final String? buildingName;
   final String? locationNotes;
+  final bool isGift;
+  final String? recipientName;
+  final String? recipientPhone;
   final double? latitude;
   final double? longitude;
   final bool enableDriverTracking;
@@ -54,6 +57,9 @@ class ClientOrder {
     this.floor,
     this.buildingName,
     this.locationNotes,
+    this.isGift = false,
+    this.recipientName,
+    this.recipientPhone,
     this.latitude,
     this.longitude,
     this.enableDriverTracking = false,
@@ -308,6 +314,13 @@ class ClientOrder {
         locationNotes: _parseNullableString(
           json['location_notes'] ?? json['locationNotes'],
         ),
+        isGift: _parseBool(json['is_gift'] ?? json['isGift']),
+        recipientName: _parseNullableString(
+          json['recipient_name'] ?? json['recipientName'],
+        ),
+        recipientPhone: _parseNullableString(
+          json['recipient_phone'] ?? json['recipientPhone'],
+        ),
         latitude: _parseNullableDouble(json['latitude'] ?? json['lat']),
         longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
         enableDriverTracking: _parseBool(json['enable_driver_tracking']),
@@ -329,11 +342,17 @@ class ClientOrder {
             ) ??
             0.0,
         deliveryFee:
-            double.tryParse(
-              (pricing['delivery_fee'] ?? json['delivery_fee'])?.toString() ??
-                  '0',
-            ) ??
-            0.0,
+            (double.tryParse(
+                  (pricing['delivery_fee'] ?? json['delivery_fee'])
+                          ?.toString() ??
+                      '0',
+                ) ??
+                0.0) +
+            (double.tryParse(
+                  (pricing['collect_fee'] ?? json['collect_fee'])?.toString() ??
+                      '0',
+                ) ??
+                0.0),
         serviceFee:
             double.tryParse(
               (pricing['service_fee'] ?? json['service_fee'])?.toString() ??
@@ -402,7 +421,7 @@ class ClientOrder {
   }
 
   static OrderStatus _parseOrderStatus(String status) {
-    switch (status) {
+    switch (status.toLowerCase().trim()) {
       case 'pending':
         return OrderStatus.pending;
       case 'accepted':
@@ -613,6 +632,8 @@ class ClientOrderItem {
   final String? offerTargetName;
   final bool isVariablePrice;
   final String? unit;
+  /// Prepaid shopping budget (MAD) when [isVariablePrice] — same as unit price.
+  final double? budgetAmount;
 
   const ClientOrderItem({
     required this.orderItemId,
@@ -636,6 +657,7 @@ class ClientOrderItem {
     this.offerTargetName,
     this.isVariablePrice = false,
     this.unit,
+    this.budgetAmount,
   });
 
   bool get isPackItem => sourceType == 'pack' || sourceType == 'pack_item';
@@ -647,7 +669,23 @@ class ClientOrderItem {
         quantity,
         isVariablePrice: isVariablePrice,
         unit: unit,
+        budgetAmount: resolvedBudgetAmount,
       );
+
+  /// Budget line hint (empty for fixed-price items).
+  String get budgetHint => formatOrderBudgetHint(
+        isVariablePrice: isVariablePrice,
+        budgetAmount: resolvedBudgetAmount,
+      );
+
+  double? get resolvedBudgetAmount {
+    if (!isVariablePrice) return null;
+    if (budgetAmount != null && budgetAmount! > 0) return budgetAmount;
+    if (unitPrice > 0) return unitPrice;
+    if (finalUnitPrice > 0) return finalUnitPrice;
+    if (price > 0) return price;
+    return null;
+  }
 
   String get packGroupKey {
     if (packId != null) return 'pack_$packId';
@@ -745,8 +783,25 @@ class ClientOrderItem {
         offerTargetName: ClientOrder._parseNullableString(
           json['offer_target_name'],
         ),
-        isVariablePrice: ClientOrder._parseBool(json['is_variable_price']),
+        isVariablePrice: ClientOrder._parseBool(json['is_variable_price']) ||
+            (json.containsKey('budget_amount') &&
+                (double.tryParse(json['budget_amount']?.toString() ?? '') ??
+                        0) >
+                    0),
         unit: ClientOrder._parseNullableString(json['unit']),
+        budgetAmount: (() {
+          if (json.containsKey('budget_amount')) {
+            final raw = double.tryParse(json['budget_amount']?.toString() ?? '');
+            if (raw != null && raw > 0) return raw;
+            return null;
+          }
+          if (!ClientOrder._parseBool(json['is_variable_price'])) return null;
+          final raw = double.tryParse(
+            (json['final_unit_price'] ?? json['unit_price'])?.toString() ?? '',
+          );
+          if (raw != null && raw > 0) return raw;
+          return null;
+        })(),
       );
 
       return item;
@@ -772,6 +827,7 @@ class ClientOrderItem {
         offerTargetName: null,
         isVariablePrice: false,
         unit: null,
+        budgetAmount: null,
       );
     }
   }
@@ -797,6 +853,7 @@ class ClientOrderItem {
     'offer_target_name': offerTargetName,
     'is_variable_price': isVariablePrice,
     'unit': unit,
+    if (budgetAmount != null) 'budget_amount': budgetAmount,
   };
 
   // Calculate item subtotal including extras

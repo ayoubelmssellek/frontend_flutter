@@ -8,6 +8,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/services/error_handler_service.dart';
+import 'package:food_app/services/analytics_service.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
@@ -253,6 +254,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     _currentIndex = widget.initialTab;
 
     _initConnectivity();
+    AppAnalytics.setUserRole('driver');
 
     if (widget.fromNotApproved) {
       _checkStatusAfterVerification();
@@ -757,38 +759,43 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         ],
       ),
       body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        selectedItemColor: secondaryRed,
-        unselectedItemColor: greyText,
-        backgroundColor: white,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          if (index == 2 && ref.read(myOrdersLoadRequestProvider) == 0) {
-            ref.read(myOrdersLoadRequestProvider.notifier).state = 1;
-          }
-          if (mounted) {
-            setState(() => _currentIndex = index);
-          }
+      bottomNavigationBar: Builder(
+        builder: (context) {
+          context.locale; // rebuild on language change
+          return BottomNavigationBar(
+            currentIndex: _currentIndex,
+            selectedItemColor: secondaryRed,
+            unselectedItemColor: greyText,
+            backgroundColor: white,
+            type: BottomNavigationBarType.fixed,
+            onTap: (index) {
+              if (index == 2 && ref.read(myOrdersLoadRequestProvider) == 0) {
+                ref.read(myOrdersLoadRequestProvider.notifier).state = 1;
+              }
+              if (mounted) {
+                setState(() => _currentIndex = index);
+              }
+            },
+            items: [
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.list_alt),
+                label: 'delivery_home_page.available'.tr(),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: 'service_requests.messages_title'.tr(),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.delivery_dining),
+                label: 'delivery_home_page.my_orders'.tr(),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.person),
+                label: 'delivery_home_page.profile'.tr(),
+              ),
+            ],
+          );
         },
-        items: [
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.list_alt),
-            label: 'delivery_home_page.available'.tr(),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.chat_bubble_outline),
-            label: 'service_requests.messages_title'.tr(),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.delivery_dining),
-            label: 'delivery_home_page.my_orders'.tr(),
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.person),
-            label: 'delivery_home_page.profile'.tr(),
-          ),
-        ],
       ),
       // floatingActionButton: _buildStatusIndicator(deliveryStatus),
     );

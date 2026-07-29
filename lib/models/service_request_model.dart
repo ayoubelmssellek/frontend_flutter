@@ -203,6 +203,9 @@ class ServiceRequestModel {
   final String? buildingName;
   final String? floor;
   final String? locationNotes;
+  final bool isGift;
+  final String? recipientName;
+  final String? recipientPhone;
   final String? chatRoomId;
   final bool chatAvailable;
   final String? safetyNotice;
@@ -211,6 +214,7 @@ class ServiceRequestModel {
   final ServiceRequestQuote? acceptedQuote;
   final ServiceRequestParty? client;
   final ServiceRequestParty? driver;
+  final String? claimedAt;
   final String? acceptedAt;
   final String? createdAt;
   final String? updatedAt;
@@ -230,6 +234,9 @@ class ServiceRequestModel {
     this.buildingName,
     this.floor,
     this.locationNotes,
+    this.isGift = false,
+    this.recipientName,
+    this.recipientPhone,
     this.chatRoomId,
     this.chatAvailable = false,
     this.safetyNotice,
@@ -238,24 +245,27 @@ class ServiceRequestModel {
     this.acceptedQuote,
     this.client,
     this.driver,
+    this.claimedAt,
     this.acceptedAt,
     this.createdAt,
     this.updatedAt,
     this.expiresAt,
   });
 
-  bool get isOpen => status == 'open';
-  bool get isClaimed => status == 'claimed';
-  bool get isQuoted => status == 'quoted';
-  bool get isAccepted => status == 'accepted';
-  bool get isDelivered => status == 'delivered';
-  bool get isCompleted => status == 'completed';
-  bool get isCancelled => status == 'cancelled';
+  String get normalizedStatus => status.toLowerCase().trim();
+
+  bool get isOpen => normalizedStatus == 'open';
+  bool get isClaimed => normalizedStatus == 'claimed';
+  bool get isQuoted => normalizedStatus == 'quoted';
+  bool get isAccepted => normalizedStatus == 'accepted';
+  bool get isDelivered => normalizedStatus == 'delivered';
+  bool get isCompleted => normalizedStatus == 'completed';
+  bool get isCancelled => normalizedStatus == 'cancelled';
   bool get hasShoppingItems => items.isNotEmpty;
   bool get canChat =>
       chatAvailable &&
-      const {'claimed', 'quoted', 'accepted', 'delivered', 'completed'}
-          .contains(status);
+      const {'claimed', 'quoted', 'accepted'}
+          .contains(normalizedStatus);
 
   factory ServiceRequestModel.fromJson(Map<String, dynamic> json) {
     final photosRaw = json['photos'];
@@ -285,7 +295,7 @@ class ServiceRequestModel {
       id: int.tryParse('${json['id']}') ?? 0,
       publicId: (json['public_id'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
-      status: (json['status'] ?? 'open').toString(),
+      status: (json['status'] ?? 'open').toString().toLowerCase().trim(),
       photos: photos,
       items: items,
       latitude: _toDouble(json['latitude']),
@@ -295,6 +305,11 @@ class ServiceRequestModel {
       buildingName: json['building_name']?.toString(),
       floor: json['floor']?.toString(),
       locationNotes: json['location_notes']?.toString(),
+      isGift: json['is_gift'] == true ||
+          json['is_gift'] == 1 ||
+          json['is_gift']?.toString() == '1',
+      recipientName: json['recipient_name']?.toString(),
+      recipientPhone: json['recipient_phone']?.toString(),
       chatRoomId: json['chat_room_id']?.toString(),
       chatAvailable: json['chat_available'] == true,
       safetyNotice: json['safety_notice']?.toString(),
@@ -307,6 +322,7 @@ class ServiceRequestModel {
           : null,
       client: ServiceRequestParty.fromJson(asMap(json['client'])),
       driver: ServiceRequestParty.fromJson(asMap(json['driver'])),
+      claimedAt: json['claimed_at']?.toString(),
       acceptedAt: json['accepted_at']?.toString(),
       createdAt: json['created_at']?.toString(),
       updatedAt: json['updated_at']?.toString(),
@@ -328,10 +344,14 @@ class ServiceRequestModel {
         'building_name': buildingName,
         'floor': floor,
         'location_notes': locationNotes,
+        'is_gift': isGift,
+        'recipient_name': recipientName,
+        'recipient_phone': recipientPhone,
         'chat_room_id': chatRoomId,
         'chat_available': chatAvailable,
         'safety_notice': safetyNotice,
         'distance_km': distanceKm,
+        'claimed_at': claimedAt,
         'client': client == null
             ? null
             : {

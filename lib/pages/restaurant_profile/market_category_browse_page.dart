@@ -16,7 +16,17 @@ String _browseTr(String key, String fallback) {
   }
 }
 
-/// Carrefour-style full category browse (opened from market “show more” chevron).
+String _hubKeyOf(Map<String, dynamic> p) {
+  final parent = (p['parent_category_name']?.toString() ?? '').trim();
+  if (parent.isNotEmpty) return parent;
+  return (p['category_name']?.toString() ?? '').trim();
+}
+
+String _leafKeyOf(Map<String, dynamic> p) {
+  return (p['category_name']?.toString() ?? '').trim();
+}
+
+/// Full category browse: hub category tabs + subcategory chips + products.
 class MarketCategoryBrowsePage extends ConsumerStatefulWidget {
   const MarketCategoryBrowsePage({
     super.key,
@@ -24,12 +34,14 @@ class MarketCategoryBrowsePage extends ConsumerStatefulWidget {
     required this.products,
     required this.initialCategory,
     this.offersKey = '__offers__',
+    this.initialSearchOpen = false,
   });
 
   final Shop shop;
   final List<Map<String, dynamic>> products;
   final String initialCategory;
   final String offersKey;
+  final bool initialSearchOpen;
 
   @override
   ConsumerState<MarketCategoryBrowsePage> createState() =>
@@ -51,6 +63,7 @@ class _MarketCategoryBrowsePageState
     _selectedCategory = cats.contains(widget.initialCategory)
         ? widget.initialCategory
         : (cats.isNotEmpty ? cats.first : widget.initialCategory);
+    _searchOpen = widget.initialSearchOpen;
     _searchCtrl.addListener(() {
       final q = _searchCtrl.text.trim();
       if (q == _query) return;
@@ -68,9 +81,9 @@ class _MarketCategoryBrowsePageState
     final order = <String>[];
     final seen = <String>{};
     for (final p in widget.products) {
-      final name = (p['category_name']?.toString() ?? '').trim();
-      if (name.isEmpty || name.toLowerCase() == 'extra') continue;
-      if (seen.add(name)) order.add(name);
+      final hub = _hubKeyOf(p);
+      if (hub.isEmpty || hub.toLowerCase() == 'extra') continue;
+      if (seen.add(hub)) order.add(hub);
     }
     final hasOffers = widget.products.any(_hasOffer);
     if (hasOffers) {
@@ -92,48 +105,39 @@ class _MarketCategoryBrowsePageState
     return discount > 0;
   }
 
-  String _subFilterOf(Map<String, dynamic> p) {
-    for (final key in [
-      'subcategory_name',
-      'sub_category',
-      'subcategory',
-      'product_group',
-      'group_name',
-      'tag',
-    ]) {
-      final v = p[key]?.toString().trim() ?? '';
-      if (v.isNotEmpty) return v;
-    }
-    return '';
-  }
-
-  List<String> _subFiltersForCategory(String category) {
+  /// Subcategories (= leaf category names) inside the selected hub category.
+  List<String> _subFiltersForCategory(String hubCategory) {
+    if (hubCategory == widget.offersKey) return const [];
     final seen = <String>{};
     final out = <String>[];
-    for (final p in _productsForCategory(category, applySub: false)) {
-      final sub = _subFilterOf(p);
-      if (sub.isEmpty) continue;
-      if (seen.add(sub)) out.add(sub);
+    for (final p in widget.products) {
+      if (_hubKeyOf(p) != hubCategory) continue;
+      final leaf = _leafKeyOf(p);
+      if (leaf.isEmpty) continue;
+      // Only show as sub when it differs from hub (parent/child case),
+      // or when there are multiple leafs under this hub.
+      if (seen.add(leaf)) out.add(leaf);
+    }
+    if (out.length <= 1 && out.isNotEmpty && out.first == hubCategory) {
+      return const [];
     }
     return out;
   }
 
   List<Map<String, dynamic>> _productsForCategory(
-    String category, {
+    String hubCategory, {
     required bool applySub,
   }) {
     Iterable<Map<String, dynamic>> list = widget.products;
-    if (category == widget.offersKey) {
+    if (hubCategory == widget.offersKey) {
       list = list.where(_hasOffer);
     } else {
-      list = list.where(
-        (p) => (p['category_name']?.toString() ?? '') == category,
-      );
+      list = list.where((p) => _hubKeyOf(p) == hubCategory);
     }
     if (applySub &&
         _selectedSubFilter != null &&
         _selectedSubFilter!.isNotEmpty) {
-      list = list.where((p) => _subFilterOf(p) == _selectedSubFilter);
+      list = list.where((p) => _leafKeyOf(p) == _selectedSubFilter);
     }
     if (_query.isNotEmpty) {
       final q = _query.toLowerCase();
@@ -160,7 +164,7 @@ class _MarketCategoryBrowsePageState
     final products = _productsForCategory(_selectedCategory, applySub: true);
     final titleLabel = _selectedCategory == widget.offersKey
         ? _browseTr('offers', 'Offers')
-        : _selectedCategory;
+        : (_selectedSubFilter ?? _selectedCategory);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -216,9 +220,11 @@ class _MarketCategoryBrowsePageState
             _SubFilterChips(
               filters: subs,
               selected: _selectedSubFilter,
+              showAllChip: true,
               onSelected: (v) {
                 setState(() {
-                  _selectedSubFilter = _selectedSubFilter == v ? null : v;
+                  // null = All
+                  _selectedSubFilter = v;
                 });
               },
             ),
@@ -343,24 +349,28 @@ class _SubFilterChips extends StatelessWidget {
     required this.filters,
     required this.selected,
     required this.onSelected,
+    this.showAllChip = false,
   });
 
   final List<String> filters;
   final String? selected;
-  final ValueChanged<String> onSelected;
+  final ValueChanged<String?> onSelected;
+  final bool showAllChip;
 
   @override
   Widget build(BuildContext context) {
+    final items = showAllChip ? <String?>[null, ...filters] : filters.cast<String?>();
     return SizedBox(
       height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        itemCount: filters.length,
+        itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final f = filters[index];
+          final f = items[index];
           final sel = selected == f;
+          final label = f ?? _browseTr('all', 'All');
           return Material(
             color: sel ? AppColors.appBar : const Color(0xFFF0F0F0),
             borderRadius: BorderRadius.circular(20),
@@ -373,7 +383,7 @@ class _SubFilterChips extends StatelessWidget {
                   vertical: 8,
                 ),
                 child: Text(
-                  f,
+                  label,
                   style: TextStyle(
                     fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                     fontSize: 13,

@@ -113,6 +113,25 @@ class ServiceRequestRepository {
     return result;
   }
 
+  Future<Map<String, dynamic>> clientHistory({
+    int page = 1,
+    int perPage = 10,
+  }) async {
+    final result = await _wrap(
+      () => ApiClient.dio.get(
+        '/client/service-requests/history',
+        queryParameters: {'page': page, 'per_page': perPage},
+      ),
+    );
+    if (result['success'] == true) {
+      final requests = _listFrom(result['data']);
+      result['requests'] = requests;
+      result['has_more'] = _hasMoreFrom(result['raw'], requests.length, perPage);
+      result['page'] = page;
+    }
+    return result;
+  }
+
   Future<Map<String, dynamic>> openForDrivers({
     double? latitude,
     double? longitude,
@@ -141,6 +160,35 @@ class ServiceRequestRepository {
       result['requests'] = _listFrom(result['data']);
     }
     return result;
+  }
+
+  Future<Map<String, dynamic>> driverHistory({
+    int page = 1,
+    int perPage = 10,
+  }) async {
+    final result = await _wrap(
+      () => ApiClient.dio.get(
+        '/delivery-driver/service-requests/history',
+        queryParameters: {'page': page, 'per_page': perPage},
+      ),
+    );
+    if (result['success'] == true) {
+      final requests = _listFrom(result['data']);
+      result['requests'] = requests;
+      result['has_more'] = _hasMoreFrom(result['raw'], requests.length, perPage);
+      result['page'] = page;
+    }
+    return result;
+  }
+
+  bool _hasMoreFrom(dynamic raw, int fetchedCount, int perPage) {
+    if (raw is Map) {
+      final meta = raw['meta'];
+      if (meta is Map) {
+        return meta['has_more'] == true;
+      }
+    }
+    return fetchedCount >= perPage;
   }
 
   Future<Map<String, dynamic>> show(int id) async {

@@ -10,12 +10,14 @@ class RestaurantInfo extends StatefulWidget {
   final Shop shop;
   final bool showHeader;
   final List<Map<String, dynamic>> activeOffers;
+  final bool showLocation;
 
   const RestaurantInfo({
     super.key,
     required this.shop,
     required this.showHeader,
     this.activeOffers = const <Map<String, dynamic>>[],
+    this.showLocation = true,
   });
 
   @override
@@ -110,42 +112,48 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
           // Open/Closed Status and Hours
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isOpen 
-                      ? Colors.green.withOpacity(0.1)
-                      : Colors.red.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isOpen 
-                        ? Colors.green
-                        : Colors.red.shade300,
-                    width: 1.5,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isOpen ? Icons.check_circle : Icons.cancel,
-                      size: 14,
-                      color: isOpen 
-                          ? Colors.green
-                          : Colors.red.shade600,
+              Builder(
+                builder: (context) {
+                  final Color accent = isOpen
+                      ? const Color(0xFF15803D)
+                      : const Color(0xFFDC2626);
+                  final Color fill = isOpen
+                      ? const Color(0xFFDCFCE7)
+                      : const Color(0xFFFEE2E2);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      isOpen ? "common.open_now".tr() : "common.closed_now".tr(),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: isOpen 
-                            ? Colors.green
-                            : Colors.red.shade600,
-                      ),
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: accent, width: 1.75),
                     ),
-                  ],
-                ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isOpen
+                              ? Icons.check_circle_rounded
+                              : Icons.cancel_rounded,
+                          size: 16,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isOpen
+                              ? "common.open_now".tr()
+                              : "common.closed_now".tr(),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
               // ✅ UPDATED: Only show opening hours if shop.isAvailable == 1
               // Hidden when owner manually closed shop (is_available = 0)
@@ -231,7 +239,9 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
           ],
           
           // Location
-          if (widget.shop.location != null && widget.shop.location!.isNotEmpty) ...[
+          if (widget.showLocation &&
+              widget.shop.location != null &&
+              widget.shop.location!.isNotEmpty) ...[
             const SizedBox(height: 16),
             Row(
               children: [

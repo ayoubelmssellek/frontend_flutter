@@ -192,9 +192,12 @@ final businessTypesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
 Future<void> refreshBusinessTypesInBackground(WidgetRef ref) async {
   final repo = ref.read(businessRepositoryProvider);
   final result = await repo.getBusinessTypes();
-  if (result['success'] == true && result['data'] is List) {
-    await HomeFeedCache.write(HomeFeedCache.businessTypesKey, result['data']);
+  if (result['success'] != true || result['data'] is! List) return;
+  await HomeFeedCache.write(HomeFeedCache.businessTypesKey, result['data']);
+  try {
     ref.invalidate(businessTypesProvider);
+  } catch (_) {
+    // Widget/ref disposed while a background refresh was still in flight.
   }
 }
 
@@ -327,14 +330,17 @@ Future<void> refreshSubcategoriesInBackground(
     typeId,
     languageCode: languageCode,
   );
-  if (result['success'] == true && result['data'] is List) {
-    await HomeFeedCache.write(cacheKey, result['data']);
+  if (result['success'] != true || result['data'] is! List) return;
+  await HomeFeedCache.write(cacheKey, result['data']);
+  try {
     ref.invalidate(subcategoriesProvider(typeId));
     ref.invalidate(
       localizedSubcategoriesProvider(
         SubcategoriesByTypeArgs(typeId: typeId, languageCode: languageCode),
       ),
     );
+  } catch (_) {
+    // Widget/ref disposed while a background refresh was still in flight.
   }
 }
 

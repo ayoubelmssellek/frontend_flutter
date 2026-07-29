@@ -1,23 +1,27 @@
 // lib/pages/restaurant_profile/widgets/restaurant_header.dart
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
+import 'package:food_app/widgets/favorites/favorite_heart_button.dart';
 import 'package:share_plus/share_plus.dart';
 
-class RestaurantHeader extends StatelessWidget {
+class RestaurantHeader extends ConsumerWidget {
   final Shop shop;
   final bool showHeader;
   final VoidCallback? onShare;
+  final VoidCallback? onSearch;
 
   const RestaurantHeader({
     super.key,
     required this.shop,
     required this.showHeader,
     this.onShare,
+    this.onSearch,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return _buildCoverSection(context);
   }
 
@@ -108,18 +112,56 @@ class RestaurantHeader extends StatelessWidget {
         Positioned(
           top: MediaQuery.of(context).padding.top + 8,
           right: 16,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.6),
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.share, color: Colors.white, size: 22),
-              padding: EdgeInsets.zero,
-              onPressed: () => _shareStore(context),
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FavoriteHeartButton(
+                type: 'store',
+                id: shop.id,
+                title: shop.name,
+                image: (shop.avatarImage != null &&
+                        shop.avatarImage!.isNotEmpty)
+                    ? shop.avatarImage
+                    : shop.coverImage,
+                backgroundColor: Colors.black.withOpacity(0.6),
+                color: Colors.white,
+              ),
+              const SizedBox(width: 8),
+              if (onSearch != null) ...[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.6),
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    tooltip: 'Search',
+                    icon: const Icon(
+                      Icons.search_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: onSearch,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.6),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  icon: const Icon(Icons.share, color: Colors.white, size: 22),
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _shareStore(context),
+                ),
+              ),
+            ],
           ),
         ),
 

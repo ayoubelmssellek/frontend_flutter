@@ -337,15 +337,16 @@ class ProductCard extends ConsumerWidget {
                           ],
                         ),
 
-                      // Plus Icon or Quantity Selector
-                      _buildQuickAction(
-                        productId,
-                        businessOwnerId,
-                        quantity,
-                        isBusinessOpen,
-                        context,
-                        ref,
-                      ),
+                      // Plus Icon or Quantity Selector (fixed-price only)
+                      if (!variablePrice)
+                        _buildQuickAction(
+                          productId,
+                          businessOwnerId,
+                          quantity,
+                          isBusinessOpen,
+                          context,
+                          ref,
+                        ),
                     ],
                   ),
                 ),

@@ -3,6 +3,8 @@
   "home_page.search": "Search",
   "home_page.chats": "Chats",
   "home_page.cart": "Cart",
+  "home_page.favorites": "Favorites",
+  "home_page.you": "You",
   "home_page.profile": "Profile",
   "maps.select_location": "Select location",
   "maps.deliver_to": "Deliver to",
@@ -47,8 +49,15 @@
     "info_p5": "Uniqque does not recommend or promote the consumption of tobacco or other age-restricted products. Content is shown only after you confirm legal age."
   },
   "product_pricing": {
-    "by_weight": "Price by weight",
-    "by_weight_kg": "Price by weight (kg)"
+    "by_weight": "Client budget",
+    "by_weight_kg": "Client budget",
+    "choose_budget": "Choose how much to spend",
+    "client_budget": "Client budget",
+    "budget": "Client budget",
+    "budget_only": "Client budget: {amount} {currency}",
+    "budget_for_product": "{amount} {currency} · {name}",
+    "custom": "Custom",
+    "custom_amount": "Amount (MAD)"
   },
   "common": {
     "currency": "MAD",
@@ -60,11 +69,11 @@
     "could_not_open_store": "Could not open store.",
     "from": "From",
     "share": "Share",
-     "password_invalid_sql_pattern": "Password contains invalid pattern",
-      "password_invalid_pattern": "Password contains invalid pattern",
+    "password_invalid_sql_pattern": "Password contains invalid pattern",
+    "password_invalid_pattern": "Password contains invalid pattern",
     "extra": "Extra",
     "hello": "Hello",
-    "invalid_characters_patterns":"The text contains invalid patterns",
+    "invalid_characters_patterns": "The text contains invalid patterns",
     "welcome": "Welcome",
     "loading": "Loading...",
     "close": "Close",
@@ -82,7 +91,7 @@
     "ok": "OK",
     "later": "Later",
     "not_available": "Not available",
-      "new_password": "New Password",
+    "new_password": "New Password",
     "confirm_password": "Confirm Password",
     "retry": "Retry",
     "anonymous": "Anonymous",
@@ -146,7 +155,7 @@
     "applies_to_named": "Applies to {target}: {name}",
     "valid_until": "Valid until {date}"
   },
-   "update_dialog": {
+  "update_dialog": {
     "update_required": "Update Required",
     "update_available": "Update Available",
     "version": "Version",
@@ -160,7 +169,7 @@
     "title": "Maintenance Mode",
     "message": "The app is currently under maintenance. Please try again later."
   },
-    "error": {
+  "error": {
     "no_internet": "No internet connection",
     "timeout": "Connection is slow, check internet and try again",
     "unknown": "An unknown error occurred, please try again later",
@@ -170,12 +179,12 @@
     "otp_send_failed": "Failed to send verification code"
   },
   "user_info_widget": {
-      "enter_address_manually": "Enter Address Manually",
-  "manual_address_description": "Please enter your address manually",
-  "street_address": "Street Address",
-  "please_enter_street": "Please enter street address",
-  "address_saved": "Address saved successfully",
-  "save_address": "Save Address",
+    "enter_address_manually": "Enter Address Manually",
+    "manual_address_description": "Please enter your address manually",
+    "street_address": "Street Address",
+    "please_enter_street": "Please enter street address",
+    "address_saved": "Address saved successfully",
+    "save_address": "Save Address",
     "user_information": "User Information",
     "delivery_address": "Delivery Address",
     "delivery_to": "Deliver to",
@@ -205,6 +214,7 @@
     "delivery": "Delivery fee",
     "delivery_fee": "Delivery fee",
     "service_fee": "Service fee",
+    "collect_fee": "Collect fee",
     "total": "Total",
     "estimated_total": "Estimated total",
     "delivery_preference": "Delivery preference",
@@ -225,10 +235,27 @@
     "delivery_calculating": "Calculating delivery from your address…",
     "delivery_updating": "Updating delivery fee…",
     "delivery_minimum": "Minimum delivery fee applies",
-    "delivery_by_distance": "Based on {km} km to store",
+    "delivery_by_distance": "From farthest store to you: {distance}",
     "delivery_empty_cart": "Add items to see delivery fees",
     "delivery_estimate": "Estimated minimum delivery fee",
-    "fees_not_final": "Fees update when you set the delivery address."
+    "fees_not_final": "Fees update when you set the delivery address.",
+    "collect_fee_hint": "For budget / non-priced items"
+  },
+  "delivery_fee": {
+    "title": "Delivery fee",
+    "description": "Why you pay delivery:",
+    "distance_line": "Distance used: {distance} (farthest store → you)",
+    "distance_pending": "Distance is calculated from the farthest store in your order to your delivery address.",
+    "how_calculated": "• Based on distance from the farthest store in your cart to your address",
+    "minimum": "• A minimum fee may apply for short distances",
+    "extra_shops": "• Extra shops in the same order can add a small fee"
+  },
+  "collect_fee": {
+    "title": "Collect fee",
+    "description": "Why you pay this fee:",
+    "why": "• For products without a fixed price (budget / weighable items)",
+    "driver_work": "• Covers the extra time the driver spends shopping in the store",
+    "how": "• Depends on how many budget items you ordered (with a max per shop)"
   },
   "service_fee": {
     "title": "Service fee",
@@ -292,7 +319,16 @@
     "shop_by_category": "Shop by category",
     "offers": "Offers",
     "search_products": "Search products",
-    "no_products": "No products in this category"
+    "no_products": "No products found",
+    "all": "All",
+    "items": "items",
+    "search_in_category": "Search in {cat}",
+    "search_all_products": "Search all products",
+    "search_all_hint": "Search products across Uniqque Market",
+    "uniqque_market_missing": "Uniqque Market not found",
+    "failed_load_products": "Failed to load products",
+    "no_categories": "No categories yet",
+    "all_product_items": "All product items"
   },
   "delivery_man_card": {
     "driver": "Driver",
@@ -419,9 +455,17 @@
     "snackbar_close": "Close"
   },
   "tracking": {
-    "notification_title": "Driver tracking active",
-    "notification_text": "Sharing live location for delivery",
-    "notification_stop": "Stop tracking"
+    "tracking": "Order Tracking",
+    "order_status": "Order Status",
+    "estimated_arrival": "Estimated Arrival",
+    "driver": "Driver",
+    "contact_driver": "Contact Driver",
+    "order_preparing": "Your order is being prepared",
+    "order_on_the_way": "Your order is on the way",
+    "order_delivered": "Your order has been delivered",
+    "live_tracking": "Live Tracking",
+    "driver_location": "Driver Location",
+    "arrival_time": "Arrival Time"
   },
   "location_search": {
     "hint": "Search for a location",
@@ -433,8 +477,8 @@
     "clear_confirm": "Do you want to clear search history?",
     "clear": "Clear"
   },
-    "register_page": {
-      "name_invalid_characters": "Name contains invalid characters",
+  "register_page": {
+    "name_invalid_characters": "Name contains invalid characters",
     "title": "Create New Account",
     "welcome_title": "Join Us Today",
     "welcome_subtitle": "Create your account to start ordering",
@@ -506,10 +550,8 @@
     "extraAnswer": "You can choose up to 5 extras. Selected: {currentTotalExtras}/5",
     "currently_closed": "Currently Closed"
   },
- 
   "order_confirmation": {
-        "additional_notes": "Additional Notes",
-
+    "additional_notes": "Additional Notes",
     "title": "Order Confirmation",
     "success_title": "Order Confirmed!",
     "success_message": "Your order has been successfully placed",
@@ -571,21 +613,16 @@
     "success_phone_verified_driver_pending": "Phone verified successfully. Your driver account is under review",
     "success_phone_changed_successfully": "Phone number changed successfully",
     "success_phone_verified_for_password_reset": "Phone verified. You can now reset your password",
-
     "error_purpose_required": "Purpose is required",
     "error_user_id_required": "User ID is required",
     "error_old_phone_required": "Old phone number is required",
-    
     "error_firebase_uid_invalid": "Firebase UID must be a string",
     "error_purpose_invalid": "Purpose must be a string",
     "error_phone_invalid": "Phone number must be a string",
     "error_old_phone_invalid": "Old phone number must be a string",
     "error_user_id_invalid": "User ID must be a number",
-
     "error_invalid_purpose": "Invalid purpose. Allowed values: registration, change_phone, forgot_password",
-    
     "error_phone_mismatch": "Phone number does not match",
-
     "error_invalid_verification_purpose": "Invalid verification purpose",
     "error_validation_failed": "Validation failed",
     "error_phone_required": "Phone number required",
@@ -866,7 +903,7 @@
     "pick_from_gallery": "Pick from Gallery",
     "take_photo": "Take Photo",
     "phone_number_invalid": "Phone Number Invalid",
-      "confirm_password_required": "Confirm Password Required",
+    "confirm_password_required": "Confirm Password Required",
     "password_too_short": "Password Too Short",
     "name_invalid_characters": "Name contains invalid characters",
     "welcome_back": "Welcome Back",
@@ -990,6 +1027,8 @@
     "search": "Search",
     "chats": "Chats",
     "cart": "Cart",
+    "favorites": "Favorites",
+    "you": "You",
     "active_orders": "Active Orders",
     "profile": "Profile",
     "connect_to_see_content": "Connect to internet to see content",
@@ -1016,6 +1055,30 @@
       "something_wrong": "Sorry! Something went wrong",
       "try_again": "Try Again"
     }
+  },
+  "favorites": {
+    "title": "Favorites",
+    "stores": "Stores",
+    "products": "Products",
+    "no_stores": "No favorite stores yet",
+    "no_products": "No favorite products yet",
+    "sign_in": "Sign in to save favorites",
+    "add": "Add favorite",
+    "remove": "Remove favorite",
+    "store": "Store",
+    "product": "Product"
+  },
+  "gift_delivery": {
+    "title": "Someone else",
+    "from": "From",
+    "to": "To",
+    "call": "Call",
+    "customer": "Customer",
+    "someone_else": "Someone else",
+    "you": "You",
+    "recipient_phone_label": "Recipient",
+    "sender_location": "Sender location",
+    "recipient_location": "Delivery location"
   },
   "client_profile_page": {
     "my_account": "My Account",
@@ -1241,7 +1304,7 @@
     "privacy_policy": "Privacy Policy"
   },
   "delivery_profile_state": {
-        "load_user_error": "Error loading user data",
+    "load_user_error": "Error loading user data",
     "failed_check_auth": "Failed to check login status",
     "failed_load_user_data": "Failed to load user data",
     "token_error": "Session expired, please log in again",
@@ -1265,7 +1328,7 @@
     "cancelled": "Cancelled",
     "status": "Status"
   },
-   "categories": {
+  "categories": {
     "restaurants": "Restaurants",
     "shop": "Shop",
     "electronics": "Electronics",
@@ -1274,7 +1337,7 @@
     "parapharmacy_beauty": "Parapharmacy & Beauty"
   },
   "order": {
-        "additional_notes": "Additional Notes",
+    "additional_notes": "Additional Notes",
     "cancel_order": "Cancel Order",
     "cancel_reason": "Why do you want to cancel?",
     "cancel_reasons": {
@@ -1439,7 +1502,7 @@
     "phone_exists": "Phone number already exists",
     "success_phone_changed": "Phone number changed successfully",
     "error_user_data_missing": "User data is missing",
-    "image_required":"Image is required",
+    "image_required": "Image is required",
     "phone_length": "Phone number must be at least 10 digits"
   },
   "errors": {
@@ -1461,7 +1524,7 @@
     "order_created": "Order created successfully",
     "order_cancelled": "Order cancelled successfully",
     "otp_sent": "Verification code sent successfully",
-        "password_changed": "Password changed successfully",
+    "password_changed": "Password changed successfully",
     "otp_resent": "Verification code resent successfully"
   },
   "cart": {
@@ -1476,17 +1539,19 @@
     "total": "Total",
     "checkout": "Checkout",
     "remove": "Remove",
-  "location_options": {
-    "title": "Choose your location",
-    "saved_addresses": "Saved addresses",
-    "add_new": "Add new address"
-  },
+    "location_options": {
+      "title": "Choose your location",
+      "saved_addresses": "Saved addresses",
+      "add_new": "Add new address"
+    },
     "quantity": "Quantity",
     "add_to_cart": "Add to Cart",
     "item_added": "Added to cart",
     "item_removed": "Removed from cart",
     "clear_cart": "Clear Cart",
-    "clear_cart_confirmation": "Are you sure you want to clear your cart?"
+    "clear_cart_confirmation": "Are you sure you want to clear your cart?",
+    "you_might_also_like": "You might also like",
+    "on_offer": "On offer"
   },
   "cart_summary": {
     "your_order": "Your order",
@@ -1597,12 +1662,12 @@
     "instructions_hint": "Add any special delivery instructions...",
     "contactless_delivery": "Contactless Delivery",
     "leave_at_door": "Leave at door",
-   "success": {
-    "now_online": "You are now online"
-  },
-  "now_offline": "You are now offline", 
-  "now": "Now",
-  "session_expired_toggle_status": "Session expired while toggling status",
+    "success": {
+      "now_online": "You are now online"
+    },
+    "now_offline": "You are now offline",
+    "now": "Now",
+    "session_expired_toggle_status": "Session expired while toggling status",
     "hand_it_to_me": "Hand it to me"
   },
   "payment": {
@@ -1642,28 +1707,20 @@
     "track_order": "Track Order",
     "who_for": "Who is this for?",
     "for_me": "For me",
-    "gift_someone": "Gift / someone else",
-    "gift_location_hint": "Make sure the delivery pin is their address.",
+    "gift_someone": "Someone else",
+    "gift_location_hint": "Only their delivery address is required.",
     "recipient_name": "Recipient name",
     "recipient_hint": "e.g. Amina",
     "recipient_phone": "Recipient phone",
     "recipient_phone_hint": "06XXXXXXXX",
     "recipient_phone_helper": "Driver needs this to reach the recipient",
     "recipient_required": "Who should receive it?",
-    "recipient_phone_required": "Enter the recipient phone number"
-  },
-  "tracking": {
-    "tracking": "Order Tracking",
-    "order_status": "Order Status",
-    "estimated_arrival": "Estimated Arrival",
-    "driver": "Driver",
-    "contact_driver": "Contact Driver",
-    "order_preparing": "Your order is being prepared",
-    "order_on_the_way": "Your order is on the way",
-    "order_delivered": "Your order has been delivered",
-    "live_tracking": "Live Tracking",
-    "driver_location": "Driver Location",
-    "arrival_time": "Arrival Time"
+    "recipient_phone_required": "Enter the recipient phone number",
+    "your_location_sender": "Your location (sender)",
+    "recipient_delivery_address": "Their delivery address",
+    "pick_recipient_address": "Pick their delivery address",
+    "recipient_location_required": "Pick their delivery address",
+    "new_on_map": "New on map"
   },
   "support": {
     "support": "Support",
@@ -1776,7 +1833,7 @@
     "online_delivering": "Online - Delivering"
   },
   "available_orders_page": {
-        "additional_notes": "Additional Notes",
+    "additional_notes": "Additional Notes",
     "assigned_to_you": "Assigned to you",
     "accept_assigned_order": "Accept order assigned to you",
     "confirm_assigned_acceptance": "Confirm acceptance of assigned order",
@@ -1887,7 +1944,7 @@
     "phone_change_error": "Failed to change phone number",
     "send_code": "Send Code",
     "update_your_information": "Update your account information",
-       "Failed_to_check_authentication_status": "Failed to check authentication status",
+    "Failed_to_check_authentication_status": "Failed to check authentication status",
     "Failed_to_load_user_data": "Failed to load user data",
     "profile_load_error": "Error loading profile",
     "session_expired_message": "Session expired, please log in again",
@@ -1895,7 +1952,6 @@
     "continue_as_guest": "Continue as Guest",
     "guest_mode_activated": "Guest mode activated",
     "logged_out_locally": "Logged out locally"
-
   },
   "edit_profile_page": {
     "basic_info": "Basic information",
@@ -1936,14 +1992,18 @@
     "loading_dot": "Loading...",
     "refresh_orders": "Refresh Orders",
     "no_active_orders": "No active orders",
-    "no_orders_found": "No orders found"
+    "no_orders_found": "No orders found",
+    "tab_orders": "Orders",
+    "tab_requests": "Requests"
   },
   "order_details_page": {
-        "additional_notes": "Additional Notes",
-
+    "additional_notes": "Additional Notes",
     "could_not_open_phone": "Could not open phone app",
     "error_opening_phone": "Error opening phone: {error}",
     "call_customer": "Call Customer",
+    "call_sender": "Call sender",
+    "call_recipient": "Call recipient",
+    "want_call_recipient": "Call the recipient?",
     "chat_customer": "Chat",
     "want_call_customer": "Do you want to call the customer?",
     "call": "Call",
@@ -1970,6 +2030,7 @@
     "delivery_address": "Delivery Address",
     "client_id": "Client ID",
     "open_delivery_location": "Open delivery location in maps",
+    "open_sender_location": "Open sender location",
     "store_information": "Store Information",
     "number_of_stores": "Number of Stores",
     "directions_to_store": "Directions to Store",
@@ -2041,8 +2102,8 @@
     "failed_update_phone": "Failed to update phone number: {error}",
     "account_status": "Account Status",
     "refresh_status": "Refresh Status",
-     "go_to_home": "Go to Home",
-      "success_status_refreshed": "Account status successfully refreshed",
+    "go_to_home": "Go to Home",
+    "success_status_refreshed": "Account status successfully refreshed",
     "go_home": "Go to Home and Start Delivering",
     "contact_support": "Contact Support",
     "contact_support_reapply": "Contact Support to Reapply",
@@ -2074,10 +2135,9 @@
     "refreshing_status": "Refreshing account status..."
   },
   "admin_home_page": {
-      "offline_title": "Admin Panel - Offline",  
-  "you_are_offline": "You are offline",
-  "offline_description": "Connect to the app to start managing operations and orders",
-
+    "offline_title": "Admin Panel - Offline",
+    "you_are_offline": "You are offline",
+    "offline_description": "Connect to the app to start managing operations and orders",
     "failed_to_check_auth": "Failed to check authentication status",
     "failed_load_user_data": "Failed to load user data",
     "admin_panel": "Admin Panel",
@@ -2207,7 +2267,7 @@
     "update_rating": "Update Rating"
   },
   "checkout_page": {
-       "additional_notes": "Additional Notes",
+    "additional_notes": "Additional Notes",
     "optional": "(optional)",
     "notes_hint": "Add special instructions for your order",
     "notes_info": "Your notes will be shared with the store and delivery partner",
@@ -2215,7 +2275,7 @@
     "home": "Home",
     "cart": "Cart",
     "browse_stores": "Browse Stores",
-     "add_items": "add items",
+    "add_items": "add items",
     "search": "Search",
     "profile": "Profile",
     "your_cart": "Your Cart",
@@ -2336,7 +2396,7 @@
     "try_different_keywords": "Try different keywords or categories",
     "of_total": " of total ",
     "loading_businesses": "Loading businesses...",
-     "loading_error": " Failed to load businesses",
+    "loading_error": " Failed to load businesses",
     "no_businesses_available": "No businesses available",
     "try_again_later": "Please try again later",
     "clear_filters": "Clear filters",
@@ -2490,8 +2550,10 @@
     "create_intro": "Describe what you need, then pick where to deliver — same as checkout.",
     "who_for": "Who is this for?",
     "for_me": "For me",
-    "gift_someone": "Gift / someone else",
-    "recipient_name": "Recipient name",
+    "gift_someone": "Someone else",
+    "gift_location_hint": "Only their delivery address is required.",
+    "gift_badge": "Someone else",
+    "gift_to": "To: {name}",
     "recipient_hint": "e.g. Amina",
     "recipient_helper": "No phone — keep contact in-app only",
     "recipient_required": "Who should receive it?",
@@ -2503,7 +2565,12 @@
     "no_location": "No location selected",
     "choose_location": "Choose where to deliver",
     "selected_location": "Selected location",
-    "gift_location_hint": "Pick their address (gift drop-off).",
+    "history_title": "My Requests",
+    "history_empty": "No requests yet",
+    "history_error": "Could not load requests",
+    "driver_history_empty": "No service requests yet",
+    "retry": "Retry",
+    "you_label": "You",
     "change": "Change",
     "new_on_map": "New on map",
     "saved": "Saved ({count})",
@@ -2572,8 +2639,11 @@
     "enter_valid_amount": "Enter a valid amount",
     "message_hint": "Message",
     "message_sending": "Sending…",
+    "message_seen": "Seen",
     "message_failed": "Message not sent — try again",
     "message_failed_tap": "Not sent · tap to retry",
+    "open_sender_location": "Open sender location",
+    "sender_location": "Sender location",
     "price_offer": "Price offer",
     "request_details": "Request details",
     "area_approx": "Area (approx)",
@@ -2706,6 +2776,7 @@
     "hint": "Type a message",
     "sending": "Sending…",
     "failed_tap": "Failed · tap to retry",
-    "contact_hidden": "Contact hidden"
+    "contact_hidden": "Contact hidden",
+    "seen": "Seen"
   }
 }

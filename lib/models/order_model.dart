@@ -18,6 +18,9 @@ class Order {
   final String? floor;
   final String? buildingName;
   final String? locationNotes;
+  final bool isGift;
+  final String? recipientName;
+  final String? recipientPhone;
   final double? latitude; // ✅ GPS coordinates from customer's order
   final double? longitude; // ✅ GPS coordinates from customer's order
   final bool enableDriverTracking;
@@ -47,6 +50,9 @@ class Order {
     this.floor,
     this.buildingName,
     this.locationNotes,
+    this.isGift = false,
+    this.recipientName,
+    this.recipientPhone,
     this.latitude,
     this.longitude,
     this.enableDriverTracking = false,
@@ -179,6 +185,13 @@ class Order {
         locationNotes: _parseNullableString(
           json['location_notes'] ?? json['locationNotes'],
         ),
+        isGift: _parseBool(json['is_gift'] ?? json['isGift']),
+        recipientName: _parseNullableString(
+          json['recipient_name'] ?? json['recipientName'],
+        ),
+        recipientPhone: _parseNullableString(
+          json['recipient_phone'] ?? json['recipientPhone'],
+        ),
         latitude: _parseNullableDouble(json['latitude'] ?? json['lat']),
         longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
         enableDriverTracking: _parseBool(json['enable_driver_tracking']),
@@ -190,8 +203,9 @@ class Order {
           pricing['discount_amount'] ?? json['discount_amount'],
         ),
         deliveryFee: _parseDouble(
-          pricing['delivery_fee'] ?? json['delivery_fee'],
-        ),
+              pricing['delivery_fee'] ?? json['delivery_fee'],
+            ) +
+            _parseDouble(pricing['collect_fee'] ?? json['collect_fee'] ?? 0),
         serviceFee: _parseDouble(pricing['service_fee'] ?? json['service_fee']),
         promoCode: _parseNullableString(
           pricing['promo_code'] ?? json['promo_code'],
@@ -255,6 +269,13 @@ class Order {
         locationNotes: _parseNullableString(
           json['location_notes'] ?? json['locationNotes'],
         ),
+        isGift: _parseBool(json['is_gift'] ?? json['isGift']),
+        recipientName: _parseNullableString(
+          json['recipient_name'] ?? json['recipientName'],
+        ),
+        recipientPhone: _parseNullableString(
+          json['recipient_phone'] ?? json['recipientPhone'],
+        ),
         latitude: _parseNullableDouble(json['latitude'] ?? json['lat']),
         longitude: _parseNullableDouble(json['longitude'] ?? json['lng']),
         enableDriverTracking: _parseBool(json['enable_driver_tracking']),
@@ -266,8 +287,9 @@ class Order {
           pricing['discount_amount'] ?? json['discount_amount'],
         ),
         deliveryFee: _parseDouble(
-          pricing['delivery_fee'] ?? json['delivery_fee'],
-        ),
+              pricing['delivery_fee'] ?? json['delivery_fee'],
+            ) +
+            _parseDouble(pricing['collect_fee'] ?? json['collect_fee'] ?? 0),
         serviceFee: _parseDouble(pricing['service_fee'] ?? json['service_fee']),
         promoCode: _parseNullableString(
           pricing['promo_code'] ?? json['promo_code'],
@@ -708,6 +730,7 @@ class OrderItem {
   final double totalPrice;
   final bool isVariablePrice;
   final String? unit;
+  final double? budgetAmount;
 
   const OrderItem({
     required this.orderItemId,
@@ -734,6 +757,7 @@ class OrderItem {
     required this.totalPrice,
     this.isVariablePrice = false,
     this.unit,
+    this.budgetAmount,
   });
 
   bool get hasBusinessCoordinates =>
@@ -743,7 +767,23 @@ class OrderItem {
         quantity,
         isVariablePrice: isVariablePrice,
         unit: unit,
+        budgetAmount: resolvedBudgetAmount,
       );
+
+  String get budgetHint => formatOrderBudgetHint(
+        isVariablePrice: isVariablePrice,
+        budgetAmount: resolvedBudgetAmount,
+      );
+
+  double? get resolvedBudgetAmount {
+    if (!isVariablePrice) return null;
+    if (budgetAmount != null && budgetAmount! > 0) return budgetAmount;
+    if (unitPrice > 0) return unitPrice;
+    if (finalUnitPrice > 0) return finalUnitPrice;
+    if (totalPrice > 0) return totalPrice;
+    if (price > 0) return price;
+    return null;
+  }
 
   factory OrderItem.empty() {
     return const OrderItem(
@@ -771,6 +811,7 @@ class OrderItem {
       totalPrice: 0.0,
       isVariablePrice: false,
       unit: null,
+      budgetAmount: null,
     );
   }
 
@@ -867,8 +908,22 @@ class OrderItem {
               json['price'] ??
               (unitPrice * quantity),
         ),
-        isVariablePrice: Order._parseBool(json['is_variable_price']),
+        isVariablePrice: Order._parseBool(json['is_variable_price']) ||
+            ((json.containsKey('budget_amount') &&
+                    Order._parseDouble(json['budget_amount']) > 0)),
         unit: Order._parseNullableString(json['unit']),
+        budgetAmount: (() {
+          if (json.containsKey('budget_amount')) {
+            final raw = Order._parseDouble(json['budget_amount']);
+            return raw > 0 ? raw : null;
+          }
+          // Only fall back to unit price when flagged variable.
+          if (!Order._parseBool(json['is_variable_price'])) return null;
+          final raw = Order._parseDouble(
+            json['final_unit_price'] ?? json['unit_price'],
+          );
+          return raw > 0 ? raw : null;
+        })(),
       );
 
       return item;
@@ -901,6 +956,7 @@ class OrderItem {
       'price': price.toStringAsFixed(2),
       'is_variable_price': isVariablePrice,
       'unit': unit,
+      if (budgetAmount != null) 'budget_amount': budgetAmount,
       'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
       'total_price': totalPrice.toStringAsFixed(2),
     };

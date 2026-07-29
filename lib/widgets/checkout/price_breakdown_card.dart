@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/theme/app_colors.dart';
 
-
-String _tr(String key, String fallback) {
+String _tr(String key, String fallback, {Map<String, String>? namedArgs}) {
   try {
-    final translation = key.tr();
-    return translation == key ? fallback : translation;
-  } catch (e) {
+    final translation =
+        namedArgs == null ? key.tr() : key.tr(namedArgs: namedArgs);
+    return translation == key || translation.isEmpty ? fallback : translation;
+  } catch (_) {
     return fallback;
   }
 }
@@ -17,6 +17,7 @@ class PriceBreakdownCard extends StatefulWidget {
   final double subtotal;
   final double deliveryFee;
   final double serviceFee;
+  final double collectFee;
   final double discountAmount;
   final double? totalOverride;
   final String? appliedPromoCode;
@@ -27,12 +28,17 @@ class PriceBreakdownCard extends StatefulWidget {
   final Function(String)? onDeliveryOptionChanged;
   final VoidCallback? onSelectDeliveryMan;
   final bool feesLoading;
+  /// e.g. "1.2 km" or "450 m"
+  final String? deliveryDistanceLabel;
+  final String? deliveryHintKey;
+  final Map<String, String>? deliveryHintArgs;
 
   const PriceBreakdownCard({
     super.key,
     required this.subtotal,
     required this.deliveryFee,
     required this.serviceFee,
+    this.collectFee = 0,
     this.discountAmount = 0.0,
     this.totalOverride,
     this.appliedPromoCode,
@@ -43,6 +49,9 @@ class PriceBreakdownCard extends StatefulWidget {
     this.onDeliveryOptionChanged,
     this.onSelectDeliveryMan,
     this.feesLoading = false,
+    this.deliveryDistanceLabel,
+    this.deliveryHintKey,
+    this.deliveryHintArgs,
   });
 
   @override
@@ -75,10 +84,10 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
       return widget.totalOverride!;
     }
 
-    final computed =
-        widget.subtotal +
+    final computed = widget.subtotal +
         widget.deliveryFee +
-        widget.serviceFee -
+        widget.serviceFee +
+        widget.collectFee -
         widget.discountAmount;
     return computed < 0 ? 0 : computed;
   }
@@ -87,9 +96,9 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
   Widget build(BuildContext context) {
     final total = _resolvedTotal;
     final totalLabel = _tr('price_breakdown.total', 'المجموع الكلي');
-    final hasAppliedPromo =
-        widget.appliedPromoCode != null &&
+    final hasAppliedPromo = widget.appliedPromoCode != null &&
         widget.appliedPromoCode!.trim().isNotEmpty;
+    final showCollect = widget.collectFee > 0.009;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -107,7 +116,6 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Row(
             children: [
               Container(
@@ -131,7 +139,6 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           ),
           const SizedBox(height: 18),
 
-          // Price rows
           _buildPriceRow(
             label: widget.discountAmount > 0
                 ? _tr(
@@ -144,29 +151,44 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           ),
           const SizedBox(height: 10),
 
-          _buildPriceRow(
+          _buildFeeRowWithInfo(
+            context: context,
             label: _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
             amount: widget.deliveryFee,
             icon: Icons.delivery_dining,
             trailingLoading: widget.feesLoading,
+            onInfoTap: () => _showDeliveryFeeInfo(context),
           ),
           const SizedBox(height: 10),
 
-          _buildServiceFeeRow(context, widget.serviceFee),
+          _buildFeeRowWithInfo(
+            context: context,
+            label: _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
+            amount: widget.serviceFee,
+            icon: Icons.support_agent_outlined,
+            onInfoTap: () => _showServiceFeeInfo(context),
+          ),
+
+          if (showCollect) ...[
+            const SizedBox(height: 10),
+            _buildFeeRowWithInfo(
+              context: context,
+              label: _tr('price_breakdown.collect_fee', 'رسوم الشراء'),
+              amount: widget.collectFee,
+              icon: Icons.shopping_bag_outlined,
+              onInfoTap: () => _showCollectFeeInfo(context),
+            ),
+          ],
 
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 450),
             transitionBuilder: (child, animation) {
-              final slide =
-                  Tween<Offset>(
-                    begin: const Offset(0, -0.15),
-                    end: Offset.zero,
-                  ).animate(
-                    CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                    ),
-                  );
+              final slide = Tween<Offset>(
+                begin: const Offset(0, -0.15),
+                end: Offset.zero,
+              ).animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              );
 
               return FadeTransition(
                 opacity: animation,
@@ -268,7 +290,6 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           Divider(height: 1, color: lightGrey, thickness: 1),
           const SizedBox(height: 16),
 
-          // Total
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -338,7 +359,6 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
               ),
             ),
 
-          // Delivery options (if enabled)
           if (widget.showDeliveryOptions) ...[
             const SizedBox(height: 20),
             _buildDeliveryOptions(context),
@@ -407,49 +427,81 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
     );
   }
 
-  Widget _buildServiceFeeRow(BuildContext context, double amount) {
+  Widget _buildFeeRowWithInfo({
+    required BuildContext context,
+    required String label,
+    required double amount,
+    required IconData icon,
+    required VoidCallback onInfoTap,
+    String? subtitle,
+    bool trailingLoading = false,
+  }) {
     return Row(
+      crossAxisAlignment:
+          subtitle != null ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        Icon(Icons.info_outline, size: 18, color: greyText),
+        Icon(icon, size: 18, color: greyText),
         const SizedBox(width: 8),
         Expanded(
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: black,
-                ),
-              ),
-              const SizedBox(width: 6),
-              GestureDetector(
-                onTap: () => _showServiceFeeInfo(context),
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: primaryYellow.withOpacity(0.15),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: black,
+                      ),
+                    ),
                   ),
-                  child: Icon(
-                    Icons.help_outline,
-                    color: primaryYellow,
-                    size: 14,
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: onInfoTap,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.25,
+                    color: Colors.grey.shade600,
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
-        Text(
-          '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: black,
+        if (trailingLoading)
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else
+          Text(
+            '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: black,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -467,7 +519,6 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           ),
         ),
         const SizedBox(height: 12),
-
         Row(
           children: [
             Expanded(
@@ -489,7 +540,6 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
             ),
           ],
         ),
-
         if (widget.selectedDeliveryOption == 'choose') ...[
           const SizedBox(height: 12),
           if (widget.selectedDeliveryMan != null)
@@ -592,27 +642,32 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
     );
   }
 
-  void _showServiceFeeInfo(BuildContext context) {
-    showDialog(
+  void _showFeeDialog({
+    required BuildContext context,
+    required String title,
+    required List<String> bullets,
+    String? lead,
+  }) {
+    showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: primaryYellow.withOpacity(0.1),
+                color: primaryYellow.withOpacity(0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.info_outline, color: primaryYellow, size: 24),
+              child: Icon(Icons.info_outline, color: primaryYellow, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                _tr('service_fee.title', 'رسوم الخدمة'),
+                title,
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: 17,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -623,20 +678,22 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _tr('service_fee.description', 'تغطي رسوم الخدمة:'),
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            _buildFeeItem(_tr('service_fee.maintenance', '• صيانة المنصة')),
-            _buildFeeItem(_tr('service_fee.support', '• دعم العملاء')),
-            _buildFeeItem(_tr('service_fee.development', '• تطوير التطبيق')),
-            _buildFeeItem(_tr('service_fee.management', '• إدارة الطلبات')),
+            if (lead != null && lead.isNotEmpty) ...[
+              Text(
+                lead,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            for (final b in bullets) _buildFeeItem(b),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx),
             child: Text(
               _tr('common.ok', 'حسناً'),
               style: const TextStyle(
@@ -647,6 +704,83 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           ),
         ],
       ),
+    );
+  }
+
+  void _showDeliveryFeeInfo(BuildContext context) {
+    final distance = widget.deliveryDistanceLabel?.trim();
+    final distanceLine = (distance != null && distance.isNotEmpty)
+        ? _tr(
+            'delivery_fee.distance_line',
+            'Distance used: {distance} (farthest store → you)',
+            namedArgs: {'distance': distance},
+          )
+        : _tr(
+            'delivery_fee.distance_pending',
+            'Distance is calculated from the farthest store in your order to your delivery address.',
+          );
+
+    _showFeeDialog(
+      context: context,
+      title: _tr('delivery_fee.title', 'Delivery fee'),
+      lead: _tr(
+        'delivery_fee.description',
+        'Why you pay delivery:',
+      ),
+      bullets: [
+        distanceLine,
+        _tr(
+          'delivery_fee.how_calculated',
+          '• Based on distance from the farthest store in your cart to your address',
+        ),
+        _tr(
+          'delivery_fee.minimum',
+          '• A minimum fee may apply for short distances',
+        ),
+        _tr(
+          'delivery_fee.extra_shops',
+          '• Extra shops in the same order can add a small fee',
+        ),
+      ],
+    );
+  }
+
+  void _showServiceFeeInfo(BuildContext context) {
+    _showFeeDialog(
+      context: context,
+      title: _tr('service_fee.title', 'رسوم الخدمة'),
+      lead: _tr('service_fee.description', 'تغطي رسوم الخدمة:'),
+      bullets: [
+        _tr('service_fee.maintenance', '• صيانة المنصة'),
+        _tr('service_fee.support', '• دعم العملاء'),
+        _tr('service_fee.development', '• تطوير التطبيق'),
+        _tr('service_fee.management', '• إدارة الطلبات'),
+      ],
+    );
+  }
+
+  void _showCollectFeeInfo(BuildContext context) {
+    _showFeeDialog(
+      context: context,
+      title: _tr('collect_fee.title', 'Collect fee'),
+      lead: _tr(
+        'collect_fee.description',
+        'Why you pay this fee:',
+      ),
+      bullets: [
+        _tr(
+          'collect_fee.why',
+          '• For products without a fixed price (budget / weighable items)',
+        ),
+        _tr(
+          'collect_fee.driver_work',
+          '• Covers the extra time the driver spends shopping in the store',
+        ),
+        _tr(
+          'collect_fee.how',
+          '• Depends on how many budget items you ordered (with a max per shop)',
+        ),
+      ],
     );
   }
 

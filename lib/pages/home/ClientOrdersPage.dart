@@ -140,18 +140,6 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
     return Uri.encodeFull(fullUrl);
   }
 
-  String _getOrderCountText(List<ClientOrder> orders) {
-    if (_selectedFilter == null) {
-      return '${orders.length} ${_tr('orders_page.total_orders', 'Total Orders')}';
-    }
-
-    final count = orders
-        .where((order) => order.status == _selectedFilter)
-        .length;
-    final statusText = _getStatusText(_selectedFilter!);
-    return '$count $statusText ${_tr('orders_page.orders', 'Orders')}';
-  }
-
   List<ClientOrderItem> _getPurchasedLineItems(ClientOrder order) {
     final items = order.items.values.toList();
     // Count purchased lines only: regular products + pack parent rows.
@@ -214,56 +202,6 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
             ),
             child: Column(
               children: [
-                // Order Count
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: clientOrdersAsync.when(
-                    data: (state) {
-                      final filteredOrders = _filterOrders(state.orders);
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.primary.withOpacity(0.2),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.shopping_bag_rounded,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _getOrderCountText(filteredOrders),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                    loading: () => Container(
-                      width: 200,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    error: (error, stack) => const SizedBox(),
-                  ),
-                ),
                 // Filter Chips
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -1066,14 +1004,16 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                               ],
                             ),
                           ),
-                          Text(
-                            item.quantityLabel,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF757575),
+                          if (item.quantityLabel.isNotEmpty) ...[
+                            Text(
+                              item.quantityLabel,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF757575),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
+                            const SizedBox(width: 10),
+                          ],
                           Text(
                             '${item.subtotal.toStringAsFixed(2)} ${_tr('currency.dh', 'DH')}',
                             style: const TextStyle(
@@ -1084,7 +1024,9 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           ),
                         ] else
                           Text(
-                            '${item.quantityLabel} • ${_tr('order.included_in_pack', 'Included in pack')}',
+                            item.quantityLabel.isNotEmpty
+                                ? '${item.quantityLabel} • ${_tr('order.included_in_pack', 'Included in pack')}'
+                                : _tr('order.included_in_pack', 'Included in pack'),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),
@@ -1271,42 +1213,67 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                       children: [
                         if (showPricing)
                           ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF0F0F0),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                item.quantityLabel,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF757575),
+                            if (item.quantityLabel.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0F0F0),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  item.quantityLabel,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF757575),
+                                  ),
+                                ),
+                              )
+                            else if (item.isVariablePrice &&
+                                item.budgetHint.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0F0F0),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  item.budgetHint,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF757575),
+                                  ),
                                 ),
                               ),
-                            ),
                             if (!isPackParent) ...[
-                              const SizedBox(width: 8),
+                              if (item.quantityLabel.isNotEmpty ||
+                                  (item.isVariablePrice &&
+                                      item.budgetHint.isNotEmpty))
+                                const SizedBox(width: 8),
                               Flexible(
                                 child: Wrap(
                                   spacing: 6,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Text(
-                                      '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Color(0xFF757575),
-                                        fontWeight: FontWeight.w600,
+                                    if (!item.isVariablePrice)
+                                      Text(
+                                        '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Color(0xFF757575),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    if (hasUnitDiscount)
+                                    if (hasUnitDiscount && !item.isVariablePrice)
                                       Text(
                                         '${item.baseUnitPrice.toStringAsFixed(2)}',
                                         style: const TextStyle(
@@ -1323,7 +1290,9 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                         else
                           Flexible(
                             child: Text(
-                              '${item.quantityLabel} • ${_tr('order.included_in_pack', 'Included in pack')}',
+                              item.quantityLabel.isNotEmpty
+                                  ? '${item.quantityLabel} • ${_tr('order.included_in_pack', 'Included in pack')}'
+                                  : _tr('order.included_in_pack', 'Included in pack'),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF757575),

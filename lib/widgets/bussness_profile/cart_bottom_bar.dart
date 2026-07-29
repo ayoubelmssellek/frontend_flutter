@@ -20,7 +20,6 @@ class CartBottomBar extends ConsumerWidget {
 
     final totalItems = cartService.itemCount;
     final cartTotal = cartService.subtotal;
-    final onlyWeighable = cartService.hasOnlyVariablePriceItems;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -45,15 +44,10 @@ class CartBottomBar extends ConsumerWidget {
             textStyle: AppTextStyles.button,
           ),
           child: Text(
-            onlyWeighable
-                ? tr(
-                    'cart_bottom_bar.view_cart_request',
-                    namedArgs: {'count': totalItems.toString()},
-                  )
-                : tr('cart_bottom_bar.view_cart', namedArgs: {
-                    'count': totalItems.toString(),
-                    'total': cartTotal.toStringAsFixed(2),
-                  }),
+            tr('cart_bottom_bar.view_cart', namedArgs: {
+              'count': totalItems.toString(),
+              'total': cartTotal.toStringAsFixed(2),
+            }),
             style: AppTextStyles.button,
           ),
         ),

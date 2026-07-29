@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/cart/step2_payment_review_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
-import 'package:food_app/pages/service_requests/create_service_request_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/delivery_fees_providers.dart';
-import 'package:food_app/widgets/checkout/order_notes_card.dart';
 import 'package:food_app/widgets/checkout/cart_items_widget.dart';
+import 'package:food_app/widgets/checkout/cart_you_might_also_like.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -32,34 +32,13 @@ class Step1DeliveryDetailsPage extends ConsumerStatefulWidget {
 
 class _Step1DeliveryDetailsPageState
     extends ConsumerState<Step1DeliveryDetailsPage> {
-  final TextEditingController _notesController = TextEditingController();
-  final FocusNode _notesFocusNode = FocusNode();
-
   @override
   void initState() {
     super.initState();
     // Prefetch fee rates as soon as checkout opens (Redis→DB on server).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(deliveryFeesProvider);
-      final cart = ref.read(cartServiceProvider);
-      if (cart.hasOnlyVariablePriceItems && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => CreateServiceRequestPage(
-              weighableCartItems: cart.variablePriceItems,
-            ),
-          ),
-        );
-      }
     });
-  }
-
-  @override
-  void dispose() {
-    _notesController.dispose();
-    _notesFocusNode.dispose();
-    super.dispose();
   }
 
   @override
@@ -220,7 +199,15 @@ class _Step1DeliveryDetailsPageState
         const Expanded(
           child: SingleChildScrollView(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: CartItemsWidget(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CartItemsWidget(),
+                SizedBox(height: 8),
+                CartYouMightAlsoLike(),
+                SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ],
@@ -234,12 +221,8 @@ class _Step1DeliveryDetailsPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const CartItemsWidget(),
-          const SizedBox(height: 12),
-          OrderNotesCard(
-            controller: _notesController,
-            focusNode: _notesFocusNode,
-            collapsible: true,
-          ),
+          const SizedBox(height: 8),
+          const CartYouMightAlsoLike(),
           const SizedBox(height: 100),
         ],
       ),
@@ -344,12 +327,15 @@ class _Step1DeliveryDetailsPageState
   }
 
   void _continueToPayment(BuildContext context) {
+    final cart = ref.read(cartServiceProvider);
+    AppAnalytics.checkoutContinueToPayment(
+      itemCount: cart.totalItems,
+      cartValue: cart.subtotal,
+    );
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => Step2PaymentReviewPage(
-          notes: _notesController.text.trim(),
-        ),
+        builder: (_) => const Step2PaymentReviewPage(),
       ),
     );
   }

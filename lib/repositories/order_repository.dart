@@ -187,6 +187,7 @@ class OrderRepository {
     int page = 1,
     int perPage = 10,
     String caller = 'unknown',
+    bool chatInbox = false,
   }) async {
     try {
       final token = await SecureStorage.getToken();
@@ -201,6 +202,7 @@ class OrderRepository {
         queryParameters: {
           'page': page,
           'per_page': perPage,
+          if (chatInbox) 'chat_inbox': 1,
         },
       );
 

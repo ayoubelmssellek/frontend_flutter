@@ -3,16 +3,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/pages/home/favorites_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/client_profile.dart';
 import 'package:food_app/pages/home/profile_page/widgets/guest_profile.dart';
-import 'package:food_app/pages/home/search_page.dart';
+import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/order_providers.dart';
+import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -361,14 +365,86 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         backgroundColor: Colors.white,
         child: _buildContent(profileState),
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(3),
+      bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
 
-  Widget _buildBottomNavigationBar(int currentIndex) {
-        const Color white = Color(0xFFFFFFFF);
-    const Color black = Color(0xFF000000);
-    const Color greyText = Color(0xFF666666);
+  bool get _hasActiveChats {
+    if (!ref.watch(authStateProvider)) return false;
+    final orders =
+        ref.watch(clientOrdersProvider).valueOrNull?.orders ?? const [];
+    if (orders.any(ChatInboxRules.clientOrderInInbox)) return true;
+    final reqs = ref.watch(clientServiceRequestsProvider);
+    return reqs.any(ChatInboxRules.serviceRequestInInbox);
+  }
+
+  String _navLabel(String key, String fallback) {
+    final nested = 'home_page.$key';
+    try {
+      final t = nested.tr();
+      if (t.isNotEmpty && t != nested && !t.startsWith('home_page.')) {
+        return t;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  BottomNavigationBarItem _navItem({
+    required bool selected,
+    required IconData icon,
+    required String label,
+  }) {
+    return BottomNavigationBarItem(
+      icon: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? secondaryRed.withOpacity(0.12) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          icon,
+          size: 22,
+          color: selected ? secondaryRed : greyText,
+        ),
+      ),
+      label: label,
+    );
+  }
+
+  Widget _buildBottomNavigationBar() {
+    // Rebuild labels when app language changes.
+    context.locale;
+    final showChats = _hasActiveChats;
+    // You is always the last tab.
+    final youIndex = showChats ? 4 : 3;
+    final items = <BottomNavigationBarItem>[
+      _navItem(
+        selected: false,
+        icon: Icons.home_rounded,
+        label: _navLabel('home', 'Home'),
+      ),
+      if (showChats)
+        _navItem(
+          selected: false,
+          icon: Icons.chat_bubble_rounded,
+          label: _navLabel('chats', 'Chats'),
+        ),
+      _navItem(
+        selected: false,
+        icon: Icons.favorite_rounded,
+        label: _navLabel('favorites', 'Favorites'),
+      ),
+      _navItem(
+        selected: false,
+        icon: Icons.shopping_cart_rounded,
+        label: _navLabel('cart', 'Cart'),
+      ),
+      _navItem(
+        selected: true,
+        icon: Icons.person_rounded,
+        label: _navLabel('you', 'You'),
+      ),
+    ];
 
     return Container(
       decoration: BoxDecoration(
@@ -382,26 +458,58 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ],
       ),
       child: BottomNavigationBar(
-        currentIndex: currentIndex,
-        onTap: (index) {
-          // Handle navigation based on index
-          if (index == 0) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => ClientHomePage()),
-            );
-          } else if (index == 1) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => SearchPage()),
-            );
-          } else if (index == 2) {
-            openCartCheckoutOrWeighableRequest(context, ref);
-          } else if (index == 3) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => ProfilePage()),
-            );
+        currentIndex: youIndex.clamp(0, items.length - 1),
+        onTap: (visualIndex) {
+          final int logical;
+          if (showChats) {
+            logical = visualIndex;
+          } else {
+            logical = visualIndex == 0 ? 0 : visualIndex + 1;
+          }
+
+          switch (logical) {
+            case 0:
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const ClientHomePage()),
+              );
+              break;
+            case 1:
+              final loggedIn = ref.read(authStateProvider);
+              if (!loggedIn) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginPage()),
+                );
+                return;
+              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ClientServiceRequestsPage(),
+                ),
+              );
+              break;
+            case 2:
+              final loggedIn = ref.read(authStateProvider);
+              if (!loggedIn) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginPage()),
+                );
+                return;
+              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FavoritesPage()),
+              );
+              break;
+            case 3:
+              openCartCheckoutOrWeighableRequest(context, ref);
+              break;
+            case 4:
+              // Already on You / Profile.
+              break;
           }
         },
         type: BottomNavigationBarType.fixed,
@@ -409,83 +517,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         selectedItemColor: secondaryRed,
         unselectedItemColor: greyText,
         selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
         ),
         unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
-          fontSize: 11,
+          fontWeight: FontWeight.w400,
+          fontSize: 12,
         ),
-        items: [
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 0
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.home_rounded,
-                size: 22,
-                color: currentIndex == 0 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.home', 'Home'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 1
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.search_rounded,
-                size: 22,
-                color: currentIndex == 1 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.search', 'Search'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 2
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.shopping_cart_rounded,
-                size: 22,
-                color: currentIndex == 2 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.cart', 'Cart'),
-          ),
-          BottomNavigationBarItem(
-            icon: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              decoration: BoxDecoration(
-                color: currentIndex == 3
-                    ? secondaryRed.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.person_rounded,
-                size: 22,
-                color: currentIndex == 3 ? secondaryRed : greyText,
-              ),
-            ),
-            label: _tr('home_page.profile', 'Profile'),
-          ),
-        ],
+        items: items,
       ),
     );
   }

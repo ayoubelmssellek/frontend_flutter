@@ -47,5 +47,9 @@ Future<void> refreshPromotionalBanners(WidgetRef ref, {String? languageCode}) as
         : languageCode;
     await HomeFeedCache.write(HomeFeedCache.bannersKey(normalizedLang), result['data']);
   }
-  ref.invalidate(promotionalBannersProvider(languageCode));
+  try {
+    ref.invalidate(promotionalBannersProvider(languageCode));
+  } catch (_) {
+    // Widget disposed while banners refresh was in flight.
+  }
 }

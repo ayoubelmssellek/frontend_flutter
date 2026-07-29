@@ -10,9 +10,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:http/http.dart' as http;
-import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/widgets/favorites/favorite_heart_button.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
@@ -37,11 +38,27 @@ class _ProductModalState extends ConsumerState<ProductModal>
   bool _isUpdatingCart = false;
   bool _isProductInCart = false;
 
+  /// Prepaid MAD budget for non-priced products (null until user picks).
+  double? _selectedBudget;
+  bool _customBudgetMode = false;
+  final TextEditingController _customBudgetCtrl = TextEditingController();
+
+  List<double> get _budgetPresets => productBudgetPresets(widget.product);
+  bool get _isVariable => productIsVariablePrice(widget.product);
+
   @override
   void initState() {
     super.initState();
     _checkBusinessHours();
     _initializeExtras();
+
+    AppAnalytics.productModalOpen(
+      productId: widget.product['id'],
+      shopId: widget.shop.id,
+      source: widget.product['analytics_source']?.toString() ?? 'modal',
+      hasOffer: widget.product['has_offer'] == true ||
+          widget.product['has_offer']?.toString() == '1',
+    );
 
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 300),
@@ -371,6 +388,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
   }
 
   double _getTotalPrice() {
+    if (_isVariable) {
+      return _resolvedBudgetAmount() ?? 0;
+    }
     // Main product price scales with main quantity.
     double total = _getBasePrice() * _quantity;
 
@@ -381,6 +401,18 @@ class _ProductModalState extends ConsumerState<ProductModal>
     });
 
     return total;
+  }
+
+  double? _resolvedBudgetAmount() {
+    if (!_isVariable) return null;
+    if (_customBudgetMode) {
+      final n = double.tryParse(
+        _customBudgetCtrl.text.trim().replaceAll(',', '.'),
+      );
+      if (n != null && n > 0) return n;
+      return null;
+    }
+    return _selectedBudget;
   }
 
   int _getSelectedExtrasCount() {
@@ -448,23 +480,79 @@ class _ProductModalState extends ConsumerState<ProductModal>
       final cartService = ref.read(cartServiceProvider);
       final productId = widget.product['id'].toString();
       final businessOwnerId = widget.shop.id.toString();
+
+      if (_isVariable) {
+        final budget = _resolvedBudgetAmount();
+        if (budget == null || budget <= 0) {
+          if (mounted) {
+            setState(() => _isUpdatingCart = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(variablePriceLabel()),
+              ),
+            );
+          }
+          return;
+        }
+
+        final uniqueKey =
+            '${productId}_${businessOwnerId}_b${budget.toStringAsFixed(2)}';
+        if (_quantity == 0) {
+          await cartService.removeItem(uniqueKey);
+          if (mounted) Navigator.pop(context);
+          return;
+        }
+
+        final itemData = {
+          'id': productId,
+          'product_name':
+              widget.product['product_name'] ??
+              widget.product['name'] ??
+              tr('product_modal.unknown_product'),
+          'price': budget,
+          'budget_amount': budget,
+          'quantity': 1,
+          'image':
+              widget.product['product_image']?.toString() ??
+              widget.product['image']?.toString() ??
+              '',
+          'restaurantName': widget.shop.name,
+          'business_owner_id': businessOwnerId,
+          'selected_extras': <dynamic>[],
+          'is_variable_price': true,
+          'unit': productUnit(widget.product),
+          'has_offer': false,
+          'discount_amount': 0,
+          'final_price': budget,
+          'base_price': budget,
+          'applied_offer_id': null,
+          'offer': null,
+          'shop_avatar': widget.shop.avatarImage,
+          'shop_cover': widget.shop.coverImage,
+          'shop_rating': widget.shop.rating,
+          'shop_description': widget.shop.description,
+          'shop_location': widget.shop.location,
+          'shop_phone': widget.shop.phone,
+          'business_type': widget.shop.businessType,
+          'opening_time': widget.shop.openingTime,
+          'closing_time': widget.shop.closingTime,
+        };
+
+        if (cartService.cartItems.containsKey(uniqueKey)) {
+          await cartService.updateItemWithData(uniqueKey, itemData);
+        } else {
+          await cartService.addItem(itemData, quantity: 1);
+        }
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+
       final uniqueKey = '${productId}_$businessOwnerId';
 
       if (_quantity == 0) {
         await cartService.removeItem(uniqueKey);
         if (mounted) {
           Navigator.pop(context);
-        }
-        return;
-      }
-
-      final addingVariable = productIsVariablePrice(widget.product);
-      final isNewLine = !cartService.cartItems.containsKey(uniqueKey);
-      if (isNewLine &&
-          cartService.wouldMixPriceTypes(addingVariable: addingVariable)) {
-        if (mounted) {
-          setState(() => _isUpdatingCart = false);
-          await showCannotMixPriceTypesDialog(context);
         }
         return;
       }
@@ -490,7 +578,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
             widget.product['product_name'] ??
             widget.product['name'] ??
             tr('product_modal.unknown_product'),
-        'price': productIsVariablePrice(widget.product) ? 0 : _getBasePrice(),
+        'price': _getBasePrice(),
         'quantity': _quantity,
         'image':
             widget.product['product_image']?.toString() ??
@@ -499,28 +587,14 @@ class _ProductModalState extends ConsumerState<ProductModal>
         'restaurantName': widget.shop.name,
         'business_owner_id': businessOwnerId,
         'selected_extras': selectedExtrasList,
-        'is_variable_price': productIsVariablePrice(widget.product),
+        'is_variable_price': false,
         'unit': productUnit(widget.product),
-        // offer snapshot
-        'has_offer': productIsVariablePrice(widget.product)
-            ? false
-            : (widget.product['has_offer'] ?? false),
-        'discount_amount': productIsVariablePrice(widget.product)
-            ? 0
-            : (widget.product['discount_amount'] ?? 0),
-        'final_price': productIsVariablePrice(widget.product)
-            ? 0
-            : (widget.product['final_price'] ?? _getBasePrice()),
-        'base_price': productIsVariablePrice(widget.product)
-            ? 0
-            : (widget.product['base_price'] ?? _getBasePrice()),
-        'applied_offer_id': productIsVariablePrice(widget.product)
-            ? null
-            : widget.product['applied_offer_id'],
-        'offer': productIsVariablePrice(widget.product)
-            ? null
-            : widget.product['offer'],
-        // shop fields
+        'has_offer': widget.product['has_offer'] ?? false,
+        'discount_amount': widget.product['discount_amount'] ?? 0,
+        'final_price': widget.product['final_price'] ?? _getBasePrice(),
+        'base_price': widget.product['base_price'] ?? _getBasePrice(),
+        'applied_offer_id': widget.product['applied_offer_id'],
+        'offer': widget.product['offer'],
         'shop_avatar': widget.shop.avatarImage,
         'shop_cover': widget.shop.coverImage,
         'shop_rating': widget.shop.rating,
@@ -733,6 +807,20 @@ class _ProductModalState extends ConsumerState<ProductModal>
                               minHeight: 36,
                             ),
                           ),
+                          FavoriteHeartButton(
+                            type: 'product',
+                            id: int.tryParse(
+                                  widget.product['id']?.toString() ?? '',
+                                ) ??
+                                0,
+                            storeId: widget.shop.id,
+                            title: productName?.toString(),
+                            subtitle: widget.shop.name,
+                            image: widget.product['product_image']?.toString() ??
+                                widget.product['image']?.toString(),
+                            size: 20,
+                            color: Colors.grey.shade700,
+                          ),
                           if (_showHeader) ...[
                             const SizedBox(width: 4),
                             Expanded(
@@ -747,7 +835,8 @@ class _ProductModalState extends ConsumerState<ProductModal>
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          ],
+                          ] else
+                            const Spacer(),
                         ],
                       ),
                     ),
@@ -862,7 +951,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 ),
               ),
               const SizedBox(width: 12),
-              if (productIsVariablePrice(widget.product))
+              if (_isVariable)
                 Flexible(
                   child: Text(
                     variablePriceLabel(unit: productUnit(widget.product)),
@@ -888,6 +977,76 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 ),
             ],
           ),
+
+          if (_isVariable) ...[
+            const SizedBox(height: 16),
+            Text(
+              variablePriceLabel(),
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade600,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final amount in _budgetPresets)
+                  ChoiceChip(
+                    label: Text(budgetAmountLabel(amount)),
+                    selected:
+                        !_customBudgetMode && _selectedBudget == amount,
+                    onSelected: _isBusinessOpen
+                        ? (_) => setState(() {
+                              _customBudgetMode = false;
+                              _selectedBudget = amount;
+                              _customBudgetCtrl.clear();
+                            })
+                        : null,
+                    selectedColor: AppColors.appBar,
+                    labelStyle: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ChoiceChip(
+                  label: Text(tr('product_pricing.custom')),
+                  selected: _customBudgetMode,
+                  onSelected: _isBusinessOpen
+                      ? (_) => setState(() {
+                            _customBudgetMode = true;
+                            _selectedBudget = null;
+                          })
+                      : null,
+                  selectedColor: AppColors.appBar,
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ],
+            ),
+            if (_customBudgetMode) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _customBudgetCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: tr('product_pricing.custom_amount'),
+                  filled: true,
+                  fillColor: Colors.grey.shade50,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ],
 
           if (description.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1148,6 +1307,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
   }
 
   Widget _buildBottomSection(String buttonText) {
+    final budgetReady =
+        !_isVariable || (_resolvedBudgetAmount() != null && _resolvedBudgetAmount()! > 0);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -1164,72 +1326,86 @@ class _ProductModalState extends ConsumerState<ProductModal>
         top: false,
         child: Column(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  productAmountLabel(widget.product),
+            if (!_isVariable)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    productAmountLabel(widget.product),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.remove, size: 20),
+                          onPressed: _isBusinessOpen && _quantity > 1
+                              ? () => setState(() => _quantity--)
+                              : null,
+                          color: _isBusinessOpen && _quantity > 1
+                              ? Colors.black87
+                              : Colors.grey.shade400,
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            formatProductAmount(_quantity, widget.product),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add, size: 20),
+                          onPressed: _isBusinessOpen
+                              ? () => setState(() => _quantity++)
+                              : null,
+                          color: _isBusinessOpen
+                              ? Colors.black87
+                              : Colors.grey.shade400,
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+            if (_isVariable) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _resolvedBudgetAmount() == null
+                      ? variablePriceLabel()
+                      : budgetAmountLabel(_resolvedBudgetAmount()!),
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: Colors.black87,
                   ),
                 ),
-
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove, size: 20),
-                        onPressed: _isBusinessOpen && _quantity > 1
-                            ? () => setState(() => _quantity--)
-                            : null,
-                        color: _isBusinessOpen && _quantity > 1
-                            ? Colors.black87
-                            : Colors.grey.shade400,
-                        padding: const EdgeInsets.all(8),
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                      ),
-
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          formatProductAmount(_quantity, widget.product),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-
-                      IconButton(
-                        icon: const Icon(Icons.add, size: 20),
-                        onPressed: _isBusinessOpen
-                            ? () => setState(() => _quantity++)
-                            : null,
-                        color: _isBusinessOpen
-                            ? Colors.black87
-                            : Colors.grey.shade400,
-                        padding: const EdgeInsets.all(8),
-                        constraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
 
             const SizedBox(height: 16),
 
@@ -1246,7 +1422,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
                         ),
                         elevation: 0,
                       ),
-                      onPressed: _isUpdatingCart ? null : _updateCart,
+                      onPressed: (_isUpdatingCart || !budgetReady)
+                          ? null
+                          : _updateCart,
                       child: _isUpdatingCart
                           ? const SizedBox(
                               width: 20,
@@ -1259,10 +1437,12 @@ class _ProductModalState extends ConsumerState<ProductModal>
                               ),
                             )
                           : Text(
-                              _quantity == 0
-                                  ? buttonText
-                                  : productIsVariablePrice(widget.product)
-                                      ? '$buttonText · ${formatProductAmount(_quantity, widget.product)} · ${variablePriceLabel(unit: productUnit(widget.product))}'
+                              _isVariable
+                                  ? (_resolvedBudgetAmount() == null
+                                      ? buttonText
+                                      : '$buttonText · ${budgetAmountLabel(_resolvedBudgetAmount()!)}')
+                                  : (_quantity == 0
+                                      ? buttonText
                                       : tr(
                                           'product_modal.button_with_total',
                                           namedArgs: {
@@ -1271,7 +1451,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                                             'total': _getTotalPrice()
                                                 .toStringAsFixed(2),
                                           },
-                                        ),
+                                        )),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -1303,6 +1483,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
 
   @override
   void dispose() {
+    _customBudgetCtrl.dispose();
     _scrollController.dispose();
     _animationController.dispose();
     super.dispose();

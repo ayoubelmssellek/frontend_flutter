@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -9,6 +10,9 @@ import 'order_helpers.dart';
 import 'order_help_page.dart';
 import '../../pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/widgets/gift_delivery_banner.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final ClientOrder order;
@@ -145,6 +149,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           _buildStoreCard(stores),
           if (_hasLocationDetails) ...[
             const SizedBox(height: 12),
+            _buildGiftBanner(),
             _buildLocationDetailsCard(),
           ],
           if (_hasOrderNotes) ...[
@@ -444,21 +449,62 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   }
 
   bool get _hasLocationDetails {
-    return _currentOrder.address.trim().isNotEmpty ||
-        (_currentOrder.locationName?.trim().isNotEmpty ?? false) ||
+    final gift = _giftInfo;
+    final address = _currentOrder.address.trim();
+    final hasExtra = (_currentOrder.locationName?.trim().isNotEmpty ?? false) ||
         (_currentOrder.floor?.trim().isNotEmpty ?? false) ||
         (_currentOrder.buildingName?.trim().isNotEmpty ?? false) ||
-        (_currentOrder.locationNotes?.trim().isNotEmpty ?? false);
+        (gift.addressNotes?.trim().isNotEmpty ?? false);
+    if (gift.isGift) {
+      // Address is already on the someone-else banner; only show card for extras.
+      return hasExtra;
+    }
+    return address.isNotEmpty || hasExtra;
+  }
+
+  GiftDeliveryInfo get _giftInfo => GiftDeliveryInfo.fromPayload(
+        isGift: _currentOrder.isGift,
+        recipientName: _currentOrder.recipientName,
+        recipientPhone: _currentOrder.recipientPhone,
+        locationNotes: _currentOrder.locationNotes,
+        senderName: _giftYouLabel(),
+        recipientAddress: _currentOrder.address,
+      );
+
+  String _giftYouLabel() {
+    try {
+      final t = 'gift_delivery.you'.tr();
+      return t == 'gift_delivery.you' ? 'You' : t;
+    } catch (_) {
+      return 'You';
+    }
+  }
+
+  Widget _buildGiftBanner() {
+    final gift = _giftInfo;
+    if (!gift.isGift) return const SizedBox.shrink();
+    return GiftDeliveryBanner(info: gift);
   }
 
   bool get _hasOrderNotes => _currentOrder.notes?.trim().isNotEmpty ?? false;
 
   Widget _buildLocationDetailsCard() {
+    final gift = _giftInfo;
     final address = _currentOrder.address.trim();
     final locationName = _currentOrder.locationName?.trim();
     final floor = _currentOrder.floor?.trim();
     final building = _currentOrder.buildingName?.trim();
-    final notes = _currentOrder.locationNotes?.trim();
+    final notes = gift.addressNotes?.trim();
+    // Gift banner already shows the drop-off address under To — skip duplicate.
+    final showAddress = address.isNotEmpty && !gift.isGift;
+
+    if (!showAddress &&
+        (locationName == null || locationName.isEmpty) &&
+        (floor == null || floor.isEmpty) &&
+        (building == null || building.isEmpty) &&
+        (notes == null || notes.isEmpty)) {
+      return const SizedBox.shrink();
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -494,7 +540,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               ),
             ],
           ),
-          if (address.isNotEmpty) ...[
+          if (showAddress) ...[
             const SizedBox(height: 12),
             _buildMetaRow(orderTr('order.address', 'Address'), address),
           ],
@@ -964,14 +1010,20 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
-                                      '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                                      item.isVariablePrice
+                                          ? formatOrderBudgetHint(
+                                              isVariablePrice: true,
+                                              budgetAmount:
+                                                  item.resolvedBudgetAmount,
+                                            )
+                                          : '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.primary,
                                       ),
                                     ),
-                                    if (hasUnitDiscount)
+                                    if (hasUnitDiscount && !item.isVariablePrice)
                                       Text(
                                         '${item.baseUnitPrice.toStringAsFixed(2)}',
                                         style: const TextStyle(
@@ -998,14 +1050,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               ],
                             ),
                           ),
-                          Text(
-                            item.quantityLabel,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF757575),
+                          if (item.quantityLabel.isNotEmpty) ...[
+                            Text(
+                              item.quantityLabel,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF757575),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
+                            const SizedBox(width: 10),
+                          ],
                           Text(
                             '${item.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
                             style: const TextStyle(
@@ -1016,7 +1070,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           ),
                         ] else
                           Text(
-                            '${item.quantityLabel} • ${orderTr('order.included_in_pack', 'Included in pack')}',
+                            item.quantityLabel.isNotEmpty
+                                ? '${item.quantityLabel} • ${orderTr('order.included_in_pack', 'Included in pack')}'
+                                : orderTr('order.included_in_pack', 'Included in pack'),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF757575),

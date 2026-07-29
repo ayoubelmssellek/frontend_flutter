@@ -20,6 +20,8 @@ import 'package:food_app/services/service_request_chat_local_store.dart';
 import 'package:food_app/services/tracking/service_request_tracking_ids.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_dialogs.dart';
+import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 import 'package:geolocator/geolocator.dart';
@@ -47,6 +49,7 @@ void openServiceRequestDeliveryMap({
   final label = request.publicId.isNotEmpty
       ? request.publicId
       : '#${request.id}';
+  final title = srTr('delivery_location', 'Delivery location');
 
   if (isDriver) {
     final driverId = currentDriverId ?? request.driver?.id;
@@ -54,7 +57,7 @@ void openServiceRequestDeliveryMap({
       MaterialPageRoute<void>(
         builder: (_) => OrderMapPage(
           address: address,
-          title: srTr('delivery_location', 'Delivery location'),
+          title: title,
           latitude: lat,
           longitude: lng,
           orderId: trackingKey,
@@ -74,7 +77,7 @@ void openServiceRequestDeliveryMap({
         expectedDriverId: request.driver?.id,
         driverName: request.driver?.name,
         driverAvatar: request.driver?.avatar,
-        destinationLabel: srTr('delivery_location', 'Delivery location'),
+        destinationLabel: title,
         destinationAddress: address,
         destinationLat: lat,
         destinationLng: lng,
@@ -122,6 +125,8 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   String? _activeChatRoomId;
   StreamSubscription<List<ServiceRequestMessage>>? _messagesSub;
   StreamSubscription<String>? _requestSyncSub;
+  StreamSubscription<int>? _peerReadSub;
+  int _peerLastReadMsgId = 0;
   Timer? _requestSyncDebounce;
   bool _requestRefreshInFlight = false;
   bool _requestRefreshQueued = false;
@@ -147,6 +152,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
       final jump = _messages.isEmpty && msgs.isNotEmpty;
       final prevLen = _messages.length;
       setState(() => _messages = msgs);
+      unawaited(_chat.markReadUpToLatest());
       final grew = msgs.length > prevLen;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scrollController.hasClients) return;
@@ -162,6 +168,11 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
           );
         }
       });
+    });
+
+    _peerReadSub = _chat.peerReadStream.listen((id) {
+      if (!mounted) return;
+      setState(() => _peerLastReadMsgId = id);
     });
 
     // Offer / delivered / confirm: refresh request chrome live (no reopen).
@@ -185,6 +196,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     _chat.start(
       widget.requestId,
       chatRoomId: _activeChatRoomId,
+      myRole: widget.isDriver ? 'driver' : 'client',
     );
     _refreshRequestInBackground();
   }
@@ -238,7 +250,11 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
               room.isNotEmpty &&
               room != _activeChatRoomId) {
             _activeChatRoomId = room;
-            _chat.start(widget.requestId, chatRoomId: room);
+            _chat.start(
+              widget.requestId,
+              chatRoomId: room,
+              myRole: widget.isDriver ? 'driver' : 'client',
+            );
           }
           // Keep chats list in sync when peer updates status.
           if (statusChanged || quoteChanged) {
@@ -575,6 +591,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     _requestSyncDebounce?.cancel();
     _messagesSub?.cancel();
     _requestSyncSub?.cancel();
+    _peerReadSub?.cancel();
     _scrollController.removeListener(_onScrollPositionChanged);
     _textController.dispose();
     _scrollController.dispose();
@@ -698,36 +715,81 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                         isDriver: widget.isDriver,
                         negotiating: _isNegotiating(req),
                       )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, index) {
-                          final m = _messages[index];
-                          final mine = widget.isDriver
-                              ? m.senderRole == 'driver'
-                              : m.senderRole == 'client';
-                          final canRespondBubble = _canRespondToOffer(req) &&
-                              m.type == 'price_offer' &&
-                              (m.meta?['quote_id']?.toString() ==
-                                      '${req?.activeQuote?.id}' ||
-                                  m.meta?['proposed_by']?.toString() !=
-                                      (widget.isDriver ? 'driver' : 'client'));
-                          return _ChatBubble(
-                            message: m,
-                            isMine: mine,
-                            isDriver: widget.isDriver,
-                            bubbleMine: _bubbleMine,
-                            bubbleTheirs: _bubbleTheirs,
-                            onRetry: mine &&
-                                    (m.isFailed || m.isPending) &&
-                                    m.resolvedClientMsgId != null
-                                ? () =>
-                                    _chat.retryFailed(m.resolvedClientMsgId!)
-                                : null,
-                            onAcceptOffer:
-                                canRespondBubble ? _acceptQuote : null,
-                            onDenyOffer: canRespondBubble ? _denyQuote : null,
+                    : Builder(
+                        builder: (context) {
+                          var lastMineIndex = -1;
+                          for (var i = _messages.length - 1; i >= 0; i--) {
+                            final msg = _messages[i];
+                            final msgMine = widget.isDriver
+                                ? msg.senderRole == 'driver'
+                                : msg.senderRole == 'client';
+                            if (msgMine &&
+                                !msg.isPending &&
+                                !msg.isFailed &&
+                                msg.type != 'price_offer' &&
+                                msg.type != 'system') {
+                              lastMineIndex = i;
+                              break;
+                            }
+                          }
+                          // Instagram: hide Seen once they reply after your last msg.
+                          var peerRepliedAfter = false;
+                          if (lastMineIndex >= 0) {
+                            for (var i = lastMineIndex + 1;
+                                i < _messages.length;
+                                i++) {
+                              final msg = _messages[i];
+                              final msgMine = widget.isDriver
+                                  ? msg.senderRole == 'driver'
+                                  : msg.senderRole == 'client';
+                              if (!msgMine &&
+                                  msg.type != 'price_offer' &&
+                                  msg.type != 'system') {
+                                peerRepliedAfter = true;
+                                break;
+                              }
+                            }
+                          }
+                          return ListView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
+                            itemCount: _messages.length,
+                            itemBuilder: (context, index) {
+                              final m = _messages[index];
+                              final mine = widget.isDriver
+                                  ? m.senderRole == 'driver'
+                                  : m.senderRole == 'client';
+                              final canRespondBubble = _canRespondToOffer(req) &&
+                                  m.type == 'price_offer' &&
+                                  (m.meta?['quote_id']?.toString() ==
+                                          '${req?.activeQuote?.id}' ||
+                                      m.meta?['proposed_by']?.toString() !=
+                                          (widget.isDriver
+                                              ? 'driver'
+                                              : 'client'));
+                              return _ChatBubble(
+                                message: m,
+                                isMine: mine,
+                                isDriver: widget.isDriver,
+                                bubbleMine: _bubbleMine,
+                                bubbleTheirs: _bubbleTheirs,
+                                showSeen: mine &&
+                                    index == lastMineIndex &&
+                                    !peerRepliedAfter &&
+                                    m.id > 0 &&
+                                    _peerLastReadMsgId >= m.id,
+                                onRetry: mine &&
+                                        (m.isFailed || m.isPending) &&
+                                        m.resolvedClientMsgId != null
+                                    ? () => _chat
+                                        .retryFailed(m.resolvedClientMsgId!)
+                                    : null,
+                                onAcceptOffer:
+                                    canRespondBubble ? _acceptQuote : null,
+                                onDenyOffer:
+                                    canRespondBubble ? _denyQuote : null,
+                              );
+                            },
                           );
                         },
                       ),
@@ -1235,18 +1297,53 @@ class _RequestContextBanner extends StatelessWidget {
                         textAlign: TextAlign.start,
                       ),
                     ],
-                    if (_locationRevealed &&
-                        request.locationNotes != null &&
-                        request.locationNotes!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        srTr(
-                          'notes',
-                          'Notes: {text}',
-                          namedArgs: {'text': '${request.locationNotes}'},
-                        ),
-                        textAlign: TextAlign.start,
-                        textDirection: srTextDirection(context),
+                    Builder(
+                      builder: (_) {
+                        final gift = GiftDeliveryInfo.fromPayload(
+                          isGift: request.isGift,
+                          recipientName: request.recipientName,
+                          recipientPhone: request.recipientPhone,
+                          locationNotes: request.locationNotes,
+                          senderName: request.client?.name,
+                          recipientAddress:
+                              request.addressFull ?? request.addressApprox,
+                        );
+                        if (!gift.isGift) return const SizedBox.shrink();
+                        // Show gift card once we know it's a gift (name visible even before reveal).
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: GiftDeliveryBanner(
+                            info: gift,
+                          ),
+                        );
+                      },
+                    ),
+                    if (_locationRevealed) ...[
+                      Builder(
+                        builder: (_) {
+                          final gift = GiftDeliveryInfo.fromPayload(
+                            isGift: request.isGift,
+                            recipientName: request.recipientName,
+                            recipientPhone: request.recipientPhone,
+                            locationNotes: request.locationNotes,
+                          );
+                          final notes = gift.addressNotes?.trim();
+                          if (notes == null || notes.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              srTr(
+                                'notes',
+                                'Notes: {text}',
+                                namedArgs: {'text': notes},
+                              ),
+                              textAlign: TextAlign.start,
+                              textDirection: srTextDirection(context),
+                            ),
+                          );
+                        },
                       ),
                     ],
                     if (_locationRevealed && _hasCoords) ...[
@@ -1743,6 +1840,7 @@ class _ChatBubble extends StatelessWidget {
     required this.isDriver,
     required this.bubbleMine,
     required this.bubbleTheirs,
+    this.showSeen = false,
     this.onRetry,
     this.onAcceptOffer,
     this.onDenyOffer,
@@ -1753,6 +1851,7 @@ class _ChatBubble extends StatelessWidget {
   final bool isDriver;
   final Color bubbleMine;
   final Color bubbleTheirs;
+  final bool showSeen;
   final VoidCallback? onRetry;
   final VoidCallback? onAcceptOffer;
   final VoidCallback? onDenyOffer;
@@ -1883,156 +1982,171 @@ class _ChatBubble extends StatelessWidget {
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxBubble),
-        child: GestureDetector(
-          onTap: onRetry,
-          child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 2),
-          padding: isImage
-              ? const EdgeInsets.fromLTRB(4, 4, 4, 4)
-              : const EdgeInsets.fromLTRB(10, 6, 10, 4),
-          decoration: BoxDecoration(
-            color: isMine ? bubbleMine : bubbleTheirs,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(12),
-              topRight: const Radius.circular(12),
-              bottomLeft: Radius.circular(isMine ? 12 : 3),
-              bottomRight: Radius.circular(isMine ? 3 : 12),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 2,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (isImage)
-                GestureDetector(
-                  onTap: () {
-                    final url = ImageHelper.getImageUrl(message.body);
-                    if (url.isEmpty) return;
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          backgroundColor: Colors.black,
-                          appBar: AppBar(
-                            backgroundColor: Colors.black,
-                            foregroundColor: Colors.white,
-                          ),
-                          body: Center(
-                            child: InteractiveViewer(
-                              child: Image.network(url, fit: BoxFit.contain),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment:
+              isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: onRetry,
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 2),
+                padding: isImage
+                    ? const EdgeInsets.fromLTRB(4, 4, 4, 4)
+                    : const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                decoration: BoxDecoration(
+                  color: isMine ? bubbleMine : bubbleTheirs,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(12),
+                    topRight: const Radius.circular(12),
+                    bottomLeft: Radius.circular(isMine ? 12 : 3),
+                    bottomRight: Radius.circular(isMine ? 3 : 12),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 2,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (isImage)
+                      GestureDetector(
+                        onTap: () {
+                          final url = ImageHelper.getImageUrl(message.body);
+                          if (url.isEmpty) return;
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => Scaffold(
+                                backgroundColor: Colors.black,
+                                appBar: AppBar(
+                                  backgroundColor: Colors.black,
+                                  foregroundColor: Colors.white,
+                                ),
+                                body: Center(
+                                  child: InteractiveViewer(
+                                    child: Image.network(
+                                      url,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            ImageHelper.getImageUrl(message.body),
+                            width: maxBubble - 8,
+                            height: 220,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: maxBubble - 8,
+                              height: 120,
+                              alignment: Alignment.center,
+                              color: Colors.black12,
+                              child: const Icon(Icons.broken_image_outlined),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      ImageHelper.getImageUrl(message.body),
-                      width: maxBubble - 8,
-                      height: 220,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: maxBubble - 8,
-                        height: 120,
-                        alignment: Alignment.center,
-                        color: Colors.black12,
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                Text(
-                  message.body,
-                  textAlign: TextAlign.start,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.3,
-                    color: AppColors.ink.withValues(
-                      alpha: (pending || failed) ? 0.75 : 1,
-                    ),
-                  ),
-                ),
-              if (message.wasRedacted)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    srTr(
-                      'contact_hidden',
-                      'Contact hidden — keep deals in-app',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppColors.mutedSoft,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (failed && isMine) ...[
-                    Text(
-                      srTr('message_failed_tap', 'Not sent · tap to retry'),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.primary,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.error_outline,
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
-                  ] else if (pending && isMine) ...[
-                    Text(
-                      srTr('message_sending', 'Sending…'),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.mutedSoft,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.access_time,
-                      size: 13,
-                      color: AppColors.mutedSoft,
-                    ),
-                  ] else ...[
-                    if (time.isNotEmpty)
+                      )
+                    else
                       Text(
-                        time,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.mutedSoft,
+                        message.body,
+                        textAlign: TextAlign.start,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.3,
+                          color: AppColors.ink.withValues(
+                            alpha: (pending || failed) ? 0.75 : 1,
+                          ),
                         ),
                       ),
-                    if (isMine) ...[
-                      const SizedBox(width: 3),
-                      const Icon(
-                        Icons.done_all,
-                        size: 14,
-                        color: Color(0xFF53BDEB),
+                    if (message.wasRedacted)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          srTr(
+                            'contact_hidden',
+                            'Contact hidden — keep deals in-app',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.mutedSoft,
+                          ),
+                        ),
                       ),
-                    ],
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (failed && isMine) ...[
+                          Text(
+                            srTr(
+                              'message_failed_tap',
+                              'Not sent · tap to retry',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.primary,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.error_outline,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                        ] else if (pending && isMine) ...[
+                          Text(
+                            srTr('message_sending', 'Sending…'),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedSoft,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.access_time,
+                            size: 13,
+                            color: AppColors.mutedSoft,
+                          ),
+                        ] else if (time.isNotEmpty)
+                          Text(
+                            time,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedSoft,
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
-                ],
+                ),
               ),
-            ],
-          ),
-        ),
+            ),
+            if (showSeen)
+              Padding(
+                padding: const EdgeInsets.only(top: 1, bottom: 4, right: 2),
+                child: Text(
+                  srTr('message_seen', 'Seen'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF667781),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

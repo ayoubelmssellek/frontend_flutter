@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'saved_addresses_screen.dart';
 import 'package:food_app/theme/app_colors.dart';
-
 
 String _tr(String key, String fallback) {
   try {
@@ -17,21 +17,37 @@ String _tr(String key, String fallback) {
 }
 
 class AddressSelectionSheet extends ConsumerWidget {
-  const AddressSelectionSheet({super.key});
+  const AddressSelectionSheet({
+    super.key,
+    this.currentLocation,
+    this.currentSavedAddressId,
+  });
 
-  static Future<SavedAddressModel?> show(BuildContext context) async {
+  /// When set (e.g. create-request local pick), prefer this over global provider.
+  final LocationModel? currentLocation;
+  final String? currentSavedAddressId;
+
+  static Future<SavedAddressModel?> show(
+    BuildContext context, {
+    LocationModel? currentLocation,
+    String? currentSavedAddressId,
+  }) async {
     return await showModalBottomSheet<SavedAddressModel>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => const AddressSelectionSheet(),
+      builder: (context) => AddressSelectionSheet(
+        currentLocation: currentLocation,
+        currentSavedAddressId: currentSavedAddressId,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final savedAddressesAsync = ref.watch(savedAddressesProvider);
-    final selectedLocation = ref.watch(selectedLocationProvider);
+    final providerLocation = ref.watch(selectedLocationProvider);
+    final selectedLocation = currentLocation ?? providerLocation;
 
     return Container(
       constraints: BoxConstraints(
@@ -45,7 +61,6 @@ class AddressSelectionSheet extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle
             Container(
               margin: const EdgeInsets.symmetric(vertical: 10),
               width: 40,
@@ -55,8 +70,6 @@ class AddressSelectionSheet extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-
-            // Header
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
@@ -78,10 +91,7 @@ class AddressSelectionSheet extends ConsumerWidget {
                 ],
               ),
             ),
-
             const Divider(height: 1),
-
-            // Saved addresses list
             Flexible(
               child: savedAddressesAsync.when(
                 loading: () => const Center(
@@ -110,12 +120,18 @@ class AddressSelectionSheet extends ConsumerWidget {
                     itemCount: addresses.length,
                     itemBuilder: (context, index) {
                       final address = addresses[index];
-                      final isSelected =
-                          selectedLocation != null &&
-                          selectedLocation.latitude ==
-                              address.location.latitude &&
-                          selectedLocation.longitude ==
-                              address.location.longitude;
+                      final byId = currentSavedAddressId != null &&
+                          address.id == currentSavedAddressId;
+                      final byCoords = selectedLocation != null &&
+                          _sameCoord(
+                            selectedLocation.latitude,
+                            address.location.latitude,
+                          ) &&
+                          _sameCoord(
+                            selectedLocation.longitude,
+                            address.location.longitude,
+                          );
+                      final isSelected = byId || byCoords;
 
                       return _buildAddressItem(context, address, isSelected);
                     },
@@ -123,8 +139,6 @@ class AddressSelectionSheet extends ConsumerWidget {
                 },
               ),
             ),
-
-            // View all button
             Padding(
               padding: const EdgeInsets.all(16),
               child: SizedBox(
@@ -160,6 +174,8 @@ class AddressSelectionSheet extends ConsumerWidget {
     );
   }
 
+  static bool _sameCoord(double a, double b) => (a - b).abs() <= 0.0002;
+
   Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Padding(
@@ -167,7 +183,7 @@ class AddressSelectionSheet extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.location_off_outlined, size: 60, color: greyText),
+            const Icon(Icons.location_off_outlined, size: 60, color: greyText),
             const SizedBox(height: 16),
             Text(
               _tr('address_selection.no_addresses', 'لا توجد عناوين محفوظة'),
@@ -196,11 +212,11 @@ class AddressSelectionSheet extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
-      color: isSelected ? primaryYellow.withOpacity(0.12) : white,
+      color: isSelected ? AppColors.surfaceStrong : white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isSelected ? primaryYellow : AppColors.hairlineSoft,
+          color: isSelected ? AppColors.primary : AppColors.hairlineSoft,
           width: isSelected ? 2 : 1,
         ),
       ),
@@ -211,18 +227,24 @@ class AddressSelectionSheet extends ConsumerWidget {
           height: 40,
           decoration: BoxDecoration(
             color: isSelected
-                ? primaryYellow.withOpacity(0.3)
-                : primaryYellow.withOpacity(0.1),
+                ? AppColors.primary.withValues(alpha: 0.15)
+                : primaryYellow.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Center(child: Icon(address.icon, size: 20, color: greyText)),
+          child: Center(
+            child: Icon(
+              address.icon,
+              size: 20,
+              color: isSelected ? AppColors.primary : greyText,
+            ),
+          ),
         ),
         title: Text(
           address.label,
           style: TextStyle(
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 14,
-            color: isSelected ? black : black,
+            color: isSelected ? AppColors.primary : black,
           ),
         ),
         subtitle: Text(
@@ -232,7 +254,7 @@ class AddressSelectionSheet extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
         ),
         trailing: isSelected
-            ? Icon(Icons.check_circle, color: primaryYellow, size: 24)
+            ? const Icon(Icons.check_circle, color: AppColors.primary, size: 24)
             : const Icon(Icons.arrow_forward_ios, size: 16, color: greyText),
         onTap: () => Navigator.pop(context, address),
       ),

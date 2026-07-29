@@ -48,6 +48,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
   List<ServiceRequestMessage> _messages = const [];
   bool _stickToBottom = true;
   StreamSubscription<List<ServiceRequestMessage>>? _messagesSub;
+  StreamSubscription<int>? _peerReadSub;
+  int _peerLastReadMsgId = 0;
 
   String get _myRole => widget.isDriver ? 'driver' : 'client';
 
@@ -76,6 +78,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
       final jump = _messages.isEmpty && msgs.isNotEmpty;
       final prevLen = _messages.length;
       setState(() => _messages = msgs);
+      unawaited(_chat.markReadUpToLatest());
       final grew = msgs.length > prevLen;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scrollController.hasClients) return;
@@ -92,7 +95,16 @@ class _OrderChatPageState extends State<OrderChatPage> {
       });
     });
 
-    _chat.start(widget.orderId, chatRoomId: 'order_${widget.orderId}');
+    _peerReadSub = _chat.peerReadStream.listen((id) {
+      if (!mounted) return;
+      setState(() => _peerLastReadMsgId = id);
+    });
+
+    _chat.start(
+      widget.orderId,
+      chatRoomId: 'order_${widget.orderId}',
+      myRole: _myRole,
+    );
   }
 
   void _onScrollPositionChanged() {
@@ -113,6 +125,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
   @override
   void dispose() {
     _messagesSub?.cancel();
+    _peerReadSub?.cancel();
     _scrollController.removeListener(_onScrollPositionChanged);
     unawaited(_chat.dispose());
     _textController.dispose();
@@ -199,22 +212,60 @@ class _OrderChatPageState extends State<OrderChatPage> {
                           style: const TextStyle(color: AppColors.muted),
                         ),
                       )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, index) {
-                          final m = _messages[index];
-                          final isMine = m.senderRole == _myRole;
-                          return _OrderBubble(
-                            message: m,
-                            isMine: isMine,
-                            bubbleMine: _bubbleMine,
-                            bubbleTheirs: _bubbleTheirs,
-                            onRetry: m.isFailed && m.resolvedClientMsgId != null
-                                ? () =>
-                                    _chat.retryFailed(m.resolvedClientMsgId!)
-                                : null,
+                    : Builder(
+                        builder: (context) {
+                          var lastMineIndex = -1;
+                          for (var i = _messages.length - 1; i >= 0; i--) {
+                            final msg = _messages[i];
+                            if (msg.senderRole == _myRole &&
+                                !msg.isPending &&
+                                !msg.isFailed &&
+                                msg.senderRole != 'system' &&
+                                msg.type != 'system' &&
+                                msg.type != 'status') {
+                              lastMineIndex = i;
+                              break;
+                            }
+                          }
+                          var peerRepliedAfter = false;
+                          if (lastMineIndex >= 0) {
+                            for (var i = lastMineIndex + 1;
+                                i < _messages.length;
+                                i++) {
+                              final msg = _messages[i];
+                              if (msg.senderRole != _myRole &&
+                                  msg.senderRole != 'system' &&
+                                  msg.type != 'system' &&
+                                  msg.type != 'status') {
+                                peerRepliedAfter = true;
+                                break;
+                              }
+                            }
+                          }
+                          return ListView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
+                            itemCount: _messages.length,
+                            itemBuilder: (context, index) {
+                              final m = _messages[index];
+                              final isMine = m.senderRole == _myRole;
+                              return _OrderBubble(
+                                message: m,
+                                isMine: isMine,
+                                bubbleMine: _bubbleMine,
+                                bubbleTheirs: _bubbleTheirs,
+                                showSeen: isMine &&
+                                    index == lastMineIndex &&
+                                    !peerRepliedAfter &&
+                                    m.id > 0 &&
+                                    _peerLastReadMsgId >= m.id,
+                                onRetry: m.isFailed &&
+                                        m.resolvedClientMsgId != null
+                                    ? () => _chat
+                                        .retryFailed(m.resolvedClientMsgId!)
+                                    : null,
+                              );
+                            },
                           );
                         },
                       ),
@@ -330,6 +381,7 @@ class _OrderBubble extends StatelessWidget {
     required this.isMine,
     required this.bubbleMine,
     required this.bubbleTheirs,
+    this.showSeen = false,
     this.onRetry,
   });
 
@@ -337,6 +389,7 @@ class _OrderBubble extends StatelessWidget {
   final bool isMine;
   final Color bubbleMine;
   final Color bubbleTheirs;
+  final bool showSeen;
   final VoidCallback? onRetry;
 
   String _t(String key, String fallback) {
@@ -391,83 +444,105 @@ class _OrderBubble extends StatelessWidget {
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxBubble),
-        child: GestureDetector(
-          onTap: onRetry,
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 2),
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-            decoration: BoxDecoration(
-              color: isMine ? bubbleMine : bubbleTheirs,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(12),
-                topRight: const Radius.circular(12),
-                bottomLeft: Radius.circular(isMine ? 12 : 3),
-                bottomRight: Radius.circular(isMine ? 3 : 12),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  message.body,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.3,
-                    color: AppColors.ink.withValues(
-                      alpha: (pending || failed) ? 0.75 : 1,
-                    ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment:
+              isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: onRetry,
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                decoration: BoxDecoration(
+                  color: isMine ? bubbleMine : bubbleTheirs,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(12),
+                    topRight: const Radius.circular(12),
+                    bottomLeft: Radius.circular(isMine ? 12 : 3),
+                    bottomRight: Radius.circular(isMine ? 3 : 12),
                   ),
                 ),
-                if (message.wasRedacted)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      _t('order_chat.contact_hidden', 'Contact hidden'),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: AppColors.mutedSoft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      message.body,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.3,
+                        color: AppColors.ink.withValues(
+                          alpha: (pending || failed) ? 0.75 : 1,
+                        ),
                       ),
                     ),
-                  ),
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (failed)
+                    if (message.wasRedacted)
                       Padding(
-                        padding: const EdgeInsets.only(right: 4),
+                        padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          _t(
-                            'order_chat.failed_tap',
-                            'Failed · tap to retry',
+                          _t('order_chat.contact_hidden', 'Contact hidden'),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.mutedSoft,
                           ),
-                          style: const TextStyle(fontSize: 10, color: Colors.red),
                         ),
-                      )
-                    else if (pending)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: Text(
-                          _t('order_chat.sending', 'Sending…'),
+                      ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (failed)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Text(
+                              _t(
+                                'order_chat.failed_tap',
+                                'Failed · tap to retry',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.red,
+                              ),
+                            ),
+                          )
+                        else if (pending)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Text(
+                              _t('order_chat.sending', 'Sending…'),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          _timeLabel(),
                           style: const TextStyle(
                             fontSize: 10,
                             color: AppColors.muted,
                           ),
                         ),
-                      ),
-                    Text(
-                      _timeLabel(),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: AppColors.muted,
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
+            if (showSeen)
+              Padding(
+                padding: const EdgeInsets.only(top: 1, bottom: 4, right: 2),
+                child: Text(
+                  _t('order_chat.seen', 'Seen'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF667781),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

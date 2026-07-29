@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
-import 'package:food_app/pages/home/category_details_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
-
+import 'package:food_app/utils/store_navigation_helper.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -48,6 +50,11 @@ class BusinessTypesSection extends ConsumerWidget {
           return const SizedBox.shrink();
         }
 
+        // Prefetch Uniqque Market so Groceries opens like a store card.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          prefetchUniqqueMarketFromBusinessTypes(ref, backendBusinessTypes);
+        });
+
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
@@ -55,13 +62,13 @@ class BusinessTypesSection extends ConsumerWidget {
               // First Row - 3 items
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: _buildRowItems(context, backendBusinessTypes, 0, 3),
+                children: _buildRowItems(context, ref, backendBusinessTypes, 0, 3),
               ),
               const SizedBox(height: 12),
               // Second Row - 3 items (or remaining items)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: _buildRowItems(context, backendBusinessTypes, 3, 6),
+                children: _buildRowItems(context, ref, backendBusinessTypes, 3, 6),
               ),
             ],
           ),
@@ -72,9 +79,10 @@ class BusinessTypesSection extends ConsumerWidget {
 
   List<Widget> _buildRowItems(
     BuildContext context,
-    List<dynamic> businessTypes, 
-    int startIndex, 
-    int endIndex
+    WidgetRef ref,
+    List<dynamic> businessTypes,
+    int startIndex,
+    int endIndex,
   ) {
     List<Widget> rowItems = [];
     
@@ -96,14 +104,13 @@ class BusinessTypesSection extends ConsumerWidget {
           child: GestureDetector(
             onTap: () {
               onBusinessTypeSelected(typeName);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CategoryDetailsPage(
-                    categoryName: typeName,
-                    businessTypeId: typeId,
-                    categoryColor: primaryYellow,
-                  ),
+              unawaited(
+                openMarketTypeOrUniqqueMarket(
+                  context: context,
+                  ref: ref,
+                  typeName: typeName,
+                  typeId: typeId,
+                  categoryColor: primaryYellow,
                 ),
               );
             },

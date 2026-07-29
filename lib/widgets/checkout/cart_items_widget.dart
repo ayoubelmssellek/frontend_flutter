@@ -453,9 +453,7 @@ class CartItemsWidget extends ConsumerWidget {
                           children: [
                             Text(
                               variablePrice
-                                  ? variablePriceLabel(
-                                      unit: productUnit(item),
-                                    )
+                                  ? budgetAmountLabel(totalPrice)
                                   : '${totalPrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
                               style: TextStyle(
                                 color: variablePrice
@@ -647,6 +645,22 @@ class CartItemsWidget extends ConsumerWidget {
     int quantity,
     Map<String, dynamic> item,
   ) {
+    // Prepaid budget lines: qty is always 1 — no +/- (was misread as +1 DH).
+    if (productIsVariablePrice(item)) {
+      return IconButton(
+        tooltip: tr('common.remove'),
+        icon: Icon(Icons.delete_outline, color: greyText, size: 22),
+        onPressed: () async {
+          await cartService.removeItem(itemKey);
+        },
+        padding: const EdgeInsets.all(4),
+        constraints: const BoxConstraints(
+          minWidth: 36,
+          minHeight: 36,
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: white,

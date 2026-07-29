@@ -9,6 +9,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/utils/product_pricing.dart';
 import 'order_theme.dart';
 import 'order_helpers.dart';
 import 'order_card.dart';
@@ -354,26 +355,44 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                                   spacing: 6,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Text(
-                                      '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: primaryYellow,
-                                      ),
-                                    ),
-                                    if (hasUnitDiscount)
+                                    if (item.isVariablePrice) ...[
                                       Text(
-                                        '${item.baseUnitPrice.toStringAsFixed(2)}',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: greyText,
-                                          decoration: TextDecoration.lineThrough,
+                                        item.budgetHint.isNotEmpty
+                                            ? item.budgetHint
+                                            : formatOrderBudgetHint(
+                                                isVariablePrice: true,
+                                                budgetAmount:
+                                                    item.resolvedBudgetAmount,
+                                              ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: primaryYellow,
                                         ),
                                       ),
+                                    ] else ...[
+                                      Text(
+                                        '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: primaryYellow,
+                                        ),
+                                      ),
+                                      if (hasUnitDiscount)
+                                        Text(
+                                          '${item.baseUnitPrice.toStringAsFixed(2)}',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: greyText,
+                                            decoration:
+                                                TextDecoration.lineThrough,
+                                          ),
+                                        ),
+                                    ],
                                   ],
                                 ),
-                                if (hasLineDiscount)
+                                if (hasLineDiscount && !item.isVariablePrice)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Text(
@@ -388,11 +407,16 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                               ],
                             ),
                           ),
-                          Text(
-                            item.quantityLabel,
-                            style: const TextStyle(fontSize: 12, color: greyText),
-                          ),
-                          const SizedBox(width: 10),
+                          if (!item.isVariablePrice &&
+                              item.quantityLabel.isNotEmpty)
+                            Text(
+                              item.quantityLabel,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: greyText,
+                              ),
+                            ),
+                          if (!item.isVariablePrice) const SizedBox(width: 10),
                           Text(
                             '${item.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
                             style: const TextStyle(

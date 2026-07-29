@@ -8,6 +8,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,7 @@ class _ClientServiceRequestsPageState
     extends ConsumerState<ClientServiceRequestsPage> {
   /// True only while refreshing an already-visible list (thin top bar).
   bool _refreshing = false;
+  List<ClientOrder> _inboxOrders = const [];
 
   @override
   void initState() {
@@ -50,7 +52,7 @@ class _ClientServiceRequestsPageState
     // Cache first — request + order sections (parity with driver Messages).
     await Future.wait([
       ref.read(clientServiceRequestsProvider.notifier).ensureHydrated(),
-      ref.read(clientOrdersProvider.notifier).ensureHydrated(),
+      _hydrateOrderInbox(),
     ]);
     await Future.wait([
       ref.read(clientServiceRequestsProvider.notifier).load(),
@@ -59,18 +61,33 @@ class _ClientServiceRequestsPageState
     if (mounted) setState(() => _refreshing = false);
   }
 
+  Future<void> _hydrateOrderInbox() async {
+    final cached = await OrderChatLocalStore.instance.loadClientInbox();
+    if (!mounted || cached.isEmpty) return;
+    setState(() => _inboxOrders = cached);
+  }
+
   Future<void> _loadOrderChats() async {
     final clientId = ref.read(clientIdProvider);
     if (clientId == 0) return;
-    await ref
-        .read(clientOrdersProvider.notifier)
-        .refreshClientOrders(clientId, caller: 'clientChats');
+    try {
+      final page = await ref.read(orderRepositoryProvider).getClientOrdersPage(
+            page: 1,
+            perPage: 30,
+            chatInbox: true,
+            caller: 'clientChatsInbox',
+          );
+      final live =
+          page.orders.where(ChatInboxRules.clientOrderInInbox).toList();
+      await OrderChatLocalStore.instance.saveClientInbox(live);
+      if (mounted) setState(() => _inboxOrders = live);
+    } catch (_) {
+      // Keep hydrated inbox on error.
+    }
   }
 
   List<ClientOrder> _chatOrders() {
-    final state = ref.watch(clientOrdersProvider).valueOrNull;
-    final orders = state?.orders ?? const <ClientOrder>[];
-    return orders.where(ChatInboxRules.clientOrderInInbox).toList()
+    return List<ClientOrder>.from(_inboxOrders)
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
@@ -147,18 +164,21 @@ class _ClientServiceRequestsPageState
       ).then((_) => _load(silent: true));
       return;
     }
-    if (req.canChat || req.isDelivered || req.isCompleted || req.isCancelled) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ServiceRequestChatPage(
-            requestId: req.id,
-            isDriver: false,
-            initialRequest: req,
-          ),
-        ),
-      ).then((_) => _load(silent: true));
+    // Inbox already filters closed threads; only open live chats.
+    if (!ChatInboxRules.serviceRequestInInbox(req) &&
+        !ChatInboxRules.serviceRequestChatOpen(req)) {
+      return;
     }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServiceRequestChatPage(
+          requestId: req.id,
+          isDriver: false,
+          initialRequest: req,
+        ),
+      ),
+    ).then((_) => _load(silent: true));
   }
 
   void _openThread(_ChatThread thread) => _open(thread.primary);

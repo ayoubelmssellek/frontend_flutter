@@ -11,9 +11,11 @@ class ChatInboxRules {
 
   static const Duration activeMaxAge = Duration(hours: 24);
 
+  /// Missing clock → treat as closed (never keep a thread forever).
   static bool _withinActiveWindow(DateTime? start) {
-    if (start == null) return true;
-    return DateTime.now().difference(start) < activeMaxAge;
+    if (start == null) return false;
+    final age = DateTime.now().toUtc().difference(start.toUtc());
+    return age < activeMaxAge;
   }
 
   static DateTime? _parse(String? raw) {
@@ -47,22 +49,35 @@ class ChatInboxRules {
   /// Service request — inbox row (waiting + live negotiation/delivery).
   static bool serviceRequestInInbox(ServiceRequestModel r) {
     if (r.isCancelled || r.isCompleted || r.isDelivered) return false;
-    if (r.isOpen || r.isClaimed || r.isQuoted) return true;
+
+    // Do NOT use updatedAt — message traffic would reset the 24h window.
+    if (r.isOpen) {
+      return _withinActiveWindow(_parse(r.createdAt));
+    }
+    if (r.isClaimed || r.isQuoted) {
+      return _withinActiveWindow(
+        _parse(r.claimedAt) ?? _parse(r.createdAt),
+      );
+    }
     if (r.isAccepted) {
       return _withinActiveWindow(
-        _parse(r.acceptedAt) ?? _parse(r.updatedAt) ?? _parse(r.createdAt),
+        _parse(r.acceptedAt) ?? _parse(r.createdAt),
       );
     }
     return false;
   }
 
-  /// Free-text chat after price agreed (accepted) — same 24h window.
+  /// Free-text chat after claim / quote / accept — same 24h + terminal rules.
   static bool serviceRequestChatOpen(ServiceRequestModel r) {
     if (r.isCancelled || r.isCompleted || r.isDelivered) return false;
-    if (r.isClaimed || r.isQuoted) return true; // negotiation still live
+    if (r.isClaimed || r.isQuoted) {
+      return _withinActiveWindow(
+        _parse(r.claimedAt) ?? _parse(r.createdAt),
+      );
+    }
     if (r.isAccepted) {
       return _withinActiveWindow(
-        _parse(r.acceptedAt) ?? _parse(r.updatedAt) ?? _parse(r.createdAt),
+        _parse(r.acceptedAt) ?? _parse(r.createdAt),
       );
     }
     return false;

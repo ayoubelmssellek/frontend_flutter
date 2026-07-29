@@ -47,6 +47,8 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   String _searchQuery = '';
   /// When true: hide app bar + subcategory chips; keep search pinned.
   bool _chromeCollapsed = false;
+  /// Avoid firing background refresh on every rebuild (was causing dispose crashes).
+  bool _subcategoryRefreshScheduled = false;
 
   static const double _collapseScrollThreshold = 12;
 
@@ -414,6 +416,8 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               centerTitle: false,
             ),
       body: subcategoriesAsync.when(
+        skipLoadingOnReload: true,
+        skipLoadingOnRefresh: true,
         loading: () => _buildModernLoadingState(),
         error: (err, stack) => _buildModernErrorState(
           _tr(
@@ -422,7 +426,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
           ),
         ),
         data: (subcategoriesResult) {
-          if ((subcategoriesResult['from_cache'] ?? false) == true) {
+          final fromCache = (subcategoriesResult['from_cache'] ?? false) == true;
+          final stale = (subcategoriesResult['cache_stale'] ?? false) == true;
+          if (fromCache && stale && !_subcategoryRefreshScheduled) {
+            _subcategoryRefreshScheduled = true;
             unawaited(
               refreshSubcategoriesInBackground(
                 ref,
@@ -472,6 +479,8 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     }
 
     return ownersAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => Column(
         children: [
           _buildShopsHeader(subcategories),
@@ -603,15 +612,18 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   }
 
   Widget _buildSubcategoryFilterRow(List<dynamic> subcategories) {
+    final typeImage = _businessTypeImage();
     final cards = subcategories
         .whereType<Map>()
         .map((entry) {
           final id = int.tryParse(entry['id']?.toString() ?? '');
           if (id == null) return null;
+          final subImage = (entry['image']?.toString() ?? '').trim();
           return {
             'id': id,
             'name': (entry['name']?.toString() ?? '').trim(),
-            'image': entry['image']?.toString(),
+            // Prefer subcategory image; otherwise use the parent type image.
+            'image': subImage.isNotEmpty ? subImage : typeImage,
           };
         })
         .whereType<Map<String, dynamic>>()
@@ -631,7 +643,7 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
             return _buildSubcategoryFilterItem(
               id: null,
               name: _tr('common.all', 'All'),
-              image: null,
+              image: typeImage,
               selected: _selectedSubcategoryId == null,
               theme: const _SubcategoryTheme(
                 icon: Icons.apps_rounded,
@@ -656,6 +668,22 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         },
       ),
     );
+  }
+
+  /// Home-tile image for this business type (fallback when subcategory has none).
+  String? _businessTypeImage() {
+    final result = ref.watch(businessTypesProvider).asData?.value;
+    if (result == null || result['success'] != true) return null;
+    final list = result['data'];
+    if (list is! List) return null;
+    for (final raw in list) {
+      if (raw is! Map) continue;
+      final id = int.tryParse(raw['id']?.toString() ?? '');
+      if (id != widget.businessTypeId) continue;
+      final img = (raw['type_image']?.toString() ?? '').trim();
+      return img.isEmpty ? null : img;
+    }
+    return null;
   }
 
   Widget _buildSubcategoryFilterItem({
@@ -695,8 +723,21 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
                         imageUrl: image,
                         fit: BoxFit.cover,
                         placeholder: 'default',
-                        errorBuilder: (_, __, ___) =>
-                            _subcategoryFilterFallback(theme),
+                        errorBuilder: (_, __, ___) {
+                          final typeImg = _businessTypeImage();
+                          if (typeImg != null &&
+                              typeImg.isNotEmpty &&
+                              typeImg != image) {
+                            return CustomNetworkImage(
+                              imageUrl: typeImg,
+                              fit: BoxFit.cover,
+                              placeholder: 'default',
+                              errorBuilder: (_, __, ___) =>
+                                  _subcategoryFilterFallback(theme),
+                            );
+                          }
+                          return _subcategoryFilterFallback(theme);
+                        },
                       )
                     : _subcategoryFilterFallback(theme),
               ),
@@ -1051,173 +1092,189 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   }
 
   Widget _buildModernErrorState(String error) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: secondaryRed.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.error_outline_rounded,
-                size: 40,
-                color: secondaryRed,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              _tr(
-                "category_details_page.Something_went_wrong",
-                "Something went wrong",
-              ),
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: black,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              error,
-              style: TextStyle(fontSize: 14, color: greyText, height: 1.4),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () {
-                ref.invalidate(
-                  localizedSubcategoriesProvider(_subcategoriesArgs()),
-                );
-                if (_selectedSubcategoryId != null) {
-                  ref
-                      .read(
-                        ownersBySubcategoryProvider(
-                          OwnersBySubcategoryArgs(
-                            typeId: widget.businessTypeId,
-                            subcategoryId: _selectedSubcategoryId!,
-                          ),
-                        ).notifier,
-                      )
-                      .refresh();
-                } else {
-                  ref
-                      .read(
-                        ownersByTypeProvider(
-                          OwnersByTypeArgs(typeId: widget.businessTypeId),
-                        ).notifier,
-                      )
-                      .refresh();
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 64),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: secondaryRed.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 40,
+                    color: secondaryRed,
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 14,
+                const SizedBox(height: 24),
+                Text(
+                  _tr(
+                    "category_details_page.Something_went_wrong",
+                    "Something went wrong",
+                  ),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: black,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                minimumSize: const Size(double.infinity, 50),
-              ),
-              child: Text(
-                _tr("category_details_page.Try_Again", "Try Again"),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  style: TextStyle(fontSize: 14, color: greyText, height: 1.4),
+                  textAlign: TextAlign.center,
                 ),
-              ),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  onPressed: () {
+                    ref.invalidate(
+                      localizedSubcategoriesProvider(_subcategoriesArgs()),
+                    );
+                    if (_selectedSubcategoryId != null) {
+                      ref
+                          .read(
+                            ownersBySubcategoryProvider(
+                              OwnersBySubcategoryArgs(
+                                typeId: widget.businessTypeId,
+                                subcategoryId: _selectedSubcategoryId!,
+                              ),
+                            ).notifier,
+                          )
+                          .refresh();
+                    } else {
+                      ref
+                          .read(
+                            ownersByTypeProvider(
+                              OwnersByTypeArgs(typeId: widget.businessTypeId),
+                            ).notifier,
+                          )
+                          .refresh();
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: secondaryRed,
+                    foregroundColor: white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 14,
+                    ),
+                    minimumSize: const Size(double.infinity, 50),
+                  ),
+                  child: Text(
+                    _tr("category_details_page.Try_Again", "Try Again"),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   Widget _buildModernEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                color: lightGrey,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.search_off_rounded, size: 50, color: greyText),
-            ),
-            const SizedBox(height: 24),
-            // âœ… UPDATED: Use translated category name in empty state message
-            Text(
-              _tr(
-                "category_details_page.no_category_found",
-                "Ù„Ù… ÙŠØªÙ… Ø§Ù„Ø¹Ø«ÙˆØ± Ø¹Ù„Ù‰ {category}",
-              ).replaceAll(
-                '{category}',
-                _translateCategoryName(widget.categoryName),
-              ),
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: black,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _tr(
-                "category_details_page.We_couldn't_find_any_businesses_in_this_category",
-                "We couldn't find any businesses in this category.",
-              ),
-              style: TextStyle(fontSize: 15, color: greyText, height: 1.4),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _tr(
-                "category_details_page.Please_check_back_later",
-                "Please check back later.",
-              ),
-              style: TextStyle(fontSize: 14, color: greyText),
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 64),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    color: lightGrey,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.search_off_rounded,
+                    size: 50,
+                    color: greyText,
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 14,
+                const SizedBox(height: 24),
+                Text(
+                  _tr(
+                    "category_details_page.no_category_found",
+                    "No {category} found",
+                  ).replaceAll(
+                    '{category}',
+                    _translateCategoryName(widget.categoryName),
+                  ),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: black,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                minimumSize: const Size(double.infinity, 50),
-              ),
-              child: Text(
-                _tr("category_details_page.Go_Back", "Go Back"),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
+                const SizedBox(height: 12),
+                Text(
+                  _tr(
+                    "category_details_page.We_couldn't_find_any_businesses_in_this_category",
+                    "We couldn't find any businesses in this category.",
+                  ),
+                  style: TextStyle(fontSize: 15, color: greyText, height: 1.4),
+                  textAlign: TextAlign.center,
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  _tr(
+                    "category_details_page.Please_check_back_later",
+                    "Please check back later.",
+                  ),
+                  style: TextStyle(fontSize: 14, color: greyText),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: secondaryRed,
+                    foregroundColor: white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 14,
+                    ),
+                    minimumSize: const Size(double.infinity, 50),
+                  ),
+                  child: Text(
+                    _tr("category_details_page.Go_Back", "Go Back"),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

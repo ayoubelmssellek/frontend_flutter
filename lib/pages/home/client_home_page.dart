@@ -14,17 +14,20 @@ import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/pages/cart/cart_checkout_nav.dart';
+import 'package:food_app/pages/home/favorites_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 // import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/favorites_provider.dart';
 import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/rating_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/chat_outbox_sync.dart';
 import 'package:food_app/services/error_handler_service.dart';
+import 'package:food_app/services/analytics_service.dart';
 import 'package:food_app/widgets/home_page/business_types.dart';
 import 'package:food_app/widgets/home_page/custom_app_bar.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
@@ -71,7 +74,12 @@ final clientHomeStateProvider =
 String _tr(String key, String fallback) {
   try {
     final translation = key.tr();
-    return translation == key ? fallback : translation;
+    if (translation.isEmpty ||
+        translation == key ||
+        translation.startsWith('home_page.')) {
+      return fallback;
+    }
+    return translation;
   } catch (e) {
     return fallback;
   }
@@ -303,6 +311,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     _initConnectivity();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppAnalytics.setUserRole('client');
+      AppAnalytics.logScreenView('client_home');
       ref.read(clientHomeStateProvider.notifier).clearError();
 
       _primeHomeSections();
@@ -753,8 +763,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     }
 
     final showChats = _hasActiveChats;
-    // Visual without chats: 0 home, 1 cart, 2 profile
-    // Visual with chats: 0 home, 1 chats, 2 cart, 3 profile
+    // Visual without chats: 0 home, 1 favorites, 2 cart, 3 you
+    // Visual with chats: 0 home, 1 chats, 2 favorites, 3 cart, 4 you
     final int logical;
     if (showChats) {
       logical = visualIndex;
@@ -770,20 +780,23 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         _navigateToChats();
         break;
       case 2:
-        _navigateToCheckout();
+        _navigateToFavorites();
         break;
       case 3:
+        _navigateToCheckout();
+        break;
+      case 4:
         _navigateToProfile();
         break;
     }
   }
 
   int _visualBottomIndex(bool showChats) {
-    if (showChats) return _currentIndex.clamp(0, 3);
-    // Logical: 0 home, 1 chats, 2 cart, 3 profile → visual without chats
+    if (showChats) return _currentIndex.clamp(0, 4);
+    // Logical: 0 home, 1 chats, 2 fav, 3 cart, 4 you → visual without chats
     if (_currentIndex <= 0) return 0;
     if (_currentIndex == 1) return 0; // chats gone → highlight home
-    return (_currentIndex - 1).clamp(0, 2);
+    return (_currentIndex - 1).clamp(0, 3);
   }
 
   BottomNavigationBarItem _navItem({
@@ -814,10 +827,38 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     );
   }
 
+  String _navLabel(String key, String fallback) {
+    // Prefer nested/flat home_page.* keys.
+    final nested = 'home_page.$key';
+    try {
+      final t = nested.tr();
+      if (t.isNotEmpty && t != nested && !t.startsWith('home_page.')) {
+        return t;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   void _navigateToProfile() {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ProfilePage()),
+    );
+  }
+
+  void _navigateToFavorites() {
+    final loggedIn = ref.read(authStateProvider);
+    if (!loggedIn) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      return;
+    }
+    unawaited(ref.read(favoritesProvider.notifier).refresh());
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const FavoritesPage()),
     );
   }
 
@@ -1138,6 +1179,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   }
 
   Widget _buildBottomNavBar() {
+    // Rebuild labels when app language changes.
+    context.locale;
     final showChats = _hasActiveChats;
     final visualSelected = _visualBottomIndex(showChats);
     final items = <BottomNavigationBarItem>[
@@ -1146,7 +1189,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
         visualSelected: visualSelected,
         showChats: showChats,
         icon: Icons.home_rounded,
-        label: _tr('home_page.home', 'Home'),
+        label: _navLabel('home', 'Home'),
       ),
       if (showChats)
         _navItem(
@@ -1154,21 +1197,28 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           visualSelected: visualSelected,
           showChats: showChats,
           icon: Icons.chat_bubble_rounded,
-          label: _tr('home_page.chats', 'Chats'),
+          label: _navLabel('chats', 'Chats'),
         ),
       _navItem(
         logicalIndex: 2,
         visualSelected: visualSelected,
         showChats: showChats,
-        icon: Icons.shopping_cart_rounded,
-        label: _tr('home_page.cart', 'Cart'),
+        icon: Icons.favorite_rounded,
+        label: _navLabel('favorites', 'Favorites'),
       ),
       _navItem(
         logicalIndex: 3,
         visualSelected: visualSelected,
         showChats: showChats,
+        icon: Icons.shopping_cart_rounded,
+        label: _navLabel('cart', 'Cart'),
+      ),
+      _navItem(
+        logicalIndex: 4,
+        visualSelected: visualSelected,
+        showChats: showChats,
         icon: Icons.person_rounded,
-        label: _tr('home_page.profile', 'Profile'),
+        label: _navLabel('you', 'You'),
       ),
     ];
 

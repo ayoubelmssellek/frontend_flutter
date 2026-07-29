@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:food_app/core/cart_storage.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 class CartService extends ChangeNotifier {
   final Map<String, Map<String, dynamic>> _cartItems = {};
@@ -85,18 +86,10 @@ int get totalItems {
   bool get hasOnlyVariablePriceItems =>
       hasVariablePriceItems && !hasFixedPriceItems;
 
-  /// True when adding [isVariable] would mix priced + no-price lines.
-  bool wouldMixPriceTypes({required bool addingVariable}) {
-    if (isEmpty) return false;
-    if (addingVariable) return hasFixedPriceItems;
-    return hasVariablePriceItems;
-  }
-
-  /// Checkout UI: never list no-price (request-only) lines.
+  /// Checkout UI: all cart lines (fixed + prepaid budgets).
   Map<String, List<Map<String, dynamic>>> get groupedFixedCartItems {
     final Map<String, List<Map<String, dynamic>>> grouped = {};
     _cartItems.forEach((key, item) {
-      if (itemIsVariablePrice(item)) return;
       final businessOwnerId =
           item['business_owner_id']?.toString() ?? 'unknown';
       final itemWithTotal = Map<String, dynamic>.from(item);
@@ -158,24 +151,18 @@ int get totalItems {
     return grouped;
   }
 
-  // ✅ NEW: Calculate total price for a single item including extras
   double _calculateItemTotalPrice(Map<String, dynamic> item) {
     double total = 0.0;
-    
-    // Variable-price weighables contribute 0 until weighed at fulfillment.
-    final isVariable = () {
-      final raw = item['is_variable_price'];
-      if (raw is bool) return raw;
-      final s = raw?.toString().toLowerCase().trim();
-      return s == '1' || s == 'true' || s == 'yes';
-    }();
 
-    if (!isVariable) {
-      final price = double.tryParse(item['price']?.toString() ?? '0.0') ?? 0.0;
-      final quantity = item['quantity'] ?? 1;
-      total += price * quantity;
-    }
-    
+    final price = double.tryParse(
+          (item['budget_amount'] ?? item['final_price'] ?? item['price'])
+                  ?.toString() ??
+              '0.0',
+        ) ??
+        0.0;
+    final quantity = item['quantity'] ?? 1;
+    total += price * quantity;
+
     // Extras prices
     final selectedExtras = item['selected_extras'] as List<dynamic>?;
     if (selectedExtras != null && selectedExtras.isNotEmpty) {
@@ -189,18 +176,22 @@ int get totalItems {
           if (flag is num) return flag != 0;
           if (flag is String) {
             final normalized = flag.toLowerCase().trim();
-            return normalized == '1' || normalized == 'true' || normalized == 'yes';
+            return normalized == '1' ||
+                normalized == 'true' ||
+                normalized == 'yes';
           }
-          return double.tryParse(extraMap['discount_amount']?.toString() ?? '0') != 0;
+          return double.tryParse(extraMap['discount_amount']?.toString() ?? '0') !=
+              0;
         }();
         final extraPrice = hasOffer && extraMap['final_price'] != null
-            ? double.tryParse(extraMap['final_price']?.toString() ?? '0.0') ?? 0.0
+            ? double.tryParse(extraMap['final_price']?.toString() ?? '0.0') ??
+                0.0
             : double.tryParse(extraMap['price']?.toString() ?? '0.0') ?? 0.0;
         final extraQuantity = extra['quantity'] ?? 1;
         total += extraPrice * extraQuantity;
       }
     }
-    
+
     return total;
   }
 
@@ -254,6 +245,24 @@ int get totalItems {
     return ids.toList();
   }
 
+  /// Shops that have at least one prepaid budget (non-priced) line.
+  List<int> getVariableBusinessOwnerIds() {
+    return getVariableItemCountsByShop().keys.toList();
+  }
+
+  /// shop_id → count of budget / non-priced items (qty summed per line).
+  Map<int, int> getVariableItemCountsByShop() {
+    final Map<int, int> counts = {};
+    for (var item in _cartItems.values) {
+      if (!itemIsVariablePrice(item)) continue;
+      final id = int.tryParse(item['business_owner_id']?.toString() ?? '');
+      if (id == null) continue;
+      final qty = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+      counts[id] = (counts[id] ?? 0) + (qty < 1 ? 1 : qty);
+    }
+    return counts;
+  }
+
   Future<void>? _initFuture;
   bool _initialized = false;
   /// Bumps on any in-memory cart write so a late disk load cannot wipe it.
@@ -290,9 +299,23 @@ int get totalItems {
 Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
   final String productId = product['id'].toString();
   final String businessOwnerId = product['business_owner_id']?.toString() ?? '1';
-  final String uniqueKey = '${productId}_$businessOwnerId';
+  final bool isVariable = () {
+    final raw = product['is_variable_price'];
+    if (raw is bool) return raw;
+    final s = raw?.toString().toLowerCase().trim();
+    return s == '1' || s == 'true' || s == 'yes';
+  }();
+  final double budgetAmount = double.tryParse(
+        (product['budget_amount'] ?? product['price'])?.toString() ?? '0',
+      ) ??
+      0.0;
+  final String uniqueKey = isVariable && budgetAmount > 0
+      ? '${productId}_${businessOwnerId}_b${budgetAmount.toStringAsFixed(2)}'
+      : '${productId}_$businessOwnerId';
   
-  final double price = double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0;
+  final double price = isVariable
+      ? budgetAmount
+      : (double.tryParse(product['price']?.toString() ?? '0.0') ?? 0.0);
   final String productName = product['product_name'] ?? product['name'] ?? 'Unknown Product';
   final String imageUrl = product['product_image']?.toString() ?? product['image']?.toString() ?? '';
   final String restaurantName = product['restaurantName'] ?? '';
@@ -317,6 +340,12 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
     if (product.containsKey('unit')) {
       _cartItems[uniqueKey]!['unit'] = product['unit'];
     }
+    if (isVariable && budgetAmount > 0) {
+      _cartItems[uniqueKey]!['budget_amount'] = budgetAmount;
+      _cartItems[uniqueKey]!['price'] = budgetAmount;
+      _cartItems[uniqueKey]!['final_price'] = budgetAmount;
+      _cartItems[uniqueKey]!['base_price'] = budgetAmount;
+    }
   } else {
     // Add new item
     _cartItems[uniqueKey] = {
@@ -330,6 +359,7 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
       'selected_extras': product['selected_extras'] ?? [],
       'is_variable_price': product['is_variable_price'] ?? false,
       'unit': product['unit'],
+      if (isVariable) 'budget_amount': budgetAmount,
       // offer snapshot
       'has_offer': product['has_offer'] ?? false,
       'discount_amount': product['discount_amount'] ?? 0,
@@ -346,13 +376,26 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
       'shop_phone': shopPhone,
       'business_type': businessType,
       'opening_time': product['opening_time']?.toString(),
-     'closing_time': product['closing_time']?.toString(),
+      'closing_time': product['closing_time']?.toString(),
+      // Used by "You might also like" complementary suggestions.
+      if (product['category_id'] != null) 'category_id': product['category_id'],
+      if (product['category_name'] != null)
+        'category_name': product['category_name']?.toString(),
+      if (product['parent_category_name'] != null)
+        'parent_category_name': product['parent_category_name']?.toString(),
     };
   }
 
   _markMutated();
   await saveCart(_cartItems);
   notifyListeners();
+  AppAnalytics.addToCart(
+    productId: productId,
+    shopId: businessOwnerId,
+    quantity: quantity,
+    price: price,
+    source: product['analytics_source']?.toString() ?? 'cart',
+  );
 }
 
 Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
@@ -409,6 +452,14 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
   _markMutated();
   await saveCart(_cartItems);
   notifyListeners();
+  AppAnalytics.addToCart(
+    productId: packId,
+    shopId: businessOwnerId,
+    quantity: quantity,
+    price: price,
+    source: pack['analytics_source']?.toString() ?? 'pack',
+    isPack: true,
+  );
 }
 
   // ✅ NEW: Update item with complete data (for modal updates)
@@ -420,34 +471,45 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
   }
 
   Future<void> increaseQuantity(String uniqueKey) async {
-    if (_cartItems.containsKey(uniqueKey)) {
-      final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
-      _cartItems[uniqueKey]!['quantity'] = currentQuantity + 1;
-      _markMutated();
-      await saveCart(_cartItems);
-      notifyListeners();
-    }
+    if (!_cartItems.containsKey(uniqueKey)) return;
+    if (itemIsVariablePrice(_cartItems[uniqueKey]!)) return;
+    final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
+    _cartItems[uniqueKey]!['quantity'] = currentQuantity + 1;
+    _markMutated();
+    await saveCart(_cartItems);
+    notifyListeners();
   }
 
   Future<void> decreaseQuantity(String uniqueKey) async {
-    if (_cartItems.containsKey(uniqueKey)) {
-      final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
-      if (currentQuantity > 1) {
-        _cartItems[uniqueKey]!['quantity'] = currentQuantity - 1;
-      } else {
-        _cartItems.remove(uniqueKey);
-      }
-      _markMutated();
-      await saveCart(_cartItems);
-      notifyListeners();
+    if (!_cartItems.containsKey(uniqueKey)) return;
+    // Budget lines: remove on decrease (qty is always 1).
+    if (itemIsVariablePrice(_cartItems[uniqueKey]!)) {
+      await removeItem(uniqueKey);
+      return;
     }
+    final currentQuantity = _readQuantity(_cartItems[uniqueKey]!['quantity']);
+    if (currentQuantity > 1) {
+      _cartItems[uniqueKey]!['quantity'] = currentQuantity - 1;
+    } else {
+      _cartItems.remove(uniqueKey);
+    }
+    _markMutated();
+    await saveCart(_cartItems);
+    notifyListeners();
   }
 
   Future<void> removeItem(String uniqueKey) async {
+    final removed = _cartItems[uniqueKey];
     _cartItems.remove(uniqueKey);
     _markMutated();
     await saveCart(_cartItems);
     notifyListeners();
+    if (removed != null) {
+      AppAnalytics.removeFromCart(
+        productId: removed['id'] ?? removed['pack_id'],
+        shopId: removed['business_owner_id'],
+      );
+    }
   }
 
   Future<void> clearCart() async {
@@ -463,9 +525,6 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
     final List<Map<String, dynamic>> orderPacks = [];
 
     for (final item in _cartItems.values) {
-      // Never create a prepaid order line for weighables — request flow only.
-      if (itemIsVariablePrice(item)) continue;
-
       final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
       final businessOwnerId =
           int.tryParse(item['business_owner_id']?.toString() ?? '1') ?? 1;
@@ -499,21 +558,31 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
         'business_owner_id': businessOwnerId,
       };
 
-      // Add extras if they exist
-      final selectedExtras = item['selected_extras'] as List<dynamic>?;
-      if (selectedExtras != null && selectedExtras.isNotEmpty) {
-        final extrasList = selectedExtras
-            .map((extra) {
-              return {
-                'product_id': int.tryParse(extra['id'].toString()) ?? 0,
-                'quantity': extra['quantity'] ?? 1,
-              };
-            })
-            .where((extra) => (extra['product_id'] as int) > 0)
-            .toList();
+      if (itemIsVariablePrice(item)) {
+        final budget = double.tryParse(
+              (item['budget_amount'] ?? item['price'])?.toString() ?? '0',
+            ) ??
+            0;
+        if (budget <= 0) continue;
+        mainProduct['budget_amount'] = budget;
+        mainProduct['quantity'] = 1;
+      } else {
+        // Add extras if they exist
+        final selectedExtras = item['selected_extras'] as List<dynamic>?;
+        if (selectedExtras != null && selectedExtras.isNotEmpty) {
+          final extrasList = selectedExtras
+              .map((extra) {
+                return {
+                  'product_id': int.tryParse(extra['id'].toString()) ?? 0,
+                  'quantity': extra['quantity'] ?? 1,
+                };
+              })
+              .where((extra) => (extra['product_id'] as int) > 0)
+              .toList();
 
-        if (extrasList.isNotEmpty) {
-          mainProduct['extras'] = extrasList;
+          if (extrasList.isNotEmpty) {
+            mainProduct['extras'] = extrasList;
+          }
         }
       }
 

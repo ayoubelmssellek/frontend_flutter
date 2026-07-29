@@ -20,27 +20,13 @@ import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:food_app/pages/cart/cart_checkout_nav.dart';
-import 'package:food_app/pages/cart/services/cart_service.dart';
-import 'package:food_app/providers/cart/cart_provider.dart';
-import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/pages/auth/login_page.dart';
-import 'package:food_app/utils/product_pricing.dart';
-import 'package:food_app/utils/store_navigation_helper.dart';
-import 'package:food_app/core/image_helper.dart';
-import 'package:food_app/models/shop_model.dart';
-import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
+import 'package:food_app/providers/auth_providers.dart';
 
 enum _DeliverTo { myself, someoneElse }
 
 class CreateServiceRequestPage extends ConsumerStatefulWidget {
-  const CreateServiceRequestPage({
-    super.key,
-    this.weighableCartItems,
-  });
-
-  /// When set, this is a "buy by kg from cart" request — not freeform errand.
-  final List<Map<String, dynamic>>? weighableCartItems;
+  const CreateServiceRequestPage({super.key});
 
   @override
   ConsumerState<CreateServiceRequestPage> createState() =>
@@ -51,7 +37,6 @@ class _CreateServiceRequestPageState
     extends ConsumerState<CreateServiceRequestPage> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionCtrl = TextEditingController();
-  final _noteCtrl = TextEditingController();
   final _recipientCtrl = TextEditingController();
   final _recipientPhoneCtrl = TextEditingController();
 
@@ -63,82 +48,10 @@ class _CreateServiceRequestPageState
   final _imagePicker = ImagePicker();
   final List<File> _photos = [];
   static const _maxPhotos = 5;
-  bool _openingStore = false;
-
-  /// Live cart weighables (disk-backed). Falls back to nav snapshot until hydrate.
-  List<Map<String, dynamic>> _weighablesFrom(CartService cart) {
-    final live = cart.variablePriceItems;
-    if (live.isNotEmpty) return live;
-    final seed = widget.weighableCartItems;
-    if (seed != null && seed.isNotEmpty && !cart.isInitialized) {
-      return List<Map<String, dynamic>>.from(seed);
-    }
-    return live;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(cartServiceProvider).ensureInitialized());
-    });
-  }
-
-  Future<void> _openWeighableStore() async {
-    if (_openingStore) return;
-    setState(() => _openingStore = true);
-    try {
-      final cart = ref.read(cartServiceProvider);
-      await cart.ensureInitialized();
-      if (!mounted) return;
-      final fromCart = _weighablesFrom(cart)
-          .map((e) => int.tryParse(e['business_owner_id']?.toString() ?? ''))
-          .whereType<int>()
-          .where((id) => id > 0)
-          .toList();
-      if (fromCart.isNotEmpty) {
-        await openStoreProfileById(
-          context: context,
-          ref: ref,
-          storeId: fromCart.first,
-        );
-        return;
-      }
-
-      final result =
-          await ref.read(authRepositoryProvider).getWeighableStore();
-      if (!mounted) return;
-      if (result['success'] == true && result['data'] is Map) {
-        final shop = Shop.fromJson(
-          Map<String, dynamic>.from(result['data'] as Map),
-        );
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => RestaurantProfile(shop: shop, business: null),
-          ),
-        );
-        return;
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            srTr(
-              'weighable_store_unavailable',
-              'No weighable-products store found right now',
-            ),
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _openingStore = false);
-    }
-  }
 
   @override
   void dispose() {
     _descriptionCtrl.dispose();
-    _noteCtrl.dispose();
     _recipientCtrl.dispose();
     _recipientPhoneCtrl.dispose();
     super.dispose();
@@ -165,7 +78,11 @@ class _CreateServiceRequestPageState
   }
 
   Future<void> _pickSavedAddress() async {
-    final saved = await AddressSelectionSheet.show(context);
+    final saved = await AddressSelectionSheet.show(
+      context,
+      currentLocation: _pickedLocation,
+      currentSavedAddressId: _pickedSaved?.id,
+    );
     if (!mounted || saved == null) return;
     setState(() {
       _pickedLocation = saved.location;
@@ -175,25 +92,12 @@ class _CreateServiceRequestPageState
   }
 
   String? _composeLocationNotes() {
-    final parts = <String>[];
-    if (_deliverTo == _DeliverTo.someoneElse) {
-      final name = _recipientCtrl.text.trim();
-      final phone = _recipientPhoneCtrl.text.trim();
-      parts.add(
-        name.isNotEmpty
-            ? 'Gift / deliver to: $name'
-            : 'Gift / deliver to someone else',
-      );
-      if (phone.isNotEmpty) {
-        parts.add('Recipient phone: $phone');
-      }
-    }
+    // Gift details go as structured fields; notes stay address tips only.
     final savedNotes = _pickedSaved?.additionalNotes?.trim();
     if (savedNotes != null && savedNotes.isNotEmpty) {
-      parts.add(savedNotes);
+      return savedNotes;
     }
-    if (parts.isEmpty) return null;
-    return parts.join('\n');
+    return null;
   }
 
   bool _isValidRecipientPhone(String raw) {
@@ -359,23 +263,8 @@ class _CreateServiceRequestPageState
       photoPaths.add(path);
     }
 
-    final cart = ref.read(cartServiceProvider);
-    await cart.ensureInitialized();
-    if (!mounted) return;
-    final weighables =
-        List<Map<String, dynamic>>.from(_weighablesFrom(cart));
-    final isWeighableFlow = weighables.isNotEmpty;
-
-    final description = isWeighableFlow
-        ? () {
-            final base = buildWeighableRequestDescription(weighables);
-            final note = _noteCtrl.text.trim();
-            if (note.isEmpty) return base;
-            return '$base\n\n${srTr('weighable_desc_note', 'Note: {note}', namedArgs: {'note': note})}';
-          }()
-        : _descriptionCtrl.text.trim();
-
-    if (!isWeighableFlow && description.length < 10) {
+    final description = _descriptionCtrl.text.trim();
+    if (description.length < 10) {
       if (mounted) setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -399,39 +288,18 @@ class _CreateServiceRequestPageState
       if (floor != null && floor.isNotEmpty) 'floor': floor,
       if (locationNotes != null && locationNotes.isNotEmpty)
         'location_notes': locationNotes,
-      if (_deliverTo == _DeliverTo.someoneElse) 'is_gift': true,
+      if (_deliverTo == _DeliverTo.someoneElse) ...{
+        'is_gift': true,
+        'recipient_name': _recipientCtrl.text.trim(),
+        'recipient_phone': _recipientPhoneCtrl.text.trim(),
+      },
       if (photoPaths.isNotEmpty) 'photos': photoPaths,
-      if (isWeighableFlow)
-        'items': weighables.map((item) {
-          final qty = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
-          final unit = (item['unit']?.toString().trim().isNotEmpty == true)
-              ? item['unit'].toString().trim()
-              : 'kg';
-          return {
-            'product_id':
-                int.tryParse(item['id']?.toString() ?? '') ?? null,
-            'name': item['product_name']?.toString() ??
-                item['name']?.toString() ??
-                'Item',
-            'qty': qty,
-            'unit': unit,
-            'image': item['image']?.toString() ??
-                item['product_image']?.toString(),
-            'store': item['restaurantName']?.toString(),
-          };
-        }).toList(),
     });
 
     if (!mounted) return;
     setState(() => _submitting = false);
 
     if (result['success'] == true && result['request'] is ServiceRequestModel) {
-      if (isWeighableFlow) {
-        final keys = weighables
-            .map((e) => e['unique_key']?.toString() ?? '')
-            .where((k) => k.isNotEmpty);
-        await ref.read(cartServiceProvider).removeKeys(keys);
-      }
       if (!mounted) return;
       final req = result['request'] as ServiceRequestModel;
       Navigator.pushReplacement(
@@ -454,11 +322,6 @@ class _CreateServiceRequestPageState
 
   @override
   Widget build(BuildContext context) {
-    // Touch cart so weighable items rebuild when disk hydrate finishes.
-    final cart = ref.watch(cartServiceProvider);
-    final weighables = _weighablesFrom(cart);
-    final isWeighableFlow = weighables.isNotEmpty;
-
     final savedCount =
         ref.watch(savedAddressesProvider).valueOrNull?.length ?? 0;
     final hasLocation = _pickedLocation != null;
@@ -485,93 +348,13 @@ class _CreateServiceRequestPageState
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                isWeighableFlow
-                    ? srTr(
-                        'weighable_with_items_intro',
-                        'These cart items have no fixed price. Request a driver service with them — price is agreed in chat after weighing.',
-                      )
-                    : srTr(
-                        'create_intro',
-                        'Describe what you need, then pick where to deliver — same as checkout.',
-                      ),
+                srTr(
+                  'create_intro',
+                  'Describe what you need, then pick where to deliver — same as checkout.',
+                ),
                 textAlign: TextAlign.start,
                 style: const TextStyle(color: AppColors.body, height: 1.4),
               ),
-              if (!isWeighableFlow) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _openingStore ? null : _openWeighableStore,
-                  icon: _openingStore
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.storefront_outlined, size: 18),
-                  label: Text(
-                    srTr(
-                      'browse_weighable_store',
-                      'Browse weighable products store',
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: BorderSide(
-                      color: AppColors.primary.withValues(alpha: 0.55),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ],
-              if (isWeighableFlow) ...[
-                const SizedBox(height: 16),
-                Text(
-                  srTr('weighable_items_heading', 'Items to buy'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    color: AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                for (final item in weighables) ...[
-                  _WeighableCartTile(item: item),
-                  const SizedBox(height: 8),
-                ],
-                TextButton(
-                  onPressed: _openingStore ? null : _openWeighableStore,
-                  child: Text(
-                    srTr('add_more_from_store', 'Add more from store'),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                TextFormField(
-                  controller: _noteCtrl,
-                  maxLines: 2,
-                  maxLength: 300,
-                  textAlign: TextAlign.start,
-                  textDirection: srTextDirection(context),
-                  decoration: InputDecoration(
-                    labelText: srTr(
-                      'weighable_note_optional',
-                      'Note for driver (optional)',
-                    ),
-                    hintText: srTr(
-                      'weighable_note_hint',
-                      'e.g. Prefer ripe ones, from the market near …',
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    alignLabelWithHint: true,
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
               Text(
                 srTr('who_for', 'Who is this for?'),
@@ -598,8 +381,8 @@ class _CreateServiceRequestPageState
                   Expanded(
                     child: _DeliverChip(
                       selected: _deliverTo == _DeliverTo.someoneElse,
-                      icon: Icons.card_giftcard_outlined,
-                      label: srTr('gift_someone', 'Gift / someone else'),
+                      icon: Icons.person_add_alt_1_outlined,
+                      label: srTr('gift_someone', 'Someone else'),
                       onTap: () => setState(
                         () => _deliverTo = _DeliverTo.someoneElse,
                       ),
@@ -673,12 +456,18 @@ class _CreateServiceRequestPageState
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  // Match checkout: selected address uses a filled surface, empty stays white.
+                  color: hasLocation
+                      ? AppColors.surfaceStrong
+                      : Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _locationError != null
                         ? AppColors.primary
-                        : AppColors.hairlineSoft,
+                        : (hasLocation
+                            ? AppColors.surfaceStrong
+                            : AppColors.hairlineSoft),
+                    width: _locationError != null ? 1.5 : 1,
                   ),
                 ),
                 child: Column(
@@ -687,11 +476,20 @@ class _CreateServiceRequestPageState
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          hasLocation
-                              ? Icons.place
-                              : Icons.place_outlined,
-                          color: AppColors.primary,
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            hasLocation
+                                ? Icons.place
+                                : Icons.place_outlined,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -709,9 +507,12 @@ class _CreateServiceRequestPageState
                                         'choose_location',
                                         'Choose where to deliver',
                                       ),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
+                                  color: hasLocation
+                                      ? AppColors.ink
+                                      : AppColors.body,
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -731,7 +532,7 @@ class _CreateServiceRequestPageState
                                 Text(
                                   srTr(
                                     'gift_location_hint',
-                                    'Pick their address (gift drop-off).',
+                                    'Pick their address (drop-off for someone else).',
                                   ),
                                   style: const TextStyle(
                                     fontSize: 11,
@@ -759,6 +560,9 @@ class _CreateServiceRequestPageState
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.primary,
+                              backgroundColor: hasLocation
+                                  ? Colors.white
+                                  : Colors.transparent,
                               side: BorderSide(
                                 color: AppColors.primary.withValues(alpha: 0.5),
                               ),
@@ -786,6 +590,9 @@ class _CreateServiceRequestPageState
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.appBar,
+                              backgroundColor: hasLocation
+                                  ? Colors.white
+                                  : Colors.transparent,
                               disabledForegroundColor:
                                   AppColors.muted.withValues(alpha: 0.5),
                               side: BorderSide(
@@ -814,8 +621,7 @@ class _CreateServiceRequestPageState
                 ),
               ],
               const SizedBox(height: 16),
-              if (!isWeighableFlow)
-                TextFormField(
+              TextFormField(
                   controller: _descriptionCtrl,
                   maxLines: 5,
                   maxLength: 2000,
@@ -832,7 +638,6 @@ class _CreateServiceRequestPageState
                     alignLabelWithHint: true,
                   ),
                   validator: (v) {
-                    if (isWeighableFlow) return null;
                     if (v == null || v.trim().length < 10) {
                       return srTr(
                         'what_needed_min',
@@ -842,7 +647,7 @@ class _CreateServiceRequestPageState
                     return null;
                   },
                 ),
-              if (!isWeighableFlow) const SizedBox(height: 16),
+              const SizedBox(height: 16),
               Text(
                 srTr('add_photos', 'Photos (optional)'),
                 style: const TextStyle(
@@ -853,15 +658,10 @@ class _CreateServiceRequestPageState
               ),
               const SizedBox(height: 4),
               Text(
-                isWeighableFlow
-                    ? srTr(
-                        'weighable_photos_hint',
-                        'Optional — e.g. a photo of the produce counter or what you want.',
-                      )
-                    : srTr(
-                        'photos_hint',
-                        'Add up to 5 photos so the driver sees what you need.',
-                      ),
+                srTr(
+                  'photos_hint',
+                  'Add up to 5 photos so the driver sees what you need.',
+                ),
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
               const SizedBox(height: 10),
@@ -956,12 +756,7 @@ class _CreateServiceRequestPageState
                           ),
                         )
                       : Text(
-                          isWeighableFlow
-                              ? srTr(
-                                  'request_service_with_items',
-                                  'Request service with these items',
-                                )
-                              : srTr('send_to_drivers', 'Send to drivers'),
+                          srTr('send_to_drivers', 'Send to drivers'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
@@ -970,97 +765,6 @@ class _CreateServiceRequestPageState
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _WeighableCartTile extends StatelessWidget {
-  const _WeighableCartTile({required this.item});
-
-  final Map<String, dynamic> item;
-
-  @override
-  Widget build(BuildContext context) {
-    final name =
-        item['product_name']?.toString() ?? item['name']?.toString() ?? 'Item';
-    final qty = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
-    final store = item['restaurantName']?.toString().trim() ?? '';
-    final image = item['image']?.toString() ?? '';
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.hairline),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: image.trim().isEmpty
-                  ? ColoredBox(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      child: const Icon(Icons.scale, color: AppColors.primary),
-                    )
-                  : Image.network(
-                      ImageHelper.getImageUrl(image),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => ColoredBox(
-                        color: AppColors.primary.withValues(alpha: 0.08),
-                        child: const Icon(
-                          Icons.scale,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  formatProductAmount(qty, item),
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-                if (store.isNotEmpty)
-                  Text(
-                    store,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Text(
-            variablePriceLabel(unit: productUnit(item)),
-            style: const TextStyle(fontSize: 11, color: AppColors.muted),
-          ),
-        ],
       ),
     );
   }

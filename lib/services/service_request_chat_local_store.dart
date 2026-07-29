@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,8 +13,8 @@ class ServiceRequestChatLocalStore {
       ServiceRequestChatLocalStore._();
 
   static const _outboxKey = 'sr_chat.outbox.v1';
-  static const _clientListKey = 'sr_chat.client_list.v1';
-  static const _driverMineKey = 'sr_chat.driver_mine.v1';
+  static const _clientListKey = 'sr_chat.client_list.v2';
+  static const _driverMineKey = 'sr_chat.driver_mine.v2';
 
   final Map<int, List<ServiceRequestMessage>> _memMessages = {};
   List<Map<String, dynamic>>? _memClientList;
@@ -113,7 +114,7 @@ class ServiceRequestChatLocalStore {
 
   Future<List<Map<String, dynamic>>> loadClientList() async {
     if (_memClientList != null) {
-      return List<Map<String, dynamic>>.from(_memClientList!);
+      return _inboxMaps(_memClientList!);
     }
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_clientListKey);
@@ -125,15 +126,18 @@ class ServiceRequestChatLocalStore {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      _memClientList = list;
-      return List<Map<String, dynamic>>.from(list);
+      final live = _inboxMaps(list);
+      _memClientList = live;
+      return live;
     } catch (_) {
       return const [];
     }
   }
 
   Future<void> saveClientList(List<ServiceRequestModel> requests) async {
-    final list = requests.map((r) => r.toJson()).toList();
+    final live =
+        requests.where(ChatInboxRules.serviceRequestInInbox).toList();
+    final list = live.map((r) => r.toJson()).toList();
     _memClientList = list;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_clientListKey, jsonEncode(list));
@@ -146,7 +150,7 @@ class ServiceRequestChatLocalStore {
 
   Future<List<Map<String, dynamic>>> loadDriverMine() async {
     if (_memDriverMine != null) {
-      return List<Map<String, dynamic>>.from(_memDriverMine!);
+      return _inboxMaps(_memDriverMine!);
     }
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_driverMineKey);
@@ -158,15 +162,29 @@ class ServiceRequestChatLocalStore {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      _memDriverMine = list;
-      return List<Map<String, dynamic>>.from(list);
+      final live = _inboxMaps(list);
+      _memDriverMine = live;
+      return live;
     } catch (_) {
       return const [];
     }
   }
 
+  List<Map<String, dynamic>> _inboxMaps(List<Map<String, dynamic>> raw) {
+    final out = <Map<String, dynamic>>[];
+    for (final map in raw) {
+      try {
+        final r = ServiceRequestModel.fromJson(map);
+        if (ChatInboxRules.serviceRequestInInbox(r)) out.add(map);
+      } catch (_) {}
+    }
+    return out;
+  }
+
   Future<void> saveDriverMine(List<ServiceRequestModel> requests) async {
-    final list = requests.map((r) => r.toJson()).toList();
+    final live =
+        requests.where(ChatInboxRules.serviceRequestInInbox).toList();
+    final list = live.map((r) => r.toJson()).toList();
     _memDriverMine = list;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_driverMineKey, jsonEncode(list));

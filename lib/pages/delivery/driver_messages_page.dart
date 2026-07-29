@@ -7,6 +7,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -37,6 +38,7 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
       await Future.wait([
         ref.read(myOrdersProvider.notifier).ensureHydrated(),
         ref.read(driverServiceRequestsProvider.notifier).ensureHydrated(),
+        _hydrateOrderInbox(),
       ]);
       await Future.wait([
         ref.read(driverServiceRequestsProvider.notifier).load(),
@@ -47,26 +49,55 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
     }
   }
 
+  Future<void> _hydrateOrderInbox() async {
+    final cached = await OrderChatLocalStore.instance.loadDriverInbox();
+    if (cached.isEmpty) return;
+    final existing = ref.read(myOrdersProvider);
+    final byId = {for (final o in existing) o.id: o};
+    for (final o in cached) {
+      byId[o.id] = o;
+    }
+    ref.read(myOrdersProvider.notifier).state = byId.values.toList();
+  }
+
   Future<void> _ensureMyOrdersLoaded() async {
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
-      final result = await deliveryRepo.getMyOrders(page: 1, perPage: 30);
+      final result = await deliveryRepo.getMyOrders(
+        page: 1,
+        perPage: 30,
+        chatInbox: true,
+      );
       if (result['success'] != true) return;
       final dynamic data = result['data'];
-      List<Order> pageOrders = [];
+      List<Order> inboxOrders = [];
       if (data is List<Order>) {
-        pageOrders = data;
+        inboxOrders = data;
       } else if (data is List) {
-        pageOrders = data
+        inboxOrders = data
             .whereType<Map>()
             .map((e) => Order.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
+      final live =
+          inboxOrders.where(ChatInboxRules.driverOrderInInbox).toList();
+      await OrderChatLocalStore.instance.saveDriverInbox(live);
+
+      // Keep delivered/cancelled for My Orders history; drop expired accepted.
       final existing = ref.read(myOrdersProvider);
-      // Keep cached inbox if network returns empty (offline / transient).
-      if (pageOrders.isEmpty) return;
-      final byId = {for (final o in existing) o.id: o};
-      for (final o in pageOrders) {
+      final byId = <int, Order>{
+        for (final o in existing)
+          if (o.status != OrderStatus.accepted ||
+              ChatInboxRules.driverOrderInInbox(o))
+            o.id: o,
+      };
+      // Remove accepted not in the fresh inbox payload (closed server-side).
+      byId.removeWhere(
+        (id, o) =>
+            o.status == OrderStatus.accepted &&
+            !live.any((x) => x.id == id),
+      );
+      for (final o in live) {
         byId[o.id] = o;
       }
       ref.read(myOrdersProvider.notifier).state = byId.values.toList();
@@ -77,8 +108,12 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
     final orders = ref.watch(myOrdersProvider);
     return orders.where(ChatInboxRules.driverOrderInInbox).toList()
       ..sort((a, b) {
-        final at = a.acceptedDate ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bt = b.acceptedDate ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final at = a.acceptedDate ??
+            a.createdAt ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final bt = b.acceptedDate ??
+            b.createdAt ??
+            DateTime.fromMillisecondsSinceEpoch(0);
         return bt.compareTo(at);
       });
   }

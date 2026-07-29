@@ -119,31 +119,36 @@ class ShopCard extends StatelessWidget {
   }
 
   Widget _buildStatusBadge(bool isOpen) {
+    final Color accent = isOpen
+        ? const Color(0xFF15803D) // vivid green
+        : const Color(0xFFDC2626); // vivid red
+    final Color fill = isOpen
+        ? const Color(0xFFDCFCE7)
+        : const Color(0xFFFEE2E2);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: fill,
         borderRadius: AppRadii.fullAll,
+        border: Border.all(color: accent, width: 1.5),
         boxShadow: AppShadows.float,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: isOpen ? AppColors.success : AppColors.error,
-              shape: BoxShape.circle,
-            ),
+          Icon(
+            isOpen ? Icons.check_circle_rounded : Icons.cancel_rounded,
+            size: 14,
+            color: accent,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           Text(
             isOpen ? 'common.open_now'.tr() : 'common.closed_now'.tr(),
-            style: const TextStyle(
-              color: AppColors.ink,
+            style: TextStyle(
+              color: accent,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],

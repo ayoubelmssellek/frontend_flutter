@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 /// Handles HTTPS App/Universal links from:
 ///                    https://uniqque.online/open
@@ -16,6 +17,7 @@ import 'package:food_app/widgets/main_file_widgets/app_initialization_service.da
 ///                    https://uniqque.online/open/{storeId}/pack/{packId}
 ///                    https://uniqque.online/open/{storeId}/product/{productId}
 ///                    https://uniqque.online/open/promo/{code}
+/// Optional query attribution: ?utm_source=&utm_medium=&utm_campaign=&utm_content=&ref=
 class DeepLinkService {
   final WidgetRef ref;
   final GlobalKey<NavigatorState> navigatorKey;
@@ -44,20 +46,65 @@ class DeepLinkService {
       final initial = await _appLinks.getInitialLink();
       if (initial != null) {
         // Defer so the first route is fully pushed before we navigate.
-        WidgetsBinding.instance.addPostFrameCallback((_) => _handle(initial));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _handle(initial, coldStart: true);
+        });
       }
     } catch (_) {}
 
     // Warm start – app was already running / backgrounded.
     _sub = _appLinks.uriLinkStream.listen(
-      (uri) => _handle(uri),
+      (uri) => _handle(uri, coldStart: false),
       onError: (_) {},
     );
   }
 
   void dispose() => _sub?.cancel();
 
-  Future<void> _handle(Uri uri) async {
+  Map<String, String?> _attributionParams(Uri uri) {
+    String? q(String key) {
+      final v = uri.queryParameters[key]?.trim();
+      if (v == null || v.isEmpty) return null;
+      return v;
+    }
+
+    return {
+      'utm_source': q('utm_source'),
+      'utm_medium': q('utm_medium'),
+      'utm_campaign': q('utm_campaign'),
+      'utm_content': q('utm_content'),
+      'ref': q('ref') ?? q('source'),
+    };
+  }
+
+  void _trackDeepLink({
+    required Uri uri,
+    required String linkType,
+    required bool coldStart,
+    Object? storeId,
+    Object? productId,
+    Object? packId,
+    String? promoCode,
+  }) {
+    final attr = _attributionParams(uri);
+    final path = uri.path.toLowerCase().replaceAll(RegExp(r'/+$'), '');
+    AppAnalytics.deepLinkOpen(
+      linkType: linkType,
+      path: path.isEmpty ? '/' : path,
+      storeId: storeId,
+      productId: productId,
+      packId: packId,
+      promoCode: promoCode,
+      utmSource: attr['utm_source'],
+      utmMedium: attr['utm_medium'],
+      utmCampaign: attr['utm_campaign'],
+      utmContent: attr['utm_content'],
+      ref: attr['ref'],
+      coldStart: coldStart,
+    );
+  }
+
+  Future<void> _handle(Uri uri, {required bool coldStart}) async {
     final signature = _normalizeUriSignature(uri);
     final now = DateTime.now();
 
@@ -100,12 +147,23 @@ class DeepLinkService {
 
       // /open only - just open app, keep current screen
       if (segs.length == 1) {
+        _trackDeepLink(
+          uri: uri,
+          linkType: 'open_app',
+          coldStart: coldStart,
+        );
         return;
       }
 
       // /open/promo/{code}
       if (segs.length >= 3 && segs[1] == 'promo') {
         final code = segs[2];
+        _trackDeepLink(
+          uri: uri,
+          linkType: 'promo',
+          coldStart: coldStart,
+          promoCode: code.trim().toUpperCase(),
+        );
         _openPromo(code);
         return;
       }
@@ -130,16 +188,36 @@ class DeepLinkService {
             ? third
             : null;
 
+        final productId = isProductLink && segs.length >= 4
+            ? segs[3]
+            : legacyProductId;
+        final packId = isPackLink && segs.length >= 4 ? segs[3] : null;
+
+        final linkType = isPackLink
+            ? 'pack'
+            : (isProductLink || legacyProductId != null)
+                ? 'product'
+                : openOffers
+                    ? 'offers'
+                    : 'store';
+
+        _trackDeepLink(
+          uri: uri,
+          linkType: linkType,
+          coldStart: coldStart,
+          storeId: storeId,
+          productId: productId,
+          packId: packId,
+        );
+
         await openStoreProfileById(
           context: context,
           ref: ref,
           storeId: storeId,
           openPacksSection: isPackLink,
           openOffers: openOffers,
-          initialProductId: isProductLink && segs.length >= 4
-              ? segs[3]
-              : legacyProductId,
-          initialPackId: isPackLink && segs.length >= 4 ? segs[3] : null,
+          initialProductId: productId,
+          initialPackId: packId,
         );
         return;
       }

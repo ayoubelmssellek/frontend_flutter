@@ -25,8 +25,21 @@ String _tr(String key, String fallback) {
 class UserInfoWidget extends ConsumerStatefulWidget {
   final Map<String, dynamic> userData;
   final EdgeInsetsGeometry? margin;
+  /// Override the “Delivery to” section title (e.g. “Your location” for gifts).
+  final String? addressSectionTitle;
+  /// When false, hide map/saved pickers (read-only address display).
+  final bool allowChangeAddress;
+  /// When false, hide the delivery-address block (gift: only recipient address).
+  final bool showAddressSection;
 
-  const UserInfoWidget({super.key, required this.userData, this.margin});
+  const UserInfoWidget({
+    super.key,
+    required this.userData,
+    this.margin,
+    this.addressSectionTitle,
+    this.allowChangeAddress = true,
+    this.showAddressSection = true,
+  });
 
   @override
   ConsumerState<UserInfoWidget> createState() => _UserInfoWidgetState();
@@ -219,6 +232,7 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
             ),
           ),
 
+          if (widget.showAddressSection) ...[
           const Divider(height: 1),
 
           // Delivery Address Section
@@ -236,7 +250,8 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _tr('user_info_widget.delivery_to', 'التوصيل إلى'),
+                      widget.addressSectionTitle ??
+                          _tr('user_info_widget.delivery_to', 'التوصيل إلى'),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -250,7 +265,9 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
 
                 // Address display card
                 GestureDetector(
-                  onTap: _selectFromSavedAddresses,
+                  onTap: widget.allowChangeAddress
+                      ? _selectFromSavedAddresses
+                      : null,
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -343,11 +360,12 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                         const SizedBox(width: 8),
 
                         // Change arrow
-                        Icon(
-                          Icons.arrow_forward_ios,
-                          size: 14,
-                          color: greyText,
-                        ),
+                        if (widget.allowChangeAddress)
+                          Icon(
+                            Icons.arrow_forward_ios,
+                            size: 14,
+                            color: greyText,
+                          ),
                       ],
                     ),
                   ),
@@ -389,53 +407,25 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                   ),
                 ],
 
-                const SizedBox(height: 12),
+                if (widget.allowChangeAddress) ...[
+                  const SizedBox(height: 12),
 
-                // Action buttons
-                Row(
-                  children: [
-                    // Change address button
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _changeAddress,
-                        icon: const Icon(Icons.edit_location_alt, size: 16),
-                        label: Text(
-                          _tr('user_info_widget.change', 'تغيير'),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: secondaryRed,
-                          side: BorderSide(
-                            color: secondaryRed.withOpacity(0.5),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(width: 10),
-
-                    // Saved addresses button
-                    Expanded(
-                      child: savedAddressesAsync.when(
-                        data: (addresses) => OutlinedButton.icon(
-                          onPressed: addresses.isEmpty
-                              ? null
-                              : _selectFromSavedAddresses,
-                          icon: const Icon(Icons.bookmark_border, size: 16),
+                  // Action buttons
+                  Row(
+                    children: [
+                      // Change address button
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _changeAddress,
+                          icon: const Icon(Icons.edit_location_alt, size: 16),
                           label: Text(
-                            '${_tr("user_info_widget.saved", "المحفوظة")} (${addresses.length})',
+                            _tr('user_info_widget.change', 'تغيير'),
                             style: const TextStyle(fontSize: 13),
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: primaryYellow,
+                            foregroundColor: secondaryRed,
                             side: BorderSide(
-                              color: addresses.isEmpty
-                                  ? greyText.withOpacity(0.3)
-                                  : primaryYellow.withOpacity(0.5),
+                              color: secondaryRed.withOpacity(0.5),
                             ),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(
@@ -443,32 +433,63 @@ class _UserInfoWidgetState extends ConsumerState<UserInfoWidget> {
                             ),
                           ),
                         ),
-                        loading: () => OutlinedButton.icon(
-                          onPressed: null,
-                          icon: const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          label: Text(
-                            _tr("user_info_widget.saved", "المحفوظة"),
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                        error: (_, __) => const SizedBox.shrink(),
                       ),
-                    ),
-                  ],
-                ),
+
+                      const SizedBox(width: 10),
+
+                      // Saved addresses button
+                      Expanded(
+                        child: savedAddressesAsync.when(
+                          data: (addresses) => OutlinedButton.icon(
+                            onPressed: addresses.isEmpty
+                                ? null
+                                : _selectFromSavedAddresses,
+                            icon: const Icon(Icons.bookmark_border, size: 16),
+                            label: Text(
+                              '${_tr("user_info_widget.saved", "المحفوظة")} (${addresses.length})',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: primaryYellow,
+                              side: BorderSide(
+                                color: addresses.isEmpty
+                                    ? greyText.withOpacity(0.3)
+                                    : primaryYellow.withOpacity(0.5),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          loading: () => OutlinedButton.icon(
+                            onPressed: null,
+                            icon: const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            label: Text(
+                              _tr("user_info_widget.saved", "المحفوظة"),
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          error: (_, __) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
+          ],
         ],
       ),
     );

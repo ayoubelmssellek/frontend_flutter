@@ -15,6 +15,7 @@ import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/delivery_orders_bootstrap.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import 'package:food_app/services/error_handler_service.dart';
+import 'package:food_app/services/analytics_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'pending_delivery_men_page.dart';
 import 'approved_delivery_men_page.dart';
@@ -304,6 +305,7 @@ class _AdminHomePageState extends ConsumerState<AdminHomePage> {
 
     // ADD: Initialize connectivity
     _initConnectivity();
+    AppAnalytics.setUserRole('admin');
   }
 
   @override

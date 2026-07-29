@@ -98,9 +98,11 @@ class _Step3OrderConfirmationPageState
           order['subtotal_price'] ??
           order['subtotal'],
     );
-    final deliveryFee = _parseDouble(
-      pricing['delivery_fee'] ?? order['delivery_fee'],
-    );
+    final deliveryFee = (_parseDouble(
+              pricing['delivery_fee'] ?? order['delivery_fee'],
+            ) ??
+            0) +
+        (_parseDouble(pricing['collect_fee'] ?? order['collect_fee']) ?? 0);
     final serviceFee = _parseDouble(
       pricing['service_fee'] ?? order['service_fee'],
     );

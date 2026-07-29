@@ -16,7 +16,10 @@ import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
 import 'driver_cancel_order_page.dart';
 import 'driver_order_details_page.dart';
+import 'driver_service_request_history_list.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/widgets/gift_delivery_banner.dart';
 
 class MyOrdersPage extends ConsumerStatefulWidget {
   const MyOrdersPage({super.key});
@@ -25,7 +28,8 @@ class MyOrdersPage extends ConsumerStatefulWidget {
   ConsumerState<MyOrdersPage> createState() => _MyOrdersPageState();
 }
 
-class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
+class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
+    with SingleTickerProviderStateMixin {
   bool _isLoading = false;
   bool _isLoadingMore = false;
   bool _hasMore = true;
@@ -34,10 +38,12 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   final Set<int> _updatingOrderIds = {};
   final _scrollController = ScrollController();
   ProviderSubscription<int>? _reloadTickSub;
+  late final TabController _tabs;
 
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: 2, vsync: this);
     _scrollController.addListener(_onScroll);
 
     ref.listenManual<int>(myOrdersLoadRequestProvider, (previous, next) {
@@ -58,6 +64,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
 
   @override
   void dispose() {
+    _tabs.dispose();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _reloadTickSub?.close();
@@ -551,6 +558,35 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
   Widget build(BuildContext context) {
     final myOrders = ref.watch(myOrdersProvider);
 
+    return Column(
+      children: [
+        Material(
+          color: Colors.white,
+          child: TabBar(
+            controller: _tabs,
+            labelColor: AppColors.primary,
+            unselectedLabelColor: Colors.grey,
+            indicatorColor: AppColors.primary,
+            tabs: [
+              Tab(text: 'my_orders_page.tab_orders'.tr()),
+              Tab(text: 'my_orders_page.tab_requests'.tr()),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              _buildOrdersTab(myOrders),
+              const DriverServiceRequestHistoryListPage(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOrdersTab(List<Order> myOrders) {
     if (_isLoading && myOrders.isEmpty) {
       return _buildLoadingState();
     }
@@ -695,6 +731,26 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
+              ),
+              Builder(
+                builder: (_) {
+                  final gift = GiftDeliveryInfo.fromPayload(
+                    isGift: order.isGift,
+                    recipientName: order.recipientName,
+                    recipientPhone: order.recipientPhone,
+                    locationNotes: order.locationNotes,
+                    senderName: order.clientName,
+                    recipientAddress: order.address,
+                  );
+                  if (!gift.isGift) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: GiftDeliveryBanner(
+                      info: gift,
+                      compact: true,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 8),
 
@@ -922,7 +978,13 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${item.quantityLabel} ${item.productName}',
+                            item.isVariablePrice
+                                ? (item.budgetHint.isNotEmpty
+                                    ? '${item.budgetHint} ${item.productName}'
+                                    : item.productName)
+                                : (item.quantityLabel.isNotEmpty
+                                    ? '${item.quantityLabel} ${item.productName}'
+                                    : item.productName),
                             style: const TextStyle(fontSize: 12),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

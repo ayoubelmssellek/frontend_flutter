@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
@@ -14,7 +15,9 @@ import 'package:food_app/widgets/bussness_profile/restaurant_info.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/widgets/bussness_profile/product_card.dart';
 import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
+import 'package:food_app/widgets/bussness_profile/uniqque_market_hub.dart';
 import 'package:food_app/pages/restaurant_profile/market_category_browse_page.dart';
+import 'package:food_app/pages/restaurant_profile/uniqque_market_department_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
@@ -23,6 +26,8 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:food_app/providers/age_verification_provider.dart';
 import 'package:food_app/widgets/age_gate_dialog.dart';
+import 'package:food_app/utils/market_style.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
@@ -74,7 +79,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   int _activeSection = 0; // 0=Products/All, 1=Packs
   bool _isProgrammaticCategoryScroll = false;
   bool _categorySyncScheduled = false;
+  int _categoryScrollGen = 0;
   final Map<String, GlobalKey> _categorySectionKeys = {};
+  /// Marks the top of the products list (for scroll-offset math).
+  final GlobalKey _productsAnchorKey = GlobalKey();
+  /// Sticky yellow bar + category chips (measured for pin offset).
+  final GlobalKey _stickyHeaderKey = GlobalKey();
   /// Only used by the sticky chip row (never the in-body duplicate).
   final Map<String, GlobalKey> _stickyChipKeys = {};
 
@@ -134,6 +144,19 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         unawaited(hydrateAgeVerifiedProvider(ref));
       });
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppAnalytics.storeView(
+        shopId: widget.shop.id,
+        shopName: widget.shop.name,
+        businessType: widget.shop.businessType,
+        isOpen: widget.shop.isOpen,
+        source: widget.initialProductId != null
+            ? 'deeplink_product'
+            : (widget.initialPackId != null ? 'deeplink_pack' : 'profile'),
+      );
+      AppAnalytics.logScreenView('store_profile');
+    });
   }
 
   void _handleScroll() {
@@ -208,23 +231,32 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   void _scrollActiveChipIntoView(String category) {
-    // Prefer exact ensureVisible on the sticky row (keys only exist there).
+    if (!_categoryChipsController.hasClients) return;
+
     final key = _stickyChipKeys[category];
     final ctx = key?.currentContext;
     if (ctx != null && ctx.mounted) {
-      try {
-        Scrollable.ensureVisible(
-          ctx,
-          duration: const Duration(milliseconds: 240),
-          alignment: 0.5, // center chip so the full name is visible
-          curve: Curves.easeOut,
-        );
-      } catch (_) {}
-      return;
+      final chipBox = ctx.findRenderObject();
+      if (chipBox is RenderBox && chipBox.attached && chipBox.hasSize) {
+        try {
+          // Scroll ONLY the horizontal chips list (not the vertical page).
+          final viewport = RenderAbstractViewport.maybeOf(chipBox);
+          if (viewport != null) {
+            final revealed = viewport.getOffsetToReveal(chipBox, 0.5);
+            final max = _categoryChipsController.position.maxScrollExtent;
+            final target = revealed.offset.clamp(0.0, max);
+            _categoryChipsController.animateTo(
+              target,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOut,
+            );
+            return;
+          }
+        } catch (_) {}
+      }
     }
 
-    // Fallback before sticky header mounts: estimate from label length.
-    if (!_categoryChipsController.hasClients) return;
+    // Fallback before sticky chips mount: estimate from label length.
     final categories = _getCategories(_products);
     final index = categories.indexOf(category);
     if (index < 0) return;
@@ -233,14 +265,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     for (var i = 0; i < index; i++) {
       offset += _estimateChipWidth(categories[i]);
     }
-    final viewport = _categoryChipsController.position.viewportDimension;
+    final viewportW = _categoryChipsController.position.viewportDimension;
     final chipW = _estimateChipWidth(category);
-    final target = (offset - (viewport - chipW) / 2)
+    final target = (offset - (viewportW - chipW) / 2)
         .clamp(0.0, _categoryChipsController.position.maxScrollExtent);
 
     _categoryChipsController.animateTo(
       target,
-      duration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 260),
       curve: Curves.easeOut,
     );
   }
@@ -252,48 +284,152 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     return (32 + category.length * 7.5 + 8).clamp(72.0, 220.0);
   }
 
-  Future<void> _scrollToCategorySection(String category) async {
-    if (category == 'All') {
-      if (!_scrollController.hasClients) return;
-      _isProgrammaticCategoryScroll = true;
-      try {
-        await _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeInOut,
-        );
-      } finally {
-        _isProgrammaticCategoryScroll = false;
-      }
-      return;
+  /// Sticky app bar + category chips height (Uber Eats–style pin offset).
+  double _stickyCategoryInset({required double forTargetOffset}) {
+    // Sticky chrome only stays up once you've scrolled past the hero (~200).
+    if (forTargetOffset <= 180) return 0;
+    final measured = _stickyHeaderKey.currentContext?.findRenderObject();
+    if (measured is RenderBox && measured.hasSize && measured.size.height > 0) {
+      return measured.size.height;
+    }
+    return MediaQuery.paddingOf(context).top + kToolbarHeight + 52;
+  }
+
+  double? _productsListStartOffset() {
+    final ctx = _productsAnchorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return null;
+    final box = ctx.findRenderObject();
+    if (box is! RenderBox || !box.attached) return null;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return null;
+    try {
+      return viewport.getOffsetToReveal(box, 0.0).offset;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Absolute scroll offset so [category] header sits just under the sticky bar.
+  /// Same approach big apps use: measure once, one animateTo — never ensureVisible.
+  double? _measuredScrollOffsetForCategory(String category) {
+    final ctx = _categorySectionKeys[category]?.currentContext;
+    if (ctx == null || !ctx.mounted) return null;
+    final box = ctx.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return null;
+    try {
+      final revealTop = viewport.getOffsetToReveal(box, 0.0).offset;
+      final inset = _stickyCategoryInset(forTargetOffset: revealTop);
+      return revealTop - inset;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Approximate Y offset of [category] within the products sliver (fallback).
+  double _estimateCategoryOffsetInList(String category) {
+    const headerH = 52.0;
+    const productH = 116.0;
+    const spacerH = 16.0;
+
+    final filtered = _getFilteredProducts(_products);
+    final grouped = _groupProductsByCategory(filtered);
+    double offset = 0;
+    for (final entry in grouped.entries) {
+      if (entry.key == category) return offset;
+      offset += headerH + entry.value.length * productH + spacerH;
+    }
+    return offset;
+  }
+
+  Duration _scrollDurationForDistance(double distance) {
+    // Distance-scaled timing (Deliveroo / Uber Eats feel): short hops are snappy,
+    // long jumps still finish under ~0.5s without a sluggish easeInOut start.
+    final ms = (220 + distance * 0.38).round().clamp(240, 480);
+    return Duration(milliseconds: ms);
+  }
+
+  Future<void> _animateMainScrollTo(double rawTarget) async {
+    if (!_scrollController.hasClients) return;
+    final max = _scrollController.position.maxScrollExtent;
+    final target = rawTarget.clamp(0.0, max);
+    final from = _scrollController.offset;
+    if ((target - from).abs() < 1.0) return;
+
+    // Kill any in-flight ballistic / prior animate so reverse hops don't fight.
+    if (_scrollController.position.isScrollingNotifier.value) {
+      _scrollController.jumpTo(from);
     }
 
-    final key = _categorySectionKeys[category];
-    final ctx = key?.currentContext;
-    if (ctx == null || !ctx.mounted) return;
+    await _scrollController.animateTo(
+      target,
+      duration: _scrollDurationForDistance((target - from).abs()),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
+  Future<void> _scrollToCategorySection(String category) async {
+    if (!_scrollController.hasClients) return;
+
+    // Uber Eats / Deliveroo pattern: measure section → one animateTo.
+    // No ensureVisible (fights sticky chrome, especially when scrolling back).
+    final gen = ++_categoryScrollGen;
     _isProgrammaticCategoryScroll = true;
     try {
-      await Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 320),
-        alignment: 0.02,
-        curve: Curves.easeInOut,
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+      if (category == 'All') {
+        await _animateMainScrollTo(0);
+        return;
+      }
+
+      var target = _measuredScrollOffsetForCategory(category);
+      if (target == null) {
+        final listStart = _productsListStartOffset() ?? 380.0;
+        final rough = listStart + _estimateCategoryOffsetInList(category);
+        target = rough - _stickyCategoryInset(forTargetOffset: rough);
+      }
+
+      await _animateMainScrollTo(target);
+      if (!mounted || gen != _categoryScrollGen) return;
+
+      // Silent micro-correct after sticky bar layout settles (no 2nd animation).
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          gen != _categoryScrollGen ||
+          !_scrollController.hasClients) {
+        return;
+      }
+      final refined = _measuredScrollOffsetForCategory(category);
+      if (refined != null) {
+        final max = _scrollController.position.maxScrollExtent;
+        final corrected = refined.clamp(0.0, max);
+        if ((corrected - _scrollController.offset).abs() > 8) {
+          _scrollController.jumpTo(corrected);
+        }
+      }
     } catch (_) {
       // Section may have been disposed mid-scroll; ignore.
     } finally {
-      if (mounted) _isProgrammaticCategoryScroll = false;
+      if (gen == _categoryScrollGen) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        if (mounted && gen == _categoryScrollGen) {
+          _isProgrammaticCategoryScroll = false;
+        }
+      }
     }
   }
 
   void _onCategoryChanged(String category) {
     final market = isMarketCatalog(_products, shop: widget.shop);
     setState(() => _selectedCategory = category);
+    // Center chip after rebuild, then again after width animation (selected is wider).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollActiveChipIntoView(category);
+      Future<void>.delayed(const Duration(milliseconds: 240), () {
+        if (!mounted) return;
+        _scrollActiveChipIntoView(category);
+      });
     });
 
     // Market: category pill / tile opens a 2-col grid — jump content under chips.
@@ -324,11 +460,39 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }
   }
 
-  void _openMarketCategoryBrowse(String category) {
+  void _openMarketCategoryBrowse(
+    String category, {
+    bool openSearch = false,
+  }) {
     final products = _getNonExtraProducts(_products)
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
         .toList();
+
+    if (isUniqqueMarketStore(widget.shop)) {
+      if (openSearch) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => UniqqueMarketGlobalSearchPage(
+              shop: widget.shop,
+              products: products,
+            ),
+          ),
+        );
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => UniqqueMarketDepartmentPage(
+            shop: widget.shop,
+            departmentName: category,
+            products: products,
+          ),
+        ),
+      );
+      return;
+    }
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MarketCategoryBrowsePage(
@@ -336,9 +500,14 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           products: products,
           initialCategory: category,
           offersKey: _offersFilterKey,
+          initialSearchOpen: openSearch,
         ),
       ),
     );
+  }
+
+  void _openUniqqueMarketSearch() {
+    _openMarketCategoryBrowse('All', openSearch: true);
   }
 
   Future<void> _openProductModal(String productId) async {
@@ -726,6 +895,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final categories = _getCategories(_products);
 
     return Material(
+      key: _stickyHeaderKey,
       elevation: 8,
       color: primaryYellow,
       child: Column(
@@ -1039,7 +1209,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
     return CustomScrollView(
       controller: _scrollController,
-      physics: const BouncingScrollPhysics(),
+      physics: const ClampingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      // Keep nearby category sections mounted so chip → section scroll works.
+      cacheExtent: 1200,
       slivers: [
         // Header Section
         SliverToBoxAdapter(
@@ -1049,6 +1223,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 shop: widget.shop,
                 showHeader: true,
                 onShare: _shareStore,
+                onSearch: isUniqqueMarketStore(widget.shop)
+                    ? _openUniqqueMarketSearch
+                    : null,
               ),
               RestaurantInfo(
                 shop: widget.shop,
@@ -1071,7 +1248,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           ..._buildMarketCatalogSlivers(products),
         ] else if (_activeSection == 0) ...[
           SliverToBoxAdapter(child: _buildCategoriesContent(products)),
-          _buildProductsSliver(products),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 0, key: _productsAnchorKey),
+          ),
+          ..._buildProductCategorySlivers(products),
         ],
 
         // Section 2: Packs only
@@ -1088,6 +1268,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final filtered = _getFilteredProducts(products);
     final grouped = _groupProductsByCategory(filtered);
     final showOverview = _selectedCategory == 'All';
+    final uniqqueHub = isUniqqueMarketStore(widget.shop);
 
     final typedGrouped = <String, List<Map<String, dynamic>>>{};
     for (final e in grouped.entries) {
@@ -1095,6 +1276,21 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           .whereType<Map>()
           .map((m) => Map<String, dynamic>.from(m))
           .toList();
+    }
+
+    // Uniqque Market: Fantastic-style category hub only (no pills / rails).
+    if (uniqqueHub && showOverview) {
+      return [
+        SliverToBoxAdapter(
+          child: Container(
+            color: Colors.white,
+            child: UniqqueMarketHub(
+              grouped: grouped,
+              onCategoryTap: _openMarketCategoryBrowse,
+            ),
+          ),
+        ),
+      ];
     }
 
     final slivers = <Widget>[
@@ -2518,69 +2714,79 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     );
   }
 
-  /// Builds a fully lazy SliverList of products, one item per product row.
-  /// Pre-computes the filtered list and grouped categories ONCE per build
-  /// so the delegate builder never re-runs expensive filters per index.
-  Widget _buildProductsSliver(List<dynamic> products) {
+  /// One SliverToBoxAdapter per category so every section is mounted and
+  /// chip taps can always Scrollable.ensureVisible to it.
+  List<Widget> _buildProductCategorySlivers(List<dynamic> products) {
     final filtered = _getFilteredProducts(products);
-    // Flat list: strings are category headers (prefixed 'h:'), nulls are spacers,
-    // Maps are product items.
-    final List<dynamic> flatItems = [];
 
     if (_selectedCategory == _offersFilterKey) {
       final sectionLabel = _tr('common.offers', 'Offers');
-      flatItems.add('h:$sectionLabel');
-      flatItems.addAll(filtered);
-      flatItems.add(null);
-    } else {
-      // Always keep full grouped menu so scroll can sync the top chips.
-      final grouped = _groupProductsByCategory(filtered);
-      // Drop stale GlobalKeys (deactivated sections cause render-tree crashes).
-      final keep = grouped.keys.toSet();
-      _categorySectionKeys.removeWhere((k, _) => !keep.contains(k));
-      for (final entry in grouped.entries) {
-        flatItems.add('h:${entry.key}');
-        flatItems.addAll(entry.value);
-        flatItems.add(null); // spacer after each category
-      }
+      final sectionKey =
+          _categorySectionKeys.putIfAbsent(_offersFilterKey, GlobalKey.new);
+      return [
+        SliverToBoxAdapter(
+          child: KeyedSubtree(
+            key: sectionKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCategoryHeader(
+                  sectionLabel,
+                  filtered.length,
+                  isActive: true,
+                ),
+                for (final item in filtered)
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: ProductCard(
+                      product: item,
+                      shop: widget.shop,
+                      activeOffers: _offers,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      ];
     }
 
-    return SliverList(
-      delegate: SliverChildBuilderDelegate((context, index) {
-        final item = flatItems[index];
-        if (item == null) return const SizedBox(height: 16);
-        if (item is String && item.startsWith('h:')) {
-          final label = item.substring(2);
-          final sectionKeyName = _selectedCategory == _offersFilterKey
-              ? _offersFilterKey
-              : label;
-          final sectionKey =
-              _categorySectionKeys.putIfAbsent(sectionKeyName, GlobalKey.new);
-          return KeyedSubtree(
-            key: sectionKey,
-            child: _buildCategoryHeader(
-              label,
-              // count = number of product items before the next header/spacer
-              flatItems
-                  .skip(index + 1)
-                  .takeWhile((e) => e is! String && e != null)
-                  .length,
-              isActive: _selectedCategory != 'All' &&
-                  (_selectedCategory == sectionKeyName ||
-                      _selectedCategory == label),
+    final grouped = _groupProductsByCategory(filtered);
+    final keep = grouped.keys.toSet();
+    _categorySectionKeys.removeWhere((k, _) => !keep.contains(k));
+
+    return [
+      for (final entry in grouped.entries)
+        SliverToBoxAdapter(
+          child: KeyedSubtree(
+            key: _categorySectionKeys.putIfAbsent(entry.key, GlobalKey.new),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCategoryHeader(
+                  entry.key,
+                  entry.value.length,
+                  isActive: _selectedCategory != 'All' &&
+                      _selectedCategory == entry.key,
+                ),
+                for (final item in entry.value)
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: ProductCard(
+                      product: item,
+                      shop: widget.shop,
+                      activeOffers: _offers,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+              ],
             ),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: ProductCard(
-            product: item,
-            shop: widget.shop,
-            activeOffers: _offers,
           ),
-        );
-      }, childCount: flatItems.length),
-    );
+        ),
+    ];
   }
 
   /// Header row for a category section (extracted from _buildProductCategorySection).

@@ -48,24 +48,33 @@ class OrderChatController {
 
   StreamSubscription<DatabaseEvent>? _sub;
   StreamSubscription<DatabaseEvent>? _metaSub;
+  StreamSubscription<DatabaseEvent>? _receiptSub;
   StreamSubscription<List<ConnectivityResult>>? _netSub;
   StreamSubscription<ChatOutboxDeliveredEvent>? _outboxDeliveredSub;
   final _controller = StreamController<List<ServiceRequestMessage>>.broadcast();
   final _requestSyncController = StreamController<String>.broadcast();
+  final _peerReadController = StreamController<int>.broadcast();
 
   final Map<String, ServiceRequestMessage> _byKey = {};
   Timer? _pollTimer;
   Timer? _retryTimer;
   int _orderId = 0;
   String? _chatRoomId;
+  String _myRole = 'client';
   bool _flushing = false;
   bool _flushAgain = false;
   int _tempSeq = -1;
   /// True while Firebase RTDB is the live channel (no API polling).
   bool _rtdbLive = false;
   String? _lastMetaFingerprint;
+  int _peerLastReadMsgId = 0;
+  int _lastMarkedReadMsgId = 0;
 
   Stream<List<ServiceRequestMessage>> get messagesStream => _controller.stream;
+
+  /// Peer last-read message id (Instagram-style Seen). 0 = not seen yet.
+  Stream<int> get peerReadStream => _peerReadController.stream;
+  int get peerLastReadMsgId => _peerLastReadMsgId;
 
   /// Fires when offer/status likely changed — page should silently refresh request.
   Stream<String> get requestSyncStream => _requestSyncController.stream;
@@ -93,11 +102,19 @@ class OrderChatController {
     return 'l:${m.id}';
   }
 
-  void start(int orderId, {String? chatRoomId}) {
+  void start(int orderId, {String? chatRoomId, String? myRole}) {
     _orderId = orderId;
     _chatRoomId = chatRoomId;
+    if (myRole == 'driver' || myRole == 'client') {
+      _myRole = myRole!;
+    }
+    _peerLastReadMsgId = 0;
+    _lastMarkedReadMsgId = 0;
+    if (!_peerReadController.isClosed) {
+      _peerReadController.add(0);
+    }
     _log(
-      'start orderId=$orderId room=${chatRoomId ?? 'null'} '
+      'start orderId=$orderId room=${chatRoomId ?? 'null'} role=$_myRole '
       'url=${FirebaseDatabaseConfig.databaseUrl}',
     );
 
@@ -111,6 +128,36 @@ class OrderChatController {
     }
 
     unawaited(_startAsync(orderId, chatRoomId: chatRoomId));
+  }
+
+  Future<void> markReadUpToLatest() async {
+    final msgs = currentMessages;
+    var maxId = 0;
+    for (final m in msgs) {
+      if (m.id > maxId) maxId = m.id;
+    }
+    if (maxId <= 0) return;
+    await markRead(maxId);
+  }
+
+  Future<void> markRead(int lastReadMsgId) async {
+    if (lastReadMsgId <= 0) return;
+    if (lastReadMsgId <= _lastMarkedReadMsgId) return;
+    final room = _chatRoomId?.trim() ?? '';
+    if (room.isEmpty) return;
+    if (FirebaseAuth.instance.currentUser == null) return;
+
+    _lastMarkedReadMsgId = lastReadMsgId;
+    try {
+      await _db.ref('order_chats/$room/receipts/$_myRole').set({
+        'last_read_msg_id': lastReadMsgId,
+        'last_read_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      _log('receipt → role=$_myRole last_read_msg_id=$lastReadMsgId');
+    } catch (e) {
+      _log('receipt write FAIL: $e');
+      _lastMarkedReadMsgId = 0;
+    }
   }
 
   Future<bool> _ensureFirebaseAuth() async {
@@ -248,14 +295,18 @@ class OrderChatController {
         _sub = null;
         unawaited(_metaSub?.cancel());
         _metaSub = null;
+        unawaited(_receiptSub?.cancel());
+        _receiptSub = null;
         _startPollingFallback(orderId);
       });
 
       await _attachRoomMeta(room);
+      await _attachPeerReceipt(room);
 
       _rtdbLive = true;
       _stopPolling();
       _log('RTDB LIVE ✓');
+      unawaited(markReadUpToLatest());
       return true;
     } catch (e) {
       _log('RTDB attach ERROR: $e');
@@ -281,6 +332,27 @@ class OrderChatController {
       _notifyRequestSync('meta:$status');
     }, onError: (Object e) {
       _log('RTDB meta listen ERROR: $e');
+    });
+  }
+
+  Future<void> _attachPeerReceipt(String room) async {
+    await _receiptSub?.cancel();
+    final peerRole = _myRole == 'driver' ? 'client' : 'driver';
+    final path = 'order_chats/$room/receipts/$peerRole';
+    _log('RTDB listen receipt=$path');
+    _receiptSub = _db.ref(path).onValue.listen((event) {
+      final value = event.snapshot.value;
+      if (value is! Map) return;
+      final map = Map<String, dynamic>.from(value);
+      final id = (map['last_read_msg_id'] as num?)?.toInt() ?? 0;
+      if (id <= _peerLastReadMsgId) return;
+      _peerLastReadMsgId = id;
+      _log('receipt ← peer=$peerRole last_read_msg_id=$id');
+      if (!_peerReadController.isClosed) {
+        _peerReadController.add(id);
+      }
+    }, onError: (Object e) {
+      _log('RTDB receipt listen ERROR: $e');
     });
   }
 
@@ -676,6 +748,8 @@ class OrderChatController {
     _sub = null;
     await _metaSub?.cancel();
     _metaSub = null;
+    await _receiptSub?.cancel();
+    _receiptSub = null;
     await _netSub?.cancel();
     _netSub = null;
     await _outboxDeliveredSub?.cancel();
@@ -692,5 +766,6 @@ class OrderChatController {
     _byKey.clear();
     await _controller.close();
     await _requestSyncController.close();
+    await _peerReadController.close();
   }
 }

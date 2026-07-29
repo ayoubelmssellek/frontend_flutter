@@ -18,9 +18,13 @@ import 'package:food_app/config/service_areas_config.dart';
 import 'package:food_app/widgets/checkout/price_breakdown_card.dart';
 import 'package:food_app/widgets/checkout/delivery_man_selection_widget.dart';
 import 'package:food_app/widgets/checkout/order_loading_widget.dart';
+import 'package:food_app/widgets/checkout/order_notes_card.dart';
 import 'package:food_app/pages/cart/step3_order_confirmation_page.dart';
 import 'package:food_app/widgets/checkout/user_info_card.dart';
+import 'package:food_app/widgets/location/google_maps_picker.dart';
+import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/services/analytics_service.dart';
 
 
 String _tr(String key, String fallback) {
@@ -35,12 +39,10 @@ String _tr(String key, String fallback) {
 enum _CheckoutDeliverTo { myself, someoneElse }
 
 class Step2PaymentReviewPage extends ConsumerStatefulWidget {
-  final String notes;
   final String? promoCode;
 
   const Step2PaymentReviewPage({
     super.key,
-    required this.notes,
     this.promoCode,
   });
 
@@ -60,6 +62,11 @@ class _Step2PaymentReviewPageState
   _CheckoutDeliverTo _deliverTo = _CheckoutDeliverTo.myself;
   final TextEditingController _recipientCtrl = TextEditingController();
   final TextEditingController _recipientPhoneCtrl = TextEditingController();
+  final TextEditingController _notesController = TextEditingController();
+  final FocusNode _notesFocusNode = FocusNode();
+  /// Drop-off for someone else — must NOT write [selectedLocationProvider].
+  LocationModel? _recipientLocation;
+  SavedAddressModel? _recipientSaved;
 
   @override
   void initState() {
@@ -71,6 +78,8 @@ class _Step2PaymentReviewPageState
   void dispose() {
     _recipientCtrl.dispose();
     _recipientPhoneCtrl.dispose();
+    _notesController.dispose();
+    _notesFocusNode.dispose();
     super.dispose();
   }
 
@@ -93,16 +102,23 @@ class _Step2PaymentReviewPageState
     final feesAsync = ref.watch(fees.deliveryFeesProvider);
     final int numberOfShops = cartService.getNumberOfShops();
     final shopIds = cartService.getBusinessOwnerIds();
+    final variableShopIds = cartService.getVariableBusinessOwnerIds();
+    final variableItemCounts = cartService.getVariableItemCountsByShop();
     final selectedLocation = ref.watch(selectedLocationProvider);
+    final deliveryLocation = _deliverTo == _CheckoutDeliverTo.someoneElse
+        ? (_recipientLocation ?? selectedLocation)
+        : selectedLocation;
 
     AsyncValue<Map<String, dynamic>>? quoteAsync;
-    if (selectedLocation != null && shopIds.isNotEmpty) {
+    if (deliveryLocation != null && shopIds.isNotEmpty) {
       quoteAsync = ref.watch(
         fees.deliveryFeeQuoteProvider(
           fees.DeliveryFeeQuoteArgs(
-            latitude: selectedLocation.latitude,
-            longitude: selectedLocation.longitude,
+            latitude: deliveryLocation.latitude,
+            longitude: deliveryLocation.longitude,
             businessOwnerIds: shopIds,
+            variableBusinessOwnerIds: variableShopIds,
+            variableItemCounts: variableItemCounts,
           ),
         ),
       );
@@ -112,6 +128,8 @@ class _Step2PaymentReviewPageState
       feesAsync: feesAsync,
       quoteAsync: quoteAsync,
       numberOfShops: numberOfShops,
+      variableShopCount: variableShopIds.length,
+      variableItemCounts: variableItemCounts,
       previous: _lastExactFees,
     );
     if (feeSnap.isExact && !feeSnap.isLoading) {
@@ -119,11 +137,18 @@ class _Step2PaymentReviewPageState
     }
     final double baseDeliveryFee = feeSnap.deliveryFee;
     final double baseServiceFee = feeSnap.serviceFee;
+    final double baseCollectFee = feeSnap.collectFee;
     final double subtotal = _promoResult?.subtotal ?? baseSubtotal;
-    final double deliveryFee = _promoResult?.deliveryFee ?? baseDeliveryFee;
+    // Promo pricing from API folds collect into delivery_fee.
+    final promoHasFees =
+        _promoResult?.validated == true && _promoResult?.deliveryFee != null;
+    final double deliveryFee =
+        promoHasFees ? _promoResult!.deliveryFee! : baseDeliveryFee;
     final double serviceFee = _promoResult?.serviceFee ?? baseServiceFee;
+    final double collectFee = promoHasFees ? 0.0 : baseCollectFee;
     final double total =
-        _promoResult?.total ?? (subtotal + deliveryFee + serviceFee);
+        _promoResult?.total ??
+        (subtotal + deliveryFee + serviceFee + collectFee);
 
     return Scaffold(
       backgroundColor: greyBg,
@@ -143,6 +168,9 @@ class _Step2PaymentReviewPageState
                     horizontal: 4,
                     vertical: 6,
                   ),
+                  // Gift: only recipient address — hide sender address picker.
+                  showAddressSection:
+                      _deliverTo != _CheckoutDeliverTo.someoneElse,
                 );
               },
               loading: () => const SizedBox.shrink(),
@@ -162,11 +190,19 @@ class _Step2PaymentReviewPageState
             _buildDeliverToSection(),
             const SizedBox(height: 12),
 
+            OrderNotesCard(
+              controller: _notesController,
+              focusNode: _notesFocusNode,
+              collapsible: true,
+            ),
+            const SizedBox(height: 12),
+
             // 2️⃣ Price Breakdown (driver selection UI hidden; logic kept for later)
             PriceBreakdownCard(
               subtotal: subtotal,
               deliveryFee: deliveryFee,
               serviceFee: serviceFee,
+              collectFee: collectFee,
               discountAmount: _promoResult?.discountAmount ?? 0.0,
               totalOverride: _promoResult?.total,
               appliedPromoCode: _promoResult?.code,
@@ -179,6 +215,11 @@ class _Step2PaymentReviewPageState
               },
               onSelectDeliveryMan: _selectDeliveryMan,
               feesLoading: feeSnap.isLoading,
+              deliveryDistanceLabel: fees.formatDeliveryDistance(
+                feeSnap.distanceKm,
+              ),
+              deliveryHintKey: feeSnap.deliveryHintKey,
+              deliveryHintArgs: feeSnap.deliveryHintArgs,
             ),
             const SizedBox(height: 100),
           ],
@@ -188,7 +229,9 @@ class _Step2PaymentReviewPageState
         context,
         total,
         userAsync,
-        selectedLocation,
+        _deliverTo == _CheckoutDeliverTo.someoneElse
+            ? _recipientLocation
+            : selectedLocation,
       ),
     );
   }
@@ -414,6 +457,203 @@ class _Step2PaymentReviewPageState
     );
   }
 
+  Future<void> _pickRecipientOnMap() async {
+    final initial = _recipientLocation ??
+        ref.read(selectedLocationProvider) ??
+        ref.read(currentLocationProvider).valueOrNull;
+
+    final selected = await Navigator.push<LocationModel>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GoogleMapsLocationPicker(initialLocation: initial),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _recipientLocation = selected;
+      _recipientSaved = null;
+    });
+  }
+
+  Future<void> _pickRecipientSaved() async {
+    final saved = await AddressSelectionSheet.show(
+      context,
+      currentLocation: _recipientLocation,
+      currentSavedAddressId: _recipientSaved?.id,
+    );
+    if (!mounted || saved == null) return;
+    setState(() {
+      _recipientLocation = saved.location;
+      _recipientSaved = saved;
+    });
+  }
+
+  Widget _buildRecipientLocationPicker() {
+    final hasLocation = _recipientLocation != null;
+    final label = _recipientSaved?.label?.trim();
+    final detailAddress = _recipientLocation == null
+        ? ''
+        : (_recipientLocation!.fullAddress.trim().isNotEmpty
+            ? _recipientLocation!.fullAddress.trim()
+            : _recipientLocation!.address.trim());
+    final placeholder = _tr(
+      'checkout.pick_recipient_address',
+      'Pick their delivery address',
+    );
+    final savedAsync = ref.watch(savedAddressesProvider);
+    final savedCount = savedAsync.maybeWhen(
+      data: (list) => list.length,
+      orElse: () => 0,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _tr(
+            'checkout.recipient_delivery_address',
+            'Their delivery address',
+          ),
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            color: Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: greyBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasLocation
+                  ? Colors.grey.shade300
+                  : AppColors.primary.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.place_outlined,
+                size: 20,
+                color: hasLocation ? greyText : AppColors.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: !hasLocation
+                    ? Text(
+                        placeholder,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (label != null && label.isNotEmpty) ...[
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            if (detailAddress.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                detailAddress,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ] else
+                            Text(
+                              detailAddress.isNotEmpty
+                                  ? detailAddress
+                                  : placeholder,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.black87,
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _pickRecipientOnMap,
+                icon: const Icon(Icons.edit_location_alt, size: 16),
+                label: Text(
+                  hasLocation
+                      ? _tr('user_info_widget.change', 'Change')
+                      : _tr('checkout.new_on_map', 'New on map'),
+                  style: const TextStyle(fontSize: 13),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(
+                    color: AppColors.primary.withValues(alpha: 0.5),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: savedCount == 0 ? null : _pickRecipientSaved,
+                icon: const Icon(Icons.bookmark_border, size: 16),
+                label: Text(
+                  '${_tr("user_info_widget.saved", "Saved")} ($savedCount)',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: primaryYellow,
+                  side: BorderSide(
+                    color: savedCount == 0
+                        ? greyText.withValues(alpha: 0.3)
+                        : primaryYellow.withValues(alpha: 0.5),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _buildDeliverToSection() {
     return Container(
       width: double.infinity,
@@ -442,19 +682,20 @@ class _Step2PaymentReviewPageState
                   selected: _deliverTo == _CheckoutDeliverTo.myself,
                   icon: Icons.person_outline,
                   label: _tr('checkout.for_me', 'For me'),
-                  onTap: () =>
-                      setState(() => _deliverTo = _CheckoutDeliverTo.myself),
+                  onTap: () => setState(() {
+                    _deliverTo = _CheckoutDeliverTo.myself;
+                  }),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _CheckoutDeliverChip(
                   selected: _deliverTo == _CheckoutDeliverTo.someoneElse,
-                  icon: Icons.card_giftcard_outlined,
-                  label: _tr('checkout.gift_someone', 'Gift / someone else'),
-                  onTap: () => setState(
-                    () => _deliverTo = _CheckoutDeliverTo.someoneElse,
-                  ),
+                  icon: Icons.person_add_alt_1_outlined,
+                  label: _tr('checkout.gift_someone', 'Someone else'),
+                  onTap: () => setState(() {
+                    _deliverTo = _CheckoutDeliverTo.someoneElse;
+                  }),
                 ),
               ),
             ],
@@ -464,11 +705,13 @@ class _Step2PaymentReviewPageState
             Text(
               _tr(
                 'checkout.gift_location_hint',
-                'Make sure the delivery pin is their address.',
+                'Only their delivery address is required.',
               ),
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            _buildRecipientLocationPicker(),
+            const SizedBox(height: 12),
             TextField(
               controller: _recipientCtrl,
               textAlign: TextAlign.start,
@@ -511,6 +754,7 @@ class _Step2PaymentReviewPageState
   Future<void> _processOrder() async {
     if (_deliverTo == _CheckoutDeliverTo.someoneElse) {
       if (_recipientCtrl.text.trim().isEmpty) {
+        AppAnalytics.placeOrderFailed(reason: 'recipient_name');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -521,12 +765,27 @@ class _Step2PaymentReviewPageState
         return;
       }
       if (!_isValidRecipientPhone(_recipientPhoneCtrl.text)) {
+        AppAnalytics.placeOrderFailed(reason: 'recipient_phone');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               _tr(
                 'checkout.recipient_phone_required',
                 'Enter the recipient phone number',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+      if (_recipientLocation == null) {
+        AppAnalytics.placeOrderFailed(reason: 'recipient_location');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _tr(
+                'checkout.recipient_location_required',
+                'Pick their delivery address',
               ),
             ),
           ),
@@ -541,6 +800,7 @@ class _Step2PaymentReviewPageState
     // Validation
     final userData = userAsync.value;
     if (userData == null || userData['success'] != true) {
+      AppAnalytics.placeOrderFailed(reason: 'login_required');
       MessageHandler.showMessage(
         context,
         'checkout_page.login_required_message',
@@ -559,25 +819,33 @@ class _Step2PaymentReviewPageState
       return;
     }
 
-    // Get location (prefer selected address)
+    // Delivery pin: recipient when gift, otherwise my selected location.
     final locationService = ref.read(locationServiceProvider);
-    final selectedLocation = ref.read(selectedLocationProvider);
+    final myLocation = ref.read(selectedLocationProvider);
     final currentLocation = locationService.lastKnownLocation;
-    final locationToUse = selectedLocation ?? currentLocation;
+    final LocationModel? locationToUse =
+        _deliverTo == _CheckoutDeliverTo.someoneElse
+            ? _recipientLocation
+            : (myLocation ?? currentLocation);
 
     if (locationToUse == null) {
+      AppAnalytics.placeOrderFailed(reason: 'location_not_set');
       _showLocationNotSetDialog();
       return;
     }
 
-    // If using live location, ensure it's recent. Saved/selected addresses are allowed.
-    if (selectedLocation == null && !locationToUse.isRecent) {
+    // If using live location for "for me", ensure it's recent.
+    if (_deliverTo == _CheckoutDeliverTo.myself &&
+        myLocation == null &&
+        !locationToUse.isRecent) {
+      AppAnalytics.placeOrderFailed(reason: 'location_expired');
       _showLocationExpiredDialog();
       return;
     }
 
     final serviceArea = ServiceAreasConfig.checkLocation(locationToUse);
     if (!serviceArea.isAvailable) {
+      AppAnalytics.placeOrderFailed(reason: 'out_of_service_area');
       _showServiceAreaUnavailableDialog(serviceArea);
       return;
     }
@@ -590,6 +858,7 @@ class _Step2PaymentReviewPageState
         ? _promoResult!.code.trim().toUpperCase()
         : '';
     if (typedPromoCode.isNotEmpty && typedPromoCode != appliedPromoCode) {
+      AppAnalytics.placeOrderFailed(reason: 'promo_not_applied');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -603,6 +872,12 @@ class _Step2PaymentReviewPageState
       );
       return;
     }
+
+    AppAnalytics.placeOrderTap(
+      total: cartService.subtotal,
+      isGift: _deliverTo == _CheckoutDeliverTo.someoneElse,
+      promoApplied: appliedPromoCode.isNotEmpty,
+    );
 
     setState(() => _isSubmittingOrder = true);
 
@@ -631,6 +906,7 @@ class _Step2PaymentReviewPageState
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
+        AppAnalytics.placeOrderFailed(reason: 'empty_cart');
         MessageHandler.showMessage(context, 'cart.empty');
         return;
       }
@@ -640,19 +916,13 @@ class _Step2PaymentReviewPageState
 
       if (orderResult['success'] == true) {
         final apiResponse = orderResult['data'] ?? orderResult;
-        // Keep weighable cart lines — they belong to request flow, not this order.
-        final weighableKeys = cartService.variablePriceItems
-            .map((e) => e['unique_key']?.toString() ?? '')
-            .where((k) => k.isNotEmpty)
-            .toSet();
-        if (weighableKeys.isEmpty) {
-          await cartService.clearCart();
-        } else {
-          final fixedKeys = cartService.fixedPriceItems
-              .map((e) => e['unique_key']?.toString() ?? '')
-              .where((k) => k.isNotEmpty);
-          await cartService.removeKeys(fixedKeys);
-        }
+        AppAnalytics.placeOrderSuccess(
+          orderId: apiResponse is Map
+              ? (apiResponse['order_id'] ?? apiResponse['id'])
+              : null,
+        );
+        // Budget lines are prepaid and part of this order — clear full cart.
+        await cartService.clearCart();
 
         Navigator.of(context).pop(); // Close loading
 
@@ -664,6 +934,9 @@ class _Step2PaymentReviewPageState
         );
       } else {
         Navigator.of(context).pop();
+        AppAnalytics.placeOrderFailed(
+          reason: orderResult['error_key']?.toString() ?? 'api_error',
+        );
         MessageHandler.showMessageFromResponse(context, orderResult);
       }
     } catch (e) {
@@ -673,9 +946,11 @@ class _Step2PaymentReviewPageState
 
       if (e is DioException) {
         final errorKey = ErrorMapper.handleDioError(e);
+        AppAnalytics.placeOrderFailed(reason: errorKey);
         MessageHandler.showMessage(context, errorKey);
       } else {
         final errorKey = ErrorMapper.handleGenericError(e);
+        AppAnalytics.placeOrderFailed(reason: errorKey);
         MessageHandler.showMessage(context, errorKey);
       }
     } finally {
@@ -711,19 +986,11 @@ class _Step2PaymentReviewPageState
         _cleanNullable(location.city) ??
         '';
 
+    // Delivery pin = recipient for gift / someone else. No sender GPS required.
     final giftNotes = <String>[];
-    if (_deliverTo == _CheckoutDeliverTo.someoneElse) {
-      final name = _recipientCtrl.text.trim();
-      final phone = _recipientPhoneCtrl.text.trim();
-      giftNotes.add(
-        name.isNotEmpty
-            ? 'Gift / deliver to: $name'
-            : 'Gift / deliver to someone else',
-      );
-      if (phone.isNotEmpty) {
-        giftNotes.add('Recipient phone: $phone');
-      }
-    }
+    final isGift = _deliverTo == _CheckoutDeliverTo.someoneElse;
+    final recipientName = isGift ? _recipientCtrl.text.trim() : '';
+    final recipientPhone = isGift ? _recipientPhoneCtrl.text.trim() : '';
     final savedNotes = _cleanNullable(addressDetails.locationNotes);
     if (savedNotes != null) giftNotes.add(savedNotes);
     final mergedLocationNotes =
@@ -740,12 +1007,18 @@ class _Step2PaymentReviewPageState
       if (addressDetails.buildingName != null)
         "building_name": addressDetails.buildingName,
       if (mergedLocationNotes != null) "location_notes": mergedLocationNotes,
+      if (isGift) "is_gift": true,
+      if (isGift && recipientName.isNotEmpty) "recipient_name": recipientName,
+      if (isGift && recipientPhone.isNotEmpty)
+        "recipient_phone": recipientPhone,
       if (orderFormat['products'] is List) "products": orderFormat['products'],
       if (orderFormat['packs'] is List) "packs": orderFormat['packs'],
       if (orderFormat['promo_code'] != null)
         "promo_code": orderFormat['promo_code'],
-      if (widget.notes.isNotEmpty) "additional_notes": widget.notes,
-      if (widget.notes.isNotEmpty) "notes": widget.notes,
+      if (_notesController.text.trim().isNotEmpty)
+        "additional_notes": _notesController.text.trim(),
+      if (_notesController.text.trim().isNotEmpty)
+        "notes": _notesController.text.trim(),
     };
   }
 
