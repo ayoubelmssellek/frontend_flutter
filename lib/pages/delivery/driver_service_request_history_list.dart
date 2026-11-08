@@ -5,8 +5,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
-import 'package:food_app/utils/gift_delivery_info.dart';
-import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 
 /// Driver My Orders → Requests tab / history of claimed service requests.
 class DriverServiceRequestHistoryListPage extends ConsumerStatefulWidget {
@@ -108,23 +107,6 @@ class _DriverServiceRequestHistoryListPageState
     }
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'claimed':
-      case 'quoted':
-        return const Color(0xFF0B7A6F);
-      case 'accepted':
-      case 'delivered':
-        return const Color(0xFFC97800);
-      case 'completed':
-        return AppColors.success;
-      case 'cancelled':
-        return AppColors.muted;
-      default:
-        return AppColors.primary;
-    }
-  }
-
   void _open(ServiceRequestModel req) {
     Navigator.push(
       context,
@@ -196,7 +178,7 @@ class _DriverServiceRequestHistoryListPageState
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
                   itemCount: _items.length + (_loadingMore ? 1 : 0),
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     if (index >= _items.length) {
                       return const Padding(
@@ -205,79 +187,10 @@ class _DriverServiceRequestHistoryListPageState
                       );
                     }
                     final req = _items[index];
-                    final gift = GiftDeliveryInfo.fromPayload(
-                      isGift: req.isGift,
-                      recipientName: req.recipientName,
-                      recipientPhone: req.recipientPhone,
-                      locationNotes: req.locationNotes,
-                      senderName: req.client?.name,
-                      recipientAddress:
-                          req.addressFull ?? req.addressApprox,
-                    );
-                    return Material(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => _open(req),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '#${req.id} · ${req.client?.name ?? srTr('client', 'Client')}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _statusColor(req.status)
-                                          .withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Text(
-                                      srStatusLabelShort(req.status),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: _statusColor(req.status),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                req.description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.body,
-                                ),
-                              ),
-                              if (gift.isGift) ...[
-                                const SizedBox(height: 10),
-                                GiftDeliveryBanner(
-                                  info: gift,
-                                  compact: true,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
+                    return DriverServiceRequestCard(
+                      request: req,
+                      onTap: () => _open(req),
+                      onPrimaryAction: () => _open(req),
                     );
                   },
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/notification_item.dart';
 import 'package:food_app/repositories/notifications_repository.dart';
+import 'package:food_app/services/home_bff_coordinator.dart';
 import 'package:food_app/services/notifications_local_store.dart';
 
 final notificationsRepositoryProvider = Provider(
@@ -89,8 +90,14 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
   Future<NotificationsListState> build() async {
     final cached = _parseCached(await _store.load());
     if (cached != null && cached.items.isNotEmpty) {
-      Future.microtask(() => refresh(silent: true));
+      // Don't race GET /client/notifications while /home is priming.
+      if (!HomeBffCoordinator.deferSideFetches) {
+        Future.microtask(() => refresh(silent: true));
+      }
       return cached;
+    }
+    if (HomeBffCoordinator.deferSideFetches) {
+      return const NotificationsListState();
     }
     final fresh = await _fetchPage1();
     await _persist(fresh);
@@ -137,6 +144,20 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsListState> {
         state = const AsyncData(NotificationsListState());
       }
     }
+  }
+
+  /// Apply page-1 notifications from GET /home without a second network call.
+  Future<void> applyFromHome(NotificationsListState list) async {
+    state = AsyncData(list);
+    await _persist(list);
+  }
+
+  /// Badge only from GET /home — do not replace the list (loaded when page opens).
+  Future<void> applyUnreadCountFromHome(int unreadCount) async {
+    final current = state.valueOrNull ?? const NotificationsListState();
+    final next = current.copyWith(unreadCount: unreadCount);
+    state = AsyncData(next);
+    await _persist(next);
   }
 
   Future<void> loadMore() async {

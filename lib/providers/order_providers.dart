@@ -6,6 +6,7 @@ import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/repositories/order_repository.dart';
+import 'package:food_app/services/home_bff_coordinator.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 
 /// Repository Providers
@@ -23,11 +24,27 @@ final createOrderProvider =
 
 /// Client ID Provider - Uses both currentUserProvider and clientHomeStateProvider
 final clientIdProvider = Provider<int>((ref) {
-  // First try currentUserProvider (fresh data)
-  final currentUserAsync = ref.watch(currentUserProvider);
   final clientHomeState = ref.watch(clientHomeStateProvider);
 
-  // Try currentUserProvider first
+  // Prefer home-state / BFF me first (avoids forcing GET /me via currentUserProvider).
+  if (clientHomeState.isLoggedIn && clientHomeState.userData != null) {
+    final userDataMap =
+        clientHomeState.userData!['data'] as Map<String, dynamic>?;
+    final clientId = userDataMap?['client_id'];
+    if (clientId is int && clientId != 0) {
+      return clientId;
+    }
+    final asInt = int.tryParse('${userDataMap?['client_id'] ?? ''}');
+    if (asInt != null && asInt != 0) return asInt;
+  }
+
+  // During /home prime, do not watch currentUserProvider (that triggers GET /me).
+  if (HomeBffCoordinator.deferSideFetches) {
+    return 0;
+  }
+
+  final currentUserAsync = ref.watch(currentUserProvider);
+
   if (currentUserAsync.hasValue && currentUserAsync.value != null) {
     final userData = currentUserAsync.value!;
 
@@ -41,18 +58,6 @@ final clientIdProvider = Provider<int>((ref) {
     }
   }
 
-  // Fallback to clientHomeStateProvider - FIXED: Extract client ID directly from state
-  if (clientHomeState.isLoggedIn && clientHomeState.userData != null) {
-    final userDataMap =
-        clientHomeState.userData!['data'] as Map<String, dynamic>?;
-    final clientId = userDataMap?['client_id'];
-
-    if (clientId != null && clientId is int && clientId != 0) {
-      return clientId;
-    }
-  }
-
-  // If both fail, try to get user ID as fallback
   if (currentUserAsync.hasValue && currentUserAsync.value != null) {
     final userData = currentUserAsync.value!;
     if (userData['success'] == true && userData['data'] != null) {
@@ -72,20 +77,8 @@ final clientOrdersProvider =
     StateNotifierProvider<ClientOrdersNotifier, AsyncValue<ClientOrdersListState>>((
       ref,
     ) {
-      final notifier = ClientOrdersNotifier(ref);
-      final isLoggedIn = ref.read(authStateProvider);
-      if (isLoggedIn) {
-        final clientId = ref.read(clientIdProvider);
-        if (clientId != 0) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            notifier.loadClientOrders(
-              clientId,
-              caller: 'clientOrdersProvider.autoLoad',
-            );
-          });
-        }
-      }
-      return notifier;
+      // No auto-load on home — ClientOrdersPage loads when opened.
+      return ClientOrdersNotifier(ref);
     });
 
 final activeClientOrdersProvider = StateNotifierProvider<ActiveClientOrdersNotifier,
@@ -217,6 +210,20 @@ class ClientOrdersNotifier
     }
   }
 
+  /// Apply first page of orders from GET /home without a second network call.
+  Future<void> applyFromHome(
+    List<ClientOrder> orders, {
+    bool hasMore = false,
+  }) async {
+    final next = ClientOrdersListState(
+      orders: orders,
+      hasMore: hasMore,
+      page: 1,
+    );
+    state = AsyncValue.data(next);
+    await _persist(next);
+  }
+
   Future<void> loadMore(int clientId) async {
     final current = state.valueOrNull;
     if (current == null || !current.hasMore || current.isLoadingMore) return;
@@ -324,6 +331,11 @@ class ActiveClientOrdersNotifier
     } catch (e) {
       state = const AsyncValue.data([]);
     }
+  }
+
+  /// Apply orders from GET /home without a second network call.
+  void applyFromHome(List<ClientOrder> orders) {
+    state = AsyncValue.data(orders);
   }
 
   void upsertOrder(ClientOrder order) {

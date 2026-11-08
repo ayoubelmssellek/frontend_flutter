@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
@@ -9,9 +11,12 @@ final cartSuggestionsRepositoryProvider = Provider<CartSuggestionsRepository>(
 );
 
 /// Co-purchase suggestions for checkout step 1 ("You might also like").
+///
+/// Uses [ref.read] (not watch) so cart qty spam does not hit the API; refresh
+/// via [prefetchCartComplementarySuggestions] after cart mutations (debounced).
 final cartComplementarySuggestionsProvider =
-    FutureProvider.autoDispose<List<CartSuggestion>>((ref) async {
-  final cart = ref.watch(cartServiceProvider);
+    FutureProvider<List<CartSuggestion>>((ref) async {
+  final cart = ref.read(cartServiceProvider);
   final lines = <Map<String, int>>[];
   for (final item in cart.cartItems.values) {
     if ((item['item_type']?.toString() ?? '') == 'pack') continue;
@@ -50,4 +55,30 @@ final cartComplementarySuggestionsProvider =
     );
   }
   return out;
+});
+
+/// Warm `/cart/suggestions` while the user is still in a store adding items.
+Future<void> prefetchCartComplementarySuggestions(Ref ref) async {
+  try {
+    await ref.refresh(cartComplementarySuggestionsProvider.future);
+  } catch (_) {}
+}
+
+/// Keep alive: listen to cart mutations and debounced-prefetch suggestions.
+/// Watch this from store / cart UI so prefetch runs while adding products.
+final cartComplementaryPrefetchBinderProvider = Provider<void>((ref) {
+  final service = ref.read(cartServiceProvider);
+  Timer? debounce;
+  void onCartChanged() {
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 450), () {
+      unawaited(prefetchCartComplementarySuggestions(ref));
+    });
+  }
+
+  service.addListener(onCartChanged);
+  ref.onDispose(() {
+    service.removeListener(onCartChanged);
+    debounce?.cancel();
+  });
 });

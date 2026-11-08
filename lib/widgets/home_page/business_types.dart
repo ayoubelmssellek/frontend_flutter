@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
@@ -33,47 +32,43 @@ class BusinessTypesSection extends ConsumerWidget {
     final businessTypesAsync = ref.watch(businessTypesProvider);
 
     return businessTypesAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => _buildBusinessTypesSkeleton(),
-      // ✅ Show skeleton on error (network/timeout)
-      error: (error, stack) => _buildBusinessTypesSkeleton(),
+      error: (error, stack) => _buildEmptyTypes(),
       data: (businessTypesResult) {
-        if (businessTypesResult['success'] != true) {
-          return _buildBusinessTypesSkeleton();
+        final backendBusinessTypes =
+            businessTypesResult['data'] as List<dynamic>?;
+        if (businessTypesResult['success'] == true &&
+            backendBusinessTypes != null &&
+            backendBusinessTypes.isNotEmpty) {
+          return _buildTypesGrid(context, ref, backendBusinessTypes);
         }
-
-        final backendBusinessTypes = businessTypesResult['data'] as List<dynamic>?;
-        if (backendBusinessTypes == null) {
-          return _buildBusinessTypesSkeleton();
-        }
-
-        if (backendBusinessTypes.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        // Prefetch Uniqque Market so Groceries opens like a store card.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          prefetchUniqqueMarketFromBusinessTypes(ref, backendBusinessTypes);
-        });
-
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
-              // First Row - 3 items
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: _buildRowItems(context, ref, backendBusinessTypes, 0, 3),
-              ),
-              const SizedBox(height: 12),
-              // Second Row - 3 items (or remaining items)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: _buildRowItems(context, ref, backendBusinessTypes, 3, 6),
-              ),
-            ],
-          ),
-        );
+        return _buildEmptyTypes();
       },
+    );
+  }
+
+  Widget _buildTypesGrid(
+    BuildContext context,
+    WidgetRef ref,
+    List<dynamic> backendBusinessTypes,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: _buildRowItems(context, ref, backendBusinessTypes, 0, 3),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: _buildRowItems(context, ref, backendBusinessTypes, 3, 6),
+          ),
+        ],
+      ),
     );
   }
 
@@ -89,7 +84,9 @@ class BusinessTypesSection extends ConsumerWidget {
     for (int i = startIndex; i < endIndex && i < businessTypes.length; i++) {
       final businessType = businessTypes[i];
       final typeName = businessType['type_name']?.toString() ?? 'Unknown';
-      final typeId = businessType['id'] as int?;
+      final typeId = businessType['id'] is int
+          ? businessType['id'] as int
+          : int.tryParse(businessType['id']?.toString() ?? '');
       final typeImage = businessType['type_image']?.toString();
       final isSelected = selectedBusinessType == typeName;
 
@@ -188,6 +185,20 @@ class BusinessTypesSection extends ConsumerWidget {
     }
     
     return rowItems;
+  }
+
+  Widget _buildEmptyTypes() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Text(
+        _tr('home_page.no_categories', 'No categories yet'),
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: greyText,
+        ),
+      ),
+    );
   }
 
   Widget _buildBusinessTypesSkeleton() {

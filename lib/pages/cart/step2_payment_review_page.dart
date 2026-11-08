@@ -480,6 +480,7 @@ class _Step2PaymentReviewPageState
       context,
       currentLocation: _recipientLocation,
       currentSavedAddressId: _recipientSaved?.id,
+      matchGlobalSelectedLocation: false,
     );
     if (!mounted || saved == null) return;
     setState(() {

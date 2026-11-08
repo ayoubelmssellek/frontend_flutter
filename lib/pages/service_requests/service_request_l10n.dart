@@ -14,8 +14,10 @@ String srTr(
   try {
     final fullKey = 'service_requests.$key';
     final translated = namedArgs == null
-        ? fullKey.tr()
-        : fullKey.tr(namedArgs: namedArgs);
+        ? (context != null ? fullKey.tr(context: context) : fullKey.tr())
+        : (context != null
+            ? fullKey.tr(context: context, namedArgs: namedArgs)
+            : fullKey.tr(namedArgs: namedArgs));
     if (translated == fullKey || translated == 'service_requests.$key') {
       return _applyNamed(fallback, namedArgs);
     }
@@ -110,6 +112,14 @@ String srDisplaySystemMessage(
             'Driver marked as delivered. Please confirm receipt in the app.',
             context: context,
           );
+  }
+
+  if (t.startsWith('Client reported they did not receive')) {
+    return srTr(
+      'sys_not_received',
+      'Client reported they did not receive this request.',
+      context: context,
+    );
   }
 
   if (t.startsWith('Request completed')) {

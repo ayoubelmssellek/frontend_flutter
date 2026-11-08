@@ -1,18 +1,20 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/core/message_handler.dart' as app_msg;
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/delivery/order_map_page.dart';
 import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/pages/service_requests/driver_request_history_page.dart';
+import 'package:food_app/pages/service_requests/service_request_cancel_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import 'package:food_app/services/service_request_chat_controller.dart';
@@ -21,13 +23,15 @@ import 'package:food_app/services/tracking/service_request_tracking_ids.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_dialogs.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/utils/phone_call.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/widgets/home_page/driver_rating_sheet.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Client tracks the driver; driver navigates to the delivery pin.
+/// Client tracks the driver; driver navigates to the delivery (To) pin.
 void openServiceRequestDeliveryMap({
   required BuildContext context,
   required ServiceRequestModel request,
@@ -43,13 +47,13 @@ void openServiceRequestDeliveryMap({
       ? request.addressFull!.trim()
       : (request.addressApprox?.trim().isNotEmpty == true
           ? request.addressApprox!.trim()
-          : srTr('delivery_location', 'Delivery location'));
+          : srTr('to_location', 'To'));
   final trackingKey =
       ServiceRequestTrackingIds.trackingKeyFor(request.id);
   final label = request.publicId.isNotEmpty
       ? request.publicId
       : '#${request.id}';
-  final title = srTr('delivery_location', 'Delivery location');
+  final title = srTr('to_location', 'To');
 
   if (isDriver) {
     final driverId = currentDriverId ?? request.driver?.id;
@@ -82,6 +86,40 @@ void openServiceRequestDeliveryMap({
         destinationLat: lat,
         destinationLng: lng,
         onOpenChat: onClientOpenChat ?? () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
+}
+
+/// Driver navigates to the From (pickup) pin.
+void openServiceRequestPickupMap({
+  required BuildContext context,
+  required ServiceRequestModel request,
+  int? currentDriverId,
+}) {
+  final lat = request.pickupLatitude;
+  final lng = request.pickupLongitude;
+  if (lat == null || lng == null) return;
+
+  final address = (request.pickupAddressFull?.trim().isNotEmpty == true)
+      ? request.pickupAddressFull!.trim()
+      : (request.pickupAddressApprox?.trim().isNotEmpty == true
+          ? request.pickupAddressApprox!.trim()
+          : srTr('from_location', 'From'));
+  final trackingKey =
+      ServiceRequestTrackingIds.trackingKeyFor(request.id);
+  final driverId = currentDriverId ?? request.driver?.id;
+
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => OrderMapPage(
+        address: address,
+        title: srTr('from_location', 'From'),
+        latitude: lat,
+        longitude: lng,
+        orderId: trackingKey,
+        driverId: (driverId != null && driverId > 0) ? driverId : null,
+        destinationKind: OrderMapDestinationKind.store,
       ),
     ),
   );
@@ -140,6 +178,13 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     _composerEnabled = _canCompose(_request);
     _scrollController.addListener(_onScrollPositionChanged);
 
+    // Opening this thread clears the Chats-tab red dot for it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        ref.read(chatUnreadProvider.notifier).clearServiceRequest(widget.requestId),
+      );
+    });
+
     // Instant paint from memory before first frame (WhatsApp msgstore).
     final peeked = ServiceRequestChatLocalStore.instance
         .peekMessages(widget.requestId);
@@ -178,10 +223,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     // Offer / delivered / confirm: refresh request chrome live (no reopen).
     _requestSyncSub = _chat.requestSyncStream.listen((reason) {
       if (!mounted) return;
-      if (kDebugMode) {
-        // ignore: avoid_print
-        print('[SRChatPage] request sync ← $reason');
-      }
       _requestSyncDebounce?.cancel();
       _requestSyncDebounce = Timer(const Duration(milliseconds: 250), () {
         if (!mounted) return;
@@ -486,17 +527,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     if (!mounted) return;
     setState(() => _acting = false);
     if (api['success'] == true) {
-      final breakdown = api['fee_breakdown'];
-      if (kDebugMode && breakdown is Map) {
-        // ignore: avoid_print
-        print(
-          '[SRQuote] total breakdown items=${result.itemsAmount} '
-          'delivery=${breakdown['delivery_fee']} '
-          'service=${breakdown['service_fee']} '
-          'km=${breakdown['distance_km']} '
-          'total=${breakdown['total']}',
-        );
-      }
       await _refreshRequest();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -532,6 +562,24 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   }
 
   Future<void> _markDelivered() async {
+    final ok = await AppDialog.confirm(
+      context: context,
+      title: srTr(
+        'done_confirm_title',
+        'Mark as done?',
+        context: context,
+      ),
+      message: srTr(
+        'done_confirm_message',
+        'This tells the client the job is finished. They will need to confirm.',
+        context: context,
+      ),
+      confirmLabel: srTr('done', 'Done', context: context),
+      cancelLabel: srTr('cancel', 'Cancel', context: context),
+      icon: Icons.task_alt_outlined,
+    );
+    if (ok != true || !mounted) return;
+
     setState(() => _acting = true);
     final result =
         await ref.read(serviceRequestRepositoryProvider).markDelivered(widget.requestId);
@@ -542,14 +590,195 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   }
 
   Future<void> _confirmComplete() async {
+    final ok = await AppDialog.confirm(
+      context: context,
+      title: srTr(
+        'confirm_complete_title',
+        'Confirm completion?',
+        context: context,
+      ),
+      message: srTr(
+        'confirm_complete_message',
+        'Confirm that you received everything and the request can be closed.',
+        context: context,
+      ),
+      confirmLabel: srTr('confirm', 'Confirm', context: context),
+      cancelLabel: srTr('cancel', 'Cancel', context: context),
+      icon: Icons.check_circle_outline,
+    );
+    if (ok != true || !mounted) return;
+
     setState(() => _acting = true);
+    // Capture driver before status refresh (needed for rating sheet).
+    final driverBefore = _request?.driver;
+    final publicIdBefore = _request?.publicId;
     final result = await ref
         .read(serviceRequestRepositoryProvider)
         .confirmComplete(widget.requestId);
-    if (mounted) {
-      setState(() => _acting = false);
-      if (result['success'] == true) await _refreshRequest();
+    if (!mounted) return;
+    setState(() => _acting = false);
+    if (result['success'] != true) return;
+
+    await _refreshRequest();
+    if (!mounted) return;
+
+    // Same as normal orders: ask how the driver was after delivery confirm.
+    final driver = _request?.driver ?? driverBefore;
+    final driverId = driver?.id ?? 0;
+    if (driverId > 0) {
+      final idLabel = (publicIdBefore != null && publicIdBefore.isNotEmpty)
+          ? publicIdBefore
+          : (_request?.publicId.isNotEmpty == true
+              ? _request!.publicId
+              : '#${widget.requestId}');
+      await DriverRatingBottomSheet.show(
+        context: context,
+        ref: ref,
+        driverId: driverId,
+        driverName: driver?.name?.trim().isNotEmpty == true
+            ? driver!.name!.trim()
+            : srTr('driver', 'Driver', context: context),
+        avatar: driver?.avatar,
+        referenceLabel:
+            '${srTr('request_label', 'Request', context: context)} $idLabel',
+      );
     }
+  }
+
+  Future<void> _reportNotReceived() async {
+    final noteCtrl = TextEditingController();
+    bool? ok;
+    var note = '';
+    try {
+      ok = await showDialog<bool>(
+        context: context,
+        barrierColor: AppColors.scrim.withValues(alpha: 0.45),
+        builder: (dialogCtx) {
+          return AppDialog(
+            title: srTr(
+              'not_received_title',
+              'Didn’t receive it?',
+              context: dialogCtx,
+            ),
+            icon: Icons.report_gmailerrorred_outlined,
+            useYellowHeader: false,
+            onClose: () => Navigator.of(dialogCtx).pop(false),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  srTr(
+                    'not_received_message',
+                    'We’ll notify the driver. You can still confirm later if it arrives.',
+                    context: dialogCtx,
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.45,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 3,
+                  maxLength: 500,
+                  decoration: InputDecoration(
+                    hintText: srTr(
+                      'not_received_note_hint',
+                      'Optional note…',
+                      context: dialogCtx,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.cream,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.all(12),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              AppDialogButton(
+                label: srTr('cancel', 'Cancel', context: dialogCtx),
+                variant: AppDialogButtonVariant.secondary,
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
+              ),
+              AppDialogButton(
+                label: srTr('report', 'Report', context: dialogCtx),
+                onPressed: () => Navigator.of(dialogCtx).pop(true),
+              ),
+            ],
+          );
+        },
+      );
+      note = noteCtrl.text.trim();
+    } finally {
+      // Dialog route may still rebuild during the pop animation.
+      final ctrl = noteCtrl;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ctrl.dispose();
+      });
+    }
+
+    if (ok != true || !mounted) return;
+
+    setState(() => _acting = true);
+    final result = await ref
+        .read(serviceRequestRepositoryProvider)
+        .reportNotReceived(
+          widget.requestId,
+          message: note.isEmpty ? null : note,
+        );
+    if (!mounted) return;
+    setState(() => _acting = false);
+    if (result['success'] == true) {
+      app_msg.MessageHandler.showMessage(
+        context,
+        'service_requests.success_driver_notified',
+      );
+      await _refreshRequest();
+    } else {
+      final errorKey = result['error_key']?.toString();
+      if (errorKey != null && errorKey.isNotEmpty) {
+        app_msg.MessageHandler.showMessage(context, errorKey);
+      } else {
+        app_msg.MessageHandler.showMessage(
+          context,
+          'service_requests.not_received_failed',
+        );
+      }
+    }
+  }
+
+  Future<void> _openCancelPage() async {
+    final req = _request;
+    if (req == null) return;
+    final cancelled = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServiceRequestCancelPage(
+          request: req,
+          isDriver: widget.isDriver,
+        ),
+      ),
+    );
+    if (cancelled == true && mounted) {
+      await _refreshRequest();
+      if (mounted) Navigator.of(context).maybePop();
+    }
+  }
+
+  bool _canCancelRequest(ServiceRequestModel? req) {
+    if (req == null) return false;
+    if (widget.isDriver) {
+      return req.isClaimed || req.isQuoted || req.isAccepted;
+    }
+    return req.isOpen || req.isClaimed || req.isQuoted;
   }
 
   Widget _buildSiblingRequestsAction(String peerName) {
@@ -662,27 +891,21 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
           ),
           actions: [
             if (!widget.isDriver) _buildSiblingRequestsAction(peerName),
-            if (widget.isDriver && req != null && req.isAccepted)
-              TextButton(
-                onPressed: _acting ? null : _markDelivered,
-                child: Text(
-                  srTr('done', 'Done'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+            if (_canCancelRequest(req))
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) {
+                  if (value == 'cancel') _openCancelPage();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'cancel',
+                    child: Text(
+                      srTr('cancel_request', 'Cancel request'),
+                      style: const TextStyle(color: AppColors.primary),
+                    ),
                   ),
-                ),
-              ),
-            if (!widget.isDriver && req != null && req.isDelivered)
-              TextButton(
-                onPressed: _acting ? null : _confirmComplete,
-                child: Text(
-                  srTr('confirm', 'Confirm'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                ],
               ),
           ],
         ),
@@ -759,14 +982,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                               final mine = widget.isDriver
                                   ? m.senderRole == 'driver'
                                   : m.senderRole == 'client';
-                              final canRespondBubble = _canRespondToOffer(req) &&
-                                  m.type == 'price_offer' &&
-                                  (m.meta?['quote_id']?.toString() ==
-                                          '${req?.activeQuote?.id}' ||
-                                      m.meta?['proposed_by']?.toString() !=
-                                          (widget.isDriver
-                                              ? 'driver'
-                                              : 'client'));
                               return _ChatBubble(
                                 message: m,
                                 isMine: mine,
@@ -784,10 +999,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                                     ? () => _chat
                                         .retryFailed(m.resolvedClientMsgId!)
                                     : null,
-                                onAcceptOffer:
-                                    canRespondBubble ? _acceptQuote : null,
-                                onDenyOffer:
-                                    canRespondBubble ? _denyQuote : null,
                               );
                             },
                           );
@@ -810,17 +1021,54 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                   onSendOffer: _sendOffer,
                 ),
               )
-            else if (_composerEnabled)
-              Directionality(
-                textDirection: srTextDirection(context),
-                child: _ComposerBar(
-                  controller: _textController,
-                  focusNode: _focusNode,
-                  onSend: _send,
-                  onAttach: _attachPhoto,
-                  attachEnabled: !_acting,
+            else ...[
+              if (widget.isDriver && req != null && req.isAccepted)
+                Directionality(
+                  textDirection: srTextDirection(context),
+                  child: _CompletionActionBar(
+                    isClientConfirm: false,
+                    acting: _acting,
+                    // Keep chat input fully visible — thin strip only.
+                    compact: _composerEnabled,
+                    includeBottomSafePad: !_composerEnabled,
+                    onPressed: _markDelivered,
+                  ),
                 ),
-              ),
+              if (widget.isDriver && req != null && req.isDelivered)
+                Directionality(
+                  textDirection: srTextDirection(context),
+                  child: _AwaitingClientConfirmBar(
+                    includeBottomSafePad: !_composerEnabled,
+                  ),
+                ),
+              if (!widget.isDriver && req != null && req.isDelivered)
+                Directionality(
+                  textDirection: srTextDirection(context),
+                  child: _CompletionActionBar(
+                    isClientConfirm: true,
+                    acting: _acting,
+                    compact: false,
+                    includeBottomSafePad: !_composerEnabled,
+                    onPressed: _confirmComplete,
+                    onSecondary: _reportNotReceived,
+                    secondaryLabel: srTr(
+                      'not_received_cta',
+                      'I didn’t receive it',
+                    ),
+                  ),
+                ),
+              if (_composerEnabled)
+                Directionality(
+                  textDirection: srTextDirection(context),
+                  child: _ComposerBar(
+                    controller: _textController,
+                    focusNode: _focusNode,
+                    onSend: _send,
+                    onAttach: _attachPhoto,
+                    attachEnabled: !_acting,
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -897,16 +1145,8 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
       if (!mounted) return;
       _driverLat = pos.latitude;
       _driverLng = pos.longitude;
-      if (kDebugMode) {
-        // ignore: avoid_print
-        print('[SRQuote] driver GPS lat=$_driverLat lng=$_driverLng');
-      }
       _schedulePreview();
     } catch (e) {
-      if (kDebugMode) {
-        // ignore: avoid_print
-        print('[SRQuote] driver GPS unavailable: $e — server will use base fee');
-      }
     }
   }
 
@@ -1159,28 +1399,54 @@ class _RequestContextBanner extends StatelessWidget {
   bool get _locationRevealed =>
       request.isAccepted || request.isDelivered || request.isCompleted;
 
-  bool get _hasCoords => request.latitude != null && request.longitude != null;
+  bool get _hasDropoffCoords =>
+      request.latitude != null && request.longitude != null;
 
-  String? get _fullAddress {
+  bool get _hasPickupCoords =>
+      request.pickupLatitude != null && request.pickupLongitude != null;
+
+  String? get _dropoffFull {
     final full = request.addressFull?.trim();
+    if (full != null && full.isNotEmpty) return full;
+    return null;
+  }
+
+  String? get _pickupFull {
+    final full = request.pickupAddressFull?.trim();
     if (full != null && full.isNotEmpty) return full;
     return null;
   }
 
   String get _locationSummary {
     if (!_locationRevealed) {
-      final approx = request.addressApprox?.trim();
-      if (approx != null && approx.isNotEmpty) return approx;
+      final from = request.pickupAddressApprox?.trim();
+      final to = request.addressApprox?.trim();
+      if (from != null &&
+          from.isNotEmpty &&
+          to != null &&
+          to.isNotEmpty) {
+        return '$from → $to';
+      }
+      if (to != null && to.isNotEmpty) return to;
+      if (from != null && from.isNotEmpty) return from;
       return request.description;
     }
-    if (_fullAddress != null) return _fullAddress!;
-    if (_hasCoords) {
+    final from = _pickupFull ?? request.pickupAddressApprox?.trim();
+    final to = _dropoffFull ?? request.addressApprox?.trim();
+    if (from != null &&
+        from.isNotEmpty &&
+        to != null &&
+        to.isNotEmpty) {
+      return '$from → $to';
+    }
+    if (to != null && to.isNotEmpty) return to;
+    if (_hasDropoffCoords) {
       return srTr('delivery_pin_tap', 'Delivery pin — tap for map');
     }
     return srTr('no_street_address', 'No street address on this request');
   }
 
-  void _openInAppMap(BuildContext context) {
+  void _openDropoffMap(BuildContext context) {
     openServiceRequestDeliveryMap(
       context: context,
       request: request,
@@ -1189,8 +1455,136 @@ class _RequestContextBanner extends StatelessWidget {
     );
   }
 
+  void _openPickupMap(BuildContext context) {
+    openServiceRequestPickupMap(
+      context: context,
+      request: request,
+      currentDriverId: currentDriverId,
+    );
+  }
+
+  Widget _addressBlock({
+    required BuildContext context,
+    required BuildContext sheetContext,
+    required String title,
+    required String? approx,
+    required String? full,
+    required String? building,
+    required String? floor,
+    required String? notes,
+    required bool hasCoords,
+    required VoidCallback onOpenMap,
+    required IconData icon,
+  }) {
+    final lockedText = approx?.trim().isNotEmpty == true
+        ? approx!
+        : srTr(
+            'full_address_locked',
+            'Full address unlocks after the client accepts your price offer.',
+          );
+    final revealedText = full ??
+        (hasCoords
+            ? srTr(
+                'street_missing',
+                'Street text missing — open the in-app map.',
+              )
+            : srTr(
+                'no_address_saved',
+                'No address was saved for this request.',
+              ));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: _locationRevealed ? AppColors.primary : AppColors.muted,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _locationRevealed
+                  ? title
+                  : srTr('area_approx', 'Area (approx)'),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          !_locationRevealed ? lockedText : revealedText,
+          textAlign: TextAlign.start,
+          textDirection: srTextDirection(context),
+          style: TextStyle(
+            height: 1.35,
+            color: _locationRevealed ? AppColors.ink : AppColors.muted,
+          ),
+        ),
+        if (_locationRevealed &&
+            building != null &&
+            building.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            srTr(
+              'building',
+              'Building: {name}',
+              namedArgs: {'name': building},
+            ),
+            textAlign: TextAlign.start,
+          ),
+        ],
+        if (_locationRevealed && floor != null && floor.trim().isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            srTr(
+              'floor',
+              'Floor: {name}',
+              namedArgs: {'name': floor},
+            ),
+            textAlign: TextAlign.start,
+          ),
+        ],
+        if (_locationRevealed && notes != null && notes.trim().isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            srTr(
+              'notes',
+              'Notes: {text}',
+              namedArgs: {'text': notes},
+            ),
+            textAlign: TextAlign.start,
+            textDirection: srTextDirection(context),
+          ),
+        ],
+        if (_locationRevealed && hasCoords && isDriver) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                onOpenMap();
+              },
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: Text(srTr('open_in_app_map', 'Open in-app map')),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasPickup = request.hasPickupLocation ||
+        (request.pickupAddressApprox?.trim().isNotEmpty == true) ||
+        (request.pickupAddressFull?.trim().isNotEmpty == true);
+
     return Material(
       color: const Color(0xFFF0EBE3),
       child: InkWell(
@@ -1221,82 +1615,36 @@ class _RequestContextBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     ServiceRequestShoppingDetails(request: request),
+                    if (hasPickup) ...[
+                      const SizedBox(height: 14),
+                      _addressBlock(
+                        context: context,
+                        sheetContext: sheetContext,
+                        title: srTr('from_location', 'From'),
+                        approx: request.pickupAddressApprox,
+                        full: _pickupFull,
+                        building: request.pickupBuildingName,
+                        floor: request.pickupFloor,
+                        notes: request.pickupLocationNotes,
+                        hasCoords: _hasPickupCoords,
+                        onOpenMap: () => _openPickupMap(context),
+                        icon: Icons.trip_origin,
+                      ),
+                    ],
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.place_outlined,
-                          size: 18,
-                          color: _locationRevealed
-                              ? AppColors.primary
-                              : AppColors.muted,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _locationRevealed
-                              ? srTr('delivery_location', 'Delivery location')
-                              : srTr('area_approx', 'Area (approx)'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
+                    _addressBlock(
+                      context: context,
+                      sheetContext: sheetContext,
+                      title: srTr('to_location', 'To'),
+                      approx: request.addressApprox,
+                      full: _dropoffFull,
+                      building: request.buildingName,
+                      floor: request.floor,
+                      notes: null,
+                      hasCoords: _hasDropoffCoords,
+                      onOpenMap: () => _openDropoffMap(context),
+                      icon: Icons.place_outlined,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      !_locationRevealed
-                          ? (request.addressApprox?.trim().isNotEmpty == true
-                              ? request.addressApprox!
-                              : srTr(
-                                  'full_address_locked',
-                                  'Full address unlocks after the client accepts your price offer.',
-                                ))
-                          : (_fullAddress ??
-                              (_hasCoords
-                                  ? srTr(
-                                      'street_missing',
-                                      'Street text missing — open the in-app map.',
-                                    )
-                                  : srTr(
-                                      'no_address_saved',
-                                      'No address was saved for this request.',
-                                    ))),
-                      textAlign: TextAlign.start,
-                      textDirection: srTextDirection(context),
-                      style: TextStyle(
-                        height: 1.35,
-                        color: _locationRevealed
-                            ? AppColors.ink
-                            : AppColors.muted,
-                      ),
-                    ),
-                    if (_locationRevealed &&
-                        request.buildingName != null &&
-                        request.buildingName!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        srTr(
-                          'building',
-                          'Building: {name}',
-                          namedArgs: {'name': '${request.buildingName}'},
-                        ),
-                        textAlign: TextAlign.start,
-                      ),
-                    ],
-                    if (_locationRevealed &&
-                        request.floor != null &&
-                        request.floor!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        srTr(
-                          'floor',
-                          'Floor: {name}',
-                          namedArgs: {'name': '${request.floor}'},
-                        ),
-                        textAlign: TextAlign.start,
-                      ),
-                    ],
                     Builder(
                       builder: (_) {
                         final gift = GiftDeliveryInfo.fromPayload(
@@ -1309,7 +1657,6 @@ class _RequestContextBanner extends StatelessWidget {
                               request.addressFull ?? request.addressApprox,
                         );
                         if (!gift.isGift) return const SizedBox.shrink();
-                        // Show gift card once we know it's a gift (name visible even before reveal).
                         return Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: GiftDeliveryBanner(
@@ -1346,7 +1693,9 @@ class _RequestContextBanner extends StatelessWidget {
                         },
                       ),
                     ],
-                    if (_locationRevealed && _hasCoords) ...[
+                    if (_locationRevealed &&
+                        _hasDropoffCoords &&
+                        !isDriver) ...[
                       const SizedBox(height: 14),
                       SizedBox(
                         width: double.infinity,
@@ -1356,14 +1705,10 @@ class _RequestContextBanner extends StatelessWidget {
                           ),
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            _openInAppMap(context);
+                            _openDropoffMap(context);
                           },
                           icon: const Icon(Icons.map_outlined),
-                          label: Text(
-                            isDriver
-                                ? srTr('open_in_app_map', 'Open in-app map')
-                                : srTr('track_driver', 'Track driver'),
-                          ),
+                          label: Text(srTr('track_driver', 'Track driver')),
                         ),
                       ),
                     ],
@@ -1513,6 +1858,18 @@ class _NegotiationBottomBar extends StatelessWidget {
                   ),
                   style: const TextStyle(fontSize: 11, color: AppColors.muted),
                 ),
+                if ((quote!.message ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    quote!.message!.trim(),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: AppColors.body,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -1582,6 +1939,18 @@ class _NegotiationBottomBar extends StatelessWidget {
                                 color: AppColors.muted,
                               ),
                             ),
+                            if ((quote!.message ?? '').trim().isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                quote!.message!.trim(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  color: AppColors.body,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1620,7 +1989,7 @@ class _AgreedPriceStrip extends StatelessWidget {
   final bool isDriver;
   final int? currentDriverId;
 
-  void _openInAppMap(BuildContext context) {
+  void _openDropoffMap(BuildContext context) {
     openServiceRequestDeliveryMap(
       context: context,
       request: request,
@@ -1629,13 +1998,26 @@ class _AgreedPriceStrip extends StatelessWidget {
     );
   }
 
+  void _openPickupMap(BuildContext context) {
+    openServiceRequestPickupMap(
+      context: context,
+      request: request,
+      currentDriverId: currentDriverId,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final address = request.addressFull;
-    final hasAddress = address != null && address.trim().isNotEmpty;
-    final hasCoords = request.latitude != null && request.longitude != null;
+    final toAddress = request.addressFull?.trim();
+    final fromAddress = request.pickupAddressFull?.trim();
+    final hasTo = toAddress != null && toAddress.isNotEmpty;
+    final hasFrom = fromAddress != null && fromAddress.isNotEmpty;
+    final hasDropoffCoords =
+        request.latitude != null && request.longitude != null;
+    final hasPickupCoords =
+        request.pickupLatitude != null && request.pickupLongitude != null;
     final mapLink = isDriver
-        ? srTr('open_in_app_map_arrow', 'Open in-app map →')
+        ? srTr('open_to_map_arrow', 'Open To on map →')
         : srTr('track_driver_arrow', 'Track driver →');
     return Container(
       width: double.infinity,
@@ -1658,10 +2040,10 @@ class _AgreedPriceStrip extends StatelessWidget {
               color: AppColors.success,
             ),
           ),
-          if (hasAddress) ...[
+          if (hasFrom) ...[
             const SizedBox(height: 2),
             Text(
-              address,
+              '${srTr('from_location', 'From')}: $fromAddress',
               textAlign: TextAlign.start,
               textDirection: srTextDirection(context),
               style: const TextStyle(
@@ -1671,10 +2053,38 @@ class _AgreedPriceStrip extends StatelessWidget {
               ),
             ),
           ],
-          if (hasCoords) ...[
+          if (hasTo) ...[
+            const SizedBox(height: 2),
+            Text(
+              '${srTr('to_location', 'To')}: $toAddress',
+              textAlign: TextAlign.start,
+              textDirection: srTextDirection(context),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
+            ),
+          ],
+          if (isDriver && hasPickupCoords) ...[
             const SizedBox(height: 2),
             GestureDetector(
-              onTap: () => _openInAppMap(context),
+              onTap: () => _openPickupMap(context),
+              child: Text(
+                srTr('open_from_map_arrow', 'Open From on map →'),
+                textAlign: TextAlign.start,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+          if (hasDropoffCoords) ...[
+            const SizedBox(height: 2),
+            GestureDetector(
+              onTap: () => _openDropoffMap(context),
               child: Text(
                 mapLink,
                 textAlign: TextAlign.start,
@@ -1686,8 +2096,99 @@ class _AgreedPriceStrip extends StatelessWidget {
               ),
             ),
           ],
+          if (isDriver) ..._driverContactRows(context),
         ],
       ),
+    );
+  }
+
+  List<Widget> _driverContactRows(BuildContext context) {
+    final rows = <Widget>[];
+
+    // Someone else → recipient; for me → client.
+    final contactPhone = request.driverContactPhone?.trim();
+    if (contactPhone != null && contactPhone.isNotEmpty) {
+      final label = request.isGift
+          ? srTr('call_recipient', 'Call recipient')
+          : srTr('call_customer', 'Call customer');
+      final name = request.driverContactLabel;
+      rows.add(const SizedBox(height: 6));
+      rows.add(
+        _PhoneCallRow(
+          phone: contactPhone,
+          name: name,
+          callLabel: label,
+        ),
+      );
+    }
+
+    // Gift: also allow calling the sender (client) when available.
+    if (request.isGift) {
+      final senderPhone = request.client?.phone?.trim();
+      final recipient = request.recipientPhone?.trim();
+      if (senderPhone != null &&
+          senderPhone.isNotEmpty &&
+          senderPhone != recipient) {
+        rows.add(const SizedBox(height: 4));
+        rows.add(
+          _PhoneCallRow(
+            phone: senderPhone,
+            name: request.client?.name,
+            callLabel: srTr('call_sender', 'Call sender'),
+          ),
+        );
+      }
+    }
+
+    return rows;
+  }
+}
+
+class _PhoneCallRow extends StatelessWidget {
+  const _PhoneCallRow({
+    required this.phone,
+    required this.callLabel,
+    this.name,
+  });
+
+  final String phone;
+  final String callLabel;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final display = (name != null && name!.trim().isNotEmpty)
+        ? '${name!.trim()} · $phone'
+        : phone;
+    return Row(
+      children: [
+        const Icon(Icons.phone_rounded, size: 16, color: AppColors.success),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            display,
+            textAlign: TextAlign.start,
+            textDirection: srTextDirection(context),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () => launchPhoneCall(phone),
+          icon: const Icon(Icons.call, size: 15),
+          label: Text(callLabel),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.success,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1737,6 +2238,242 @@ class _EmptyChatHint extends StatelessWidget {
             height: 1.35,
             color: AppColors.body,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sticky status for driver after marking done — waiting on client confirm.
+class _AwaitingClientConfirmBar extends StatelessWidget {
+  const _AwaitingClientConfirmBar({this.includeBottomSafePad = false});
+
+  final bool includeBottomSafePad;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom =
+        includeBottomSafePad ? MediaQuery.of(context).padding.bottom : 0.0;
+    return Material(
+      color: const Color(0xFFFFF8E8),
+      elevation: 6,
+      shadowColor: Colors.black12,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.hourglass_top_rounded,
+              size: 18,
+              color: Color(0xFFC97800),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                srTr(
+                  'awaiting_client_confirm_hint',
+                  'Marked as done. Waiting for the client to confirm.',
+                ),
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Sticky bottom CTA for driver "Done" / client "Confirm".
+/// Compact = thin strip above the composer (does not bury the chat input).
+/// Full = large Confirm panel when the composer is closed (client after delivery).
+class _CompletionActionBar extends StatelessWidget {
+  const _CompletionActionBar({
+    required this.isClientConfirm,
+    required this.acting,
+    required this.onPressed,
+    this.compact = false,
+    this.includeBottomSafePad = false,
+    this.onSecondary,
+    this.secondaryLabel,
+  });
+
+  final bool isClientConfirm;
+  final bool acting;
+  final VoidCallback onPressed;
+  final bool compact;
+  final bool includeBottomSafePad;
+  final VoidCallback? onSecondary;
+  final String? secondaryLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom =
+        includeBottomSafePad ? MediaQuery.of(context).padding.bottom : 0.0;
+    final label = isClientConfirm
+        ? srTr('confirm', 'Confirm')
+        : srTr('done', 'Done');
+    final buttonColor =
+        isClientConfirm ? const Color(0xFF128C7E) : AppColors.primary;
+
+    if (compact) {
+      return Material(
+        color: const Color(0xFFF7FBF8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+          child: SizedBox(
+            height: 40,
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: buttonColor,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: buttonColor.withValues(alpha: 0.45),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onPressed: acting ? null : onPressed,
+              icon: acting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(
+                      isClientConfirm
+                          ? Icons.check_circle_outline
+                          : Icons.task_alt_outlined,
+                      size: 18,
+                    ),
+              label: Text(label),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final hint = isClientConfirm
+        ? srTr(
+            'confirm_delivery_hint',
+            'Driver marked this as done. Tap Confirm to finish.',
+          )
+        : srTr(
+            'mark_done_hint',
+            'When the job is finished, tap Done so the client can confirm.',
+          );
+
+    return Material(
+      color: Colors.white,
+      elevation: 10,
+      shadowColor: Colors.black26,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isClientConfirm
+                      ? Icons.check_circle_outline
+                      : Icons.task_alt_outlined,
+                  size: 18,
+                  color: buttonColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    hint,
+                    style: TextStyle(
+                      fontSize: isClientConfirm ? 13.5 : 12.5,
+                      height: 1.35,
+                      fontWeight:
+                          isClientConfirm ? FontWeight.w600 : FontWeight.w500,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: isClientConfirm ? 52 : 48,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: buttonColor,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: buttonColor.withValues(alpha: 0.45),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: TextStyle(
+                    fontSize: isClientConfirm ? 17 : 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                onPressed: acting ? null : onPressed,
+                child: acting
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(label),
+              ),
+            ),
+            if (onSecondary != null &&
+                secondaryLabel != null &&
+                secondaryLabel!.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 44,
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: acting ? null : onSecondary,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    backgroundColor: const Color(0xFFFFF5F4),
+                    disabledForegroundColor:
+                        AppColors.primary.withValues(alpha: 0.45),
+                    side: BorderSide(
+                      color: AppColors.primary.withValues(alpha: 0.28),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Text(secondaryLabel!),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -1842,8 +2579,6 @@ class _ChatBubble extends StatelessWidget {
     required this.bubbleTheirs,
     this.showSeen = false,
     this.onRetry,
-    this.onAcceptOffer,
-    this.onDenyOffer,
   });
 
   final ServiceRequestMessage message;
@@ -1853,8 +2588,6 @@ class _ChatBubble extends StatelessWidget {
   final Color bubbleTheirs;
   final bool showSeen;
   final VoidCallback? onRetry;
-  final VoidCallback? onAcceptOffer;
-  final VoidCallback? onDenyOffer;
 
   String _timeLabel() {
     final raw = message.createdAt;
@@ -1870,6 +2603,7 @@ class _ChatBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     if (message.type == 'price_offer') {
       final total = message.meta?['total'];
+      final note = (message.meta?['message'] ?? '').toString().trim();
       return Align(
         alignment: Alignment.center,
         child: Container(
@@ -1909,27 +2643,16 @@ class _ChatBubble extends StatelessWidget {
                   color: AppColors.ink,
                 ),
               ),
-              if (onAcceptOffer != null && onDenyOffer != null) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: onDenyOffer,
-                        child: Text(srTr('decline', 'Decline')),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                        ),
-                        onPressed: onAcceptOffer,
-                        child: Text(srTr('accept', 'Accept')),
-                      ),
-                    ),
-                  ],
+              if (note.isNotEmpty && note.toLowerCase() != 'null') ...[
+                const SizedBox(height: 8),
+                Text(
+                  note,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.35,
+                    color: AppColors.body,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ],

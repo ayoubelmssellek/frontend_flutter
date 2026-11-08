@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/utils/phone_call.dart';
 
 String _giftTr(String key, String fallback, {Map<String, String>? namedArgs}) {
   try {
@@ -114,6 +115,18 @@ class GiftDeliveryBanner extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: AppColors.ink,
                     ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () => launchPhoneCall(phone),
+                  icon: const Icon(Icons.call, size: 16),
+                  label: Text(_giftTr('call', 'Call')),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
               ],

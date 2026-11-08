@@ -39,8 +39,10 @@ class ClientOrder {
   final double discountAmount;
   final double deliveryFee;
   final double serviceFee;
+  final double collectFee;
   final String? promoCode;
   final String? restaurantName;
+  final List<String> storeNames;
   final int itemCount;
   final String? notes; // ✅ ADDED: Additional notes field
 
@@ -70,8 +72,10 @@ class ClientOrder {
     this.discountAmount = 0.0,
     this.deliveryFee = 0.0,
     this.serviceFee = 0.0,
+    this.collectFee = 0.0,
     this.promoCode,
     this.restaurantName,
+    this.storeNames = const [],
     required this.itemCount,
     this.notes, // ✅ ADDED: Optional notes parameter
   });
@@ -101,8 +105,10 @@ class ClientOrder {
       discountAmount: 0.0,
       deliveryFee: 0.0,
       serviceFee: 0.0,
+      collectFee: 0.0,
       promoCode: null,
       restaurantName: null,
+      storeNames: const [],
       itemCount: 0,
       notes: null, // ✅ ADDED: null for empty order
     );
@@ -290,6 +296,28 @@ class ClientOrder {
       // ✅ ADDED: Parse notes from JSON
       final String? notes = _parseNotes(json['notes']);
 
+      final storeNames = <String>[];
+      final rawStoreNames = json['store_names'];
+      if (rawStoreNames is List) {
+        for (final raw in rawStoreNames) {
+          final name = raw?.toString().trim() ?? '';
+          if (name.isEmpty) continue;
+          final lower = name.toLowerCase();
+          if (lower == 'unknown store' ||
+              lower == 'unknown' ||
+              lower == 'n/a') {
+            continue;
+          }
+          if (!storeNames.contains(name)) {
+            storeNames.add(name);
+          }
+        }
+      }
+
+      final resolvedRestaurantName =
+          restaurantName ??
+          (storeNames.isNotEmpty ? storeNames.first : null);
+
       final order = ClientOrder(
         id: databaseId, // Database ID for API calls
         displayOrderId: displayOrderId, // Display order number for UI
@@ -342,25 +370,26 @@ class ClientOrder {
             ) ??
             0.0,
         deliveryFee:
-            (double.tryParse(
-                  (pricing['delivery_fee'] ?? json['delivery_fee'])
-                          ?.toString() ??
-                      '0',
-                ) ??
-                0.0) +
-            (double.tryParse(
-                  (pricing['collect_fee'] ?? json['collect_fee'])?.toString() ??
-                      '0',
-                ) ??
-                0.0),
+            double.tryParse(
+              (pricing['delivery_fee'] ?? json['delivery_fee'])?.toString() ??
+                  '0',
+            ) ??
+            0.0,
         serviceFee:
             double.tryParse(
               (pricing['service_fee'] ?? json['service_fee'])?.toString() ??
                   '0',
             ) ??
             0.0,
+        collectFee:
+            double.tryParse(
+              (pricing['collect_fee'] ?? json['collect_fee'])?.toString() ??
+                  '0',
+            ) ??
+            0.0,
         promoCode: (pricing['promo_code'] ?? json['promo_code'])?.toString(),
-        restaurantName: restaurantName,
+        restaurantName: resolvedRestaurantName,
+        storeNames: storeNames,
         itemCount: _parseInt(
           json['item_count'],
           fallback: items.values
@@ -458,10 +487,13 @@ class ClientOrder {
       'discount_amount': discountAmount,
       'delivery_fee': deliveryFee,
       'service_fee': serviceFee,
+      'collect_fee': collectFee,
       'total_price': totalPrice,
       'promo_code': promoCode,
     },
     'item_count': itemCount,
+    'store_names': storeNames,
+    'restaurant_name': restaurantName,
     'notes': notes, // ✅ ADDED: Include notes in JSON
   };
 
@@ -559,8 +591,10 @@ class ClientOrder {
     double? discountAmount,
     double? deliveryFee,
     double? serviceFee,
+    double? collectFee,
     String? promoCode,
     String? restaurantName,
+    List<String>? storeNames,
     int? itemCount,
     String? notes, // ✅ ADDED: Add notes parameter
   }) {
@@ -587,8 +621,10 @@ class ClientOrder {
       discountAmount: discountAmount ?? this.discountAmount,
       deliveryFee: deliveryFee ?? this.deliveryFee,
       serviceFee: serviceFee ?? this.serviceFee,
+      collectFee: collectFee ?? this.collectFee,
       promoCode: promoCode ?? this.promoCode,
       restaurantName: restaurantName ?? this.restaurantName,
+      storeNames: storeNames ?? this.storeNames,
       itemCount: itemCount ?? this.itemCount,
       notes: notes ?? this.notes, // ✅ ADDED: Copy notes
     );

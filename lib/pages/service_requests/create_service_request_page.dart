@@ -15,6 +15,7 @@ import 'package:food_app/pages/service_requests/service_request_cancel_page.dart
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/location_provider.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -42,9 +43,14 @@ class _CreateServiceRequestPageState
 
   bool _submitting = false;
   _DeliverTo _deliverTo = _DeliverTo.myself;
-  LocationModel? _pickedLocation;
-  SavedAddressModel? _pickedSaved;
-  String? _locationError;
+  // From (pickup)
+  LocationModel? _fromLocation;
+  SavedAddressModel? _fromSaved;
+  String? _fromError;
+  // To (drop-off)
+  LocationModel? _toLocation;
+  SavedAddressModel? _toSaved;
+  String? _toError;
   final _imagePicker = ImagePicker();
   final List<File> _photos = [];
   static const _maxPhotos = 5;
@@ -57,8 +63,9 @@ class _CreateServiceRequestPageState
     super.dispose();
   }
 
-  Future<void> _pickOnMap() async {
-    final initial = _pickedLocation ??
+  Future<void> _pickOnMap({required bool isFrom}) async {
+    final current = isFrom ? _fromLocation : _toLocation;
+    final initial = current ??
         ref.read(selectedLocationProvider) ??
         ref.read(currentLocationProvider).valueOrNull;
 
@@ -71,32 +78,56 @@ class _CreateServiceRequestPageState
 
     if (!mounted || selected == null) return;
     setState(() {
-      _pickedLocation = selected;
-      _pickedSaved = null;
-      _locationError = null;
+      if (isFrom) {
+        _fromLocation = selected;
+        _fromSaved = null;
+        _fromError = null;
+      } else {
+        _toLocation = selected;
+        _toSaved = null;
+        _toError = null;
+      }
     });
   }
 
-  Future<void> _pickSavedAddress() async {
+  Future<void> _pickSavedAddress({required bool isFrom}) async {
+    final current = isFrom ? _fromLocation : _toLocation;
+    final savedCurrent = isFrom ? _fromSaved : _toSaved;
     final saved = await AddressSelectionSheet.show(
       context,
-      currentLocation: _pickedLocation,
-      currentSavedAddressId: _pickedSaved?.id,
+      currentLocation: current,
+      currentSavedAddressId: savedCurrent?.id,
+      matchGlobalSelectedLocation: false,
     );
     if (!mounted || saved == null) return;
     setState(() {
-      _pickedLocation = saved.location;
-      _pickedSaved = saved;
-      _locationError = null;
+      if (isFrom) {
+        _fromLocation = saved.location;
+        _fromSaved = saved;
+        _fromError = null;
+      } else {
+        _toLocation = saved.location;
+        _toSaved = saved;
+        _toError = null;
+      }
     });
   }
 
-  String? _composeLocationNotes() {
-    // Gift details go as structured fields; notes stay address tips only.
-    final savedNotes = _pickedSaved?.additionalNotes?.trim();
-    if (savedNotes != null && savedNotes.isNotEmpty) {
-      return savedNotes;
+  String _addressFullFor(LocationModel location) {
+    var addressFull = location.address.trim();
+    if (addressFull.isEmpty) {
+      addressFull = location.fullAddress.trim();
     }
+    if (addressFull.isEmpty) {
+      addressFull =
+          'GPS ${location.latitude.toStringAsFixed(5)}, ${location.longitude.toStringAsFixed(5)}';
+    }
+    return addressFull;
+  }
+
+  String? _notesFor(SavedAddressModel? saved) {
+    final savedNotes = saved?.additionalNotes?.trim();
+    if (savedNotes != null && savedNotes.isNotEmpty) return savedNotes;
     return null;
   }
 
@@ -199,13 +230,22 @@ class _CreateServiceRequestPageState
     }
 
     final formOk = _formKey.currentState?.validate() ?? false;
-    if (_pickedLocation == null) {
+    var locationOk = true;
+    if (_fromLocation == null) {
       setState(
-        () => _locationError =
-            srTr('choose_location_error', 'Choose a delivery location'),
+        () => _fromError =
+            srTr('choose_from_error', 'Choose a From (pickup) location'),
       );
+      locationOk = false;
     }
-    if (!formOk || _pickedLocation == null) return;
+    if (_toLocation == null) {
+      setState(
+        () => _toError =
+            srTr('choose_to_error', 'Choose a To (delivery) location'),
+      );
+      locationOk = false;
+    }
+    if (!formOk || !locationOk) return;
 
     if (_deliverTo == _DeliverTo.someoneElse &&
         _recipientCtrl.text.trim().isEmpty) {
@@ -228,21 +268,19 @@ class _CreateServiceRequestPageState
       return;
     }
 
-    final location = _pickedLocation!;
-    var addressFull = location.address.trim();
-    if (addressFull.isEmpty) {
-      addressFull = location.fullAddress.trim();
-    }
-    if (addressFull.isEmpty) {
-      addressFull =
-          'GPS ${location.latitude.toStringAsFixed(5)}, ${location.longitude.toStringAsFixed(5)}';
-    }
+    final from = _fromLocation!;
+    final to = _toLocation!;
+    final fromAddressFull = _addressFullFor(from);
+    final toAddressFull = _addressFullFor(to);
 
     setState(() => _submitting = true);
     final repo = ref.read(serviceRequestRepositoryProvider);
-    final locationNotes = _composeLocationNotes();
-    final building = _pickedSaved?.buildingName?.trim();
-    final floor = _pickedSaved?.apartmentFloor?.trim();
+    final fromNotes = _notesFor(_fromSaved);
+    final toNotes = _notesFor(_toSaved);
+    final fromBuilding = _fromSaved?.buildingName?.trim();
+    final fromFloor = _fromSaved?.apartmentFloor?.trim();
+    final toBuilding = _toSaved?.buildingName?.trim();
+    final toFloor = _toSaved?.apartmentFloor?.trim();
 
     final photoPaths = <String>[];
     for (final file in _photos) {
@@ -281,13 +319,20 @@ class _CreateServiceRequestPageState
 
     final result = await repo.create({
       'description': description,
-      'latitude': location.latitude,
-      'longitude': location.longitude,
-      'address_full': addressFull,
-      if (building != null && building.isNotEmpty) 'building_name': building,
-      if (floor != null && floor.isNotEmpty) 'floor': floor,
-      if (locationNotes != null && locationNotes.isNotEmpty)
-        'location_notes': locationNotes,
+      'latitude': to.latitude,
+      'longitude': to.longitude,
+      'address_full': toAddressFull,
+      if (toBuilding != null && toBuilding.isNotEmpty) 'building_name': toBuilding,
+      if (toFloor != null && toFloor.isNotEmpty) 'floor': toFloor,
+      if (toNotes != null && toNotes.isNotEmpty) 'location_notes': toNotes,
+      'pickup_latitude': from.latitude,
+      'pickup_longitude': from.longitude,
+      'pickup_address_full': fromAddressFull,
+      if (fromBuilding != null && fromBuilding.isNotEmpty)
+        'pickup_building_name': fromBuilding,
+      if (fromFloor != null && fromFloor.isNotEmpty) 'pickup_floor': fromFloor,
+      if (fromNotes != null && fromNotes.isNotEmpty)
+        'pickup_location_notes': fromNotes,
       if (_deliverTo == _DeliverTo.someoneElse) ...{
         'is_gift': true,
         'recipient_name': _recipientCtrl.text.trim(),
@@ -302,6 +347,9 @@ class _CreateServiceRequestPageState
     if (result['success'] == true && result['request'] is ServiceRequestModel) {
       if (!mounted) return;
       final req = result['request'] as ServiceRequestModel;
+      // So the bottom Chats tab appears as soon as they leave the waiting page.
+      unawaited(ref.read(clientServiceRequestsProvider.notifier).upsert(req));
+      unawaited(ref.read(chatUnreadProvider.notifier).markServiceRequest(req.id));
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -324,14 +372,6 @@ class _CreateServiceRequestPageState
   Widget build(BuildContext context) {
     final savedCount =
         ref.watch(savedAddressesProvider).valueOrNull?.length ?? 0;
-    final hasLocation = _pickedLocation != null;
-    final addressLabel = !hasLocation
-        ? srTr('no_location', 'No location selected')
-        : (_pickedSaved != null
-            ? _pickedSaved!.fullAddress
-            : (_pickedLocation!.address.trim().isNotEmpty
-                ? _pickedLocation!.address
-                : _pickedLocation!.fullAddress));
 
     return Directionality(
       textDirection: srTextDirection(context),
@@ -350,7 +390,7 @@ class _CreateServiceRequestPageState
               Text(
                 srTr(
                   'create_intro',
-                  'Describe what you need, then pick where to deliver — same as checkout.',
+                  'Describe what you need, then set From and To — delivery fee uses the trip between them.',
                 ),
                 textAlign: TextAlign.start,
                 style: const TextStyle(color: AppColors.body, height: 1.4),
@@ -442,183 +482,42 @@ class _CreateServiceRequestPageState
                 ),
               ],
               const SizedBox(height: 20),
-              Text(
-                srTr('delivery_location', 'Delivery location'),
-                textAlign: TextAlign.start,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                  color: AppColors.ink,
-                ),
+              _LocationPickerCard(
+                title: srTr('from_location', 'From'),
+                emptyHint: srTr('choose_from', 'Where should the driver start?'),
+                giftHint: _deliverTo == _DeliverTo.someoneElse
+                    ? srTr(
+                        'from_location_hint',
+                        'Pickup / start of the trip (shop, market, …).',
+                      )
+                    : null,
+                location: _fromLocation,
+                saved: _fromSaved,
+                error: _fromError,
+                savedCount: savedCount,
+                onPickMap: () => _pickOnMap(isFrom: true),
+                onPickSaved: () => _pickSavedAddress(isFrom: true),
               ),
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  // Match checkout: selected address uses a filled surface, empty stays white.
-                  color: hasLocation
-                      ? AppColors.surfaceStrong
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _locationError != null
-                        ? AppColors.primary
-                        : (hasLocation
-                            ? AppColors.surfaceStrong
-                            : AppColors.hairlineSoft),
-                    width: _locationError != null ? 1.5 : 1,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            hasLocation
-                                ? Icons.place
-                                : Icons.place_outlined,
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                hasLocation
-                                    ? (_pickedSaved?.label ??
-                                        srTr(
-                                          'selected_location',
-                                          'Selected location',
-                                        ))
-                                    : srTr(
-                                        'choose_location',
-                                        'Choose where to deliver',
-                                      ),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: hasLocation
-                                      ? AppColors.ink
-                                      : AppColors.body,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                addressLabel,
-                                textAlign: TextAlign.start,
-                                textDirection: srTextDirection(context),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: hasLocation
-                                      ? AppColors.body
-                                      : AppColors.muted,
-                                ),
-                              ),
-                              if (_deliverTo == _DeliverTo.someoneElse) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  srTr(
-                                    'gift_location_hint',
-                                    'Pick their address (drop-off for someone else).',
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.muted,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _pickOnMap,
-                            icon: const Icon(Icons.edit_location_alt, size: 16),
-                            label: Text(
-                              hasLocation
-                                  ? srTr('change', 'Change')
-                                  : srTr('new_on_map', 'New on map'),
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              backgroundColor: hasLocation
-                                  ? Colors.white
-                                  : Colors.transparent,
-                              side: BorderSide(
-                                color: AppColors.primary.withValues(alpha: 0.5),
-                              ),
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed:
-                                savedCount == 0 ? null : _pickSavedAddress,
-                            icon: const Icon(Icons.bookmark_border, size: 16),
-                            label: Text(
-                              srTr(
-                                'saved',
-                                'Saved ({count})',
-                                namedArgs: {'count': '$savedCount'},
-                              ),
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.appBar,
-                              backgroundColor: hasLocation
-                                  ? Colors.white
-                                  : Colors.transparent,
-                              disabledForegroundColor:
-                                  AppColors.muted.withValues(alpha: 0.5),
-                              side: BorderSide(
-                                color: savedCount == 0
-                                    ? AppColors.muted.withValues(alpha: 0.3)
-                                    : AppColors.appBar.withValues(alpha: 0.6),
-                              ),
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 14),
+              _LocationPickerCard(
+                title: srTr('to_location', 'To'),
+                emptyHint: srTr('choose_to', 'Choose where to deliver'),
+                giftHint: _deliverTo == _DeliverTo.someoneElse
+                    ? srTr(
+                        'gift_location_hint',
+                        'Only their delivery address is required.',
+                      )
+                    : null,
+                location: _toLocation,
+                saved: _toSaved,
+                error: _toError,
+                savedCount: savedCount,
+                onPickMap: () => _pickOnMap(isFrom: false),
+                onPickSaved: () => _pickSavedAddress(isFrom: false),
               ),
-              if (_locationError != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  _locationError!,
-                  style: const TextStyle(color: AppColors.primary, fontSize: 12),
-                ),
+              if (_fromLocation != null && _toLocation != null) ...[
+                const SizedBox(height: 14),
+                const _DriverOfferHintCard(),
               ],
               const SizedBox(height: 16),
               TextFormField(
@@ -631,7 +530,7 @@ class _CreateServiceRequestPageState
                     labelText: srTr('what_needed', 'What do you need?'),
                     hintText: srTr(
                       'what_needed_hint',
-                      'e.g. Buy flowers and deliver as a gift to this address…',
+                      'e.g. Pick up my order from a store, buy groceries, or deliver a gift…',
                     ),
                     filled: true,
                     fillColor: Colors.white,
@@ -764,6 +663,234 @@ class _CreateServiceRequestPageState
               const SizedBox(height: 24),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationPickerCard extends StatelessWidget {
+  const _LocationPickerCard({
+    required this.title,
+    required this.emptyHint,
+    required this.location,
+    required this.saved,
+    required this.error,
+    required this.savedCount,
+    required this.onPickMap,
+    required this.onPickSaved,
+    this.giftHint,
+  });
+
+  final String title;
+  final String emptyHint;
+  final String? giftHint;
+  final LocationModel? location;
+  final SavedAddressModel? saved;
+  final String? error;
+  final int savedCount;
+  final VoidCallback onPickMap;
+  final VoidCallback onPickSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLocation = location != null;
+    final addressLabel = !hasLocation
+        ? srTr('no_location', 'No location selected')
+        : (saved != null
+            ? saved!.fullAddress
+            : (location!.address.trim().isNotEmpty
+                ? location!.address
+                : location!.fullAddress));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.start,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: hasLocation ? AppColors.surfaceStrong : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: error != null
+                  ? AppColors.primary
+                  : (hasLocation
+                      ? AppColors.surfaceStrong
+                      : AppColors.hairlineSoft),
+              width: error != null ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      hasLocation ? Icons.place : Icons.place_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hasLocation
+                              ? (saved?.label ??
+                                  srTr(
+                                    'selected_location',
+                                    'Selected location',
+                                  ))
+                              : emptyHint,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: hasLocation ? AppColors.ink : AppColors.body,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          addressLabel,
+                          textAlign: TextAlign.start,
+                          textDirection: srTextDirection(context),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: hasLocation ? AppColors.body : AppColors.muted,
+                          ),
+                        ),
+                        if (giftHint != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            giftHint!,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onPickMap,
+                      icon: const Icon(Icons.edit_location_alt, size: 16),
+                      label: Text(
+                        hasLocation
+                            ? srTr('change', 'Change')
+                            : srTr('new_on_map', 'New on map'),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        backgroundColor:
+                            hasLocation ? Colors.white : Colors.transparent,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.5),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: savedCount == 0 ? null : onPickSaved,
+                      icon: const Icon(Icons.bookmark_border, size: 16),
+                      label: Text(
+                        srTr(
+                          'saved',
+                          'Saved ({count})',
+                          namedArgs: {'count': '$savedCount'},
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.appBar,
+                        backgroundColor:
+                            hasLocation ? Colors.white : Colors.transparent,
+                        disabledForegroundColor:
+                            AppColors.muted.withValues(alpha: 0.5),
+                        side: BorderSide(
+                          color: savedCount == 0
+                              ? AppColors.muted.withValues(alpha: 0.3)
+                              : AppColors.appBar.withValues(alpha: 0.6),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            error!,
+            style: const TextStyle(color: AppColors.primary, fontSize: 12),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DriverOfferHintCard extends StatelessWidget {
+  const _DriverOfferHintCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.hairlineSoft),
+      ),
+      child: Text(
+        srTr(
+          'estimate_only_subtitle',
+          'Driver will send an offer — you agree in chat.',
+        ),
+        style: const TextStyle(
+          fontSize: 13,
+          color: AppColors.body,
+          height: 1.4,
         ),
       ),
     );
@@ -1036,6 +1163,9 @@ class _ServiceRequestWaitingPageState
     if (cancelled == true) {
       _active = false;
       _stopApiFallback();
+      unawaited(
+        ref.read(clientServiceRequestsProvider.notifier).removeById(_request.id),
+      );
       Navigator.pop(context);
     }
   }
@@ -1053,8 +1183,15 @@ class _ServiceRequestWaitingPageState
   @override
   Widget build(BuildContext context) {
     final cancelled = _cancelledFromRtdb || _request.isCancelled;
-    final address = (_request.addressApprox ?? _request.addressFull ?? '')
-        .trim();
+    final fromAddress =
+        (_request.pickupAddressApprox ?? _request.pickupAddressFull ?? '')
+            .trim();
+    final toAddress =
+        (_request.addressApprox ?? _request.addressFull ?? '').trim();
+    final tripLabel = [
+      if (fromAddress.isNotEmpty) fromAddress,
+      if (toAddress.isNotEmpty) toAddress,
+    ].join(' → ');
 
     return Directionality(
       textDirection: srTextDirection(context),
@@ -1074,7 +1211,21 @@ class _ServiceRequestWaitingPageState
             IconButton(
               tooltip: srTr('back', 'Back'),
               icon: const Icon(Icons.close_rounded),
-              onPressed: () => Navigator.pop(context),
+              onPressed: () {
+                // Keep Chats tab in sync when leaving waiting without a refresh.
+                unawaited(
+                  ref
+                      .read(clientServiceRequestsProvider.notifier)
+                      .upsert(_request),
+                );
+                // Draw attention to Chats after leaving the waiting screen.
+                unawaited(
+                  ref
+                      .read(chatUnreadProvider.notifier)
+                      .markServiceRequest(_request.id),
+                );
+                Navigator.pop(context);
+              },
             ),
           ],
         ),
@@ -1167,7 +1318,7 @@ class _ServiceRequestWaitingPageState
                           color: AppColors.ink,
                         ),
                       ),
-                      if (address.isNotEmpty) ...[
+                      if (tripLabel.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1180,7 +1331,7 @@ class _ServiceRequestWaitingPageState
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                address,
+                                tripLabel,
                                 textAlign: TextAlign.start,
                                 style: const TextStyle(
                                   fontSize: 13,

@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
@@ -276,33 +275,33 @@ class _DeliveryDriverRegisterPageState
         // Continue with registration even if check fails
       }
 
-      // ✅ EMERGENCY FIX: Skip OTP for drivers
-      // Create temporary Firebase UID
-      final tempFirebaseUid =
-          'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
-
-      // Call the same registration logic that was in verify page
-      await _completeDriverRegistration(
-        tempFirebaseUid,
-        name,
-        phone,
-        password,
-        confirmPassword,
-        avatar,
+      if (!mounted) return;
+      // Leave register immediately — OTP is sent only on VerifyPage.
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).clearSnackBars();
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VerifyPage(
+            flowType: 'driver_register',
+            phoneNumber: phone,
+            registrationData: {
+              'name': name,
+              'phone': phone,
+              'password': password,
+              'password_confirmation': confirmPassword,
+              'avatar': avatar,
+            },
+          ),
+        ),
       );
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(
-          context,
-          FirebaseAuthService.getFirebaseErrorKey(e),
-        );
-      }
+      if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
+      return;
     } catch (e) {
       if (mounted) {
         MessageHandler.showMessage(context, 'error.unknown');
       }
     } finally {
-      if (mounted) {
+      if (mounted && _isLoading) {
         setState(() => _isLoading = false);
       }
     }

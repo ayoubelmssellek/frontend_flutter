@@ -6,11 +6,104 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/pages/home/category_details_page.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
+import 'package:food_app/pages/restaurant_profile/uniqque_market_department_page.dart';
 import 'package:food_app/pages/restaurant_profile/uniqque_market_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/market_style.dart';
+
+/// Open a Uniqque Market department (same as tapping a hub tile in Market).
+Future<void> openMarketQuickAccessDepartment({
+  required BuildContext context,
+  required WidgetRef ref,
+  required String hubName,
+  int? storeId,
+}) async {
+  final name = hubName.trim();
+  if (name.isEmpty) return;
+
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  var loadingShown = false;
+  final loadingTimer = Timer(const Duration(milliseconds: 500), () {
+    if (!context.mounted) return;
+    loadingShown = true;
+    messenger?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text('common.opening_store'.tr())),
+          ],
+        ),
+      ),
+    );
+  });
+
+  try {
+    Shop? shop;
+    if (storeId != null && storeId > 0) {
+      final result =
+          await ref.read(authRepositoryProvider).getBusinessById(storeId);
+      if (result['success'] == true && result['data'] is Map<String, dynamic>) {
+        shop = Shop.fromJson(result['data'] as Map<String, dynamic>);
+      }
+    }
+
+    if (shop == null) {
+      final typesResult = await ref.read(businessTypesProvider.future);
+      if (typesResult['success'] == true && typesResult['data'] is List) {
+        for (final raw in typesResult['data'] as List) {
+          if (raw is! Map) continue;
+          final typeName = raw['type_name']?.toString() ?? '';
+          final typeId = raw['id'];
+          final id =
+              typeId is int ? typeId : int.tryParse(typeId?.toString() ?? '');
+          if (id == null || !isMarketStyleBusinessType(typeName)) continue;
+          final args = UniqqueMarketLookupArgs(typeId: id, typeName: typeName);
+          shop = await ref.read(uniqqueMarketShopProvider(args).future);
+          if (shop != null) break;
+        }
+      }
+    }
+
+    loadingTimer.cancel();
+    if (loadingShown) messenger?.hideCurrentSnackBar();
+    if (shop == null || !context.mounted) return;
+
+    final marketShop = shop;
+    unawaited(
+      ref.read(
+        marketHubProductsProvider(
+          MarketHubProductsArgs(
+            shopId: marketShop.id.toString(),
+            hubName: name,
+          ),
+        ).future,
+      ),
+    );
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UniqqueMarketDepartmentPage(
+          shop: marketShop,
+          departmentName: name,
+          products: const [],
+        ),
+      ),
+    );
+  } catch (_) {
+    loadingTimer.cancel();
+    if (loadingShown) messenger?.hideCurrentSnackBar();
+  }
+}
 
 Future<void> openStoreProfileById({
   required BuildContext context,
@@ -93,6 +186,23 @@ Future<void> openMarketTypeOrUniqqueMarket({
   Color categoryColor = primaryYellow,
 }) async {
   if (!isMarketStyleBusinessType(typeName)) {
+    // Start both listing APIs before the route pushes so they overlap navigation.
+    final lang = context.locale.languageCode;
+    unawaited(
+      ref
+          .read(
+            localizedSubcategoriesProvider(
+              SubcategoriesByTypeArgs(typeId: typeId, languageCode: lang),
+            ).future,
+          )
+          .catchError((Object _) => <String, dynamic>{}),
+    );
+    unawaited(
+      ref
+          .read(ownersByTypeProvider(OwnersByTypeArgs(typeId: typeId)).future)
+          .catchError((Object _) => const OwnersBySubcategoryState()),
+    );
+
     if (!context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -110,10 +220,17 @@ Future<void> openMarketTypeOrUniqqueMarket({
   final shop = ref.read(uniqqueMarketShopProvider(args)).asData?.value;
 
   if (shop != null) {
-    unawaited(ref.read(businessProductsProvider(shop.id.toString()).future));
+    final shopId = shop.id.toString();
+    unawaited(ref.read(marketCatalogHubProvider(shopId).future));
+    unawaited(ref.read(businessActiveOffersProvider(shopId).future));
   } else {
-    // Keep warming in background while the page opens.
-    unawaited(ref.read(uniqqueMarketShopProvider(args).future));
+    // Keep warming shop + hub while the page opens (not full products).
+    unawaited(ref.read(uniqqueMarketShopProvider(args).future).then((resolved) {
+      if (resolved == null) return;
+      final shopId = resolved.id.toString();
+      unawaited(ref.read(marketCatalogHubProvider(shopId).future));
+      unawaited(ref.read(businessActiveOffersProvider(shopId).future));
+    }));
   }
 
   if (!context.mounted) return;

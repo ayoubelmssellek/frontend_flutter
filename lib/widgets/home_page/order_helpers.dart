@@ -35,13 +35,61 @@ Color getOrderStatusColor(OrderStatus status) {
 String getOrderStatusText(OrderStatus status) {
   switch (status) {
     case OrderStatus.pending:
-      return orderTr('order_status.pending', 'قيد الانتظار').toUpperCase();
+      return orderTr('order_status.pending', 'Pending');
     case OrderStatus.accepted:
-      return orderTr('order_status.accepted', 'مقبول').toUpperCase();
+      return orderTr('order_status.accepted', 'Accepted');
     case OrderStatus.delivered:
-      return orderTr('order_status.delivered', 'تم التوصيل').toUpperCase();
+      return orderTr('order_status.delivered', 'Delivered');
     case OrderStatus.cancelled:
-      return orderTr('order_status.cancelled', 'ملغي').toUpperCase();
+      return orderTr('order_status.cancelled', 'Cancelled');
+  }
+}
+
+/// Progress step for active-order cards — matches real order statuses.
+/// 0 = pending, 1 = accepted, 2 = delivered (complete), -1 = cancelled.
+int getActiveOrderStep(ClientOrder order) {
+  switch (order.status) {
+    case OrderStatus.pending:
+      return 0;
+    case OrderStatus.accepted:
+      return 1;
+    case OrderStatus.delivered:
+      return 2;
+    case OrderStatus.cancelled:
+      return -1;
+  }
+}
+
+/// Short human headline for the active card (most important line).
+String getActiveOrderHeadline(ClientOrder order) {
+  switch (order.status) {
+    case OrderStatus.pending:
+      return orderTr(
+        'order.active_card.waiting_confirm',
+        'Waiting for confirmation',
+      );
+    case OrderStatus.accepted:
+      if (order.enableDriverTracking || order.deliveryDriver != null) {
+        return orderTr('order.active_card.on_the_way', 'On the way');
+      }
+      return orderTr('order.active_card.accepted', 'Accepted');
+    case OrderStatus.delivered:
+      return orderTr('order.active_card.delivered', 'Delivered');
+    case OrderStatus.cancelled:
+      return orderTr('order.active_card.cancelled', 'Cancelled');
+  }
+}
+
+String getActiveOrderStepLabel(int step) {
+  switch (step) {
+    case 0:
+      return orderTr('order.active_card.step_pending', 'Pending');
+    case 1:
+      return orderTr('order.active_card.step_accepted', 'Accepted');
+    case 2:
+      return orderTr('order.active_card.step_delivered', 'Delivered');
+    default:
+      return '';
   }
 }
 
@@ -58,6 +106,10 @@ String formatOrderDateTime(DateTime dateTime) {
 
 /// Get unique store names from order
 List<String> getUniqueStores(ClientOrder order) {
+  if (order.storeNames.isNotEmpty) {
+    return List<String>.from(order.storeNames);
+  }
+
   final storeNames = <String>{};
 
   // Add the main business name

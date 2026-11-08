@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Synced from .env via: dart run tool/sync_meta_env.dart -->
+    <string name="facebook_app_id">2254892421985865</string>
+    <string name="facebook_client_token">f1fb3fe0389d2f82de762c84d0702d7c</string>
+    <string name="fb_login_protocol_scheme">fb2254892421985865</string>
+</resources>

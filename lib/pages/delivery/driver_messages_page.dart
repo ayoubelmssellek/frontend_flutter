@@ -8,8 +8,8 @@ import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
-import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 /// Driver tab: chats for grocery orders + service requests (no open claim list).
@@ -126,141 +126,148 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
     final orders = _chatOrders;
     final empty = orders.isEmpty && chatRequests.isEmpty;
 
-    return Column(
-      children: [
-        Material(
-          color: AppChrome.brand,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      srTr('messages_title', 'Messages'),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.ink,
+    return ColoredBox(
+      color: AppColors.canvas,
+      child: Column(
+        children: [
+          Material(
+            color: AppColors.canvas,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        srTr('messages_title', 'Messages'),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
                       ),
                     ),
-                  ),
-                  if (_refreshing)
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                ],
+                    if (_refreshing)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        if (_refreshing && !empty)
-          const LinearProgressIndicator(minHeight: 2),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _refresh(silent: false),
-            child: empty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      const SizedBox(height: 120),
-                      Center(
-                        child: Text(
-                          srTr(
-                            'no_messages',
-                            'No chats yet — accept an order or request first.',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.muted),
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(14),
-                    children: [
-                      if (orders.isNotEmpty) ...[
-                        Text(
-                          srTr('order_chats', 'Order chats'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final order in orders) ...[
-                          _MessageTile(
-                            title: 'order_details_page.order'.tr(
-                              namedArgs: {'id': order.displayId},
+          if (_refreshing && !empty)
+            const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: ColoredBox(
+              color: AppColors.canvas,
+              child: RefreshIndicator(
+                onRefresh: () => _refresh(silent: false),
+                child: empty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          const SizedBox(height: 120),
+                          Center(
+                            child: Text(
+                              srTr(
+                                'no_messages',
+                                'No chats yet — accept an order or request first.',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: AppColors.muted),
                             ),
-                            subtitle: order.customerName,
-                            badge: order.status == OrderStatus.accepted
-                                ? srTr('status_in_delivery', 'In delivery')
-                                : srTr('status_delivered', 'Delivered'),
-                            icon: Icons.shopping_bag_outlined,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => OrderChatPage(
-                                    orderId: order.id,
-                                    isDriver: true,
-                                    peerName: order.customerName,
-                                    orderLabel: order.displayId,
-                                    allowSend:
-                                        ChatInboxRules.driverOrderInInbox(order),
-                                  ),
-                                ),
-                              ).then((_) => _refresh(silent: true));
-                            },
                           ),
-                          const SizedBox(height: 10),
                         ],
-                        const SizedBox(height: 8),
-                      ],
-                      if (chatRequests.isNotEmpty) ...[
-                        Text(
-                          srTr('request_chats', 'Request chats'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final req in chatRequests) ...[
-                          _MessageTile(
-                            title: req.publicId.isNotEmpty
-                                ? req.publicId
-                                : '#${req.id}',
-                            subtitle: req.description,
-                            badge: req.status,
-                            icon: Icons.handshake_outlined,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ServiceRequestChatPage(
-                                    requestId: req.id,
-                                    isDriver: true,
-                                    initialRequest: req,
-                                  ),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.all(14),
+                        children: [
+                          if (orders.isNotEmpty) ...[
+                            Text(
+                              srTr('order_chats', 'Order chats'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            for (final order in orders) ...[
+                              _MessageTile(
+                                title: 'order_details_page.order'.tr(
+                                  namedArgs: {'id': order.displayId},
                                 ),
-                              ).then((_) => _refresh(silent: true));
-                            },
-                          ),
-                          const SizedBox(height: 10),
+                                subtitle: order.customerName,
+                                badge: order.status == OrderStatus.accepted
+                                    ? srTr(
+                                        'status_in_delivery',
+                                        'In delivery',
+                                      )
+                                    : srTr('status_delivered', 'Delivered'),
+                                icon: Icons.shopping_bag_outlined,
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => OrderChatPage(
+                                        orderId: order.id,
+                                        isDriver: true,
+                                        peerName: order.customerName,
+                                        orderLabel: order.displayId,
+                                        allowSend:
+                                            ChatInboxRules.driverOrderInInbox(
+                                          order,
+                                        ),
+                                      ),
+                                    ),
+                                  ).then((_) => _refresh(silent: true));
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            const SizedBox(height: 8),
+                          ],
+                          if (chatRequests.isNotEmpty) ...[
+                            Text(
+                              srTr('request_chats', 'Request chats'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            for (final req in chatRequests) ...[
+                              DriverServiceRequestCard(
+                                request: req,
+                                compact: true,
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => ServiceRequestChatPage(
+                                        requestId: req.id,
+                                        isDriver: true,
+                                        initialRequest: req,
+                                      ),
+                                    ),
+                                  ).then((_) => _refresh(silent: true));
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                          ],
                         ],
-                      ],
-                    ],
-                  ),
+                      ),
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

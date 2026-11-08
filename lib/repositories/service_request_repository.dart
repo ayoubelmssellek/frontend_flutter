@@ -72,6 +72,40 @@ class ServiceRequestRepository {
     return result;
   }
 
+  /// Create-screen estimate: From→To delivery + service (no items). Not final price.
+  Future<Map<String, dynamic>> tripFeePreview({
+    required double pickupLatitude,
+    required double pickupLongitude,
+    required double latitude,
+    required double longitude,
+  }) async {
+    final result = await _wrap(
+      () => ApiClient.dio.post(
+        '/service-requests/trip-fee-preview',
+        data: {
+          'pickup_latitude': pickupLatitude,
+          'pickup_longitude': pickupLongitude,
+          'latitude': latitude,
+          'longitude': longitude,
+        },
+      ),
+    );
+    if (result['success'] == true && result['data'] is Map) {
+      final map = Map<String, dynamic>.from(result['data'] as Map);
+      result['delivery_fee'] = _toDouble(map['delivery_fee']);
+      result['service_fee'] = _toDouble(map['service_fee']);
+      result['distance_km'] = _toDouble(map['distance_km']);
+      result['estimate_only'] = map['estimate_only'] == true;
+    }
+    return result;
+  }
+
+  double? _toDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
+
   /// Upload a local image for create-request or chat. Returns storage `path`.
   Future<Map<String, dynamic>> uploadPhoto(File file) async {
     final result = await _wrap(
@@ -217,11 +251,6 @@ class ServiceRequestRepository {
     double? driverLongitude,
     bool asDriver = true,
   }) async {
-    // ignore: avoid_print
-    print(
-      '[SRQuote] POST quote requestId=$id items=$itemsAmount '
-      'asDriver=$asDriver driverLat=$driverLatitude driverLng=$driverLongitude',
-    );
     final path = asDriver
         ? '/delivery-driver/service-requests/$id/quotes'
         : '/client/service-requests/$id/quotes';
@@ -244,17 +273,7 @@ class ServiceRequestRepository {
       if (raw is Map && raw['fee_breakdown'] is Map) {
         result['fee_breakdown'] =
             Map<String, dynamic>.from(raw['fee_breakdown'] as Map);
-        // ignore: avoid_print
-        print('[SRQuote] fee_breakdown=${result['fee_breakdown']}');
-      } else {
-        // ignore: avoid_print
-        print('[SRQuote] OK but no fee_breakdown in response');
       }
-    } else {
-      // ignore: avoid_print
-      print(
-        '[SRQuote] FAIL key=${result['error_key']} status=${result['status_code']}',
-      );
     }
     return result;
   }
@@ -314,10 +333,6 @@ class ServiceRequestRepository {
 
     final items = double.parse(itemsAmount.toStringAsFixed(2));
     final total = double.parse((items + delivery + service).toStringAsFixed(2));
-    // ignore: avoid_print
-    print(
-      '[SRQuote] preview fallback dashboard delivery=$delivery service=$service total=$total',
-    );
     return {
       'items_amount': items,
       'delivery_fee': delivery,
@@ -363,6 +378,24 @@ class ServiceRequestRepository {
   Future<Map<String, dynamic>> confirmComplete(int id) async {
     final result = await _wrap(
       () => ApiClient.dio.post('/client/service-requests/$id/complete'),
+    );
+    if (result['success'] == true) {
+      result['request'] = _oneFrom(result['data']);
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> reportNotReceived(
+    int id, {
+    String? message,
+  }) async {
+    final result = await _wrap(
+      () => ApiClient.dio.post(
+        '/client/service-requests/$id/report-not-received',
+        data: {
+          if (message != null && message.isNotEmpty) 'message': message,
+        },
+      ),
     );
     if (result['success'] == true) {
       result['request'] = _oneFrom(result['data']);

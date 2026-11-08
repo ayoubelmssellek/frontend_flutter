@@ -981,7 +981,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
           if (_isVariable) ...[
             const SizedBox(height: 16),
             Text(
-              variablePriceLabel(),
+              tr('product_pricing.choose_budget'),
               style: TextStyle(
                 fontSize: 13,
                 color: Colors.grey.shade600,
@@ -1046,6 +1046,63 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 ),
               ),
             ],
+            Builder(
+              builder: (context) {
+                final budget = _resolvedBudgetAmount();
+                if (budget == null) {
+                  return const SizedBox.shrink();
+                }
+                final typical = productTypicalUnitPrice(widget.product);
+                final estimated = estimateUnitsFromBudget(
+                  budget,
+                  product: widget.product,
+                  typicalUnitPrice: typical,
+                );
+                final unit = productUnit(widget.product);
+                if (estimated == null) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      tr('product_pricing.estimate_unavailable'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade600,
+                        height: 1.35,
+                      ),
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Text(
+                      budgetEstimateLabel(
+                        budget: budget,
+                        estimatedUnits: estimated,
+                        unit: unit,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
 
           if (description.isNotEmpty) ...[

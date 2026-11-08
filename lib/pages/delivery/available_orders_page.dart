@@ -1450,13 +1450,20 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       ),
                       '${order.deliveryFee.toStringAsFixed(2)} MAD',
                     ),
-                    if (order.serviceFee > 0)
+                    _buildPriceRow(
+                      _trSafe(
+                        'order_details_page.service_fee',
+                        fallback: 'Service Fee',
+                      ),
+                      '${order.serviceFee.toStringAsFixed(2)} MAD',
+                    ),
+                    if (order.collectFee > 0.009)
                       _buildPriceRow(
                         _trSafe(
-                          'order_details_page.service_fee',
-                          fallback: 'Service Fee',
+                          'order_details_page.collect_fee',
+                          fallback: 'Collect Fee',
                         ),
-                        '${order.serviceFee.toStringAsFixed(2)} MAD',
+                        '${order.collectFee.toStringAsFixed(2)} MAD',
                       ),
                     if (order.discountAmount > 0)
                       _buildPriceRow(

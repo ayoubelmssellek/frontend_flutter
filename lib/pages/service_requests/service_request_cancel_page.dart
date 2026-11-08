@@ -23,9 +23,14 @@ class _CancelReasonOption {
 
 /// Same pattern as grocery [OrderHelpPage]: reasons + custom text → cancel API.
 class ServiceRequestCancelPage extends ConsumerStatefulWidget {
-  const ServiceRequestCancelPage({super.key, required this.request});
+  const ServiceRequestCancelPage({
+    super.key,
+    required this.request,
+    this.isDriver = false,
+  });
 
   final ServiceRequestModel request;
+  final bool isDriver;
 
   @override
   ConsumerState<ServiceRequestCancelPage> createState() =>
@@ -36,7 +41,7 @@ class _ServiceRequestCancelPageState
     extends ConsumerState<ServiceRequestCancelPage> {
   final TextEditingController _customReasonController = TextEditingController();
 
-  final List<_CancelReasonOption> _reasons = const [
+  static const _clientReasons = <_CancelReasonOption>[
     _CancelReasonOption(
       key: 'changed_mind',
       titleFallback: 'Changed my mind',
@@ -74,13 +79,57 @@ class _ServiceRequestCancelPageState
     ),
   ];
 
+  static const _driverReasons = <_CancelReasonOption>[
+    _CancelReasonOption(
+      key: 'client_not_interested',
+      titleFallback: 'Client not interested',
+      subtitleFallback: 'The client no longer wants this request.',
+      apiValue: 'Client not interested',
+      icon: Icons.person_off_outlined,
+    ),
+    _CancelReasonOption(
+      key: 'client_unreachable',
+      titleFallback: 'Client unreachable',
+      subtitleFallback: 'Could not reach the client in chat.',
+      apiValue: 'Client unreachable',
+      icon: Icons.phone_disabled_outlined,
+    ),
+    _CancelReasonOption(
+      key: 'cannot_complete',
+      titleFallback: 'Cannot complete',
+      subtitleFallback: 'Unable to finish this job safely.',
+      apiValue: 'Cannot complete',
+      icon: Icons.block_outlined,
+    ),
+    _CancelReasonOption(
+      key: 'unsafe_route',
+      titleFallback: 'Route blocked / unsafe',
+      subtitleFallback: 'Pickup or drop-off is not reachable.',
+      apiValue: 'Route blocked / unsafe',
+      icon: Icons.warning_amber_rounded,
+    ),
+    _CancelReasonOption(
+      key: 'emergency',
+      titleFallback: 'Emergency',
+      subtitleFallback: 'I need to stop for an emergency.',
+      apiValue: 'Emergency',
+      icon: Icons.local_hospital_outlined,
+    ),
+  ];
+
   String? _selectedReasonKey;
   bool _isSubmitting = false;
 
-  bool get _canCancel =>
-      widget.request.isOpen ||
-      widget.request.isClaimed ||
-      widget.request.isQuoted;
+  List<_CancelReasonOption> get _reasons =>
+      widget.isDriver ? _driverReasons : _clientReasons;
+
+  bool get _canCancel {
+    final r = widget.request;
+    if (widget.isDriver) {
+      return r.isClaimed || r.isQuoted || r.isAccepted;
+    }
+    return r.isOpen || r.isClaimed || r.isQuoted;
+  }
 
   @override
   void dispose() {
@@ -132,7 +181,11 @@ class _ServiceRequestCancelPageState
       final result = await repo.cancel(widget.request.id, reason: reason);
       if (!mounted) return;
       if (result['success'] == true) {
-        await ref.read(clientServiceRequestsProvider.notifier).load();
+        if (widget.isDriver) {
+          await ref.read(driverServiceRequestsProvider.notifier).load();
+        } else {
+          await ref.read(clientServiceRequestsProvider.notifier).load();
+        }
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -186,7 +239,15 @@ class _ServiceRequestCancelPageState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    srTr('cancel_page.header', 'Need to cancel this request?'),
+                    widget.isDriver
+                        ? srTr(
+                            'cancel_page.driver_header',
+                            'Need to cancel this request?',
+                          )
+                        : srTr(
+                            'cancel_page.header',
+                            'Need to cancel this request?',
+                          ),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,

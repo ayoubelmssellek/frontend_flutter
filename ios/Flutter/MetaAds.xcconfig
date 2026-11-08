@@ -1,0 +1,4 @@
+// Synced from .env via: dart run tool/sync_meta_env.dart
+META_APP_ID=2254892421985865
+META_CLIENT_TOKEN=f1fb3fe0389d2f82de762c84d0702d7c
+FB_URL_SCHEME=fb2254892421985865

@@ -4,8 +4,8 @@ import 'package:food_app/models/service_request_model.dart';
 
 /// Inbox rules aligned with DoorDash-style active-order chat:
 /// - Show only while the job is live
-/// - Hide immediately when delivered / cancelled / completed
-/// - If driver never marks delivered, auto-close after [activeMaxAge]
+/// - Keep delivered (awaiting client confirm); hide completed / cancelled
+/// - If never finished, auto-close after [activeMaxAge]
 class ChatInboxRules {
   ChatInboxRules._();
 
@@ -46,13 +46,16 @@ class ChatInboxRules {
     return _withinActiveWindow(acceptedAt ?? createdAt);
   }
 
-  /// Service request — inbox row (waiting + live negotiation/delivery).
+  /// Service request — inbox row (waiting + live negotiation/delivery + await confirm).
   static bool serviceRequestInInbox(ServiceRequestModel r) {
-    if (r.isCancelled || r.isCompleted || r.isDelivered) return false;
+    if (r.isCancelled || r.isCompleted) return false;
 
     // Do NOT use updatedAt — message traffic would reset the 24h window.
     if (r.isOpen) {
-      return _withinActiveWindow(_parse(r.createdAt));
+      final created = _parse(r.createdAt);
+      // Fresh create payloads can omit created_at briefly — still show in inbox.
+      if (created == null) return true;
+      return _withinActiveWindow(created);
     }
     if (r.isClaimed || r.isQuoted) {
       return _withinActiveWindow(
@@ -64,10 +67,19 @@ class ChatInboxRules {
         _parse(r.acceptedAt) ?? _parse(r.createdAt),
       );
     }
+    if (r.isDelivered) {
+      // Awaiting client confirm — keep reachable (not history-only).
+      final start =
+          _parse(r.deliveredAt) ?? _parse(r.acceptedAt) ?? _parse(r.createdAt);
+      if (start == null) return true;
+      final age = DateTime.now().toUtc().difference(start.toUtc());
+      return age < const Duration(hours: 48);
+    }
     return false;
   }
 
   /// Free-text chat after claim / quote / accept — same 24h + terminal rules.
+  /// Closed once delivered (client confirms via action bar, not free chat).
   static bool serviceRequestChatOpen(ServiceRequestModel r) {
     if (r.isCancelled || r.isCompleted || r.isDelivered) return false;
     if (r.isClaimed || r.isQuoted) {

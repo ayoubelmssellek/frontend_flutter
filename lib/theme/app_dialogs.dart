@@ -27,7 +27,7 @@ class AppDialog extends StatelessWidget {
     this.showClose = true,
     this.onClose,
     this.icon,
-    this.useYellowHeader = true,
+    this.useYellowHeader = false,
     this.contentPadding,
     this.barrierDismissible = true,
   });
@@ -40,7 +40,7 @@ class AppDialog extends StatelessWidget {
     List<Widget>? actions,
     bool showClose = true,
     IconData? icon,
-    bool useYellowHeader = true,
+    bool useYellowHeader = false,
     bool barrierDismissible = true,
     EdgeInsetsGeometry? contentPadding,
   }) {
@@ -77,7 +77,11 @@ class AppDialog extends StatelessWidget {
       barrierColor: AppColors.scrim.withOpacity(0.45),
       builder: (ctx) => AppDialog(
         title: title,
-        icon: icon,
+        icon: icon ??
+            (destructive
+                ? Icons.warning_amber_rounded
+                : Icons.help_outline_rounded),
+        useYellowHeader: false,
         content: Text(
           message,
           textAlign: TextAlign.center,
@@ -95,7 +99,9 @@ class AppDialog extends StatelessWidget {
           ),
           AppDialogButton(
             label: confirmLabel,
-            variant: AppDialogButtonVariant.primary,
+            variant: destructive
+                ? AppDialogButtonVariant.destructive
+                : AppDialogButtonVariant.primary,
             onPressed: () => Navigator.of(ctx).pop(true),
           ),
         ],
@@ -272,24 +278,33 @@ class _DialogHeader extends StatelessWidget {
     final fg = useYellowHeader ? AppColors.onAppBar : AppColors.ink;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 8, 14),
       decoration: BoxDecoration(
         gradient: useYellowHeader ? AppChromeColors.headerGradient : null,
-        color: useYellowHeader ? null : AppColors.cream,
+        color: useYellowHeader ? null : Colors.white,
+        border: useYellowHeader
+            ? null
+            : const Border(
+                bottom: BorderSide(color: AppColors.hairline),
+              ),
       ),
       child: Row(
         children: [
           if (icon != null) ...[
             Container(
-              width: 40,
-              height: 40,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: useYellowHeader
                     ? AppColors.canvas.withOpacity(0.35)
                     : AppColors.primary.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: useYellowHeader ? fg : AppColors.primary, size: 22),
+              child: Icon(
+                icon,
+                color: useYellowHeader ? fg : AppColors.primary,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
           ],
@@ -298,7 +313,7 @@ class _DialogHeader extends StatelessWidget {
                 Text(
                   title ?? '',
                   style: AppTextStyles.cairo(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
@@ -307,7 +322,7 @@ class _DialogHeader extends StatelessWidget {
           if (showClose)
             IconButton(
               onPressed: onClose,
-              icon: Icon(Icons.close_rounded, color: fg),
+              icon: Icon(Icons.close_rounded, color: fg.withOpacity(0.7)),
             ),
         ],
       ),
@@ -315,7 +330,7 @@ class _DialogHeader extends StatelessWidget {
   }
 }
 
-enum AppDialogButtonVariant { primary, secondary, text }
+enum AppDialogButtonVariant { primary, secondary, text, destructive }
 
 class AppDialogButton extends StatelessWidget {
   final String label;
@@ -359,18 +374,35 @@ class AppDialogButton extends StatelessWidget {
           ),
           child: child,
         );
-      case AppDialogButtonVariant.secondary:
-        return OutlinedButton(
+      case AppDialogButtonVariant.destructive:
+        return ElevatedButton(
           onPressed: loading ? null : onPressed,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.navy,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primaryActive,
+            foregroundColor: AppColors.onPrimary,
             minimumSize: const Size(0, 48),
-            side: const BorderSide(color: AppColors.navy),
+            elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: AppRadii.smAll),
             textStyle: AppTextStyles.cairo(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: AppColors.navy,
+              color: AppColors.onPrimary,
+            ),
+          ),
+          child: child,
+        );
+      case AppDialogButtonVariant.secondary:
+        return OutlinedButton(
+          onPressed: loading ? null : onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.ink,
+            minimumSize: const Size(0, 48),
+            side: const BorderSide(color: AppColors.hairline),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.smAll),
+            textStyle: AppTextStyles.cairo(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
             ),
           ),
           child: child,

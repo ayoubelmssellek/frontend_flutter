@@ -3,11 +3,9 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -69,7 +67,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
   Future<void> _getFcmToken() async {
     try {
       _fcmToken = await FirebaseMessaging.instance.getToken();
-      if (_fcmToken != null && kDebugMode) {}
     } catch (e) {}
   }
 
@@ -114,37 +111,44 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
     try {
       // ✅ SECURITY FIX: Clean phone number
-      final creds = {
-        'number_phone': _whatsappController.text.trim().replaceAll(
-          RegExp(r'[^0-9]'),
-          '',
-        ),
-        'password': _passwordController.text.trim(),
-      };
+      final phone = _whatsappController.text.trim().replaceAll(
+        RegExp(r'[^0-9]'),
+        '',
+      );
+      final password = _passwordController.text.trim();
+
+      // Prefer FCM already warmed in initState; refresh once if missing.
+      var fcmToken = _fcmToken;
+      if (fcmToken == null || fcmToken.length < 20) {
+        try {
+          fcmToken = await FirebaseMessaging.instance.getToken();
+          _fcmToken = fcmToken;
+        } catch (_) {}
+      }
 
       // Clear old data
       await _clearOldUserData();
 
-      // Login
+      final creds = <String, String>{
+        'number_phone': phone,
+        'password': password,
+        if (fcmToken != null && fcmToken.length >= 20) 'fcm_token': fcmToken,
+      };
+
+      // Login (+ optional FCM in the same request — no extra /me or update-fcm)
       final result = await ref.read(loginProvider(creds).future);
 
-      // Step 1: If login failed
       if (result['success'] != true) {
         final errorKey = ErrorMapper.extractMessageKey(result);
 
-        // Exception: If token error during Login (Server Bug)
         if (errorKey != null &&
             ErrorMapper.getMessageType(errorKey) == 'token_error') {
           if (mounted) {
             MessageHandler.showMessage(context, 'error.server');
           }
-        }
-        // Show normal error
-        else if (errorKey != null && mounted) {
+        } else if (errorKey != null && mounted) {
           MessageHandler.showMessage(context, errorKey);
-        }
-        // Temporary compatibility (old system)
-        else if (mounted) {
+        } else if (mounted) {
           final message = result['message']?.toString();
           if (message != null) {
             ScaffoldMessenger.of(
@@ -155,39 +159,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
         return;
       }
 
-      // Step 2: If login succeeded, navigate directly without success popup
-
-      // Set auth state
       ref.read(authStateProvider.notifier).state = true;
 
-      // CRITICAL: Invalidate providers to force refresh BEFORE getting user data
-      ref.invalidate(currentUserProvider);
+      final rawUser = result['user'];
+      final userData = rawUser is Map<String, dynamic>
+          ? rawUser
+          : (rawUser is Map
+                ? Map<String, dynamic>.from(rawUser)
+                : null);
 
-      // CRITICAL: Add small delay to ensure auth state is fully set
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      // Get user data via separate API call
-      final userResponse = await ref
-          .read(authRepositoryProvider)
-          .getCurrentUser();
-
-      // Step 3: Handle user response
-      if (userResponse['success'] != true) {
-        final errorKey = ErrorMapper.extractMessageKey(userResponse);
-        if (errorKey != null && mounted) {
-          MessageHandler.showMessage(context, errorKey);
-        } else if (mounted) {
-          final message = userResponse['message']?.toString();
-          if (message != null) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(message)));
-          }
-        }
-        return;
-      }
-
-      final userData = userResponse['data'];
       if (userData == null) {
         if (mounted) {
           MessageHandler.showMessage(context, 'error.unknown');
@@ -197,33 +177,27 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
       final role = userData['role_name'] ?? 'unknown';
 
-      // Save user data
       await _saveUserToLocalStorage(userData);
 
-      // CRITICAL: Invalidate role-specific providers
       if (role == 'delivery_driver' || role == 'delivery_admin') {
         ref.invalidate(deliveryHomeStateProvider);
         ref.invalidate(adminHomeStateProvider);
-
-        // Initialize delivery status if needed
         await _initializeDeliveryStatus(userData);
       }
 
-      // FCM token: Force refresh after login
-      await _sendFcmTokenForUser(userData);
+      // Fallback only if login ran without an FCM token (permissions / delay).
+      if (result['fcm_sent'] != true) {
+        // ignore: unawaited_futures
+        _sendFcmTokenFallback();
+      }
 
-      // CRITICAL: Force refresh providers again after user data is loaded
       ref.invalidate(currentUserProvider);
-
-      // Wait for providers to refresh with new user data
-      await Future.delayed(const Duration(milliseconds: 200));
 
       if (!mounted) {
         return;
       }
 
-      // Navigate
-      _navigateBasedOnRole(role);
+      _navigateBasedOnRole(role.toString());
     } on DioException catch (e) {
       if (mounted) {
         final errorKey = ErrorMapper.handleDioError(e);
@@ -240,6 +214,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  /// Used only when login could not include fcm_token (rare).
+  Future<void> _sendFcmTokenFallback() async {
+    try {
+      final fcmToken = await FirebaseMessaging.instance.getToken();
+      if (fcmToken == null || fcmToken.length < 20) return;
+      await ref.read(updateFcmTokenProvider(fcmToken).future);
+    } catch (_) {}
   }
 
   Future<void> _initializeDeliveryStatus(Map<String, dynamic> userData) async {
@@ -296,23 +279,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
   }
 
   Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
-    try {
-      // Force refresh: delete old token first
-      await FirebaseMessaging.instance.deleteToken();
-
-      // Get new token
-      final fcmToken = await FirebaseMessaging.instance.getToken();
-
-      if (fcmToken != null) {
-        if (kDebugMode) {}
-
-        final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
-
-        if (result['success'] == true) {
-          final role = userData['role_name']?.toString().toLowerCase();
-        } else {}
-      } else {}
-    } catch (e) {}
+    // Kept for any leftover call sites; login now sends fcm_token in /login.
+    await _sendFcmTokenFallback();
   }
 
   @override
@@ -458,19 +426,30 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               return null;
                             },
                           ),
-                          // const SizedBox(height: 16),
-                          // Row(
-                          //   mainAxisAlignment: MainAxisAlignment.end,
-                          //   children: [
-                          //     TextButton(
-                          //       onPressed: () {
-                          //         Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage()));
-                          //       },
-                          //       child: Text('auth_page.forgot_password_btn'.tr(), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
-                          //     ),
-                          //   ],
-                          // ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const ForgotPasswordPage(),
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  'auth_page.forgot_password_btn'.tr(),
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
                           SizedBox(
                             width: double.infinity,
                             height: 56,

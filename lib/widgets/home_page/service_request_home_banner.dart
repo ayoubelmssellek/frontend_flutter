@@ -18,7 +18,7 @@ class ServiceRequestHomeBanner extends ConsumerWidget {
     context.locale;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
       child: Material(
         color: AppColors.surfaceCard,
         elevation: 0,

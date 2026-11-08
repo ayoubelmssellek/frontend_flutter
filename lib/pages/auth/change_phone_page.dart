@@ -3,7 +3,6 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide MessageHandler;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,28 +171,34 @@ Future<void> _sendVerificationCode() async {
     }
 
 
-    // ✅ EMERGENCY FIX: Skip OTP, call change phone directly
-    final tempFirebaseUid = 'temp_${cleanPhone}_${DateTime.now().millisecondsSinceEpoch}';
-    await _handlePhoneChange(tempFirebaseUid, cleanPhone, cleanCurrentPhone);
-      
-  } on FirebaseAuthException catch (e) {
-    if (mounted) {
-      final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
-      MessageHandler.showMessage(context, firebaseErrorKey);
-    }
-    
+    if (!mounted) return;
+    // Leave this page immediately — OTP is sent only on VerifyPage.
+    setState(() => _isLoading = false);
+    ScaffoldMessenger.of(context).clearSnackBars();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VerifyPage(
+          flowType: 'change_phone',
+          phoneNumber: cleanPhone,
+          oldPhoneNumber: cleanCurrentPhone,
+          userId: widget.userId,
+          userRole: widget.userRole,
+        ),
+      ),
+    );
+    if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
+    return;
   } on DioException catch (e) {
     if (mounted) {
       final errorKey = ErrorMapper.handleDioError(e);
       MessageHandler.showMessage(context, errorKey);
     }
-    
   } catch (e) {
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
   } finally {
-    if (mounted) {
+    if (mounted && _isLoading) {
       setState(() => _isLoading = false);
     }
   }

@@ -999,40 +999,30 @@ class _ProductRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: _muted),
         ),
-        trailing: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (variablePrice)
-              Text(
-                variablePriceLabel(unit: productUnit(item)),
-                textAlign: TextAlign.end,
-                style: const TextStyle(
-                  color: _brandDark,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                ),
-              )
-            else ...[
-              if (hasOffer && basePrice > price)
-                Text(
-                  basePrice.toStringAsFixed(2),
-                  style: const TextStyle(
-                    color: _muted,
-                    fontSize: 11,
-                    decoration: TextDecoration.lineThrough,
+        trailing: variablePrice
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (hasOffer && basePrice > price)
+                    Text(
+                      basePrice.toStringAsFixed(2),
+                      style: const TextStyle(
+                        color: _muted,
+                        fontSize: 11,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  Text(
+                    price > 0 ? price.toStringAsFixed(2) : '-',
+                    style: const TextStyle(
+                      color: _brandDark,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-              Text(
-                price > 0 ? price.toStringAsFixed(2) : '-',
-                style: const TextStyle(
-                  color: _brandDark,
-                  fontWeight: FontWeight.w800,
-                ),
+                ],
               ),
-            ],
-          ],
-        ),
       ),
     );
   }

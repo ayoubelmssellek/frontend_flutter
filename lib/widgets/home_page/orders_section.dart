@@ -10,6 +10,7 @@ import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/widgets/home_page/api_section_width_reveal.dart';
 import 'order_theme.dart';
 import 'order_helpers.dart';
 import 'order_card.dart';
@@ -72,155 +73,53 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
         .where(ChatInboxRules.serviceRequestInInbox)
         .toList();
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final cardsHeight = (260 + ((textScale - 1.0) * 96)).clamp(260.0, 360.0);
+    final cardsHeight = (196 + ((textScale - 1.0) * 64)).clamp(184.0, 268.0);
 
-    return clientOrdersAsync.when(
-      data: (orders) {
-        final feed = _mergedFeed(orders, activeRequests);
-        if (feed.isEmpty) {
-          return const SizedBox.shrink();
-        }
+    Widget feedList(List<_ActiveFeedItem> feed) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        child: SizedBox(
+          height: cardsHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+            itemCount: feed.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final item = feed[index];
+              if (item.isOrder) {
+                final order = item.order!;
+                return SizedBox(
+                  width: 280,
+                  child: OrderCard(
+                    order: order,
+                    onTap: () => _showOrderDetails(order),
+                  ),
+                );
+              }
+              final req = item.request!;
+              return SizedBox(
+                width: 280,
+                child: _ActiveRequestCard(
+                  request: req,
+                  onTap: () => _openRequest(req),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
 
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  orderTr('home_page.active_orders', 'Active Orders'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: black,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: cardsHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                  itemCount: feed.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final item = feed[index];
-                    if (item.isOrder) {
-                      final order = item.order!;
-                      return SizedBox(
-                        width: 280,
-                        child: OrderCard(
-                          order: order,
-                          onTap: () => _showOrderDetails(order),
-                        ),
-                      );
-                    }
-                    final req = item.request!;
-                    return SizedBox(
-                      width: 280,
-                      child: _ActiveRequestCard(
-                        request: req,
-                        onTap: () => _openRequest(req),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-      loading: () {
-        final feed = _mergedFeed(const [], activeRequests);
-        if (feed.isEmpty) return const SizedBox.shrink();
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  orderTr('home_page.active_orders', 'Active Orders'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: black,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: cardsHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                  itemCount: feed.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final req = feed[index].request!;
-                    return SizedBox(
-                      width: 280,
-                      child: _ActiveRequestCard(
-                        request: req,
-                        onTap: () => _openRequest(req),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-      error: (err, stack) {
-        final feed = _mergedFeed(const [], activeRequests);
-        if (feed.isEmpty) return const SizedBox.shrink();
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  orderTr('home_page.active_orders', 'Active Orders'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: black,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: cardsHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                  itemCount: feed.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final req = feed[index].request!;
-                    return SizedBox(
-                      width: 280,
-                      child: _ActiveRequestCard(
-                        request: req,
-                        onTap: () => _openRequest(req),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    final feed = clientOrdersAsync.when(
+      data: (orders) => _mergedFeed(orders, activeRequests),
+      loading: () => _mergedFeed(const [], activeRequests),
+      error: (_, __) => _mergedFeed(const [], activeRequests),
+    );
+
+    return ApiSectionWidthReveal(
+      visible: feed.isNotEmpty,
+      child: feed.isEmpty ? const SizedBox.shrink() : feedList(feed),
     );
   }
 
@@ -252,7 +151,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
     });
   }
 
-  /// Navigate to full-page order details
+  /// Open details immediately; page shows skeleton while fetching full order.
   void _showOrderDetails(ClientOrder order) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -524,14 +423,69 @@ class _ActiveRequestCard extends StatelessWidget {
   Color get _statusColor {
     switch (request.status) {
       case 'open':
-        return greyText;
+        return AppColors.primary;
       case 'claimed':
       case 'quoted':
         return const Color(0xFF0B7A6F);
       case 'accepted':
+      case 'delivered':
         return Colors.green.shade700;
+      case 'completed':
+        return Colors.green.shade800;
       default:
         return primaryYellow;
+    }
+  }
+
+  IconData get _statusIcon {
+    switch (request.status) {
+      case 'open':
+        return Icons.hourglass_top_rounded;
+      case 'claimed':
+      case 'quoted':
+        return Icons.handshake_outlined;
+      case 'accepted':
+        return Icons.delivery_dining_rounded;
+      case 'delivered':
+        return Icons.task_alt_outlined;
+      case 'completed':
+        return Icons.check_circle_rounded;
+      default:
+        return Icons.handshake_outlined;
+    }
+  }
+
+  /// 0 finding · 1 agree price · 2 in progress
+  int get _step {
+    switch (request.status) {
+      case 'open':
+        return 0;
+      case 'claimed':
+      case 'quoted':
+        return 1;
+      case 'accepted':
+      case 'delivered':
+        return 2;
+      case 'completed':
+        return 3;
+      default:
+        return 0;
+    }
+  }
+
+  String get _headline {
+    switch (request.status) {
+      case 'open':
+        return srTr('finding_driver_label', 'Finding a driver…');
+      case 'claimed':
+      case 'quoted':
+        return srTr('active_card_agree_price', 'Agree on a price');
+      case 'accepted':
+        return srTr('active_card_in_progress', 'In progress');
+      case 'delivered':
+        return srTr('active_card_confirm_receipt', 'Confirm receipt');
+      default:
+        return srStatusLabelShort(request.status);
     }
   }
 
@@ -541,14 +495,18 @@ class _ActiveRequestCard extends StatelessWidget {
         ? request.publicId
         : '#${request.id}';
     final driverName = request.driver?.name;
+    final step = _step;
+    final color = _statusColor;
+    final showStepper = request.status != 'cancelled';
 
     return Container(
       decoration: BoxDecoration(
         color: white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
-            color: black.withOpacity(0.08),
+            color: black.withValues(alpha: 0.07),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -560,125 +518,225 @@ class _ActiveRequestCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(_statusIcon, size: 22, color: color),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            srTr('request_label', 'Request') + ' $idLabel',
-                            style: const TextStyle(
-                              fontSize: 14,
+                            _headline,
+                            style: TextStyle(
+                              fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: black,
+                              height: 1.15,
+                              color: color,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            srStatusLabelShort(request.status),
-                            style: TextStyle(
-                              fontSize: 11,
+                            '${srTr('request_label', 'Request')} $idLabel',
+                            style: const TextStyle(
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: _statusColor,
+                              color: AppColors.muted,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (showStepper) ...[
+                  const SizedBox(height: 10),
+                  _RequestStatusStepper(
+                    activeStep: step.clamp(0, 2),
+                    completed: step >= 3,
+                    accent: color,
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Flexible(
+                  child: Text(
+                    request.description,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      color: AppColors.ink,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        driverName != null && driverName.isNotEmpty
+                            ? driverName
+                            : (request.isOpen
+                                ? srTr(
+                                    'finding_driver_label',
+                                    'Finding a driver…',
+                                  )
+                                : srTr('request_label', 'Request')),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: driverName != null && driverName.isNotEmpty
+                              ? Colors.green.shade700
+                              : AppColors.muted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
-                        vertical: 6,
+                        vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: _statusColor.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(12),
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
-                        Icons.handshake_outlined,
-                        size: 16,
-                        color: _statusColor,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Divider(color: lightGrey, height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(Icons.notes_rounded, size: 14, color: primaryYellow),
-                    const SizedBox(width: 6),
-                    Expanded(
                       child: Text(
-                        request.description,
+                        request.isOpen
+                            ? orderTr('order.active_card.view', 'View')
+                            : srTr('active_card_open_chat', 'Chat'),
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: black,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-                const Spacer(),
-                if (driverName != null && driverName.isNotEmpty)
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.delivery_dining_rounded,
-                        size: 14,
-                        color: Colors.green.shade700,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          driverName,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.green.shade700,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  )
-                else if (request.isOpen)
-                  Row(
-                    children: [
-                      Icon(Icons.hourglass_top_rounded, size: 14, color: greyText),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          srTr('finding_driver_label', 'Finding a driver…'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: greyText,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _RequestStatusStepper extends StatelessWidget {
+  const _RequestStatusStepper({
+    required this.activeStep,
+    required this.completed,
+    required this.accent,
+  });
+
+  final int activeStep;
+  final bool completed;
+  final Color accent;
+
+  String _label(int i) {
+    switch (i) {
+      case 0:
+        return srTr('active_card_step_find', 'Find');
+      case 1:
+        return srTr('active_card_step_price', 'Price');
+      case 2:
+        return srTr('active_card_step_do', 'Doing');
+      default:
+        return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const stepCount = 3;
+    return Column(
+      children: [
+        SizedBox(
+          height: 14,
+          child: Row(
+            children: [
+              for (var i = 0; i < stepCount; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    child: Container(
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: (completed || i <= activeStep)
+                            ? accent
+                            : lightGrey,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                Container(
+                  width: (!completed && i == activeStep) ? 12 : 9,
+                  height: (!completed && i == activeStep) ? 12 : 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: (completed || i <= activeStep)
+                        ? accent
+                        : Colors.white,
+                    border: Border.all(
+                      color: (completed || i <= activeStep)
+                          ? accent
+                          : lightGrey,
+                      width: (!completed && i == activeStep) ? 2.5 : 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 0; i < stepCount; i++)
+              Expanded(
+                child: Text(
+                  _label(i),
+                  textAlign: i == 0
+                      ? TextAlign.start
+                      : (i == stepCount - 1
+                          ? TextAlign.end
+                          : TextAlign.center),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: (completed || i == activeStep)
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: (completed || i <= activeStep)
+                        ? AppColors.ink
+                        : AppColors.mutedSoft,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

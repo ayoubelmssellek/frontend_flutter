@@ -5,7 +5,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/verify_page.dart';
-import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 
 class VerificationDialog {
@@ -169,33 +168,27 @@ class VerificationDialog {
           }
 
           try {
-            // ✅ FIXED: Always use the provider to send verification code
-            final result = await ref.read(
-              verifyFirebaseTokenProvider(
-                newPhone as Map<String, dynamic>,
-              ).future,
-            );
+            final cleanPhone = newPhone.replaceAll(RegExp(r'[^0-9]'), '');
 
-            if (result['success'] == true) {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => VerifyPage(
-                    flowType: 'phone_change',
-                    phoneNumber: newPhone,
-                    userId: userId,
-                  ),
+            if (!context.mounted) return false;
+            final navigator = Navigator.of(context);
+            ScaffoldMessenger.of(context).clearSnackBars();
+            navigator.pop();
+            // OTP send/autofill lives only on VerifyPage (same as register /
+            // forgot / change-phone). Do not treat navigation as a send error.
+            await navigator.push(
+              MaterialPageRoute(
+                builder: (_) => VerifyPage(
+                  flowType: 'change_phone',
+                  phoneNumber: cleanPhone,
+                  oldPhoneNumber: currentPhone.toString(),
+                  userId: userId is int ? userId : int.tryParse('$userId'),
+                  userRole: userData['role_name']?.toString(),
                 ),
-              );
-              return true;
-            } else {
-              // ✅ Use MessageHandler for error message
-              MessageHandler.showMessageFromResponse(context, result);
-              return false;
-            }
+              ),
+            );
+            return true;
           } catch (e) {
-            // ✅ Handle exceptions with ErrorMapper
             if (e is DioException) {
               final errorKey = ErrorMapper.handleDioError(e);
               MessageHandler.showMessage(context, errorKey);

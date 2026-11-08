@@ -29,6 +29,7 @@ class Order {
   final double discountAmount;
   final double deliveryFee;
   final double serviceFee;
+  final double collectFee;
   final String? promoCode;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -61,6 +62,7 @@ class Order {
     this.discountAmount = 0.0,
     this.deliveryFee = 0.0,
     this.serviceFee = 0.0,
+    this.collectFee = 0.0,
     this.promoCode,
     this.createdAt,
     this.updatedAt,
@@ -111,6 +113,7 @@ class Order {
       discountAmount: 0.0,
       deliveryFee: 0.0,
       serviceFee: 0.0,
+      collectFee: 0.0,
       promoCode: null,
       itemCount: items.length,
       deliveryDriverId: deliveryDriverId,
@@ -140,6 +143,7 @@ class Order {
       discountAmount: 0.0,
       deliveryFee: 0.0,
       serviceFee: 0.0,
+      collectFee: 0.0,
       promoCode: null,
       itemCount: 0,
       notes: null, // ✅ NEW: null for empty order
@@ -203,10 +207,12 @@ class Order {
           pricing['discount_amount'] ?? json['discount_amount'],
         ),
         deliveryFee: _parseDouble(
-              pricing['delivery_fee'] ?? json['delivery_fee'],
-            ) +
-            _parseDouble(pricing['collect_fee'] ?? json['collect_fee'] ?? 0),
+          pricing['delivery_fee'] ?? json['delivery_fee'],
+        ),
         serviceFee: _parseDouble(pricing['service_fee'] ?? json['service_fee']),
+        collectFee: _parseDouble(
+          pricing['collect_fee'] ?? json['collect_fee'] ?? 0,
+        ),
         promoCode: _parseNullableString(
           pricing['promo_code'] ?? json['promo_code'],
         ),
@@ -287,10 +293,12 @@ class Order {
           pricing['discount_amount'] ?? json['discount_amount'],
         ),
         deliveryFee: _parseDouble(
-              pricing['delivery_fee'] ?? json['delivery_fee'],
-            ) +
-            _parseDouble(pricing['collect_fee'] ?? json['collect_fee'] ?? 0),
+          pricing['delivery_fee'] ?? json['delivery_fee'],
+        ),
         serviceFee: _parseDouble(pricing['service_fee'] ?? json['service_fee']),
+        collectFee: _parseDouble(
+          pricing['collect_fee'] ?? json['collect_fee'] ?? 0,
+        ),
         promoCode: _parseNullableString(
           pricing['promo_code'] ?? json['promo_code'],
         ),
@@ -342,6 +350,7 @@ class Order {
         'discount_amount': discountAmount,
         'delivery_fee': deliveryFee,
         'service_fee': serviceFee,
+        'collect_fee': collectFee,
         'total_price': totalPrice,
         'promo_code': promoCode,
       },
@@ -375,6 +384,7 @@ class Order {
     double? discountAmount,
     double? deliveryFee,
     double? serviceFee,
+    double? collectFee,
     String? promoCode,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -404,6 +414,7 @@ class Order {
       discountAmount: discountAmount ?? this.discountAmount,
       deliveryFee: deliveryFee ?? this.deliveryFee,
       serviceFee: serviceFee ?? this.serviceFee,
+      collectFee: collectFee ?? this.collectFee,
       promoCode: promoCode ?? this.promoCode,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

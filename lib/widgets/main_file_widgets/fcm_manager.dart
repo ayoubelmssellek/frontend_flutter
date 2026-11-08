@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/services/notification_navigation_service.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 import 'notification_service.dart';
@@ -70,6 +71,14 @@ class FCMManager {
           _fcmDebug('onMessage ignored silent data message data=$data');
           return;
         }
+
+        // Red dot on Chats tab for chat / service-request activity.
+        try {
+          final map = <String, dynamic>{};
+          data.forEach((k, v) => map['$k'] = v);
+          // ignore: unawaited_futures
+          _ref.read(chatUnreadProvider.notifier).markFromNotificationData(map);
+        } catch (_) {}
 
         final String title =
             notification?.title ?? data['title']?.toString() ?? '';

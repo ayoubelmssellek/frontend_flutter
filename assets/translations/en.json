@@ -56,11 +56,14 @@
     "budget": "Client budget",
     "budget_only": "Client budget: {amount} {currency}",
     "budget_for_product": "{amount} {currency} · {name}",
-    "custom": "Custom",
-    "custom_amount": "Amount (MAD)"
+    "typical_unit_price": "Common price ≈ {amount} {currency}/{unit}",
+    "budget_estimate": "Around {qty}",
+    "estimate_unavailable": "Add a common unit price in the dashboard to show estimated kg/L for this budget",
+    "custom": "Add your price",
+    "custom_amount": "Enter your price (DH)"
   },
   "common": {
-    "currency": "MAD",
+    "currency": "DH",
     "discount": "Discount",
     "products": "products",
     "unknown_product": "Unknown Product",
@@ -69,8 +72,8 @@
     "could_not_open_store": "Could not open store.",
     "from": "From",
     "share": "Share",
-    "password_invalid_sql_pattern": "Password contains invalid pattern",
-    "password_invalid_pattern": "Password contains invalid pattern",
+     "password_invalid_sql_pattern": "Password contains invalid pattern",
+      "password_invalid_pattern": "Password contains invalid pattern",
     "extra": "Extra",
     "hello": "Hello",
     "invalid_characters_patterns": "The text contains invalid patterns",
@@ -91,7 +94,7 @@
     "ok": "OK",
     "later": "Later",
     "not_available": "Not available",
-    "new_password": "New Password",
+      "new_password": "New Password",
     "confirm_password": "Confirm Password",
     "retry": "Retry",
     "anonymous": "Anonymous",
@@ -147,7 +150,9 @@
     "category": "Category",
     "store": "Store",
     "original": "Original",
-    "special_offer": "Special Offer"
+    "special_offer": "Special Offer",
+    "offer": "Offer",
+    "offers_available": "Offers available"
   },
   "restaurant_offers": {
     "applies_entire_store": "Applies to entire store",
@@ -155,7 +160,7 @@
     "applies_to_named": "Applies to {target}: {name}",
     "valid_until": "Valid until {date}"
   },
-  "update_dialog": {
+   "update_dialog": {
     "update_required": "Update Required",
     "update_available": "Update Available",
     "version": "Version",
@@ -169,7 +174,7 @@
     "title": "Maintenance Mode",
     "message": "The app is currently under maintenance. Please try again later."
   },
-  "error": {
+    "error": {
     "no_internet": "No internet connection",
     "timeout": "Connection is slow, check internet and try again",
     "unknown": "An unknown error occurred, please try again later",
@@ -179,12 +184,12 @@
     "otp_send_failed": "Failed to send verification code"
   },
   "user_info_widget": {
-    "enter_address_manually": "Enter Address Manually",
-    "manual_address_description": "Please enter your address manually",
-    "street_address": "Street Address",
-    "please_enter_street": "Please enter street address",
-    "address_saved": "Address saved successfully",
-    "save_address": "Save Address",
+      "enter_address_manually": "Enter Address Manually",
+  "manual_address_description": "Please enter your address manually",
+  "street_address": "Street Address",
+  "please_enter_street": "Please enter street address",
+  "address_saved": "Address saved successfully",
+  "save_address": "Save Address",
     "user_information": "User Information",
     "delivery_address": "Delivery Address",
     "delivery_to": "Deliver to",
@@ -266,7 +271,7 @@
     "management": "• Order management"
   },
   "cart_bottom_bar": {
-    "view_cart": "View Cart ({count} items) - {total} MAD",
+    "view_cart": "View Cart ({count} items) - {total} DH",
     "request_weighable": "Request {count} weighable item(s)",
     "view_cart_request": "View cart ({count}) — request service"
   },
@@ -303,16 +308,16 @@
   "product_modal": {
     "unknown_product": "Unknown Product",
     "product": "Product",
-    "price_dh": "{price} MAD",
+    "price_dh": "{price} DH",
     "extras_question": "Want any extras?",
     "extras_answer": "Choose up to 5 extras ({currentTotalExtras}/5 selected)",
     "extra": "Extra",
-    "extra_price": "+{price} MAD",
+    "extra_price": "+{price} DH",
     "quantity": "Quantity",
     "kilograms": "Kilograms (kg)",
     "amount_unit": "Amount ({unit})",
     "kg_value": "{n} kg",
-    "button_with_total": "{action} {quantity} for {total} MAD",
+    "button_with_total": "{action} {quantity} for {total} DH",
     "currently_closed": "Currently Closed"
   },
   "market_catalog": {
@@ -477,8 +482,8 @@
     "clear_confirm": "Do you want to clear search history?",
     "clear": "Clear"
   },
-  "register_page": {
-    "name_invalid_characters": "Name contains invalid characters",
+    "register_page": {
+      "name_invalid_characters": "Name contains invalid characters",
     "title": "Create New Account",
     "welcome_title": "Join Us Today",
     "welcome_subtitle": "Create your account to start ordering",
@@ -551,7 +556,7 @@
     "currently_closed": "Currently Closed"
   },
   "order_confirmation": {
-    "additional_notes": "Additional Notes",
+        "additional_notes": "Additional Notes",
     "title": "Order Confirmation",
     "success_title": "Order Confirmed!",
     "success_message": "Your order has been successfully placed",
@@ -633,6 +638,12 @@
     "error_new_password_required": "New password required",
     "error_name_required": "Name required",
     "error_firebase_uid_required": "Firebase UID required",
+    "error_firebase_token_required": "Phone verification is required",
+    "error_firebase_token_invalid": "Phone verification failed. Please request a new code",
+    "error_firebase_token_expired": "Verification session expired. Please request a new code",
+    "error_firebase_phone_missing": "Verification did not include a phone number. Please try again",
+    "error_firebase_verification_unavailable": "Verification service is temporarily unavailable. Please try again",
+    "error_reset_token_invalid": "Reset link expired or already used. Please verify your phone again",
     "error_avatar_required": "Avatar required",
     "success_request_submitted_successfully": "Request submitted successfully",
     "error_phone_already_taken": "Phone number already taken",
@@ -903,7 +914,7 @@
     "pick_from_gallery": "Pick from Gallery",
     "take_photo": "Take Photo",
     "phone_number_invalid": "Phone Number Invalid",
-    "confirm_password_required": "Confirm Password Required",
+      "confirm_password_required": "Confirm Password Required",
     "password_too_short": "Password Too Short",
     "name_invalid_characters": "Name contains invalid characters",
     "welcome_back": "Welcome Back",
@@ -1026,6 +1037,8 @@
     "home": "Home",
     "search": "Search",
     "chats": "Chats",
+    "confirm_chats_nudge": "Please confirm that you received your order",
+    "market_quick_access": "Market picks",
     "cart": "Cart",
     "favorites": "Favorites",
     "you": "You",
@@ -1105,8 +1118,9 @@
     "subtotal": "Subtotal",
     "delivery_fee": "Delivery Fee",
     "service_fee": "Service Fee",
+    "collect_fee": "Collect Fee",
     "total": "Total",
-    "currency": "MAD",
+    "currency": "DH",
     "delivery_preference": "Delivery Preference",
     "all_partners": "All Partners",
     "fastest_delivery": "Fastest Delivery",
@@ -1304,7 +1318,7 @@
     "privacy_policy": "Privacy Policy"
   },
   "delivery_profile_state": {
-    "load_user_error": "Error loading user data",
+        "load_user_error": "Error loading user data",
     "failed_check_auth": "Failed to check login status",
     "failed_load_user_data": "Failed to load user data",
     "token_error": "Session expired, please log in again",
@@ -1316,7 +1330,7 @@
     "total_orders": "Total Orders",
     "orders": "Orders",
     "no_orders": "No orders",
-    "no_orders_description": "You haven't made any orders yet. Start shopping to discover restaurants near you!",
+    "no_orders_description": "You haven't DHe any orders yet. Start shopping to discover restaurants near you!",
     "start_shopping": "Start Shopping",
     "delivered_on": "Delivered on",
     "all": "All"
@@ -1328,7 +1342,7 @@
     "cancelled": "Cancelled",
     "status": "Status"
   },
-  "categories": {
+   "categories": {
     "restaurants": "Restaurants",
     "shop": "Shop",
     "electronics": "Electronics",
@@ -1337,7 +1351,7 @@
     "parapharmacy_beauty": "Parapharmacy & Beauty"
   },
   "order": {
-    "additional_notes": "Additional Notes",
+        "additional_notes": "Additional Notes",
     "cancel_order": "Cancel Order",
     "cancel_reason": "Why do you want to cancel?",
     "cancel_reasons": {
@@ -1371,6 +1385,21 @@
       "preparing": "Preparing",
       "on_the_way": "On the way"
     },
+    "active_card": {
+      "waiting_confirm": "Waiting for confirmation",
+      "accepted": "Accepted",
+      "on_the_way": "On the way",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "step_placed": "Placed",
+      "step_pending": "Pending",
+      "step_accepted": "Accepted",
+      "step_delivered": "Delivered",
+      "order_number": "Order #{id}",
+      "see_details": "See details",
+      "track_driver": "Track Driver",
+      "view": "View"
+    },
     "total": "Total",
     "subtotal": "Subtotal",
     "subtotal_before_discount": "Subtotal before discounts",
@@ -1386,6 +1415,7 @@
     "discount": "Discount",
     "delivery_fee": "Delivery Fee",
     "service_fee": "Service Fee",
+    "collect_fee": "Collect Fee",
     "location_details": "Location Details",
     "location_name": "Location",
     "building_name": "Building",
@@ -1441,7 +1471,7 @@
     }
   },
   "currency": {
-    "mad": "MAD",
+    "mad": "DH",
     "dh": "DH"
   },
   "time": {
@@ -1524,8 +1554,10 @@
     "order_created": "Order created successfully",
     "order_cancelled": "Order cancelled successfully",
     "otp_sent": "Verification code sent successfully",
-    "password_changed": "Password changed successfully",
-    "otp_resent": "Verification code resent successfully"
+        "password_changed": "Password changed successfully",
+    "otp_resent": "Verification code resent successfully",
+    "otp_sent_whatsapp": "Verification code sent on WhatsApp",
+    "otp_sent_sms": "Verification code sent by SMS"
   },
   "cart": {
     "cart": "Shopping Cart",
@@ -1539,11 +1571,11 @@
     "total": "Total",
     "checkout": "Checkout",
     "remove": "Remove",
-    "location_options": {
-      "title": "Choose your location",
-      "saved_addresses": "Saved addresses",
-      "add_new": "Add new address"
-    },
+  "location_options": {
+    "title": "Choose your location",
+    "saved_addresses": "Saved addresses",
+    "add_new": "Add new address"
+  },
     "quantity": "Quantity",
     "add_to_cart": "Add to Cart",
     "item_added": "Added to cart",
@@ -1662,12 +1694,12 @@
     "instructions_hint": "Add any special delivery instructions...",
     "contactless_delivery": "Contactless Delivery",
     "leave_at_door": "Leave at door",
-    "success": {
-      "now_online": "You are now online"
-    },
-    "now_offline": "You are now offline",
-    "now": "Now",
-    "session_expired_toggle_status": "Session expired while toggling status",
+   "success": {
+    "now_online": "You are now online"
+  },
+  "now_offline": "You are now offline", 
+  "now": "Now",
+  "session_expired_toggle_status": "Session expired while toggling status",
     "hand_it_to_me": "Hand it to me"
   },
   "payment": {
@@ -1741,23 +1773,23 @@
     "success_rating_submitted": "Rating submitted successfully",
     "success_rating_skipped": "Rating skipped successfully",
     "error_invalid_rating": "Invalid rating",
-    "rate_your_experience": "Rate Your Experience",
-    "rate_driver_message_prefix": "How was your delivery experience with ",
+    "rate_your_experience": "How was your delivery?",
+    "rate_driver_message_prefix": "How was your delivery with ",
     "rate_driver_message_suffix": "?",
-    "rate_driver_message": "How was your delivery experience with %s?",
-    "last_delivery": "Last Delivery",
-    "rate_now": "Rate Now",
-    "rate_driver": "Rate Driver",
-    "how_was_delivery": "How was your delivery experience?",
-    "stars": "Stars",
-    "comment_optional": "Comment (optional)",
-    "comment_hint": "Share your experience... (optional)",
-    "submit_rating": "Submit Rating",
+    "rate_driver_message": "How was your delivery with %s?",
+    "last_delivery": "Last delivery",
+    "rate_now": "Give rating",
+    "rate_driver": "Give your rating",
+    "how_was_delivery": "Tap a star to give your rating",
+    "stars": "stars",
+    "comment_optional": "Add a comment (optional)",
+    "comment_hint": "What went well?",
+    "submit_rating": "Submit",
     "rating_submitted": "Thank you for your rating!",
     "rating_error": "Failed to submit rating",
     "poor": "Poor",
     "excellent": "Excellent",
-    "skip": "Skip"
+    "skip": "Not now"
   },
   "admin_profile_page": {
     "profile_management": "Profile Management",
@@ -1833,7 +1865,7 @@
     "online_delivering": "Online - Delivering"
   },
   "available_orders_page": {
-    "additional_notes": "Additional Notes",
+        "additional_notes": "Additional Notes",
     "assigned_to_you": "Assigned to you",
     "accept_assigned_order": "Accept order assigned to you",
     "confirm_assigned_acceptance": "Confirm acceptance of assigned order",
@@ -1885,6 +1917,7 @@
     "promo_code": "Promo Code",
     "delivery_fee": "Delivery Fee",
     "service_fee": "Service Fee",
+    "collect_fee": "Collect Fee",
     "total": "Total",
     "store_total": "Store total",
     "pack_label": "Pack",
@@ -1944,7 +1977,7 @@
     "phone_change_error": "Failed to change phone number",
     "send_code": "Send Code",
     "update_your_information": "Update your account information",
-    "Failed_to_check_authentication_status": "Failed to check authentication status",
+       "Failed_to_check_authentication_status": "Failed to check authentication status",
     "Failed_to_load_user_data": "Failed to load user data",
     "profile_load_error": "Error loading profile",
     "session_expired_message": "Session expired, please log in again",
@@ -1997,7 +2030,7 @@
     "tab_requests": "Requests"
   },
   "order_details_page": {
-    "additional_notes": "Additional Notes",
+        "additional_notes": "Additional Notes",
     "could_not_open_phone": "Could not open phone app",
     "error_opening_phone": "Error opening phone: {error}",
     "call_customer": "Call Customer",
@@ -2035,6 +2068,7 @@
     "number_of_stores": "Number of Stores",
     "directions_to_store": "Directions to Store",
     "select_store_for_directions": "Select a store for directions",
+    "no_store_location": "No store location — shop any market, then deliver to the customer",
     "no_store_information": "No store information available",
     "order_items": "Order Items ({count}){extras}",
     "extras": "Extras",
@@ -2047,6 +2081,7 @@
     "promo_code_used": "Promo code used",
     "delivery_fee": "Delivery Fee:",
     "service_fee": "Service Fee:",
+    "collect_fee": "Collect Fee:",
     "total": "Total",
     "total_amount_label": "Total:",
     "accepted_date": "Accepted Date",
@@ -2102,8 +2137,8 @@
     "failed_update_phone": "Failed to update phone number: {error}",
     "account_status": "Account Status",
     "refresh_status": "Refresh Status",
-    "go_to_home": "Go to Home",
-    "success_status_refreshed": "Account status successfully refreshed",
+     "go_to_home": "Go to Home",
+      "success_status_refreshed": "Account status successfully refreshed",
     "go_home": "Go to Home and Start Delivering",
     "contact_support": "Contact Support",
     "contact_support_reapply": "Contact Support to Reapply",
@@ -2135,9 +2170,9 @@
     "refreshing_status": "Refreshing account status..."
   },
   "admin_home_page": {
-    "offline_title": "Admin Panel - Offline",
-    "you_are_offline": "You are offline",
-    "offline_description": "Connect to the app to start managing operations and orders",
+      "offline_title": "Admin Panel - Offline",  
+  "you_are_offline": "You are offline",
+  "offline_description": "Connect to the app to start managing operations and orders",
     "failed_to_check_auth": "Failed to check authentication status",
     "failed_load_user_data": "Failed to load user data",
     "admin_panel": "Admin Panel",
@@ -2255,7 +2290,7 @@
     "delivered_orders": "Delivered Orders",
     "cancelled_orders": "Cancelled Orders",
     "earnings": "Earnings",
-    "earnings_amount": "{amount} MAD",
+    "earnings_amount": "{amount} DH",
     "cancelled_by_driver": "Cancelled by driver: {count}",
     "cancellation_reason_entry": "• {reason} ({count}×)",
     "recent_reviews": "Recent Reviews"
@@ -2267,7 +2302,7 @@
     "update_rating": "Update Rating"
   },
   "checkout_page": {
-    "additional_notes": "Additional Notes",
+       "additional_notes": "Additional Notes",
     "optional": "(optional)",
     "notes_hint": "Add special instructions for your order",
     "notes_info": "Your notes will be shared with the store and delivery partner",
@@ -2275,7 +2310,7 @@
     "home": "Home",
     "cart": "Cart",
     "browse_stores": "Browse Stores",
-    "add_items": "add items",
+     "add_items": "add items",
     "search": "Search",
     "profile": "Profile",
     "your_cart": "Your Cart",
@@ -2396,7 +2431,7 @@
     "try_different_keywords": "Try different keywords or categories",
     "of_total": " of total ",
     "loading_businesses": "Loading businesses...",
-    "loading_error": " Failed to load businesses",
+     "loading_error": " Failed to load businesses",
     "no_businesses_available": "No businesses available",
     "try_again_later": "Please try again later",
     "clear_filters": "Clear filters",
@@ -2547,11 +2582,24 @@
     "no_chats": "No chats yet",
     "no_chats_hint": "Create a request and chat with your driver here.",
     "create_title": "Request something",
-    "create_intro": "Describe what you need, then pick where to deliver — same as checkout.",
+    "create_intro": "Describe what you need, then set From and To — delivery fee uses the trip between them.",
     "who_for": "Who is this for?",
     "for_me": "For me",
     "gift_someone": "Someone else",
     "gift_location_hint": "Only their delivery address is required.",
+    "from_location": "From",
+    "to_location": "To",
+    "choose_from": "Where should the driver start?",
+    "choose_to": "Choose where to deliver",
+    "from_location_hint": "Pickup / start of the trip (shop, market, …).",
+    "choose_from_error": "Choose a From (pickup) location",
+    "choose_to_error": "Choose a To (delivery) location",
+    "estimated_trip_fees": "Estimated trip fees",
+    "estimate_only_subtitle": "Driver will send an offer — you agree in chat.",
+    "estimate_footer": "Driver will send an offer — you agree in chat.",
+    "trip_distance": "Trip distance",
+    "open_from_map_arrow": "Open From on map →",
+    "open_to_map_arrow": "Open To on map →",
     "gift_badge": "Someone else",
     "gift_to": "To: {name}",
     "recipient_hint": "e.g. Amina",
@@ -2576,7 +2624,7 @@
     "saved": "Saved ({count})",
     "choose_location_error": "Choose a delivery location",
     "what_needed": "What do you need?",
-    "what_needed_hint": "e.g. Buy flowers and deliver as a gift to this address…",
+    "what_needed_hint": "e.g. Pick up my order from a store, buy groceries, or deliver a gift…",
     "what_needed_min": "Please write at least 10 characters",
     "send_to_drivers": "Send to drivers",
     "cancel": "Cancel",
@@ -2616,6 +2664,21 @@
     "request_cancelled": "This request was cancelled",
     "cancel_request": "Cancel request",
     "finding_driver_label": "Finding a driver…",
+    "driver_card_new_request": "New request",
+    "driver_card_new_shopping": "New shopping request",
+    "driver_card_send_price": "Send a price offer",
+    "driver_card_awaiting_client": "Waiting for client",
+    "driver_card_in_progress": "In progress",
+    "driver_card_awaiting_confirm": "Awaiting client confirm",
+    "driver_card_quote_total": "{amount} DH",
+    "driver_card_distance": "{km} km",
+    "view": "View",
+    "active_card_agree_price": "Agree on a price",
+    "active_card_in_progress": "In progress",
+    "active_card_open_chat": "Chat",
+    "active_card_step_find": "Find",
+    "active_card_step_price": "Price",
+    "active_card_step_do": "Doing",
     "waiting_elapsed": "Waiting {minutes}m {seconds}s",
     "request_chat": "Request chat",
     "request_label": "Request",
@@ -2624,15 +2687,35 @@
     "no_open": "No open requests nearby",
     "no_mine": "No claimed requests yet",
     "accept": "Accept",
+    "confirm_accept_title": "Confirm acceptance",
+    "confirm_accept_message": "Do you want to accept request {id}?",
     "decline": "Decline",
     "done": "Done",
     "confirm": "Confirm",
+    "confirm_delivery_hint": "Driver marked this as done. Tap Confirm to finish.",
+    "mark_done_hint": "When the job is finished, tap Done so the client can confirm.",
+    "awaiting_client_confirm_hint": "Marked as done. Waiting for the client to confirm.",
+    "not_received_title": "Didn’t receive it?",
+    "not_received_message": "We’ll notify the driver. You can still confirm later if it arrives.",
+    "not_received_note_hint": "Optional note…",
+    "not_received_cta": "I didn’t receive it",
+    "not_received_reported": "Driver notified",
+    "success_driver_notified": "Driver notified",
+    "not_received_failed": "Could not send report",
+    "report": "Report",
+    "status_confirm_receipt": "Confirm receipt",
+    "active_card_confirm_receipt": "Confirm receipt",
+    "sys_not_received": "Client reported they did not receive this request.",
+    "done_confirm_title": "Mark as done?",
+    "done_confirm_message": "This tells the client the job is finished. They will need to confirm.",
+    "confirm_complete_title": "Confirm completion?",
+    "confirm_complete_message": "Confirm that you received everything and the request can be closed.",
     "send_price": "Send price",
     "send_price_offer": "Send price offer",
     "send_offer": "Send offer",
     "items_amount": "Task / purchases (DH)",
     "items_amount_hint": "Price of the errand or items you buy for the client (not the app service fee).",
-    "fees_auto_hint": "Delivery fee is calculated from distance (km) using dashboard rates. Service fee is set by the app — you do not enter them.",
+    "fees_auto_hint": "Delivery fee is calculated from the From→To trip distance (km) using dashboard rates. Service fee is set by the app — you do not enter them.",
     "delivery_fee": "Delivery fee (DH)",
     "service_fee": "Service fee (DH)",
     "note_optional": "Note (optional)",
@@ -2655,7 +2738,12 @@
     "notes": "Notes: {text}",
     "open_in_app_map": "Open in-app map",
     "open_in_app_map_arrow": "Open in-app map →",
+    "track_driver": "Track driver",
+    "track_driver_arrow": "Track driver →",
     "agreed": "Agreed {amount} DH",
+    "call_customer": "Call customer",
+    "call_sender": "Call sender",
+    "call_recipient": "Call recipient",
     "delivery_pin_tap": "Delivery pin — tap for map",
     "no_street_address": "No street address on this request",
     "address_not_set": "Address not set on this request",
@@ -2736,6 +2824,7 @@
       "submit": "Submit cancellation",
       "success": "Request cancelled",
       "failed": "Could not cancel request",
+      "driver_header": "Need to cancel this request?",
       "reasons": {
         "changed_mind": {
           "title": "Changed my mind",
@@ -2756,6 +2845,26 @@
         "taking_too_long": {
           "title": "Taking too long",
           "subtitle": "No driver accepted in time."
+        },
+        "client_not_interested": {
+          "title": "Client not interested",
+          "subtitle": "The client no longer wants this request."
+        },
+        "client_unreachable": {
+          "title": "Client unreachable",
+          "subtitle": "Could not reach the client in chat."
+        },
+        "cannot_complete": {
+          "title": "Cannot complete",
+          "subtitle": "Unable to finish this job safely."
+        },
+        "unsafe_route": {
+          "title": "Route blocked / unsafe",
+          "subtitle": "Pickup or drop-off is not reachable."
+        },
+        "emergency": {
+          "title": "Emergency",
+          "subtitle": "I need to stop for an emergency."
         }
       }
     },

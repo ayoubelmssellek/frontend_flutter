@@ -25,6 +25,7 @@ import 'package:http/http.dart' as http;
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:food_app/providers/age_verification_provider.dart';
+import 'package:food_app/providers/cart/cart_complementary_provider.dart';
 import 'package:food_app/widgets/age_gate_dialog.dart';
 import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/services/analytics_service.dart';
@@ -422,7 +423,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   void _onCategoryChanged(String category) {
     final market = isMarketCatalog(_products, shop: widget.shop);
     setState(() => _selectedCategory = category);
-    // Center chip after rebuild, then again after width animation (selected is wider).
+    // Center the selected chip in the horizontal chip row only.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollActiveChipIntoView(category);
@@ -432,24 +433,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       });
     });
 
-    // Market: category pill / tile opens a 2-col grid — jump content under chips.
-    if (market) {
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted || !_scrollController.hasClients) return;
-        _isProgrammaticCategoryScroll = true;
-        try {
-          final target = category == 'All' ? 0.0 : 160.0;
-          await _scrollController.animateTo(
-            target.clamp(0.0, _scrollController.position.maxScrollExtent),
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeInOut,
-          );
-        } finally {
-          if (mounted) _isProgrammaticCategoryScroll = false;
-        }
-      });
-      return;
-    }
+    // Market: filter products in place — do not scroll the page.
+    if (market) return;
 
     // Offers keeps filter mode; other chips scroll to that section in the full list.
     if (category != _offersFilterKey) {
@@ -486,7 +471,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           builder: (_) => UniqqueMarketDepartmentPage(
             shop: widget.shop,
             departmentName: category,
-            products: products,
+            products: const [],
           ),
         ),
       );
@@ -769,6 +754,8 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   Widget build(BuildContext context) {
     // Keep provider in sync for locked product cards.
     ref.watch(ageVerifiedProvider);
+    // Prefetch checkout "You might also like" while browsing / adding in-store.
+    ref.watch(cartComplementaryPrefetchBinderProvider);
 
     final productsAsync = ref.watch(
       businessProductsProvider(widget.shop.id.toString()),
@@ -816,6 +803,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
               _products = products;
               _packs = packs;
               _offers = offers;
+              if (_selectedCategory == _offersFilterKey &&
+                  _offerProductCount(products) == 0 &&
+                  !_storeHasOffers) {
+                _selectedCategory = 'All';
+              }
 
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted || _hasHandledInitialDeepLink) return;
@@ -832,7 +824,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                 if (widget.initialOpenOffers &&
                     !_hasAppliedInitialOffersFilter) {
                   _hasAppliedInitialOffersFilter = true;
-                  if (_storeHasOffers) {
+                  if (_offerProductCount(products) > 0 || _storeHasOffers) {
                     setState(() => _selectedCategory = _offersFilterKey);
                   }
                   return;
@@ -1285,7 +1277,22 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           child: Container(
             color: Colors.white,
             child: UniqqueMarketHub(
-              grouped: grouped,
+              hubs: [
+                for (final e in grouped.entries)
+                  {
+                    'name': e.key,
+                    'image': () {
+                      for (final p in e.value) {
+                        if (p is! Map) continue;
+                        final url =
+                            (p['product_image'] ?? p['image'])?.toString() ??
+                                '';
+                        if (url.isNotEmpty) return url;
+                      }
+                      return null;
+                    }(),
+                  },
+              ],
               onCategoryTap: _openMarketCategoryBrowse,
             ),
           ),
@@ -1369,11 +1376,13 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           filtered
               .whereType<Map>()
               .map((m) => Map<String, dynamic>.from(m))
-              .where(
-                (p) =>
-                    (p['category_name']?.toString() ?? 'Other') ==
-                    _selectedCategory,
-              )
+              .where((p) {
+                if (_isMarketStore) {
+                  return _marketHubKeyOf(p) == _selectedCategory;
+                }
+                return (p['category_name']?.toString() ?? 'Other') ==
+                    _selectedCategory;
+              })
               .toList();
       final sectionKey =
           _categorySectionKeys.putIfAbsent(_selectedCategory, GlobalKey.new);
@@ -1525,7 +1534,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           '${offerValue.toStringAsFixed(0)}% ${_tr('common.discount', 'discount')}';
     } else if (offerType == 'fixed') {
       subtitle =
-          '${offerValue.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')} ${_tr('common.discount', 'discount')}';
+          '${offerValue.toStringAsFixed(2)} ${_tr('common.currency', 'DH')} ${_tr('common.discount', 'discount')}';
     } else {
       subtitle = offerType.isNotEmpty
           ? offerType
@@ -1880,7 +1889,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                            '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -1889,7 +1898,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                           ),
                           if (hasOffer)
                             Text(
-                              '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                              '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.grey.shade600,
@@ -2138,7 +2147,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   Row(
                     children: [
                       Text(
-                        '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                        '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
@@ -2148,7 +2157,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                       const SizedBox(width: 8),
                       if (hasOffer)
                         Text(
-                          '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                          '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: Colors.grey,
@@ -2261,7 +2270,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${finalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'MAD')}',
+                                  '${finalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w900,
@@ -2331,7 +2340,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: AppColors.onPrimary,
+                              disabledBackgroundColor: AppColors.surfaceStrong,
+                              disabledForegroundColor: AppColors.muted,
+                              elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -2416,6 +2428,9 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           final cat = categories[index];
           final sel = _selectedCategory == cat;
           final isOffers = cat == _offersFilterKey;
+          final productOfferCount = isOffers ? _offerProductCount(_products) : 0;
+          final offerBadgeCount =
+              productOfferCount > 0 ? productOfferCount : _offers.length;
 
           Widget chip;
 
@@ -2496,7 +2511,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            _offers.length.toString(),
+                            offerBadgeCount.toString(),
                             style: TextStyle(
                               color: sel ? Colors.white : Colors.grey.shade700,
                               fontWeight: FontWeight.w900,
@@ -2576,12 +2591,28 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     }).toList();
   }
 
+  /// Market browse hub: parent category when set, else leaf (same as MarketCategoryBrowsePage).
+  String _marketHubKeyOf(dynamic product) {
+    if (product is! Map) return 'Other';
+    final parent = (product['parent_category_name']?.toString() ?? '').trim();
+    if (parent.isNotEmpty) return parent;
+    final leaf = (product['category_name']?.toString() ?? '').trim();
+    return leaf.isEmpty ? 'Other' : leaf;
+  }
+
+  bool get _isMarketStore =>
+      isMarketCatalog(_products, shop: widget.shop);
+
   /// First-seen category order from products — must match scroll sections.
+  /// Restaurants: leaf category_name. Market: parent hub when present.
   List<String> _categoryOrderFromProducts(List<dynamic> products) {
     final ordered = <String>[];
     final seen = <String>{};
+    final useHub = isMarketCatalog(products, shop: widget.shop);
     for (final product in _getNonExtraProducts(products)) {
-      final name = product['category_name']?.toString() ?? 'Other';
+      final name = useHub
+          ? _marketHubKeyOf(product)
+          : (product['category_name']?.toString() ?? 'Other');
       if (seen.add(name)) ordered.add(name);
     }
     return ordered;
@@ -2590,12 +2621,16 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   // Update the _getCategories method to filter out Extra
   List<String> _getCategories(List<dynamic> products) {
     final categories = <String>['All'];
-    final nonExtraProducts = _getNonExtraProducts(products);
-    if (nonExtraProducts.any(_productHasOffer)) {
+    // Show Offers when products have discounts OR the store has active offer campaigns.
+    if (_offerProductCount(products) > 0 || _storeHasOffers) {
       categories.add(_offersFilterKey);
     }
     categories.addAll(_categoryOrderFromProducts(products));
     return categories;
+  }
+
+  int _offerProductCount(List<dynamic> products) {
+    return _getNonExtraProducts(products).where(_productHasOffer).length;
   }
 
   // Also update _getFilteredProducts to filter out extra products
@@ -2614,13 +2649,17 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   bool _productHasOffer(dynamic product) {
     if (product is! Map) return false;
 
+    // Prefer explicit API offer flags from the catalog payload.
     final hasOfferFlag = product['has_offer'];
-    if (hasOfferFlag is bool && hasOfferFlag) return true;
-    if (hasOfferFlag is num && hasOfferFlag != 0) return true;
+    if (hasOfferFlag is bool) return hasOfferFlag;
+    if (hasOfferFlag is num) return hasOfferFlag != 0;
     if (hasOfferFlag is String) {
       final normalized = hasOfferFlag.toLowerCase().trim();
       if (normalized == '1' || normalized == 'true' || normalized == 'yes') {
         return true;
+      }
+      if (normalized == '0' || normalized == 'false' || normalized == 'no') {
+        return false;
       }
     }
 
@@ -2629,14 +2668,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     if (discountAmount > 0) return true;
 
     final appliedOfferId = product['applied_offer_id'];
-    if (appliedOfferId != null && appliedOfferId.toString().isNotEmpty) {
-      return true;
+    if (appliedOfferId != null) {
+      final id = appliedOfferId.toString().trim();
+      if (id.isNotEmpty && id != '0' && id.toLowerCase() != 'null') {
+        return true;
+      }
     }
-
-    final base = double.tryParse(product['base_price']?.toString() ?? '0') ?? 0;
-    final finalPrice =
-        double.tryParse(product['final_price']?.toString() ?? '0') ?? 0;
-    if (base > 0 && finalPrice > 0 && finalPrice < base) return true;
 
     return false;
   }
@@ -2644,13 +2681,16 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   // Update _groupProductsByCategory to filter out extra products
   Map<String, List<dynamic>> _groupProductsByCategory(List<dynamic> products) {
     final nonExtraProducts = _getNonExtraProducts(products);
+    final useHub = isMarketCatalog(products, shop: widget.shop);
     final order = _categoryOrderFromProducts(products);
     final grouped = <String, List<dynamic>>{
       for (final c in order) c: <dynamic>[],
     };
 
     for (final p in nonExtraProducts) {
-      final c = p['category_name']?.toString() ?? 'Other';
+      final c = useHub
+          ? _marketHubKeyOf(p)
+          : (p['category_name']?.toString() ?? 'Other');
       grouped.putIfAbsent(c, () => <dynamic>[]).add(p);
     }
     grouped.removeWhere((_, items) => items.isEmpty);

@@ -7,6 +7,15 @@ import 'package:food_app/theme/app_radii.dart';
 import 'package:food_app/theme/app_shadows.dart';
 import 'package:food_app/theme/app_spacing.dart';
 
+String _offerTr(String key, String fallback) {
+  try {
+    final t = key.tr();
+    return t == key ? fallback : t;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 class ShopCard extends StatelessWidget {
   final Shop shop;
   final VoidCallback onTap;
@@ -87,10 +96,8 @@ class ShopCard extends StatelessWidget {
   Widget _buildOfferBadge() {
     final label =
         (shop.offerBadgeText != null && shop.offerBadgeText!.isNotEmpty)
-            ? '${'common.offers'.tr() == 'common.offers' ? 'Offer' : 'common.offers'.tr()} ${shop.offerBadgeText!}'
-            : ('common.offers'.tr() == 'common.offers'
-                ? 'Offers available'
-                : 'common.offers'.tr());
+            ? '${_offerTr('common.offer', 'Offer')} ${shop.offerBadgeText!}'
+            : _offerTr('common.offers_available', 'Offers available');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

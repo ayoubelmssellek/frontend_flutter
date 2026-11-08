@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/models/client_order_model.dart';
+import 'package:food_app/theme/app_colors.dart';
 import 'order_theme.dart';
 import 'order_helpers.dart';
 
-/// Professional order card widget for horizontal scrollable list
+/// Home active-order card — id, status, track/view only.
 class OrderCard extends StatelessWidget {
   final ClientOrder order;
   final VoidCallback onTap;
@@ -12,17 +13,21 @@ class OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uniqueStores = getUniqueStores(order);
-    final hasMultipleStores = uniqueStores.length > 1;
-    final itemCount = _getDisplayItemCount(order);
+    final statusColor = getOrderStatusColor(order.status);
+    final step = getActiveOrderStep(order);
+    final headline = getActiveOrderHeadline(order);
+    final isCancelled = order.status == OrderStatus.cancelled;
+    final showTrack = order.status == OrderStatus.accepted &&
+        order.enableDriverTracking;
 
     return Container(
       decoration: BoxDecoration(
         color: white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: statusColor.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
-            color: black.withOpacity(0.08),
+            color: black.withValues(alpha: 0.07),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -34,196 +39,97 @@ class OrderCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // TOP SECTION - Order Number & Status Badge
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${orderTr('order.order', 'Order')} #${order.displayOrderId}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: black,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          getOrderStatusText(order.status),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: getOrderStatusColor(order.status),
-                          ),
-                        ),
-                      ],
-                    ),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
-                        color: getOrderStatusColor(
-                          order.status,
-                        ).withOpacity(0.15),
+                        color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
                         getOrderStatusIcon(order.status),
-                        size: 16,
-                        color: getOrderStatusColor(order.status),
+                        size: 22,
+                        color: statusColor,
                       ),
                     ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-                Divider(color: lightGrey, height: 1),
-                const SizedBox(height: 12),
-
-                // STORE NAME
-                Row(
-                  children: [
-                    Icon(
-                      Icons.storefront_rounded,
-                      size: 14,
-                      color: primaryYellow,
-                    ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        uniqueStores.isNotEmpty
-                            ? (hasMultipleStores
-                                  ? '${uniqueStores.length} ${orderTr('order.stores', 'Stores')}'
-                                  : uniqueStores.first)
-                            : orderTr('order.store', 'Store'),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: black,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // ITEMS COUNT
-                Row(
-                  children: [
-                    Icon(
-                      Icons.shopping_bag_outlined,
-                      size: 14,
-                      color: greyText,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$itemCount ${itemCount > 1 ? orderTr('order.items', 'Items') : orderTr('common.items', 'Item')}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: greyText,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // DRIVER OR TIME INFO
-                if (order.status == OrderStatus.accepted &&
-                    order.deliveryDriver != null)
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.delivery_dining_rounded,
-                        size: 14,
-                        color: Colors.green.shade700,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          order.deliveryDriver!.name,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.green.shade700,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            headline,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                              color: statusColor,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(height: 3),
+                          Text(
+                            orderTr(
+                              'order.active_card.order_number',
+                              'Order #{id}',
+                            ).replaceAll('{id}', '${order.displayOrderId}'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  )
-                else if (order.createdAt != null)
-                  Row(
-                    children: [
-                      Icon(Icons.schedule_rounded, size: 14, color: greyText),
-                      const SizedBox(width: 6),
-                      Text(
-                        formatOrderDateTime(order.createdAt!),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: greyText,
-                        ),
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+
+                if (!isCancelled) ...[
+                  const SizedBox(height: 14),
+                  _OrderStatusStepper(
+                    activeStep: step.clamp(0, 2),
+                    completed: order.status == OrderStatus.delivered,
+                    accent: statusColor,
                   ),
+                ],
 
-                const SizedBox(height: 12),
-                Divider(color: lightGrey, height: 1),
-                const SizedBox(height: 12),
+                const Spacer(),
 
-                // BOTTOM SECTION - Total Price + Arrow
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          orderTr('order.total', 'Total'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: greyText,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${order.totalPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: black,
-                          ),
-                        ),
-                      ],
+                SizedBox(
+                  width: double.infinity,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: primaryYellow.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 14,
-                        color: primaryYellow,
+                    child: Text(
+                      showTrack
+                          ? orderTr(
+                              'order.active_card.track_driver',
+                              'Track Driver',
+                            )
+                          : orderTr(
+                              'order.active_card.see_details',
+                              'See details',
+                            ),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -232,23 +138,115 @@ class OrderCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  int _getDisplayItemCount(ClientOrder order) {
-    if (order.itemCount > 0) {
-      return order.itemCount;
-    }
+class _OrderStatusStepper extends StatelessWidget {
+  const _OrderStatusStepper({
+    required this.activeStep,
+    required this.completed,
+    required this.accent,
+  });
 
-    final items = order.items.values.toList();
-    // Count purchased lines: regular products + pack parent rows.
-    // Do not count included pack child rows.
-    final purchasedLinesCount = items
-        .where((item) => item.sourceType != 'pack_item')
-        .length;
+  final int activeStep;
+  final bool completed;
+  final Color accent;
 
-    if (purchasedLinesCount > 0) {
-      return purchasedLinesCount;
-    }
+  @override
+  Widget build(BuildContext context) {
+    const stepCount = 3;
+    return Column(
+      children: [
+        SizedBox(
+          height: 14,
+          child: Row(
+            children: [
+              for (var i = 0; i < stepCount; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    child: Container(
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: (completed || i <= activeStep)
+                            ? accent
+                            : lightGrey,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                _StepDot(
+                  filled: completed || i <= activeStep,
+                  current: !completed && i == activeStep,
+                  color: accent,
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 0; i < stepCount; i++)
+              Expanded(
+                child: Text(
+                  getActiveOrderStepLabel(i),
+                  textAlign: i == 0
+                      ? TextAlign.start
+                      : (i == stepCount - 1
+                          ? TextAlign.end
+                          : TextAlign.center),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: (completed || i == activeStep)
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: (completed || i <= activeStep)
+                        ? AppColors.ink
+                        : AppColors.mutedSoft,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
-    return items.length;
+class _StepDot extends StatelessWidget {
+  const _StepDot({
+    required this.filled,
+    required this.current,
+    required this.color,
+  });
+
+  final bool filled;
+  final bool current;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: current ? 12 : 9,
+      height: current ? 12 : 9,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: filled ? color : Colors.white,
+        border: Border.all(
+          color: filled ? color : lightGrey,
+          width: current ? 2.5 : 1.5,
+        ),
+        boxShadow: current
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.35),
+                  blurRadius: 6,
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
+      ),
+    );
   }
 }

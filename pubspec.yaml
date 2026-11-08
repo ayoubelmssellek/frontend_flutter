@@ -68,6 +68,10 @@ dependencies:
   share_plus: ^10.0.2
   google_fonts: ^6.2.1
   firebase_analytics: ^11.6.0
+  facebook_app_events: ^0.30.3
+  app_tracking_transparency: ^2.0.7
+  sms_autofill: ^2.5.0
+  smart_auth: ^3.2.0
 
 
 dev_dependencies:
@@ -172,8 +176,8 @@ flutter_native_splash:
   ios: true
   ios_content_mode: center
 
-  # Android 12+ masks the icon in a circle — bake logo onto yellow so it
-  # blends with the page color (one continuous design).
+  # Android 12+: full yellow page + transparent logo (no yellow square box).
+  # icon_background_color fills the OS circle with the same yellow.
   android_12:
     color: "#CFC000"
     image: assets/images/splash_android12.png

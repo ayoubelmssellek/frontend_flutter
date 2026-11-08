@@ -6,7 +6,6 @@ import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profil
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/repositories/delivery_repository.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
-import 'package:food_app/services/home_feed_cache.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import '../models/order_model.dart';
 import '../models/delivery_driver_model.dart';
@@ -40,34 +39,7 @@ class DeliveryDriversNotifier
   }
 
   Future<void> loadDeliveryDrivers({bool forceRefresh = false}) async {
-    List<DeliveryDriver> cachedDrivers = const [];
-
-    if (!forceRefresh) {
-      final cached = await HomeFeedCache.read(
-        HomeFeedCache.driversKey,
-        ttl: HomeFeedCache.driversTtl,
-      );
-      if (cached != null && cached.data is List) {
-        cachedDrivers = (cached.data as List)
-            .whereType<Map>()
-            .map(
-              (item) =>
-                  DeliveryDriver.fromJson(Map<String, dynamic>.from(item)),
-            )
-            .toList();
-
-        if (cachedDrivers.isNotEmpty) {
-          state = AsyncValue.data(cachedDrivers);
-          if (!cached.isStale) {
-            return;
-          }
-        }
-      }
-    }
-
-    if (cachedDrivers.isEmpty) {
-      state = const AsyncValue.loading();
-    }
+    state = const AsyncValue.loading();
 
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
@@ -78,29 +50,17 @@ class DeliveryDriversNotifier
         if (data is List) {
           final drivers = data.cast<DeliveryDriver>();
           state = AsyncValue.data(drivers);
-          await HomeFeedCache.write(
-            HomeFeedCache.driversKey,
-            drivers.map((driver) => driver.toJson()).toList(),
-          );
         } else {
           // If data is not a List, use empty list
           state = AsyncValue.data([]);
-          await HomeFeedCache.write(
-            HomeFeedCache.driversKey,
-            <Map<String, dynamic>>[],
-          );
         }
       } else {
         // Repository returned error
         final errorKey = result['error_key']?.toString() ?? 'error.unknown';
-        if (cachedDrivers.isEmpty) {
-          state = AsyncValue.error(errorKey, StackTrace.current);
-        }
+        state = AsyncValue.error(errorKey, StackTrace.current);
       }
     } catch (e, stack) {
-      if (cachedDrivers.isEmpty) {
-        state = AsyncValue.error(e.toString(), stack);
-      }
+      state = AsyncValue.error(e.toString(), stack);
     }
   }
 

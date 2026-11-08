@@ -1,5 +1,3 @@
-﻿import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -47,8 +45,6 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
   String _searchQuery = '';
   /// When true: hide app bar + subcategory chips; keep search pinned.
   bool _chromeCollapsed = false;
-  /// Avoid firing background refresh on every rebuild (was causing dispose crashes).
-  bool _subcategoryRefreshScheduled = false;
 
   static const double _collapseScrollThreshold = 12;
 
@@ -403,9 +399,25 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final subcategoriesAsync = ref.watch(
-      localizedSubcategoriesProvider(_subcategoriesArgs()),
+    final subArgs = _subcategoriesArgs();
+    final ownersArgs = OwnersByTypeArgs(typeId: widget.businessTypeId);
+
+    // Parallel: do not wait for subcategories before starting stores.
+    final subcategoriesAsync = ref.watch(localizedSubcategoriesProvider(subArgs));
+    final typeOwnersAsync = ref.watch(ownersByTypeProvider(ownersArgs));
+
+    final subcategories = subcategoriesAsync.maybeWhen(
+      data: (result) {
+        if (result['success'] != true) return const <dynamic>[];
+        return result['data'] as List<dynamic>? ?? const <dynamic>[];
+      },
+      orElse: () => const <dynamic>[],
     );
+    final subcategoriesFailed = subcategoriesAsync.hasError ||
+        subcategoriesAsync.maybeWhen(
+          data: (r) => r['success'] != true,
+          orElse: () => false,
+        );
 
     return Scaffold(
       backgroundColor: greyBg,
@@ -415,61 +427,52 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               title: Text(_translateCategoryName(widget.categoryName)),
               centerTitle: false,
             ),
-      body: subcategoriesAsync.when(
-        skipLoadingOnReload: true,
-        skipLoadingOnRefresh: true,
-        loading: () => _buildModernLoadingState(),
-        error: (err, stack) => _buildModernErrorState(
-          _tr(
-            "category_details_page.Failed_to_load_businesses : $err",
-            "Failed to load businesses : $err",
-          ),
-        ),
-        data: (subcategoriesResult) {
-          final fromCache = (subcategoriesResult['from_cache'] ?? false) == true;
-          final stale = (subcategoriesResult['cache_stale'] ?? false) == true;
-          if (fromCache && stale && !_subcategoryRefreshScheduled) {
-            _subcategoryRefreshScheduled = true;
-            unawaited(
-              refreshSubcategoriesInBackground(
-                ref,
-                typeId: widget.businessTypeId,
-                languageCode: context.locale.languageCode,
-              ),
-            );
-          }
-
-          if (subcategoriesResult['success'] != true) {
-            return _buildModernErrorState(
-              _tr(
-                "category_details_page.Failed_to_load_businesses",
-                "Failed to load businesses",
-              ),
-            );
-          }
-
-          final subcategories =
-              subcategoriesResult['data'] as List<dynamic>? ?? [];
-
-          // Always open the shops page. Subcategories are top filters only
-          // (no extra grid click), matching the reference layout.
-          return _buildShopsBrowseBody(subcategories);
-        },
-      ),
+      body: subcategoriesFailed && subcategories.isEmpty
+          ? _buildModernEmptyState()
+          : _buildShopsBrowseBody(
+              subcategories,
+              typeOwnersAsync: typeOwnersAsync,
+              subcategoriesLoading: subcategoriesAsync.isLoading,
+            ),
     );
   }
 
-  Widget _buildShopsBrowseBody(List<dynamic> subcategories) {
-    final selectedId = _selectedSubcategoryId;
+  Widget _buildShopsBrowseBody(
+    List<dynamic> subcategories, {
+    required AsyncValue<OwnersBySubcategoryState> typeOwnersAsync,
+    bool subcategoriesLoading = false,
+  }) {
+    // Always load type-level shops so we can hide "Offers" when none have promos
+    // (API/cache may still return the Offers chip).
+    final hasOfferStores = typeOwnersAsync.maybeWhen(
+      data: (state) => state.items.any(_ownerHasActiveOffers),
+      orElse: () => false,
+    );
+    final visibleSubcategories =
+        _subcategoriesWithoutEmptyOffers(subcategories, hasOfferStores);
+
+    final selectedOffersHidden = _selectedSubcategoryId != null &&
+        !_visibleSubcategoryIds(visibleSubcategories)
+            .contains(_selectedSubcategoryId);
+    if (selectedOffersHidden) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_selectedSubcategoryId == null) return;
+        if (_visibleSubcategoryIds(visibleSubcategories)
+            .contains(_selectedSubcategoryId)) {
+          return;
+        }
+        setState(() => _selectedSubcategoryId = null);
+      });
+    }
+
+    final selectedId =
+        selectedOffersHidden ? null : _selectedSubcategoryId;
 
     final AsyncValue<OwnersBySubcategoryState> ownersAsync;
     OwnersBySubcategoryArgs? subArgs;
     if (selectedId == null) {
-      ownersAsync = ref.watch(
-        ownersByTypeProvider(
-          OwnersByTypeArgs(typeId: widget.businessTypeId),
-        ),
-      );
+      ownersAsync = typeOwnersAsync;
     } else {
       subArgs = OwnersBySubcategoryArgs(
         typeId: widget.businessTypeId,
@@ -483,21 +486,20 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
       skipLoadingOnRefresh: true,
       loading: () => Column(
         children: [
-          _buildShopsHeader(subcategories),
+          _buildShopsHeader(
+            visibleSubcategories,
+            subcategoriesLoading: subcategoriesLoading,
+          ),
           Expanded(child: _buildModernLoadingState()),
         ],
       ),
       error: (err, stack) => Column(
         children: [
-          _buildShopsHeader(subcategories),
-          Expanded(
-            child: _buildModernErrorState(
-              _tr(
-                "category_details_page.Failed_to_load_businesses : $err",
-                "Failed to load businesses : $err",
-              ),
-            ),
+          _buildShopsHeader(
+            visibleSubcategories,
+            subcategoriesLoading: subcategoriesLoading,
           ),
+          Expanded(child: _buildModernEmptyState()),
         ],
       ),
       data: (ownersState) {
@@ -515,7 +517,10 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildShopsHeader(subcategories),
+            _buildShopsHeader(
+              visibleSubcategories,
+              subcategoriesLoading: subcategoriesLoading,
+            ),
             Expanded(
               child: shops.isEmpty
                   ? _buildModernEmptyState()
@@ -534,7 +539,58 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     );
   }
 
-  Widget _buildShopsHeader(List<dynamic> subcategories) {
+  bool _ownerHasActiveOffers(Map<String, dynamic> owner) {
+    final raw = owner['has_active_offers'];
+    if (raw is bool) return raw;
+    if (raw is num) return raw != 0;
+    final s = raw?.toString().toLowerCase().trim();
+    return s == '1' || s == 'true' || s == 'yes';
+  }
+
+  Set<int> _visibleSubcategoryIds(List<dynamic> subcategories) {
+    final ids = <int>{};
+    for (final raw in subcategories) {
+      if (raw is! Map) continue;
+      final id = int.tryParse(raw['id']?.toString() ?? '');
+      if (id != null) ids.add(id);
+    }
+    return ids;
+  }
+
+  List<dynamic> _subcategoriesWithoutEmptyOffers(
+    List<dynamic> subcategories,
+    bool hasOfferStores,
+  ) {
+    if (hasOfferStores) return subcategories;
+    return subcategories.where((raw) {
+      if (raw is! Map) return true;
+      final name = (raw['name']?.toString() ?? '').trim();
+      return !_isOffersSubcategoryName(name);
+    }).toList();
+  }
+
+  bool _isOffersSubcategoryName(String name) {
+    final n = name.toLowerCase().trim();
+    if (n.isEmpty) return false;
+    if (n == 'offers' ||
+        n == 'offres' ||
+        n == 'العروض' ||
+        n == 'عروض' ||
+        n == 'promo' ||
+        n == 'promos' ||
+        n == 'special promo') {
+      return true;
+    }
+    return n.contains('offer') ||
+        n.contains('offre') ||
+        n.contains('عروض') ||
+        n.contains('promo');
+  }
+
+  Widget _buildShopsHeader(
+    List<dynamic> subcategories, {
+    bool subcategoriesLoading = false,
+  }) {
     final typeTitle = _translateCategoryName(widget.categoryName);
     final searchField = TextField(
       controller: _searchController,
@@ -565,6 +621,15 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
         ),
       ),
     );
+
+    Widget? chipsRow;
+    if (!_chromeCollapsed) {
+      if (subcategories.isNotEmpty) {
+        chipsRow = _buildSubcategoryFilterRow(subcategories);
+      } else if (subcategoriesLoading) {
+        chipsRow = _buildSubcategoryChipsSkeleton();
+      }
+    }
 
     return ColoredBox(
       color: greyBg,
@@ -600,11 +665,42 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: (!_chromeCollapsed && subcategories.isNotEmpty)
-                  ? _buildSubcategoryFilterRow(subcategories)
-                  : const SizedBox.shrink(),
+              child: chipsRow ?? const SizedBox.shrink(),
             ),
             const SizedBox(height: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubcategoryChipsSkeleton() {
+    return SizedBox(
+      height: 92,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        itemCount: 5,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (_, __) => Column(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: lightGrey.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: 44,
+              height: 10,
+              decoration: BoxDecoration(
+                color: lightGrey.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
           ],
         ),
       ),

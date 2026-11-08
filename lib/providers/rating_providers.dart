@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/repositories/rating_repository.dart';
+import 'package:food_app/services/home_bff_coordinator.dart';
 
 /// Repository Provider
 final ratingRepositoryProvider = Provider((ref) => RatingRepository());
@@ -32,8 +33,31 @@ class RateParams {
   });
 }
 
+/// ✅ Track rated orders (using order IDs instead of driver IDs)
+final ratedOrdersProvider = StateProvider<Set<int>>((ref) => <int>{});
+
+/// ✅ Refresh trigger for rating section
+final refreshRatingSectionProvider = StateProvider<int>((ref) => 0);
+
+/// Seeded by GET /home; cleared on [refreshRatingSection].
+final homeLastOrderSeedProvider =
+    StateProvider<Map<String, dynamic>?>((ref) => null);
+
 /// Get Last Order for Rating Provider
 final lastOrderForRatingProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  ref.watch(refreshRatingSectionProvider);
+  final seeded = ref.read(homeLastOrderSeedProvider);
+  if (seeded != null) {
+    return seeded;
+  }
+  // Wait for /home prime instead of racing GET /client/last-order.
+  if (HomeBffCoordinator.deferSideFetches) {
+    return {
+      'success': true,
+      'data': null,
+      'deferred': true,
+    };
+  }
   final ratingRepo = ref.read(ratingRepositoryProvider);
   return await ratingRepo.getLastOrderForRating();
 });
@@ -44,55 +68,35 @@ final markOrderAsSkippedProvider = FutureProvider.family<Map<String, dynamic>, i
   return await ratingRepo.markOrderAsSkipped(orderId);
 });
 
-/// ✅ Track rated orders (using order IDs instead of driver IDs)
-final ratedOrdersProvider = StateProvider<Set<int>>((ref) => <int>{});
-
-/// ✅ Refresh trigger for rating section
-final refreshRatingSectionProvider = StateProvider<int>((ref) => 0);
-
-/// ✅ Check if there's a pending rating - returns null while loading, false when no rating, true when has rating
-final hasPendingRatingProvider = FutureProvider<bool?>((ref) async {
-  // Watch refresh trigger to force re-fetch
-  ref.watch(refreshRatingSectionProvider);
-  
-  final lastOrderResult = await ref.read(lastOrderForRatingProvider.future);
-  
-  if (lastOrderResult['success'] == true && lastOrderResult['data'] != null) {
-    final data = lastOrderResult['data'];
-    final orderId = data['order_id'];
-    
-    if (orderId != null) {
-      final ratedOrders = ref.read(ratedOrdersProvider);
-      final hasRated = ratedOrders.contains(orderId);
-      return !hasRated;
-    }
-  }
-  
-  return false;
-});
-
 /// ✅ Last Order Data Provider - returns null while loading, null when no rating, data when has rating
 final lastOrderDataProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   // Watch refresh trigger to force re-fetch
   ref.watch(refreshRatingSectionProvider);
-  
-  final lastOrderResult = await ref.read(lastOrderForRatingProvider.future);
-  
+
+  final lastOrderResult = await ref.watch(lastOrderForRatingProvider.future);
+
   if (lastOrderResult['success'] == true && lastOrderResult['data'] != null) {
     final data = lastOrderResult['data'];
     final orderId = data['order_id'];
-    
+
     if (orderId != null) {
       final ratedOrders = ref.read(ratedOrdersProvider);
       final hasRated = ratedOrders.contains(orderId);
-      
+
       if (!hasRated) {
         return data;
       }
     }
   }
-  
+
   return null;
+});
+
+/// ✅ Check if there's a pending rating - derived from [lastOrderDataProvider] (no 2nd API call)
+final hasPendingRatingProvider = FutureProvider<bool?>((ref) async {
+  ref.watch(refreshRatingSectionProvider);
+  final data = await ref.watch(lastOrderDataProvider.future);
+  return data != null;
 });
 
 /// Helper function to mark order as rated and refresh
@@ -101,6 +105,7 @@ void markOrderAsRated(WidgetRef ref, int orderId) {
   ref.read(ratedOrdersProvider.notifier).state = {...currentRatedOrders, orderId};
   
   // Trigger refresh to hide the section immediately
+  ref.read(homeLastOrderSeedProvider.notifier).state = null;
   ref.read(refreshRatingSectionProvider.notifier).state++;
 }
 
@@ -110,11 +115,13 @@ void markOrderAsSkipped(WidgetRef ref, int orderId) {
   ref.read(ratedOrdersProvider.notifier).state = {...currentRatedOrders, orderId};
   
   // Trigger refresh to hide the section immediately
+  ref.read(homeLastOrderSeedProvider.notifier).state = null;
   ref.read(refreshRatingSectionProvider.notifier).state++;
 }
 
 /// Function to manually refresh rating section
 void refreshRatingSection(WidgetRef ref) {
+  ref.read(homeLastOrderSeedProvider.notifier).state = null;
   ref.invalidate(lastOrderForRatingProvider);
   ref.read(refreshRatingSectionProvider.notifier).state++;
 }

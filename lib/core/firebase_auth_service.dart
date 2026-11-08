@@ -55,75 +55,63 @@ class FirebaseAuthService {
     }
   }
   
-  // Send OTP - FIXED WITH COMPLETER COMPLETION ON TIMEOUT
-  static Future<void> sendOTP({required String phoneNumber}) async {
+  /// Sends Firebase phone OTP.
+  /// [onAutoVerified] fires when Android SMS auto-retrieval signs the user in
+  /// (no manual code entry needed).
+  static Future<void> sendOTP({
+    required String phoneNumber,
+    void Function(PhoneAuthCredential credential)? onAutoVerified,
+  }) async {
     try {
-      // Clear any previous state
       await _clearState();
-      
+
       String formattedPhone = _formatPhoneNumber(phoneNumber);
-      
-      // Store phone for later use
       _currentPhone = phoneNumber;
-      
+
       Completer<void> completer = Completer<void>();
-      
-      // Get force resending token if exists
+
       final prefs = await SharedPreferences.getInstance();
       final savedToken = prefs.getInt('firebase_force_resending_token');
-      
+
       await _auth.verifyPhoneNumber(
         phoneNumber: formattedPhone,
         verificationCompleted: (credential) async {
-          
           try {
             await _auth.signInWithCredential(credential);
-          } catch (e) {
-          }
-          
+            await _clearState();
+            onAutoVerified?.call(credential);
+          } catch (_) {}
+
           if (!completer.isCompleted) {
             completer.complete();
           }
         },
         verificationFailed: (FirebaseAuthException e) {
-          
-          // Clear state on failure
           _clearState();
-          
+
           if (!completer.isCompleted) {
             completer.completeError(e);
           }
         },
         codeSent: (verificationId, resendToken) async {
-          
-          // Store verification data
           _verificationId = verificationId;
           _isCodeSent = true;
-          
-          // Save resend token for future use
+
           if (resendToken != null) {
             await prefs.setInt('firebase_force_resending_token', resendToken);
           }
-          
-          // Save state immediately
+
           await _saveState();
-          
-          
+
           if (!completer.isCompleted) {
             completer.complete();
           }
         },
         codeAutoRetrievalTimeout: (String verificationId) {
-          
-          // Still save the verification ID
           _verificationId = verificationId;
           _isCodeSent = true;
-          
-          // Save state
           _saveState();
-          
-          
-          // ✅ CRITICAL FIX: Complete the completer on timeout
+
           if (!completer.isCompleted) {
             completer.complete();
           }
@@ -131,27 +119,19 @@ class FirebaseAuthService {
         timeout: const Duration(seconds: 120),
         forceResendingToken: savedToken,
       );
-      
-      // Wait for completion with safety timeout
+
       await completer.future.timeout(
         const Duration(seconds: 130),
         onTimeout: () {
-          // Complete the completer to prevent hanging
           if (!completer.isCompleted) {
             completer.complete();
           }
           return;
         },
       );
-      
-      
-      
     } catch (e) {
- 
-      
-      // Clear state on error
       await _clearState();
-      
+
       if (e is FirebaseAuthException) {
         rethrow;
       }
@@ -173,6 +153,13 @@ class FirebaseAuthService {
            code.contains('18002');
   }
   
+  /// After Maileroo verifies the SMS, the backend mints a Firebase custom token.
+  static Future<UserCredential> signInWithCustomToken(String token) async {
+    final userCredential = await _auth.signInWithCustomToken(token);
+    await _clearState();
+    return userCredential;
+  }
+
   // Verify OTP - SIMPLIFIED AND FIXED
   static Future<UserCredential> verifyOTP(String smsCode) async {
     try {
@@ -232,70 +219,58 @@ class FirebaseAuthService {
     }
   }
   
-  // Resend OTP - FIXED WITH COMPLETER COMPLETION ON TIMEOUT
-  static Future<void> resendOTP(String phoneNumber) async {
+  static Future<void> resendOTP(
+    String phoneNumber, {
+    void Function(PhoneAuthCredential credential)? onAutoVerified,
+  }) async {
     try {
       String formattedPhone = _formatPhoneNumber(phoneNumber);
-      
-      // Store current phone
       _currentPhone = phoneNumber;
-      
+
       Completer<void> completer = Completer<void>();
-      
-      // Get force resending token if exists
+
       final prefs = await SharedPreferences.getInstance();
       final savedToken = prefs.getInt('firebase_force_resending_token');
-      
+
       await _auth.verifyPhoneNumber(
         phoneNumber: formattedPhone,
         verificationCompleted: (credential) async {
-          
           try {
             await _auth.signInWithCredential(credential);
-          } catch (e) {
-          }
-          
+            await _clearState();
+            onAutoVerified?.call(credential);
+          } catch (_) {}
+
           if (!completer.isCompleted) {
             completer.complete();
           }
         },
         verificationFailed: (FirebaseAuthException e) {
-          
-          // Clear state on failure
           _clearState();
-          
+
           if (!completer.isCompleted) {
             completer.completeError(e);
           }
         },
         codeSent: (verificationId, resendToken) async {
-          
-          // Update verification data
           _verificationId = verificationId;
           _isCodeSent = true;
-          
-          // Save resend token for future use
+
           if (resendToken != null) {
             await prefs.setInt('firebase_force_resending_token', resendToken);
           }
-          
-          // Save state
+
           await _saveState();
-          
+
           if (!completer.isCompleted) {
             completer.complete();
           }
         },
         codeAutoRetrievalTimeout: (String verificationId) {
-          
           _verificationId = verificationId;
           _isCodeSent = true;
-          
-          // Save state
           _saveState();
-          
-          
-          // ✅ CRITICAL FIX: Complete the completer on timeout
+
           if (!completer.isCompleted) {
             completer.complete();
           }
@@ -303,8 +278,7 @@ class FirebaseAuthService {
         timeout: const Duration(seconds: 120),
         forceResendingToken: savedToken,
       );
-      
-      // Wait for completion with safety timeout
+
       await completer.future.timeout(
         const Duration(seconds: 130),
         onTimeout: () {
@@ -314,12 +288,9 @@ class FirebaseAuthService {
           return;
         },
       );
-      
-      
     } catch (e) {
-      
       await _clearState();
-      
+
       if (e is FirebaseAuthException) {
         rethrow;
       }

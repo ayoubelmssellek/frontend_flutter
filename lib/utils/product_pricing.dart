@@ -49,6 +49,41 @@ List<double> productBudgetPresets(Map<String, dynamic>? product) {
   return out;
 }
 
+/// Common market price per unit (e.g. MAD/kg) for estimate only — not the charged price.
+double? productTypicalUnitPrice(Map<String, dynamic>? product) {
+  if (product == null) return null;
+  final raw = product['typical_unit_price'] ??
+      (productIsVariablePrice(product) ? product['price'] : null);
+  final n = double.tryParse(raw?.toString() ?? '');
+  if (n == null || n <= 0) return null;
+  return n;
+}
+
+/// Estimated quantity from budget ÷ typical unit price (e.g. 30 MAD / 10 MAD/kg → 3 kg).
+double? estimateUnitsFromBudget(
+  double budget, {
+  Map<String, dynamic>? product,
+  double? typicalUnitPrice,
+}) {
+  if (budget <= 0) return null;
+  final rate = typicalUnitPrice ?? productTypicalUnitPrice(product);
+  if (rate == null || rate <= 0) return null;
+  return budget / rate;
+}
+
+String formatEstimatedUnits(
+  double units, {
+  String? unit,
+}) {
+  final u = (unit == null || unit.trim().isEmpty) ? 'kg' : unit.trim();
+  final rounded = units >= 10
+      ? units.round().toString()
+      : (units == units.roundToDouble()
+          ? units.toStringAsFixed(0)
+          : units.toStringAsFixed(1));
+  return '$rounded $u';
+}
+
 /// Catalog / modal badge — never “price by weight”.
 String variablePriceLabel({String? unit}) {
   return _vpTr(
@@ -57,8 +92,38 @@ String variablePriceLabel({String? unit}) {
   );
 }
 
+String typicalUnitPriceLabel({
+  required double price,
+  String? unit,
+}) {
+  final currency = _vpTr('common.currency', 'DH');
+  final u = (unit == null || unit.trim().isEmpty) ? 'kg' : unit.trim();
+  final amount = price.toStringAsFixed(
+    price.truncateToDouble() == price ? 0 : 2,
+  );
+  return _vpTr(
+    'product_pricing.typical_unit_price',
+    'Common price ≈ {amount} {currency}/{unit}',
+  )
+      .replaceAll('{amount}', amount)
+      .replaceAll('{currency}', currency)
+      .replaceAll('{unit}', u);
+}
+
+String budgetEstimateLabel({
+  required double budget,
+  required double estimatedUnits,
+  String? unit,
+}) {
+  final qty = formatEstimatedUnits(estimatedUnits, unit: unit);
+  return _vpTr(
+    'product_pricing.budget_estimate',
+    'Around {qty}',
+  ).replaceAll('{qty}', qty);
+}
+
 String budgetAmountLabel(double amount) {
-  final currency = _vpTr('common.currency', 'MAD');
+  final currency = _vpTr('common.currency', 'DH');
   return '${amount.toStringAsFixed(amount.truncateToDouble() == amount ? 0 : 2)} $currency';
 }
 
@@ -70,7 +135,7 @@ String formatBudgetLineLabel(Map<String, dynamic>? item) {
       0;
   final name =
       item?['product_name']?.toString() ?? item?['name']?.toString() ?? '';
-  final currency = _vpTr('common.currency', 'MAD');
+  final currency = _vpTr('common.currency', 'DH');
   final budget = amount.toStringAsFixed(
     amount.truncateToDouble() == amount ? 0 : 2,
   );

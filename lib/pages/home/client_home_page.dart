@@ -2,7 +2,6 @@
 
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -12,6 +11,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_app/pages/ai_chat/ai_shopping_chat_page.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/favorites_page.dart';
@@ -20,15 +20,24 @@ import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 // import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/favorites_provider.dart';
 import 'package:food_app/providers/promotional_banners_provider/promotional_banners_providers.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/rating_providers.dart';
+import 'package:food_app/providers/notifications_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/services/chat_outbox_sync.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/services/analytics_service.dart';
+import 'package:food_app/services/home_bff_coordinator.dart';
+import 'package:food_app/services/home_feed_hydrator.dart';
+import 'package:food_app/services/home_snap_cache.dart';
 import 'package:food_app/widgets/home_page/business_types.dart';
+import 'package:food_app/widgets/home_page/confirm_chats_nudge.dart';
+import 'package:food_app/widgets/home_page/api_section_width_reveal.dart';
+import 'package:food_app/widgets/home_page/market_quick_access_section.dart';
 import 'package:food_app/widgets/home_page/custom_app_bar.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
 import 'package:food_app/widgets/home_page/rating_section.dart';
@@ -183,6 +192,11 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
   }
 
   Future<void> _loadUserData() async {
+    // Home BFF owns first /me — avoid racing GET /me with GET /home.
+    if (HomeBffCoordinator.deferSideFetches) {
+      return;
+    }
+
     try {
       state = state.copyWith(isLoading: true, hasTokenError: false);
 
@@ -248,6 +262,21 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
     }
   }
 
+  /// Apply /me payload from GET /home (avoids a second /me when BFF succeeded).
+  void applyUserFromHome(Map<String, dynamic> me) {
+    state = state.copyWith(
+      userData: {
+        'success': true,
+        'message_key': 'auth.success.user_fetched',
+        'data': me,
+      },
+      isLoading: false,
+      errorMessage: null,
+      isLoggedIn: true,
+      hasTokenError: false,
+    );
+  }
+
   void clearError() {
     state = state.copyWith(errorMessage: null, hasTokenError: false);
   }
@@ -291,10 +320,15 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   bool _hasHandledTokenNavigation = false;
   bool _mounted = true;
   bool _showOrdersSection = false;
-  bool _showBannersSection = false;
+  /// After first /home prime (or fallback) — unlocks sections that need network.
+  bool _homePrimed = false;
+  /// When true, BFF already filled active orders — skip duplicate /orders/active.
+  bool _activeOrdersFromBff = false;
   bool _isPrimingHomeSections = false;
   bool _ordersLoadInFlight = false;
   int? _lastLoadedOrdersClientId;
+  /// Session: hide confirm→Chats tip after user opens Chats.
+  bool _confirmChatsNudgeDismissed = false;
   // bool _showSuggestionBar = false;
   // bool _isCheckingStorage = true;
   // Timer? _suggestionTimer;
@@ -307,6 +341,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialTab;
+
+    // Block side APIs before first build watches them (app bar, types, rating).
+    HomeBffCoordinator.beginPrime();
+    HomeSnapCache.suppressBackgroundRefresh = true;
 
     _initConnectivity();
 
@@ -327,55 +365,112 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   Future<void> _primeHomeSections() async {
     if (!_mounted || _isPrimingHomeSections) return;
     _isPrimingHomeSections = true;
+    HomeBffCoordinator.beginPrime();
+    HomeSnapCache.suppressBackgroundRefresh = true;
 
     // Ensure splash auth bootstrap finished (token → authState).
     try {
       await ref.read(appStartProvider.future);
     } catch (_) {}
 
-    // Big-app pattern: mount sections immediately (skeletons), load feed in parallel.
     final isLoggedIn = ref.read(authStateProvider);
     if (_mounted) {
       setState(() {
         _showOrdersSection = isLoggedIn;
-        _showBannersSection = true;
       });
-    }
-    if (isLoggedIn) {
-      unawaited(_ensureActiveOrdersLoaded(caller: 'prime'));
-      _ensureChatSourcesLoaded();
     }
 
     try {
       final lang = context.locale.languageCode;
+      final bff = await loadHomeViaBff(ref, languageCode: lang);
 
-      final results = await Future.wait([
+      if (!_mounted) return;
+
+      if (bff.success) {
+        _activeOrdersFromBff = true;
+        if (bff.me != null) {
+          ref.read(clientHomeStateProvider.notifier).applyUserFromHome(bff.me!);
+        } else if (isLoggedIn) {
+          unawaited(
+            ref.read(clientHomeStateProvider.notifier).refreshProfile(),
+          );
+          _activeOrdersFromBff = false;
+          unawaited(_ensureActiveOrdersLoaded(caller: 'prime-partial'));
+          _ensureChatSourcesLoaded();
+        }
+        if (_mounted) {
+          setState(() => _homePrimed = true);
+        }
+        return;
+      }
+
+      _activeOrdersFromBff = false;
+      if (isLoggedIn) {
+        unawaited(_ensureActiveOrdersLoaded(caller: 'prime'));
+        _ensureChatSourcesLoaded();
+      }
+
+      await Future.wait([
         ref.read(businessTypesProvider.future),
         ref.read(promotionalBannersProvider(lang).future),
       ]);
 
       if (!_mounted) return;
-
-      final businessTypesResult = results[0] as Map<String, dynamic>;
-      if ((businessTypesResult['cache_stale'] ?? false) == true) {
+      setState(() => _homePrimed = true);
+    } catch (_) {
+      _activeOrdersFromBff = false;
+      if (isLoggedIn) {
+        unawaited(_ensureActiveOrdersLoaded(caller: 'prime-fallback'));
+        _ensureChatSourcesLoaded();
+      }
+      if (_mounted) {
+        setState(() => _homePrimed = true);
+      }
+    } finally {
+      HomeSnapCache.suppressBackgroundRefresh = false;
+      HomeBffCoordinator.endPrime();
+      _isPrimingHomeSections = false;
+      // Ensure types load if prime left empty memory (no false "deferred" stick).
+      if (_mounted && HomeSnapCache.businessTypesEpoch == 0) {
         unawaited(refreshBusinessTypesInBackground(ref));
       }
-
-      final bannersResult = results[1] as Map<String, dynamic>;
-      if ((bannersResult['cache_stale'] ?? false) == true) {
-        unawaited(refreshPromotionalBanners(ref, languageCode: lang));
+      // Market warm-up last — after /home (or types+banners) so it won't race home APIs.
+      if (_mounted && _homePrimed) {
+        unawaited(_prefetchUniqqueMarketAfterHome());
       }
-    } catch (_) {
-      // Sections already mounted; providers surface their own loading/error UI.
-    } finally {
-      _isPrimingHomeSections = false;
     }
+  }
+
+  /// Warm Uniqque Market products only after home prime (fire-and-forget).
+  Future<void> _prefetchUniqqueMarketAfterHome() async {
+    if (HomeSnapCache.businessTypesEpoch == 0) return;
+    List<dynamic>? types = HomeSnapCache.businessTypesMemory;
+    if (types == null || types.isEmpty) {
+      try {
+        final result = await ref.read(businessTypesProvider.future);
+        if (result['success'] == true && result['data'] is List) {
+          types = result['data'] as List<dynamic>;
+        }
+      } catch (_) {
+        return;
+      }
+    }
+    if (!_mounted || types == null || types.isEmpty) return;
+    prefetchUniqqueMarketFromBusinessTypes(ref, types);
   }
 
   /// Wait for client id (user profile), then fetch active orders.
   /// Replaces the old fixed 2s delay that often raced and missed first paint.
   Future<void> _ensureActiveOrdersLoaded({required String caller}) async {
     if (!_mounted || _ordersLoadInFlight) return;
+
+    // Already hydrated from GET /home — don't hit /client/orders/active again.
+    if (_activeOrdersFromBff &&
+        (caller == 'homeStateListen' ||
+            caller == 'authListen' ||
+            caller == 'startup')) {
+      return;
+    }
 
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) return;
@@ -636,6 +731,23 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     setState(() => _isRefreshing = true);
 
     try {
+      final lang = context.locale.languageCode;
+      final bff = await loadHomeViaBff(ref, languageCode: lang);
+
+      if (!_mounted) return;
+
+      if (bff.success) {
+        if (bff.me != null) {
+          ref.read(clientHomeStateProvider.notifier).applyUserFromHome(bff.me!);
+        } else if (ref.read(authStateProvider)) {
+          // Guest BFF (no me) while still logged in — refresh profile separately.
+          await ref.read(clientHomeStateProvider.notifier).refreshProfile();
+        }
+        await Future.delayed(const Duration(milliseconds: 300));
+        return;
+      }
+
+      // Fallback: previous parallel refresh.
       final refreshOperations = <Future>[];
 
       refreshOperations.add(ref.refresh(currentUserProvider.future));
@@ -655,13 +767,15 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           refreshBusinessTypesInBackground(ref),
           refreshPromotionalBanners(
             ref,
-            languageCode: context.locale.languageCode,
+            languageCode: lang,
           ),
         ]);
       }
 
       if (_mounted) {
         refreshRatingSection(ref);
+        _ensureChatSourcesLoaded();
+        unawaited(ref.read(notificationsProvider.notifier).refresh(silent: true));
       }
 
       await Future.delayed(const Duration(milliseconds: 500));
@@ -723,6 +837,9 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       );
       return;
     }
+    if (!_confirmChatsNudgeDismissed && mounted) {
+      setState(() => _confirmChatsNudgeDismissed = true);
+    }
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ClientServiceRequestsPage()),
@@ -731,12 +848,26 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     });
   }
 
+  bool get _hasAwaitingConfirmRequest {
+    if (!ref.watch(authStateProvider)) return false;
+    return ref
+        .watch(clientServiceRequestsProvider)
+        .any((r) => r.isDelivered);
+  }
+
+  bool get _showConfirmChatsNudge =>
+      _currentIndex == 0 &&
+      !_confirmChatsNudgeDismissed &&
+      _hasActiveChats &&
+      _hasAwaitingConfirmRequest;
+
   bool get _hasActiveChats {
     // Guests must not get a Chats tab from leftover disk cache — it breaks
     // bottom-nav indexing and taps feel dead / wrong.
     if (!ref.watch(authStateProvider)) return false;
+    // Use active orders (already on /home) — not the full orders history list.
     final orders =
-        ref.watch(clientOrdersProvider).valueOrNull?.orders ?? const [];
+        ref.watch(activeClientOrdersProvider).valueOrNull ?? const [];
     if (orders.any(ChatInboxRules.clientOrderInInbox)) return true;
     final reqs = ref.watch(clientServiceRequestsProvider);
     return reqs.any(ChatInboxRules.serviceRequestInInbox);
@@ -746,14 +877,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     final isLoggedIn = ref.read(authStateProvider);
     if (!isLoggedIn) return;
     unawaited(ref.read(clientServiceRequestsProvider.notifier).load());
-    final clientId = ref.read(clientIdProvider);
-    if (clientId != 0) {
-      unawaited(
-        ref
-            .read(clientOrdersProvider.notifier)
-            .refreshClientOrders(clientId, caller: 'homeChatsTab'),
-      );
-    }
   }
 
   void _handleTabNavigation(int visualIndex) {
@@ -805,6 +928,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     required bool showChats,
     required IconData icon,
     required String label,
+    bool showRedDot = false,
   }) {
     final visualIndex = showChats
         ? logicalIndex
@@ -817,10 +941,29 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           color: selected ? secondaryRed.withOpacity(0.12) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(
-          icon,
-          size: 22,
-          color: selected ? secondaryRed : greyText,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              icon,
+              size: 22,
+              color: selected ? secondaryRed : greyText,
+            ),
+            if (showRedDot)
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: white, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
       label: label,
@@ -993,7 +1136,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                         if (_hasInternet)
                           Column(
                             children: [
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 10),
+                              // Always mount: provider SWR + skeleton until data.
                               BusinessTypesSection(
                                 selectedBusinessType: _selectedBusinessType,
                                 onBusinessTypeSelected: (businessType) {
@@ -1002,11 +1146,11 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                                   );
                                 },
                               ),
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 16),
                             ],
                           )
                         else
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 16),
                       ],
                     ),
                   ),
@@ -1025,15 +1169,23 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                       child: Column(
                         children: [
                           if (_hasInternet) ...[
-                            const RatingSection(),
-                            const SizedBox(height: 16),
+                            // Banner first so rating/orders loading can't push it down.
                             const ServiceRequestHomeBanner(),
+                            const RatingSection(),
                             if (_showOrdersSection) const OrdersSection(),
-                            if (_showOrdersSection) const SizedBox(height: 10),
-                            if (_showBannersSection) const PromotionalBannersSection(),
+                            const MarketQuickAccessSection(),
+                            // Snap paints instantly (same SWR as business types);
+                            // wait for /home only when there is no banner snapshot yet.
+                            if (_homePrimed ||
+                                HomeSnapCache.bannersMemory(
+                                      context.locale.languageCode,
+                                    ) !=
+                                    null) ...[
+                              const PromotionalBannersSection(),
+                              const SizedBox(height: 8),
+                            ],
                             // const ReelsHomeSection(),
-                            if (_showBannersSection) const SizedBox(height: 10),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 20),
                           ] else ...[
                             const SizedBox(height: 100),
                             Center(
@@ -1174,6 +1326,24 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           //   ),
         ],
       ),
+      // AI shopping assistant: chat in darija → ready cart → checkout.
+      floatingActionButton: _hasInternet
+          ? FloatingActionButton(
+              heroTag: 'ai_assistant_fab',
+              backgroundColor: secondaryRed,
+              foregroundColor: white,
+              tooltip: 'Assistant Uniqque',
+              onPressed: () {
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AiShoppingChatPage(),
+                  ),
+                );
+              },
+              child: const Icon(Icons.auto_awesome),
+            )
+          : null,
       bottomNavigationBar: _buildBottomNavBar(),
     );
   }
@@ -1182,6 +1352,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     // Rebuild labels when app language changes.
     context.locale;
     final showChats = _hasActiveChats;
+    final hasChatUnread = ref.watch(chatUnreadProvider).isNotEmpty;
+    final awaitingConfirm = _hasAwaitingConfirmRequest;
     final visualSelected = _visualBottomIndex(showChats);
     final items = <BottomNavigationBarItem>[
       _navItem(
@@ -1198,6 +1370,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
           showChats: showChats,
           icon: Icons.chat_bubble_rounded,
           label: _navLabel('chats', 'Chats'),
+          showRedDot: hasChatUnread || awaitingConfirm,
         ),
       _navItem(
         logicalIndex: 2,
@@ -1222,34 +1395,54 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       ),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: white,
-        boxShadow: [
-          BoxShadow(
-            color: black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -2),
+    // Chats is visual index 1 when the tab is visible (items built LTR order).
+    final chatsTabIndex = 1;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ApiSectionWidthReveal(
+          visible: _showConfirmChatsNudge,
+          child: ConfirmChatsNudge(
+            message: _navLabel(
+              'confirm_chats_nudge',
+              'Please confirm that you received your order',
+            ),
+            onTap: _navigateToChats,
+            chatsTabIndex: chatsTabIndex,
+            tabCount: items.length,
           ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: visualSelected.clamp(0, items.length - 1),
-        onTap: (index) => _handleTabNavigation(index),
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: white,
-        selectedItemColor: secondaryRed,
-        unselectedItemColor: greyText,
-        selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 12,
         ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w400,
-          fontSize: 12,
+        Container(
+          decoration: BoxDecoration(
+            color: white,
+            boxShadow: [
+              BoxShadow(
+                color: black.withOpacity(0.08),
+                blurRadius: 20,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: BottomNavigationBar(
+            currentIndex: visualSelected.clamp(0, items.length - 1),
+            onTap: (index) => _handleTabNavigation(index),
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: white,
+            selectedItemColor: secondaryRed,
+            unselectedItemColor: greyText,
+            selectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.w400,
+              fontSize: 12,
+            ),
+            items: items,
+          ),
         ),
-        items: items,
-      ),
+      ],
     );
   }
 }

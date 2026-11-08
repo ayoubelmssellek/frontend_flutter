@@ -182,7 +182,7 @@ class ProductCard extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: isBusinessOpen ? () => _onOpen(context, ref) : null,
+          onTap: () => _onOpen(context, ref),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -277,20 +277,10 @@ class ProductCard extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              if (variablePrice)
-                                Text(
-                                  variablePriceLabel(unit: productUnit(product)),
-                                  textAlign: TextAlign.end,
-                                  style: AppTextStyles.cairo(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                    color: AppColors.primary,
-                                  ),
-                                )
-                              else ...[
+                          if (!variablePrice)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
                                 Text(
                                   '${sellingPrice.toStringAsFixed(2)} DH',
                                   style: AppTextStyles.cairo(
@@ -311,8 +301,7 @@ class ProductCard extends ConsumerWidget {
                                   ),
                                 if (hasOffer) _buildOfferBadge(product),
                               ],
-                            ],
-                          ),
+                            ),
                         ],
                       ),
 

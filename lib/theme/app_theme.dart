@@ -69,8 +69,8 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
-          disabledBackgroundColor: AppColors.primaryDisabled,
-          disabledForegroundColor: AppColors.onPrimary,
+          disabledBackgroundColor: AppColors.surfaceStrong,
+          disabledForegroundColor: AppColors.muted,
           elevation: 0,
           shadowColor: Colors.transparent,
           minimumSize: const Size(64, 48),
@@ -86,8 +86,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
-          disabledBackgroundColor: AppColors.primaryDisabled,
-          disabledForegroundColor: AppColors.onPrimary,
+          disabledBackgroundColor: AppColors.surfaceStrong,
+          disabledForegroundColor: AppColors.muted,
           elevation: 0,
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(

@@ -56,7 +56,8 @@ class FavoritesLocalStore {
   FavoritesLocalStore._();
   static final FavoritesLocalStore instance = FavoritesLocalStore._();
 
-  static const _key = 'client_favorites.v1';
+  static const _key = 'client_favorites.v2';
+  static const _legacyKey = 'client_favorites.v1';
   List<FavoriteItem>? _mem;
 
   List<FavoriteItem>? peek() =>
@@ -65,6 +66,10 @@ class FavoritesLocalStore {
   Future<List<FavoriteItem>> load() async {
     if (_mem != null) return List<FavoriteItem>.from(_mem!);
     final prefs = await SharedPreferences.getInstance();
+    // Drop stale v1 cache that could still hold deleted stores/products.
+    if (prefs.containsKey(_legacyKey)) {
+      await prefs.remove(_legacyKey);
+    }
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) {
       _mem = [];

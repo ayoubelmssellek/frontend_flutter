@@ -23,6 +23,26 @@ class UniqqueMarketLookupArgs {
   int get hashCode => Object.hash(typeId, typeName);
 }
 
+class MarketHubProductsArgs {
+  const MarketHubProductsArgs({
+    required this.shopId,
+    required this.hubName,
+  });
+
+  final String shopId;
+  final String hubName;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MarketHubProductsArgs &&
+          shopId == other.shopId &&
+          hubName == other.hubName;
+
+  @override
+  int get hashCode => Object.hash(shopId, hubName);
+}
+
 /// Cached Uniqque Market shop for a grocery/supermarket business type.
 final uniqqueMarketShopProvider =
     FutureProvider.family<Shop?, UniqqueMarketLookupArgs>((ref, args) async {
@@ -79,7 +99,59 @@ final uniqqueMarketShopProvider =
   return best;
 });
 
-/// Warm Uniqque Market (+ products) as soon as home types are known.
+/// Fresh store card by id (`GET /businesses?ids=`) — not the cached owners listing.
+/// Use this for Market header/info so dashboard edits show up after refresh.
+final marketShopByIdProvider =
+    FutureProvider.family<Shop?, int>((ref, shopId) async {
+  if (shopId <= 0) return null;
+  final repo = ref.read(authRepositoryProvider);
+  final result = await repo.getBusinessById(shopId);
+  if (result['success'] != true || result['data'] is! Map) {
+    return null;
+  }
+  final shop = Shop.fromJson(
+    Map<String, dynamic>.from(result['data'] as Map),
+  );
+  return shop.id == 0 ? null : shop;
+});
+
+/// Hub tiles only (name + image) — what Market open / prefetch needs.
+final marketCatalogHubProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((
+  ref,
+  shopId,
+) async {
+  final repo = ref.read(authRepositoryProvider);
+  final result = await repo.getBusinessCatalogHub(shopId);
+  if (result['success'] != true || result['data'] is! List) {
+    return const [];
+  }
+  return (result['data'] as List)
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .where((e) => (e['name']?.toString() ?? '').trim().isNotEmpty)
+      .toList();
+});
+
+/// Products for one hub department (loaded on category tap).
+final marketHubProductsProvider = FutureProvider.family<
+    List<Map<String, dynamic>>,
+    MarketHubProductsArgs>((ref, args) async {
+  final repo = ref.read(authRepositoryProvider);
+  final result = await repo.getBusinessCatalogHubProducts(
+    businessId: args.shopId,
+    hubName: args.hubName,
+  );
+  if (result['success'] != true || result['data'] is! List) {
+    return const [];
+  }
+  return (result['data'] as List)
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+});
+
+/// Warm Uniqque Market hub (+ offers) after home — not the full product catalog.
 void prefetchUniqqueMarketFromBusinessTypes(
   WidgetRef ref,
   List<dynamic> businessTypes,
@@ -94,9 +166,9 @@ void prefetchUniqqueMarketFromBusinessTypes(
     final args = UniqqueMarketLookupArgs(typeId: id, typeName: typeName);
     ref.read(uniqqueMarketShopProvider(args).future).then((shop) {
       if (shop == null) return;
-      // Ignore result — just warm the products cache for instant open.
-      ref.read(businessProductsProvider(shop.id.toString()).future);
-      ref.read(businessActiveOffersProvider(shop.id.toString()).future);
+      final shopId = shop.id.toString();
+      ref.read(marketCatalogHubProvider(shopId).future);
+      ref.read(businessActiveOffersProvider(shopId).future);
     });
   }
 }

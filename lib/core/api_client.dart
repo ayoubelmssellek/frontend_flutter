@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../config/api_config.dart';
+import 'etag_cache_interceptor.dart';
 import 'secure_storage.dart';
 import 'token_refresh_service.dart';
 
@@ -17,7 +18,8 @@ class ApiClient {
     '/business-owners',
     '/check-phone',
     '/verify-firebase-token',
-    '/app-feature-flags',
+    '/reset-password',
+    '/otp/',
   ];
 
   static bool _isPublic(String path) {
@@ -48,6 +50,9 @@ class ApiClient {
         },
       ),
     );
+
+    // ETag/304: skip re-downloading unchanged catalog payloads.
+    dio.interceptors.add(EtagCacheInterceptor());
 
     dio.interceptors.add(
       InterceptorsWrapper(

@@ -15,6 +15,7 @@ import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
+import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
 
@@ -189,17 +190,28 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     return businesses.toList();
   }
 
+  /// Real pickup places only — Uniqque Market is virtual (no store pin).
+  bool _businessHasStorePlace(String businessName) {
+    if (isUniqqueMarketStoreName(businessName)) return false;
+    final coords = _getBusinessCoordinates(businessName);
+    return coords.lat != null && coords.lng != null;
+  }
+
+  List<String> _getNavigableBusinesses() {
+    return _getUniqueBusinesses().where(_businessHasStorePlace).toList();
+  }
+
   // Show business selection then open in-app map
   Future<void> _showBusinessSelectionDialog(
     BuildContext context,
     String title,
   ) async {
-    final businesses = _getUniqueBusinesses();
+    final businesses = _getNavigableBusinesses();
 
     if (businesses.isEmpty) {
       MessageHandler.showMessage(
         context,
-        'order_details_page.no_business_addresses',
+        'order_details_page.no_store_location',
       );
       return;
     }
@@ -986,6 +998,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final uniqueBusinesses = _getUniqueBusinesses();
+    final navigableBusinesses = _getNavigableBusinesses();
     final isDirectionsBlocked =
         order.status == OrderStatus.cancelled ||
         order.status == OrderStatus.delivered;
@@ -1257,38 +1270,48 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   }).toList(),
                   const SizedBox(height: 8),
 
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        if (isDirectionsBlocked) {
-                          MessageHandler.showMessage(
-                            context,
-                            _directionsBlockedMessageKey(),
-                          );
-                          return;
-                        }
-                        _showBusinessSelectionDialog(context, 'Store');
-                      },
-                      icon: const Icon(Icons.directions, size: 18),
-                      label: Text(
-                        uniqueBusinesses.length == 1
-                            ? 'order_details_page.directions_to_store'.tr()
-                            : 'order_details_page.select_store_for_directions'
-                                  .tr(),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.primary,
-                        elevation: 0,
-                        side: const BorderSide(color: AppColors.primary),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                  if (navigableBusinesses.isNotEmpty)
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          if (isDirectionsBlocked) {
+                            MessageHandler.showMessage(
+                              context,
+                              _directionsBlockedMessageKey(),
+                            );
+                            return;
+                          }
+                          _showBusinessSelectionDialog(context, 'Store');
+                        },
+                        icon: const Icon(Icons.directions, size: 18),
+                        label: Text(
+                          navigableBusinesses.length == 1
+                              ? 'order_details_page.directions_to_store'.tr()
+                              : 'order_details_page.select_store_for_directions'
+                                    .tr(),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.primary,
+                          elevation: 0,
+                          side: const BorderSide(color: AppColors.primary),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
+                    )
+                  else
+                    Text(
+                      'order_details_page.no_store_location'.tr(),
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        fontStyle: FontStyle.italic,
+                        height: 1.35,
+                      ),
                     ),
-                  ),
                 ] else ...[
                   Text(
                     'order_details_page.no_store_information'.tr(),
@@ -1351,15 +1374,27 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
                     ),
 
-                    // Service Fee (if any)
-                    if (order.serviceFee > 0)
+                    // Service Fee (same as checkout step 2)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('order_details_page.service_fee'.tr()),
+                          Text('${order.serviceFee.toStringAsFixed(2)} MAD'),
+                        ],
+                      ),
+                    ),
+
+                    // Collect fee (non-priced / budget products)
+                    if (order.collectFee > 0.009)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('order_details_page.service_fee'.tr()),
-                            Text('${order.serviceFee.toStringAsFixed(2)} MAD'),
+                            Text('order_details_page.collect_fee'.tr()),
+                            Text('${order.collectFee.toStringAsFixed(2)} MAD'),
                           ],
                         ),
                       ),

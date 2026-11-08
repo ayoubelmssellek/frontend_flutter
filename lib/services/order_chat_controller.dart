@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/foundation.dart';
 import 'package:food_app/config/firebase_database_config.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/repositories/order_repository.dart';
@@ -28,17 +26,6 @@ class OrderChatController {
               app: Firebase.app(),
               databaseURL: FirebaseDatabaseConfig.databaseUrl,
             );
-
-  static const _logTag = 'OrderChat';
-
-  void _log(String message) {
-    // Always print in debug so it shows in `flutter run` console.
-    if (kDebugMode) {
-      // ignore: avoid_print
-      print('[$_logTag] $message');
-    }
-    developer.log(message, name: _logTag);
-  }
 
   final OrderRepository _repo;
   final OrderChatLocalStore _store;
@@ -113,14 +100,9 @@ class OrderChatController {
     if (!_peerReadController.isClosed) {
       _peerReadController.add(0);
     }
-    _log(
-      'start orderId=$orderId room=${chatRoomId ?? 'null'} role=$_myRole '
-      'url=${FirebaseDatabaseConfig.databaseUrl}',
-    );
 
     final peeked = _store.peekMessages(orderId);
     if (peeked != null && peeked.isNotEmpty) {
-      _log('local peek messages=${peeked.length}');
       _byKey
         ..clear()
         ..addEntries(peeked.map((m) => MapEntry(_keyFor(m), m)));
@@ -153,36 +135,26 @@ class OrderChatController {
         'last_read_msg_id': lastReadMsgId,
         'last_read_at': DateTime.now().toUtc().toIso8601String(),
       });
-      _log('receipt → role=$_myRole last_read_msg_id=$lastReadMsgId');
     } catch (e) {
-      _log('receipt write FAIL: $e');
       _lastMarkedReadMsgId = 0;
     }
   }
 
   Future<bool> _ensureFirebaseAuth() async {
     try {
-      _log('firebase auth: requesting custom token…');
       final creds = await _repo.fetchFirebaseCustomToken();
       if (creds == null) {
-        _log('firebase auth: FAIL custom-token API returned null');
         return false;
       }
 
       final token = creds['token']?.toString().trim() ?? '';
       final expectedUid = creds['firebase_uid']?.toString().trim() ?? '';
       if (token.isEmpty || expectedUid.isEmpty) {
-        _log('firebase auth: FAIL empty token/uid');
         return false;
       }
 
       final parts = token.split('.');
-      _log(
-        'firebase auth: got token parts=${parts.length} '
-        'uid=$expectedUid uidLen=${expectedUid.length}',
-      );
       if (parts.length != 3) {
-        _log('firebase auth: FAIL token is not a 3-part JWT');
         return false;
       }
 
@@ -190,32 +162,24 @@ class OrderChatController {
       if (current != null &&
           !current.isAnonymous &&
           current.uid == expectedUid) {
-        _log('firebase auth: OK already signed in uid=$expectedUid');
         return true;
       }
 
       // Drop anonymous session before custom-token sign-in.
       if (current != null && current.isAnonymous) {
-        _log('firebase auth: signing out anonymous user first');
         await FirebaseAuth.instance.signOut();
       }
 
       await FirebaseAuth.instance.signInWithCustomToken(token);
       final ok = FirebaseAuth.instance.currentUser?.uid == expectedUid;
-      _log(
-        'firebase auth: signInWithCustomToken → '
-        '${ok ? 'OK' : 'FAIL'} uid=${FirebaseAuth.instance.currentUser?.uid}',
-      );
       return ok;
     } catch (e) {
-      _log('firebase auth: ERROR $e');
       return false;
     }
   }
 
   Future<void> _startAsync(int orderId, {String? chatRoomId}) async {
     final local = await _store.loadMessages(orderId);
-    _log('local store loaded=${local.length}');
     if (local.isNotEmpty) {
       for (final m in local) {
         final k = _keyFor(m);
@@ -233,7 +197,6 @@ class OrderChatController {
 
     await _listenConnectivity();
 
-    _log('API history fetch (once on open)…');
     await _loadFromApi(orderId);
     await _flushOutbox();
 
@@ -241,9 +204,7 @@ class OrderChatController {
     if (live) {
       // Firebase is the live path — do not keep querying MySQL/API.
       _stopPolling();
-      _log('MODE = Firebase RTDB live (no API poll)');
     } else {
-      _log('MODE = API poll fallback (RTDB unavailable)');
       _startPollingFallback(orderId);
     }
   }
@@ -252,23 +213,18 @@ class OrderChatController {
   Future<bool> _attachRtdb(int orderId, {String? chatRoomId}) async {
     final room = (chatRoomId ?? _chatRoomId)?.trim() ?? '';
     if (room.isEmpty) {
-      _log('RTDB attach SKIP: empty chatRoomId');
       _rtdbLive = false;
       return false;
     }
 
     final authed = await _ensureFirebaseAuth();
     if (!authed || FirebaseAuth.instance.currentUser == null) {
-      _log('RTDB attach SKIP: Firebase Auth failed');
       _rtdbLive = false;
       return false;
     }
 
     try {
       final path = 'order_chats/$room/messages';
-      _log(
-        'RTDB listen path=$path uid=${FirebaseAuth.instance.currentUser!.uid}',
-      );
       final ref = _db.ref(path);
       await _sub?.cancel();
       _sub = ref.onChildAdded.listen((event) {
@@ -278,10 +234,6 @@ class OrderChatController {
             Map<String, dynamic>.from(value),
           );
           if (msg.id > 0) {
-            _log(
-              'RTDB ← msg id=${msg.id} role=${msg.senderRole} '
-              'type=${msg.type} body="${_short(msg.body)}"',
-            );
             _upsertServerMessage(msg);
             _emit();
             unawaited(_persistCurrent());
@@ -289,7 +241,6 @@ class OrderChatController {
           }
         }
       }, onError: (Object e) {
-        _log('RTDB listen ERROR → API fallback: $e');
         _rtdbLive = false;
         unawaited(_sub?.cancel());
         _sub = null;
@@ -305,11 +256,9 @@ class OrderChatController {
 
       _rtdbLive = true;
       _stopPolling();
-      _log('RTDB LIVE ✓');
       unawaited(markReadUpToLatest());
       return true;
     } catch (e) {
-      _log('RTDB attach ERROR: $e');
       _rtdbLive = false;
       return false;
     }
@@ -318,7 +267,6 @@ class OrderChatController {
   Future<void> _attachRoomMeta(String room) async {
     await _metaSub?.cancel();
     final metaPath = 'order_chats/$room/meta';
-    _log('RTDB listen meta=$metaPath');
     _metaSub = _db.ref(metaPath).onValue.listen((event) {
       final value = event.snapshot.value;
       if (value is! Map) return;
@@ -328,18 +276,14 @@ class OrderChatController {
       final fingerprint = '$status|$updatedAt';
       if (fingerprint == _lastMetaFingerprint) return;
       _lastMetaFingerprint = fingerprint;
-      _log('RTDB meta ← status=$status updatedAt=$updatedAt');
       _notifyRequestSync('meta:$status');
-    }, onError: (Object e) {
-      _log('RTDB meta listen ERROR: $e');
-    });
+    }, onError: (Object e) {});
   }
 
   Future<void> _attachPeerReceipt(String room) async {
     await _receiptSub?.cancel();
     final peerRole = _myRole == 'driver' ? 'client' : 'driver';
     final path = 'order_chats/$room/receipts/$peerRole';
-    _log('RTDB listen receipt=$path');
     _receiptSub = _db.ref(path).onValue.listen((event) {
       final value = event.snapshot.value;
       if (value is! Map) return;
@@ -347,13 +291,10 @@ class OrderChatController {
       final id = (map['last_read_msg_id'] as num?)?.toInt() ?? 0;
       if (id <= _peerLastReadMsgId) return;
       _peerLastReadMsgId = id;
-      _log('receipt ← peer=$peerRole last_read_msg_id=$id');
       if (!_peerReadController.isClosed) {
         _peerReadController.add(id);
       }
-    }, onError: (Object e) {
-      _log('RTDB receipt listen ERROR: $e');
-    });
+    }, onError: (Object e) {});
   }
 
   void _maybeSyncRequestFromMessage(ServiceRequestMessage msg) {
@@ -374,23 +315,15 @@ class OrderChatController {
     _requestSyncController.add(reason);
   }
 
-  String _short(String? s, [int max = 40]) {
-    final t = (s ?? '').replaceAll('\n', ' ');
-    if (t.length <= max) return t;
-    return '${t.substring(0, max)}…';
-  }
-
   Future<void> _listenConnectivity() async {
     await _netSub?.cancel();
     _netSub = _connectivity.onConnectivityChanged.listen((results) {
       if (_orderId <= 0) return;
       final offline = results.every((r) => r == ConnectivityResult.none);
       if (offline) {
-        _log('connectivity: offline');
         return;
       }
 
-      _log('connectivity: online rtdbLive=$_rtdbLive');
       unawaited(_flushOutbox());
       unawaited(ChatOutboxSync.instance.flushAll());
       unawaited(() async {
@@ -438,7 +371,6 @@ class OrderChatController {
   }
 
   void _stopPolling() {
-    if (_pollTimer != null) _log('API poll STOP');
     _pollTimer?.cancel();
     _pollTimer = null;
   }
@@ -449,17 +381,11 @@ class OrderChatController {
     Duration interval = const Duration(seconds: 15),
   }) {
     _pollTimer?.cancel();
-    _log(
-      'API poll START every ${interval.inSeconds}s '
-      '(rtdbLive=$_rtdbLive)',
-    );
     _pollTimer = Timer.periodic(interval, (_) async {
       if (_rtdbLive) {
-        _log('API poll SKIP — RTDB live again');
         _stopPolling();
         return;
       }
-      _log('API poll tick (RTDB down)');
       await _loadFromApi(orderId);
       await _flushOutbox();
     });
@@ -537,7 +463,6 @@ class OrderChatController {
   Future<void> _loadFromApi(int orderId) async {
     final result = await _repo.getOrderMessages(orderId);
     if (result['success'] != true) {
-      _log('API history FAIL success=false key=${result['error_key']}');
       return;
     }
     final list = result['messages'] as List<ServiceRequestMessage>? ?? [];
@@ -545,7 +470,6 @@ class OrderChatController {
     if (roomFromApi != null && roomFromApi.isNotEmpty) {
       _chatRoomId = roomFromApi;
     }
-    _log('API history OK count=${list.length} rtdbLive=$_rtdbLive');
 
     var sawSyncType = false;
     for (final m in list) {
@@ -611,10 +535,6 @@ class OrderChatController {
   }) async {
     final clientMsgId = _uuid.v4();
     final tempId = _tempSeq--;
-    _log(
-      'SEND → role=$senderRole body="${_short(body)}" '
-      'clientMsgId=$clientMsgId rtdbLive=$_rtdbLive',
-    );
     final optimistic = ServiceRequestMessage(
       id: tempId,
       type: 'text',

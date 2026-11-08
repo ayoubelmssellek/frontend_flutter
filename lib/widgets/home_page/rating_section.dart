@@ -7,6 +7,7 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/rating_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/api_section_width_reveal.dart';
 
 
 // ✅ ADDED: Sanitization function for rating inputs
@@ -83,88 +84,52 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
   @override
   void initState() {
     super.initState();
-    // Refresh last order data when widget initializes (background loading)
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      refreshRatingSection(ref);
-    });
+    // lastOrderDataProvider loads on first watch — no extra invalidate/refetch.
   }
 
   @override
   Widget build(BuildContext context) {
     final lastOrderAsync = ref.watch(lastOrderDataProvider);
 
-    return lastOrderAsync.when(
+    Map<String, dynamic>? data;
+    var isLoading = false;
+
+    lastOrderAsync.when(
       data: (lastOrderData) {
-        if (lastOrderData == null) {
-          return const SizedBox.shrink();
-        }
-
-        final orderId = lastOrderData['order_id'] as int? ?? 0;
-        final displayId = lastOrderData['display_id']?.toString() ?? '';
-        final driverId = lastOrderData['driver_id'] as int? ?? 0;
-        final driverName = lastOrderData['name'] as String? ?? '';
-        final avatar = lastOrderData['avatar'] as String?;
-
-        // ✅ FIXED: Sanitize driver name from API
-        final sanitizedDriverName = _sanitizeDriverName(driverName);
-
-        return _buildModernRatingSection(
-          orderId: orderId,
-          driverId: driverId,
-          displayId: displayId,
-          driverName: sanitizedDriverName,
-          avatar: avatar,
-        );
+        data = lastOrderData;
       },
       loading: () {
-        final cachedData = ref.read(lastOrderDataProvider).value;
-
-        if (cachedData != null) {
-          final orderId = cachedData['order_id'] as int? ?? 0;
-          final displayId = cachedData['display_id']?.toString() ?? '';
-          final driverId = cachedData['driver_id'] as int? ?? 0;
-          final driverName = cachedData['name'] as String? ?? '';
-          final avatar = cachedData['avatar'] as String?;
-
-          // ✅ FIXED: Sanitize driver name from cached data
-          final sanitizedDriverName = _sanitizeDriverName(driverName);
-
-          return _buildModernRatingSection(
-            orderId: orderId,
-            displayId: displayId,
-            driverId: driverId,
-            driverName: sanitizedDriverName,
-            avatar: avatar,
-            isLoading: true,
-          );
-        } else {
-          return const SizedBox.shrink();
-        }
+        data = ref.read(lastOrderDataProvider).value;
+        isLoading = data != null;
       },
-      error: (error, stack) {
-        final cachedData = ref.read(lastOrderDataProvider).value;
-
-        if (cachedData != null) {
-          final orderId = cachedData['order_id'] as int? ?? 0;
-          final displayId = cachedData['display_id']?.toString() ?? '';
-          final driverId = cachedData['driver_id'] as int? ?? 0;
-          final driverName = cachedData['name'] as String? ?? '';
-          final avatar = cachedData['avatar'] as String?;
-
-          // ✅ FIXED: Sanitize driver name from cached data
-          final sanitizedDriverName = _sanitizeDriverName(driverName);
-
-          return _buildModernRatingSection(
-            orderId: orderId,
-            displayId: displayId,
-            driverId: driverId,
-            driverName: sanitizedDriverName,
-            avatar: avatar,
-          );
-        } else {
-          return const SizedBox.shrink();
-        }
+      error: (_, __) {
+        data = ref.read(lastOrderDataProvider).value;
       },
+    );
+
+    final hasContent = data != null;
+    Widget child = const SizedBox.shrink();
+    if (hasContent) {
+      final lastOrderData = data!;
+      final orderId = lastOrderData['order_id'] as int? ?? 0;
+      final displayId = lastOrderData['display_id']?.toString() ?? '';
+      final driverId = lastOrderData['driver_id'] as int? ?? 0;
+      final driverName = lastOrderData['name'] as String? ?? '';
+      final avatar = lastOrderData['avatar'] as String?;
+      final sanitizedDriverName = _sanitizeDriverName(driverName);
+      child = _buildModernRatingSection(
+        orderId: orderId,
+        driverId: driverId,
+        displayId: displayId,
+        driverName: sanitizedDriverName,
+        avatar: avatar,
+        isLoading: isLoading,
+      );
+    }
+
+    return ApiSectionWidthReveal(
+      visible: hasContent,
+      child: child,
     );
   }
 
@@ -178,230 +143,90 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
   }) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                primaryYellow.withOpacity(0.1),
-                secondaryRed.withOpacity(0.05),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        ],
+      ),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        // Avatar with skeleton loading
-                        Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: [primaryYellow, accentYellow],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: primaryYellow.withOpacity(0.3),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ClipOval(
-                            child: isLoading
-                                ? Container(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          lightGrey,
-                                          Colors.grey.shade400,
-                                        ],
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.delivery_dining,
-                                      size: 28,
-                                      color: greyText,
-                                    ),
-                                  )
-                                : CustomNetworkImage(
-                                    imageUrl: avatar,
-                                    width: 60,
-                                    height: 60,
-                                    fit: BoxFit.cover,
-                                    placeholder: 'avatar',
-                                    borderRadius: BorderRadius.circular(30),
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return Container(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              primaryYellow,
-                                              accentYellow,
-                                            ],
-                                          ),
-                                        ),
-                                        child: Icon(
-                                          Icons.delivery_dining,
-                                          size: 28,
-                                          color: white,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Title with skeleton loading
-                              isLoading
-                                  ? Container(
-                                      width: 150,
-                                      height: 20,
-                                      decoration: BoxDecoration(
-                                        color: lightGrey,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    )
-                                  : Text(
-                                      'rating.rate_your_experience'.tr(),
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        color: black,
-                                        letterSpacing: -0.5,
-                                      ),
-                                    ),
-                              const SizedBox(height: 6),
-                              isLoading
-                                  ? Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Container(
-                                          width: 200,
-                                          height: 14,
-                                          decoration: BoxDecoration(
-                                            color: lightGrey,
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Container(
-                                          width: 180,
-                                          height: 14,
-                                          decoration: BoxDecoration(
-                                            color: lightGrey,
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : RichText(
-                                      text: TextSpan(
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: greyText,
-                                          height: 1.4,
-                                        ),
-                                        children: [
-                                          TextSpan(
-                                            text:
-                                                'rating.rate_driver_message_prefix'
-                                                    .tr(),
-                                          ),
-                                          TextSpan(
-                                            text: driverName,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              color: secondaryRed,
-                                            ),
-                                          ),
-                                          TextSpan(
-                                            text:
-                                                'rating.rate_driver_message_suffix'
-                                                    .tr(),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
-
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      width: 52,
+                      height: 52,
                       decoration: BoxDecoration(
-                        color: white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: lightGrey, width: 1),
-                        boxShadow: [
-                          BoxShadow(
-                            color: black.withOpacity(0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        shape: BoxShape.circle,
+                        color: AppColors.cream,
+                        border: Border.all(color: AppColors.hairline),
                       ),
+                      child: ClipOval(
+                        child: isLoading
+                            ? Icon(
+                                Icons.delivery_dining,
+                                size: 24,
+                                color: greyText,
+                              )
+                            : CustomNetworkImage(
+                                imageUrl: avatar,
+                                width: 52,
+                                height: 52,
+                                fit: BoxFit.cover,
+                                placeholder: 'avatar',
+                                borderRadius: BorderRadius.circular(26),
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
+                                    color: AppColors.cream,
+                                    child: const Icon(
+                                      Icons.delivery_dining,
+                                      size: 24,
+                                      color: AppColors.muted,
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.check_circle,
-                                size: 16,
-                                color: isLoading ? lightGrey : primaryYellow,
-                              ),
-                              const SizedBox(width: 6),
-                              isLoading
-                                  ? Container(
-                                      width: 80,
-                                      height: 14,
-                                      decoration: BoxDecoration(
-                                        color: lightGrey,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    )
-                                  : Text(
-                                      'rating.last_delivery'.tr(),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: black,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
                           isLoading
                               ? Container(
-                                  width: 60,
+                                  width: 160,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: lightGrey,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                )
+                              : Text(
+                                  'rating.rate_your_experience'.tr(),
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.ink,
+                                    letterSpacing: -0.2,
+                                    height: 1.2,
+                                  ),
+                                ),
+                          const SizedBox(height: 4),
+                          isLoading
+                              ? Container(
+                                  width: 120,
                                   height: 12,
                                   decoration: BoxDecoration(
                                     color: lightGrey,
@@ -409,78 +234,83 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                   ),
                                 )
                               : Text(
-                                  '${'order.order'.tr()} #$displayId',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: greyText,
-                                    fontWeight: FontWeight.w500,
+                                  driverName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.body,
                                   ),
                                 ),
-
-                          const SizedBox(height: 16),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: isLoading
-                                    ? Container(
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: lightGrey,
-                                          borderRadius: BorderRadius.circular(
-                                            25,
-                                          ),
-                                        ),
-                                      )
-                                    : _buildSkipButton(orderId),
+                          if (!isLoading) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '${'order.order'.tr()} #$displayId',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w500,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: isLoading
-                                    ? Container(
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: lightGrey,
-                                          borderRadius: BorderRadius.circular(
-                                            25,
-                                          ),
-                                        ),
-                                      )
-                                    : _buildRateButton(
-                                        orderId,
-                                        driverId,
-                                        driverName,
-                                        avatar,
-                                        displayId,
-                                      ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ],
                 ),
-              ),
-
-              // Loading overlay
-              if (isLoading)
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: white.withOpacity(0.8),
-                      borderRadius: BorderRadius.circular(20),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: isLoading
+                          ? Container(
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: lightGrey,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            )
+                          : _buildSkipButton(orderId),
                     ),
-                    child: const Center(
-                      child: CircularProgressIndicator.adaptive(
-                        valueColor: AlwaysStoppedAnimation(secondaryRed),
-                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: isLoading
+                          ? Container(
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: lightGrey,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            )
+                          : _buildRateButton(
+                              orderId,
+                              driverId,
+                              driverName,
+                              avatar,
+                              displayId,
+                            ),
                     ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (isLoading)
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.75),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Center(
+                  child: CircularProgressIndicator.adaptive(
+                    valueColor: AlwaysStoppedAnimation(AppColors.primary),
                   ),
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -489,18 +319,18 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     return OutlinedButton(
       onPressed: () => _skipRating(orderId),
       style: OutlinedButton.styleFrom(
-        foregroundColor: greyText,
-        backgroundColor: white,
+        foregroundColor: AppColors.muted,
+        backgroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-        side: BorderSide(color: lightGrey, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: const BorderSide(color: AppColors.hairline),
       ),
       child: Text(
         'rating.skip'.tr(),
-        style: TextStyle(
+        style: const TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 14,
-          color: greyText,
+          color: AppColors.muted,
         ),
       ),
     );
@@ -513,57 +343,29 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     String? avatar,
     String displayId,
   ) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [secondaryRed, secondaryRed]),
-        borderRadius: BorderRadius.circular(25),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+    return FilledButton.icon(
+      onPressed: () => _showBottomSheetRatingDialog(
+        orderId: orderId,
+        driverId: driverId,
+        driverName: driverName,
+        avatar: avatar,
+        displayId: displayId,
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showBottomSheetRatingDialog(
-            orderId: orderId,
-            driverId: driverId,
-            driverName: driverName,
-            avatar: avatar,
-            displayId: displayId,
-          ),
-          borderRadius: BorderRadius.circular(25),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star_rounded, size: 18, color: white),
-                      const SizedBox(width: 6),
-                      Text(
-                        'rating.rate_now'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: const Icon(Icons.star_rounded, size: 18),
+      label: Text(
+        'rating.rate_now'.tr(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
         ),
       ),
     );
@@ -593,19 +395,9 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(context).size.height * 0.85,
                 ),
-                decoration: BoxDecoration(
-                  color: white,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(24),
-                    topRight: Radius.circular(24),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: black.withOpacity(0.1),
-                      blurRadius: 20,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                 ),
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
@@ -625,110 +417,80 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Header with order display ID
+                        // Header
                         Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [primaryYellow, accentYellow],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
+                            color: AppColors.cream,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.hairline),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 50,
-                                    height: 50,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: white,
-                                        width: 2,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: black.withOpacity(0.1),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: ClipOval(
-                                      child: CustomNetworkImage(
-                                        imageUrl: avatar,
-                                        width: 50,
-                                        height: 50,
-                                        fit: BoxFit.cover,
-                                        placeholder: 'avatar',
-                                        borderRadius: BorderRadius.circular(25),
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                              return Container(
-                                                decoration: const BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: white,
-                                                ),
-                                                child: Icon(
-                                                  Icons.delivery_dining,
-                                                  size: 24,
-                                                  color: primaryYellow,
-                                                ),
-                                              );
-                                            },
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'rating.rate_driver'.tr(),
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                            color: white,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          driverName,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: white.withOpacity(0.9),
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              // Show display ID
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
-                                  color: white.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '${'order.order'.tr()} #$displayId',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: white,
-                                    fontWeight: FontWeight.w600,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.hairline,
                                   ),
+                                ),
+                                child: ClipOval(
+                                  child: CustomNetworkImage(
+                                    imageUrl: avatar,
+                                    width: 48,
+                                    height: 48,
+                                    fit: BoxFit.cover,
+                                    placeholder: 'avatar',
+                                    borderRadius: BorderRadius.circular(24),
+                                    errorBuilder:
+                                        (context, error, stackTrace) {
+                                      return Container(
+                                        color: Colors.white,
+                                        child: const Icon(
+                                          Icons.delivery_dining,
+                                          size: 22,
+                                          color: AppColors.muted,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'rating.rate_driver'.tr(),
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      driverName,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.body,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${'order.order'.tr()} #$displayId',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.muted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -739,44 +501,34 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
 
                         Text(
                           'rating.how_was_delivery'.tr(),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: black,
+                            color: AppColors.ink,
                           ),
                           textAlign: TextAlign.center,
                         ),
 
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
 
                         Container(
-                          padding: const EdgeInsets.all(20),
+                          padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: greyBg,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: lightGrey),
+                            color: AppColors.cream,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.hairline),
                           ),
                           child: Column(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: primaryYellow.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '${rating} ${'rating.stars'.tr()}',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: primaryYellow,
-                                  ),
+                              Text(
+                                '$rating ${'rating.stars'.tr()}',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.ink,
                                 ),
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 14),
 
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -787,18 +539,17 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                         rating = index + 1;
                                       });
                                     },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      margin: const EdgeInsets.symmetric(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
                                         horizontal: 4,
                                       ),
                                       child: Icon(
                                         index < rating
                                             ? Icons.star_rounded
                                             : Icons.star_border_rounded,
-                                        color: primaryYellow,
+                                        color: index < rating
+                                            ? const Color(0xFFE5A00D)
+                                            : AppColors.mutedSoft,
                                         size: 40,
                                       ),
                                     ),
@@ -817,17 +568,17 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                   children: [
                                     Text(
                                       'rating.poor'.tr(),
-                                      style: TextStyle(
+                                      style: const TextStyle(
                                         fontSize: 12,
-                                        color: greyText,
+                                        color: AppColors.muted,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                     Text(
                                       'rating.excellent'.tr(),
-                                      style: TextStyle(
+                                      style: const TextStyle(
                                         fontSize: 12,
-                                        color: greyText,
+                                        color: AppColors.muted,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -942,41 +693,25 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
     required int rating,
     required String comment,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [secondaryRed, secondaryRed]),
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: secondaryRed.withOpacity(0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+    return FilledButton(
+      onPressed: () => _submitRating(
+        orderId: orderId,
+        driverId: driverId,
+        rating: rating,
+        comment: comment,
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _submitRating(
-            orderId: orderId,
-            driverId: driverId,
-            rating: rating,
-            comment: comment,
-          ),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: Text(
-                'rating.submit_rating'.tr(),
-                style: const TextStyle(
-                  color: white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Text(
+        'rating.submit_rating'.tr(),
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
         ),
       ),
     );

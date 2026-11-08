@@ -56,11 +56,14 @@
     "budget": "ميزانية العميل",
     "budget_only": "ميزانية العميل: {amount} {currency}",
     "budget_for_product": "{amount} {currency} · {name}",
-    "custom": "مخصص",
-    "custom_amount": "المبلغ (درهم)"
+    "typical_unit_price": "السعر الشائع ≈ {amount} {currency}/{unit}",
+    "budget_estimate": "حوالي {qty}",
+    "estimate_unavailable": "أضف السعر الشائع للوحدة في لوحة التحكم لإظهار تقدير الكيلو/اللتر لهذه الميزانية",
+    "custom": "أضف سعرك",
+    "custom_amount": "أدخل سعرك (درهم)"
   },
   "common": {
-    "currency": "درهم",
+        "currency": "درهم",
     "discount": "خصم",
     "products": "منتجات",
     "unknown_product": "منتج غير معروف",
@@ -72,8 +75,8 @@
     "extra": "إضافة",
     "hello": "مرحبا",
     "invalid_characters_patterns": " يحتوي النص على أنماط غير صالحة",
-    "password_invalid_sql_pattern": "كلمة المرور تحتوي على نمط غير صالح",
-    "password_invalid_pattern": "كلمة المرور تحتوي على نمط غير صالح",
+      "password_invalid_sql_pattern": "كلمة المرور تحتوي على نمط غير صالح",
+      "password_invalid_pattern": "كلمة المرور تحتوي على نمط غير صالح",
     "welcome": "أهلا وسهلا",
     "loading": "جاري التحميل...",
     "close": "إغلاق",
@@ -131,9 +134,9 @@
     "add": "أضف",
     "update": "تحديث",
     "remove": "إزالة",
-    "tap_to_add_more": "اضغط لإضافة المزيد",
-    "connect_to_internet_message": "يرجى الاتصال بالإنترنت لإجراء هذا الإجراء.",
-    "selected": "تم الاختيار",
+  "tap_to_add_more": "اضغط لإضافة المزيد",
+  "connect_to_internet_message": "يرجى الاتصال بالإنترنت لإجراء هذا الإجراء.",
+  "selected": "تم الاختيار",
     "all": "الكل",
     "offers": "العروض",
     "packs": "الباقات",
@@ -147,7 +150,9 @@
     "category": "فئة",
     "store": "متجر",
     "original": "السعر الأصلي",
-    "special_offer": "عرض خاص"
+    "special_offer": "عرض خاص",
+    "offer": "عرض",
+    "offers_available": "عروض متاحة"
   },
   "restaurant_offers": {
     "applies_entire_store": "ينطبق على كامل المتجر",
@@ -155,7 +160,7 @@
     "applies_to_named": "ينطبق على {target}: {name}",
     "valid_until": "صالح حتى {date}"
   },
-  "order_confirmation": {
+    "order_confirmation": {
     "additional_notes": "ملاحظات إضافية",
     "title": "تأكيد الطلب",
     "success_title": "تم تأكيد الطلب!",
@@ -203,7 +208,7 @@
     "phone_invalid": "يرجى إدخال رقم هاتف صالح",
     "send_code": "إرسال الرمز"
   },
-  "update_dialog": {
+   "update_dialog": {
     "update_required": "تحديث مطلوب",
     "update_available": "تحديث متاح",
     "version": "الإصدار",
@@ -217,7 +222,7 @@
     "title": "وضع الصيانة",
     "message": "التطبيق قيد الصيانة حالياً. يرجى المحاولة لاحقاً."
   },
-  "error": {
+    "error": {
     "no_internet": "لا يوجد اتصال بالإنترنت",
     "timeout": "الاتصال بطيء، تحقق من الإنترنت وأعد المحاولة",
     "unknown": "حدث خطأ غير معروف، يرجى المحاولة مرة أخرى لاحقاً",
@@ -226,13 +231,13 @@
     "phone_not_found": "رقم الهاتف غير موجود",
     "otp_send_failed": "فشل في إرسال رمز التحقق"
   },
-  "user_info_widget": {
-    "manual_address_description": " يرجى إدخال عنوانك يدوياً",
-    "street_address": "عنوان الشارع",
-    "please_enter_street": "يرجى إدخال عنوان الشارع",
-    "address_saved": "تم حفظ العنوان بنجاح",
-    "save_address": "حفظ العنوان",
-    "enter_address_manually": "أدخل العنوان يدوياً",
+ "user_info_widget": {
+  "manual_address_description": " يرجى إدخال عنوانك يدوياً",
+  "street_address": "عنوان الشارع",
+  "please_enter_street": "يرجى إدخال عنوان الشارع",
+  "address_saved": "تم حفظ العنوان بنجاح",
+  "save_address": "حفظ العنوان",
+  "enter_address_manually": "أدخل العنوان يدوياً",
     "user_information": "معلومات المستخدم",
     "delivery_address": "عنوان التوصيل",
     "delivery_to": "التوصيل إلى",
@@ -348,7 +353,7 @@
     "yes_deactivate": "نعم، عطّل حسابي",
     "success_message": "تم تعطيل حسابك بنجاح. لديك 15 يوماً لاستعادته بتسجيل الدخول."
   },
-  "product_modal": {
+    "product_modal": {
     "unknown_product": "منتج غير معروف",
     "product": "منتج",
     "price_dh": "{price} د.م",
@@ -525,14 +530,14 @@
     "saved_addresses": "العناوين المحفوظة",
     "add_new": "إضافة عنوان جديد"
   },
-  "advanced_settings": {
+   "advanced_settings": {
     "title": "الإعدادات المتقدمة",
     "warning_text": "هذا القسم يحتوي على إعدادات حساسة. يرجى التعامل بحذر.",
     "account_actions": "إجراءات الحساب",
     "deactivate_account": "تعطيل الحساب",
     "deactivate_account_description": "تعطيل مؤقت لحسابك مع فترة سماح 15 يوماً"
   },
-  "delivery_men_section": {
+   "delivery_men_section": {
     "ratings_reviews": "التقييمات والمراجعات",
     "delivery_stats": "إحصائيات التوصيل",
     "no_reviews_yet": "لا توجد مراجعات بعد",
@@ -547,7 +552,7 @@
     "comments": "التعليقات",
     "failed_load_reviews": "تعذر تحميل التقييمات"
   },
-  "register_page": {
+    "register_page": {
     "name_invalid_characters": "الاسم يحتوي على أحرف غير مسموح بها",
     "title": "إنشاء حساب جديد",
     "welcome_title": "انضم إلينا اليوم",
@@ -612,8 +617,14 @@
     "success_phone_verified_driver_pending": "تم التحقق من الهاتف بنجاح. حساب السائق قيد المراجعة",
     "success_phone_changed_successfully": "تم تغيير رقم الهاتف بنجاح",
     "success_phone_verified_for_password_reset": "تم التحقق من الهاتف. يمكنك الآن إعادة تعيين كلمة المرور",
-    "order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
+       "order_creation_failed": "فشل إنشاء الطلب. يرجى المحاولة مرة أخرى",
     "error_firebase_uid_required": "معرف Firebase مطلوب",
+    "error_firebase_token_required": "يجب التحقق من رقم الهاتف",
+    "error_firebase_token_invalid": "فشل التحقق من الهاتف. يرجى طلب رمز جديد",
+    "error_firebase_token_expired": "انتهت صلاحية جلسة التحقق. يرجى طلب رمز جديد",
+    "error_firebase_phone_missing": "التحقق لم يتضمن رقم هاتف. يرجى المحاولة مرة أخرى",
+    "error_firebase_verification_unavailable": "خدمة التحقق غير متاحة مؤقتاً. يرجى المحاولة مرة أخرى",
+    "error_reset_token_invalid": "انتهت صلاحية رابط إعادة التعيين أو تم استخدامه. يرجى التحقق من هاتفك مجدداً",
     "error_purpose_required": "الغرض مطلوب",
     "error_phone_required": "رقم الهاتف مطلوب",
     "error_user_id_required": "معرف المستخدم مطلوب",
@@ -842,7 +853,7 @@
     "s9_address5": "المغرب",
     "s10_title": "١٠. كيف يمكنك مراجعة، تحديث، أو حذف البيانات التي نجمعها منك؟",
     "s10_body1": "بناءً على القوانين المعمول بها في بلدك، قد يكون لديك الحق في طلب الوصول إلى المعلومات الشخصية التي نجمعها منك، وتفاصيل حول كيفية تعاملنا معها، وتصحيح الأخطاء، أو حذف معلوماتك الشخصية. قد يكون لديك أيضًا الحق في سحب موافقتك على تعاملنا مع معلوماتك الشخصية. قد تكون هذه الحقوق محدودة في بعض الظروف بموجب القانون المعمول به. لطلب مراجعة أو تحديث أو حذف معلوماتك الشخصية، يرجى زيارة: متاح من خلال قسم الملف الشخصي في التطبيق.",
-    "toc_11": "كيفية حذف حسابك؟",
+      "toc_11": "كيفية حذف حسابك؟",
     "s11_title": "11. كيفية حذف حسابك؟",
     "s11_short": "يمكنك حذف حسابك من خلال إعدادات التطبيق مع فترة سماح 15 يومًا للاسترداد.",
     "s11_sub1": "عملية حذف الحساب",
@@ -1027,10 +1038,12 @@
     "home": "الرئيسية",
     "search": "بحث",
     "chats": "المحادثات",
+    "confirm_chats_nudge": "يرجى تأكيد استلام طلبك",
+    "market_quick_access": "اختيارات السوق",
     "cart": "السلة",
     "favorites": "المفضلة",
     "you": "أنت",
-    "active_orders": "الطلبات النشطة",
+    "active_orders": "الطلبات النشطة",  
     "profile": "الملف الشخصي",
     "connect_to_see_content": "اتصل بالإنترنت لعرض المحتوى",
     "failed_to_check_auth_status": "فشل في التحقق من حالة المصادقة",
@@ -1106,6 +1119,7 @@
     "subtotal": "المبلغ الفرعي",
     "delivery_fee": "رسوم التوصيل",
     "service_fee": "رسوم الخدمة",
+    "collect_fee": "رسوم الشراء",
     "total": "المجموع",
     "currency": "درهم",
     "delivery_preference": "تفضيلات التوصيل",
@@ -1329,7 +1343,7 @@
     "cancelled": "ملغى",
     "status": "الحالة"
   },
-  "categories": {
+ "categories": {
     "restaurants": "مطاعم",
     "shop": "متاجر",
     "electronics": "إلكترونيات",
@@ -1338,7 +1352,7 @@
     "parapharmacy_beauty": " صحة وجمال "
   },
   "order": {
-    "additional_notes": "ملاحظات إضافية",
+      "additional_notes": "ملاحظات إضافية",
     "cancel_order": "إلغاء الطلب",
     "cancel_reason": "لماذا تريد إلغاء الطلب؟",
     "cancel_reasons": {
@@ -1373,6 +1387,21 @@
       "preparing": "قيد التحضير",
       "on_the_way": "في الطريق"
     },
+    "active_card": {
+      "waiting_confirm": "بانتظار التأكيد",
+      "accepted": "تم القبول",
+      "on_the_way": "في الطريق",
+      "delivered": "تم التوصيل",
+      "cancelled": "ملغى",
+      "step_placed": "تم الطلب",
+      "step_pending": "انتظار",
+      "step_accepted": "قبول",
+      "step_delivered": "توصيل",
+      "order_number": "طلب #{id}",
+      "see_details": "عرض التفاصيل",
+      "track_driver": "تتبع السائق",
+      "view": "عرض"
+    },
     "total": "المجموع",
     "subtotal": "المجموع الفرعي",
     "subtotal_before_discount": "المجموع الفرعي قبل الخصومات",
@@ -1388,6 +1417,7 @@
     "discount": "الخصم",
     "delivery_fee": "رسوم التوصيل",
     "service_fee": "رسوم الخدمة",
+    "collect_fee": "رسوم الشراء",
     "location_details": "تفاصيل الموقع",
     "location_name": "الموقع",
     "building_name": "المبنى",
@@ -1528,7 +1558,9 @@
     "order_cancelled": "تم إلغاء الطلب بنجاح",
     "otp_sent": "تم إرسال رمز التحقق بنجاح",
     "password_changed": "تم تغيير كلمة المرور بنجاح",
-    "otp_resent": "تم إعادة إرسال رمز التحقق بنجاح"
+    "otp_resent": "تم إعادة إرسال رمز التحقق بنجاح",
+    "otp_sent_whatsapp": "تم إرسال رمز التحقق على واتساب",
+    "otp_sent_sms": "تم إرسال رمز التحقق برسالة SMS"
   },
   "cart": {
     "select_location": "اختر الموقع",
@@ -1542,11 +1574,11 @@
     "total": "المجموع",
     "checkout": "إتمام الطلب",
     "remove": "إزالة",
-    "location_options": {
-      "title": "اختر موقعك",
-      "saved_addresses": "العناوين المحفوظة",
-      "add_new": "إضافة عنوان جديد"
-    },
+  "location_options": {
+    "title": "اختر موقعك",
+    "saved_addresses": "العناوين المحفوظة",
+    "add_new": "إضافة عنوان جديد"
+  },
     "quantity": "الكمية",
     "add_to_cart": "أضف إلى العربة",
     "item_added": "تمت الإضافة إلى العربة",
@@ -1666,12 +1698,12 @@
     "contactless_delivery": "توصيل بدون تلامس",
     "leave_at_door": "اتركه عند الباب",
     "hand_it_to_me": "سلمه لي شخصياً",
-    "success": {
-      "now_online": "أنت الآن متصل بالإنترنت"
-    },
-    "now_offline": "أنت الآن غير متصل",
-    "now": "الآن",
-    "session_expired_toggle_status": "انتهت صلاحية الجلسة أثناء تبديل الحالة"
+     "success": {
+    "now_online": "أنت الآن متصل بالإنترنت"  
+  },
+  "now_offline": "أنت الآن غير متصل",  
+  "now": "الآن",
+  "session_expired_toggle_status": "انتهت صلاحية الجلسة أثناء تبديل الحالة"
   },
   "payment": {
     "payment": "الدفع",
@@ -1744,23 +1776,23 @@
     "success_rating_submitted": "تم إرسال التقييم بنجاح",
     "success_rating_skipped": "تم تخطي التقييم بنجاح",
     "error_invalid_rating": "التقييم غير صالح",
-    "rate_your_experience": "قيم تجربتك",
-    "rate_driver_message_prefix": "كيف كانت تجربة التوصيل مع ",
+    "rate_your_experience": "كيف كانت توصيلتك؟",
+    "rate_driver_message_prefix": "كيف كانت التوصيلة مع ",
     "rate_driver_message_suffix": "؟",
-    "rate_driver_message": "كيف كانت تجربة التوصيل مع %s؟",
+    "rate_driver_message": "كيف كانت التوصيلة مع %s؟",
     "last_delivery": "آخر توصيل",
-    "rate_now": "قيم الآن",
-    "rate_driver": "قيم السائق",
-    "how_was_delivery": "كيف كانت تجربة التوصيل الخاصة بك؟",
+    "rate_now": "أعطِ تقييمك",
+    "rate_driver": "أعطِ تقييمك",
+    "how_was_delivery": "اضغط على نجمة لإعطاء تقييمك",
     "stars": "نجوم",
-    "comment_optional": "تعليق (اختياري)",
-    "comment_hint": "شارك تجربتك... (اختياري)",
-    "submit_rating": "إرسال التقييم",
+    "comment_optional": "أضف تعليقاً (اختياري)",
+    "comment_hint": "ما الذي أعجبك؟",
+    "submit_rating": "إرسال",
     "rating_submitted": "شكراً لك على تقييمك!",
     "rating_error": "فشل في إرسال التقييم",
     "poor": "ضعيف",
     "excellent": "ممتاز",
-    "skip": "تخطي"
+    "skip": "لاحقاً"
   },
   "admin_profile_page": {
     "profile_management": "إدارة الملف الشخصي",
@@ -1836,7 +1868,7 @@
     "online_delivering": "متصل - قيد التسليم"
   },
   "available_orders_page": {
-    "additional_notes": "ملاحظات إضافية",
+   "additional_notes": "ملاحظات إضافية",
     "assigned_to_you": "مُخصّص لك",
     "accept_assigned_order": "قبول الطلب المُخصّص لك",
     "confirm_assigned_acceptance": "تأكيد قبول الطلب المُخصّص لك",
@@ -1888,6 +1920,7 @@
     "promo_code": "رمز الترويج",
     "delivery_fee": "رسوم التوصيل",
     "service_fee": "رسوم الخدمة",
+    "collect_fee": "رسوم الشراء",
     "total": "الإجمالي",
     "store_total": "إجمالي المتجر",
     "pack_label": "الباقة",
@@ -1899,7 +1932,7 @@
     "contact_support": "اتصل بالدعم",
     "customer_support": "دعم العملاء على مدار 24/7",
     "security": "الأمان",
-    "advanced_settings": "الإعدادات المتقدمة",
+     "advanced_settings": "الإعدادات المتقدمة",
     "advanced_settings_description": "إجراءات حساسة للحساب",
     "my_orders": "طلباتي",
     "my_requests": "طلباتي الخاصة",
@@ -2000,7 +2033,7 @@
     "tab_requests": "الطلبات الخاصة"
   },
   "order_details_page": {
-    "additional_notes": "ملاحظات إضافية",
+        "additional_notes": "ملاحظات إضافية",
     "could_not_open_phone": "لم يتمكن من فتح تطبيق الهاتف",
     "error_opening_phone": "خطأ في فتح الهاتف: {error}",
     "call_customer": "اتصل بالعميل",
@@ -2035,6 +2068,7 @@
     "number_of_stores": "عدد المتاجر",
     "directions_to_store": "الاتجاهات إلى المتجر",
     "select_store_for_directions": "اختر متجراً للاتجاهات",
+    "no_store_location": "لا يوجد موقع للمتجر — تسوّق من أي سوق ثم سلّم للزبون",
     "no_store_information": "لا توجد معلومات متجر متاحة",
     "order_items": "عناصر الطلب ({count}){extras}",
     "extras": "الإضافات",
@@ -2047,6 +2081,7 @@
     "promo_code_used": "تم استخدام رمز الترويج",
     "delivery_fee": "رسوم التوصيل:",
     "service_fee": "رسوم الخدمة:",
+    "collect_fee": "رسوم الشراء:",
     "total": "الإجمالي",
     "total_amount_label": "الإجمالي:",
     "accepted_date": "تاريخ القبول",
@@ -2108,7 +2143,7 @@
     "go_home": "انتقل إلى الصفحة الرئيسية وابدأ التوصيل",
     "contact_support": "الاتصال بالدعم",
     "go_to_home": "انتقل إلى الصفحة الرئيسية",
-    "success_status_refreshed": "تم تحديث حالة الحساب بنجاح",
+      "success_status_refreshed": "تم تحديث حالة الحساب بنجاح",
     "contact_support_reapply": "الاتصال بالدعم لإعادة التقديم",
     "phone_verification_required": "التحقق من الهاتف مطلوب",
     "verification_needed_desc": "يحتاج حسابك إلى التحقق من الهاتف للمتابعة كشريك توصيل.",
@@ -2138,9 +2173,9 @@
     "refreshing_status": "جاري تحديث حالة الحساب..."
   },
   "admin_home_page": {
-    "offline_title": "لوحة التحكم - غير متصل",
-    "you_are_offline": "أنت غير متصل",
-    "offline_description": "اتصل بالتطبيق لبدء إدارة العمليات والطلبات",
+  "offline_title": "لوحة التحكم - غير متصل",  
+  "you_are_offline": "أنت غير متصل",
+  "offline_description": "اتصل بالتطبيق لبدء إدارة العمليات والطلبات",
     "failed_to_check_auth": "فشل التحقق من حالة المصادقة",
     "failed_load_user_data": "فشل تحميل بيانات المستخدم",
     "admin_panel": "لوحة التحكم",
@@ -2272,7 +2307,7 @@
   "checkout_page": {
     "checkout": "السلة",
     "home": "الرئيسية",
-    "additional_notes": "ملاحظات إضافية",
+      "additional_notes": "ملاحظات إضافية",
     "optional": "(اختياري)",
     "notes_hint": "أضف تعليمات خاصة لطلبك",
     "notes_info": "سيتم مشاركة ملاحظاتك مع المتجر وشريك التوصيل",
@@ -2304,7 +2339,7 @@
     "pending": "قيد الانتظار",
     "not_assigned": "غير معيّن",
     "total": "المجموع",
-    "location_expired_message": "يجب تحديث الموقع للمتابعة",
+   "location_expired_message": "يجب تحديث الموقع للمتابعة",
     "location_not_set_message": "يرجى تعيين موقعك"
   },
   "guest_profile_page": {
@@ -2323,7 +2358,7 @@
     "Sell_your_food_to_customers": "بع طعامك للعملاء",
     "Support": "الدعم",
     "Deliver_food_and_earn_money": "قم بتوصيل الطلبات واربح المال",
-    "Register_as_a_delivery_driver": "سجل كسائق توصيل لبدء كسب المال من توصيل الطلبات للعملاء.",
+  "Register_as_a_delivery_driver": "سجل كسائق توصيل لبدء كسب المال من توصيل الطلبات للعملاء.",
     "Help_Center": "مركز المساعدة",
     "Get_help_and_FAQs": "احصل على المساعدة واطّلع على الأسئلة الشائعة",
     "Contact_Support": "تواصل مع الدعم",
@@ -2550,7 +2585,7 @@
     "no_chats": "لا محادثات بعد",
     "no_chats_hint": "أنشئ طلباً وتحدث مع السائق هنا.",
     "create_title": "اطلب شيئاً",
-    "create_intro": "صف ما تحتاجه ثم اختر مكان التسليم — كما في الدفع.",
+    "create_intro": "صف ما تحتاجه ثم حدّد من وإلى — رسوم التوصيل تعتمد على المسافة بينهما.",
     "who_for": "لمن هذا الطلب؟",
     "for_me": "لي",
     "gift_someone": "شخص آخر",
@@ -2567,6 +2602,19 @@
     "choose_location": "اختر مكان التسليم",
     "selected_location": "الموقع المحدد",
     "gift_location_hint": "عنوان التسليم للمستلم فقط مطلوب.",
+    "from_location": "من",
+    "to_location": "إلى",
+    "choose_from": "من أين يبدأ السائق؟",
+    "choose_to": "اختر مكان التسليم",
+    "from_location_hint": "نقطة الانطلاق / الالتقاط (متجر، سوق، …).",
+    "choose_from_error": "اختر موقع الانطلاق (من)",
+    "choose_to_error": "اختر موقع التسليم (إلى)",
+    "estimated_trip_fees": "تقدير رسوم الرحلة",
+    "estimate_only_subtitle": "السائق سيرسل عرضاً — وتتفقان في المحادثة.",
+    "estimate_footer": "السائق سيرسل عرضاً — وتتفقان في المحادثة.",
+    "trip_distance": "مسافة الرحلة",
+    "open_from_map_arrow": "فتح نقطة الانطلاق على الخريطة ←",
+    "open_to_map_arrow": "فتح نقطة التسليم على الخريطة ←",
     "gift_badge": "شخص آخر",
     "gift_to": "إلى: {name}",
     "history_title": "طلباتي",
@@ -2580,7 +2628,7 @@
     "saved": "المحفوظة ({count})",
     "choose_location_error": "اختر موقع التسليم",
     "what_needed": "ماذا تحتاج؟",
-    "what_needed_hint": "مثال: اشترِ ورداً وسلّمه كهدية إلى هذا العنوان…",
+    "what_needed_hint": "مثال: استلم طلبي من متجر، اشترِ بقالة، أو سلّم هدية…",
     "what_needed_min": "اكتب 10 أحرف على الأقل",
     "send_to_drivers": "أرسل للسائقين",
     "cancel": "إلغاء",
@@ -2620,22 +2668,58 @@
     "request_cancelled": "تم إلغاء هذا الطلب",
     "cancel_request": "إلغاء الطلب",
     "finding_driver_label": "جاري البحث عن سائق…",
+    "driver_card_new_request": "طلب جديد",
+    "driver_card_new_shopping": "طلب تسوق جديد",
+    "driver_card_send_price": "أرسل عرض سعر",
+    "driver_card_awaiting_client": "في انتظار العميل",
+    "driver_card_in_progress": "قيد التنفيذ",
+    "driver_card_awaiting_confirm": "بانتظار تأكيد العميل",
+    "driver_card_quote_total": "{amount} د.م.",
+    "driver_card_distance": "{km} كم",
+    "view": "عرض",
+    "active_card_agree_price": "اتفقوا على السعر",
+    "active_card_in_progress": "قيد التنفيذ",
+    "active_card_open_chat": "محادثة",
+    "active_card_step_find": "بحث",
+    "active_card_step_price": "سعر",
+    "active_card_step_do": "تنفيذ",
     "waiting_elapsed": "انتظار {minutes}د {seconds}ث",
     "request_chat": "محادثة الطلب",
+    "request_label": "طلب",
     "open_tab": "متاح",
     "mine_tab": "خاصتي",
     "no_open": "لا طلبات مفتوحة قريبة",
     "no_mine": "لا طلبات مقبولة بعد",
     "accept": "قبول",
+    "confirm_accept_title": "تأكيد القبول",
+    "confirm_accept_message": "هل تريد قبول الطلب {id}؟",
     "decline": "رفض",
     "done": "تم",
     "confirm": "تأكيد",
+    "confirm_delivery_hint": "السائق أنهى الطلب. اضغط تأكيد للإتمام.",
+    "mark_done_hint": "عند انتهاء العمل، اضغط تم حتى يؤكد العميل.",
+    "awaiting_client_confirm_hint": "تم التحديد كمُنجز. بانتظار تأكيد العميل.",
+    "not_received_title": "لم تستلم الطلب؟",
+    "not_received_message": "سنُعلم السائق. يمكنك التأكيد لاحقاً إذا وصل الطلب.",
+    "not_received_note_hint": "ملاحظة اختيارية…",
+    "not_received_cta": "لم أستلمه",
+    "not_received_reported": "تم إعلام السائق",
+    "success_driver_notified": "تم إعلام السائق",
+    "not_received_failed": "تعذر إرسال البلاغ",
+    "report": "إبلاغ",
+    "status_confirm_receipt": "تأكيد الاستلام",
+    "active_card_confirm_receipt": "تأكيد الاستلام",
+    "sys_not_received": "أبلغ العميل أنه لم يستلم هذا الطلب.",
+    "done_confirm_title": "إنهاء الطلب؟",
+    "done_confirm_message": "سيتم إعلام العميل بأن العمل قد انتهى، وسيحتاج إلى التأكيد.",
+    "confirm_complete_title": "تأكيد الإتمام؟",
+    "confirm_complete_message": "أكد أنك استلمت كل شيء ويمكن إغلاق الطلب.",
     "send_price": "إرسال السعر",
     "send_price_offer": "إرسال عرض سعر",
     "send_offer": "إرسال العرض",
     "items_amount": "سعر المهمة / المشتريات (درهم)",
     "items_amount_hint": "سعر المهمة أو ما تشتريه للعميل (ليست رسوم الخدمة في التطبيق).",
-    "fees_auto_hint": "رسوم التوصيل تُحسب تلقائياً حسب المسافة (كم) من أسعار لوحة التحكم. رسوم الخدمة يحددها التطبيق — لا تدخلها أنت.",
+    "fees_auto_hint": "رسوم التوصيل تُحسب تلقائياً حسب مسافة الرحلة من→إلى (كم) من أسعار لوحة التحكم. رسوم الخدمة يحددها التطبيق — لا تدخلها أنت.",
     "delivery_fee": "رسوم التوصيل (درهم)",
     "service_fee": "رسوم الخدمة (درهم)",
     "note_optional": "ملاحظة (اختياري)",
@@ -2658,7 +2742,12 @@
     "notes": "ملاحظات: {text}",
     "open_in_app_map": "فتح خريطة التطبيق",
     "open_in_app_map_arrow": "فتح خريطة التطبيق ←",
+    "track_driver": "تتبع السائق",
+    "track_driver_arrow": "تتبع السائق ←",
     "agreed": "المتفق عليه {amount} درهم",
+    "call_customer": "اتصال بالعميل",
+    "call_sender": "اتصال بالمرسل",
+    "call_recipient": "اتصال بالمستلم",
     "delivery_pin_tap": "موقع GPS — اضغط للخريطة",
     "no_street_address": "لا عنوان شارع لهذا الطلب",
     "address_not_set": "لم يُحدد عنوان لهذا الطلب",
@@ -2739,6 +2828,7 @@
       "submit": "تأكيد الإلغاء",
       "success": "تم إلغاء الطلب",
       "failed": "تعذر إلغاء الطلب",
+      "driver_header": "هل تريد إلغاء هذا الطلب؟",
       "reasons": {
         "changed_mind": {
           "title": "غيرت رأيي",
@@ -2759,6 +2849,26 @@
         "taking_too_long": {
           "title": "تأخر القبول",
           "subtitle": "لم يقبل أي سائق في الوقت المناسب."
+        },
+        "client_not_interested": {
+          "title": "العميل غير مهتم",
+          "subtitle": "العميل لم يعد يريد هذا الطلب."
+        },
+        "client_unreachable": {
+          "title": "لا يمكن الوصول للعميل",
+          "subtitle": "تعذر التواصل مع العميل في المحادثة."
+        },
+        "cannot_complete": {
+          "title": "لا يمكن الإتمام",
+          "subtitle": "تعذر إنهاء هذه المهمة بأمان."
+        },
+        "unsafe_route": {
+          "title": "طريق مغلق / غير آمن",
+          "subtitle": "لا يمكن الوصول لنقطة الاستلام أو التسليم."
+        },
+        "emergency": {
+          "title": "حالة طارئة",
+          "subtitle": "أحتاج للتوقف بسبب حالة طارئة."
         }
       }
     },

@@ -601,29 +601,5 @@ Future<void> addPackItem(Map<String, dynamic> pack, {int quantity = 1}) async {
 
     return payload;
   }
-
-  // ✅ Debug method to check cart contents
-  void debugCartContents() {
-    if (kDebugMode) {
-      _cartItems.forEach((key, item) {
-        final itemTotal = _calculateItemTotalPrice(item);
-    
-        
-        final selectedExtras = item['selected_extras'] as List<dynamic>?;
-        if (selectedExtras != null && selectedExtras.isNotEmpty) {
-          for (final extra in selectedExtras) {
-            final extraPrice = double.tryParse(extra['price']?.toString() ?? '0.0') ?? 0.0;
-            final extraQuantity = extra['quantity'] ?? 1;
-            final extraTotal = extraPrice * extraQuantity;
-          }
-        } else {
-        }
-        
-      });
-      
-     
-      final orderFormat = toOrderFormat();
-    }
-  }
   
 }

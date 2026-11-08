@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
+import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
@@ -29,18 +30,19 @@ String leafKeyOfProduct(Map<String, dynamic> p) {
   return (p['category_name']?.toString() ?? '').trim();
 }
 
-/// Department browse: circular subcategory chips + sectioned product list.
+/// Department browse: tap a chip to filter; on All, scroll highlights chips in red.
 /// Uses the same [ProductCard] / [ProductModal] as normal store profiles.
 class UniqqueMarketDepartmentPage extends ConsumerStatefulWidget {
   const UniqqueMarketDepartmentPage({
     super.key,
     required this.shop,
     required this.departmentName,
-    required this.products,
+    this.products = const [],
   });
 
   final Shop shop;
   final String departmentName;
+  /// When empty, products are loaded for [departmentName] on open.
   final List<Map<String, dynamic>> products;
 
   @override
@@ -52,7 +54,10 @@ class _UniqqueMarketDepartmentPageState
     extends ConsumerState<UniqqueMarketDepartmentPage> {
   static const String _allKey = '__all__';
 
-  String _selectedCategory = _allKey;
+  /// Click filter: All = every leaf; otherwise one child only.
+  String _filterCategory = _allKey;
+  /// Scroll highlight while All is selected (does not filter).
+  String _scrollHighlight = _allKey;
   bool _searchOpen = false;
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
@@ -64,6 +69,10 @@ class _UniqqueMarketDepartmentPageState
 
   bool _isProgrammaticScroll = false;
   bool _categorySyncScheduled = false;
+  List<String> _leafCategories = const [];
+
+  String get _chipSelected =>
+      _filterCategory == _allKey ? _scrollHighlight : _filterCategory;
 
   @override
   void initState() {
@@ -85,16 +94,22 @@ class _UniqqueMarketDepartmentPageState
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get _departmentProducts {
-    return widget.products
-        .where((p) => hubKeyOfProduct(p) == widget.departmentName)
-        .toList();
+  List<Map<String, dynamic>> _resolvedProducts(
+    List<Map<String, dynamic>> fetched,
+  ) {
+    if (widget.products.isNotEmpty) {
+      final target = widget.departmentName.trim().toLowerCase();
+      return widget.products
+          .where((p) => hubKeyOfProduct(p).toLowerCase() == target)
+          .toList();
+    }
+    return fetched;
   }
 
-  List<String> get _leafCategories {
+  List<String> _leafCategoriesFor(List<Map<String, dynamic>> departmentProducts) {
     final order = <String>[];
     final seen = <String>{};
-    for (final p in _departmentProducts) {
+    for (final p in departmentProducts) {
       final leaf = leafKeyOfProduct(p);
       if (leaf.isEmpty) continue;
       if (seen.add(leaf)) order.add(leaf);
@@ -102,8 +117,7 @@ class _UniqqueMarketDepartmentPageState
     return order;
   }
 
-  List<String> get _circleKeys {
-    final leaves = _leafCategories;
+  List<String> _circleKeysFor(List<String> leaves) {
     if (leaves.isEmpty) return const [_allKey];
     if (leaves.length == 1 && leaves.first == widget.departmentName) {
       return const [_allKey];
@@ -111,12 +125,15 @@ class _UniqqueMarketDepartmentPageState
     return [_allKey, ...leaves];
   }
 
-  Map<String, List<Map<String, dynamic>>> get _groupedByLeaf {
+  Map<String, List<Map<String, dynamic>>> _groupedByLeafFor(
+    List<Map<String, dynamic>> departmentProducts,
+    List<String> leaves,
+  ) {
     final map = <String, List<Map<String, dynamic>>>{};
-    for (final leaf in _leafCategories) {
+    for (final leaf in leaves) {
       map[leaf] = [];
     }
-    for (final p in _departmentProducts) {
+    for (final p in departmentProducts) {
       final leaf = leafKeyOfProduct(p);
       if (leaf.isEmpty) continue;
       map.putIfAbsent(leaf, () => []).add(p);
@@ -124,10 +141,22 @@ class _UniqqueMarketDepartmentPageState
     return map;
   }
 
-  String? _imageForCategory(String key) {
+  Map<String, List<Map<String, dynamic>>> _filteredGrouped(
+    Map<String, List<Map<String, dynamic>>> grouped,
+  ) {
+    if (_filterCategory == _allKey) return grouped;
+    final items = grouped[_filterCategory];
+    if (items == null || items.isEmpty) return const {};
+    return {_filterCategory: items};
+  }
+
+  String? _imageForCategory(
+    String key,
+    List<Map<String, dynamic>> departmentProducts,
+  ) {
     final list = key == _allKey
-        ? _departmentProducts
-        : _departmentProducts.where((p) => leafKeyOfProduct(p) == key);
+        ? departmentProducts
+        : departmentProducts.where((p) => leafKeyOfProduct(p) == key);
     for (final p in list) {
       final url =
           (p['product_image'] ?? p['image'])?.toString().trim() ?? '';
@@ -136,10 +165,17 @@ class _UniqqueMarketDepartmentPageState
     return null;
   }
 
-  List<Map<String, dynamic>> get _searchResults {
+  List<Map<String, dynamic>> _searchResultsFor(
+    List<Map<String, dynamic>> departmentProducts,
+  ) {
     if (_query.isEmpty) return const [];
     final q = _query.toLowerCase();
-    return _departmentProducts.where((p) {
+    final scoped = _filterCategory == _allKey
+        ? departmentProducts
+        : departmentProducts
+            .where((p) => leafKeyOfProduct(p) == _filterCategory)
+            .toList();
+    return scoped.where((p) {
       final name =
           (p['product_name'] ?? p['name'])?.toString().toLowerCase() ?? '';
       final cat = leafKeyOfProduct(p).toLowerCase();
@@ -157,6 +193,8 @@ class _UniqqueMarketDepartmentPageState
   }
 
   void _scheduleSelectedCategorySync() {
+    // Scroll-spy only when showing the full list (All).
+    if (_filterCategory != _allKey) return;
     if (_categorySyncScheduled || _isProgrammaticScroll) return;
     if (_searchOpen && _query.isNotEmpty) return;
     _categorySyncScheduled = true;
@@ -168,13 +206,14 @@ class _UniqqueMarketDepartmentPageState
 
   void _syncSelectedCategoryWithScroll() {
     if (!mounted || _isProgrammaticScroll) return;
+    if (_filterCategory != _allKey) return;
     if (!_scrollController.hasClients) return;
 
     final media = MediaQuery.of(context);
     final probeY = media.padding.top + kToolbarHeight + 120;
 
     final ordered = _leafCategories;
-    String? activeCategory = _allKey;
+    String? activeCategory;
     double bestTop = double.negativeInfinity;
 
     for (final category in ordered) {
@@ -191,14 +230,14 @@ class _UniqqueMarketDepartmentPageState
       }
     }
 
-    if (_scrollController.offset < 48) {
+    if (_scrollController.offset < 40) {
       activeCategory = _allKey;
     }
 
-    if (activeCategory == null || activeCategory == _selectedCategory) return;
+    if (activeCategory == null || activeCategory == _scrollHighlight) return;
 
     final selected = activeCategory;
-    setState(() => _selectedCategory = selected);
+    setState(() => _scrollHighlight = selected);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollActiveChipIntoView(selected);
@@ -220,48 +259,61 @@ class _UniqqueMarketDepartmentPageState
     }
   }
 
-  Future<void> _onCategoryTapped(String key) async {
-    setState(() => _selectedCategory = key);
+  void _onCategoryTapped(String key) {
+    setState(() {
+      _filterCategory = key;
+      _scrollHighlight = key;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollActiveChipIntoView(key);
-    });
-
-    if (!_scrollController.hasClients) return;
-    _isProgrammaticScroll = true;
-    try {
-      if (key == _allKey) {
-        await _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeInOut,
-        );
-      } else {
-        final sectionKey = _sectionKeys[key];
-        final ctx = sectionKey?.currentContext;
-        if (ctx != null && ctx.mounted) {
-          await Scrollable.ensureVisible(
-            ctx,
-            duration: const Duration(milliseconds: 320),
-            alignment: 0.02,
-            curve: Curves.easeInOut,
-          );
-          await Future<void>.delayed(const Duration(milliseconds: 80));
-        }
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
       }
-    } catch (_) {
-      // Section may have been disposed mid-scroll.
-    } finally {
-      if (mounted) _isProgrammaticScroll = false;
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final hubArgs = MarketHubProductsArgs(
+      shopId: widget.shop.id.toString(),
+      hubName: widget.departmentName,
+    );
+    final productsAsync = widget.products.isNotEmpty
+        ? AsyncValue.data(widget.products)
+        : ref.watch(marketHubProductsProvider(hubArgs));
+
+    return productsAsync.when(
+      loading: () => Scaffold(
+        backgroundColor: AppColors.pageBg,
+        appBar: AppChrome.bar(title: Text(widget.departmentName)),
+        body: const Center(child: CircularProgressIndicator()),
+        bottomNavigationBar: CartBottomBar(shop: widget.shop.toJson()),
+      ),
+      error: (_, __) => Scaffold(
+        backgroundColor: AppColors.pageBg,
+        appBar: AppChrome.bar(title: Text(widget.departmentName)),
+        body: Center(
+          child: Text(
+            _depTr('no_products', 'No products found'),
+            style: AppTextStyles.cairo(color: AppColors.muted),
+          ),
+        ),
+        bottomNavigationBar: CartBottomBar(shop: widget.shop.toJson()),
+      ),
+      data: (fetched) => _buildLoadedBody(_resolvedProducts(fetched)),
+    );
+  }
+
+  Widget _buildLoadedBody(List<Map<String, dynamic>> departmentProducts) {
     final searching = _searchOpen && _query.isNotEmpty;
-    final grouped = _groupedByLeaf;
-    final keep = grouped.keys.toSet();
+    final leaves = _leafCategoriesFor(departmentProducts);
+    _leafCategories = leaves;
+    final fullGrouped = _groupedByLeafFor(departmentProducts, leaves);
+    final grouped = _filteredGrouped(fullGrouped);
+    final keep = fullGrouped.keys.toSet();
     _sectionKeys.removeWhere((k, _) => !keep.contains(k));
+    final circleKeys = _circleKeysFor(leaves);
 
     return Scaffold(
       backgroundColor: AppColors.pageBg,
@@ -330,10 +382,11 @@ class _UniqqueMarketDepartmentPageState
                   ),
                 if (!searching)
                   _CircleCategoryRow(
-                    keys: _circleKeys,
-                    selected: _selectedCategory,
+                    keys: circleKeys,
+                    selected: _chipSelected,
                     labelFor: _labelFor,
-                    imageFor: _imageForCategory,
+                    imageFor: (key) =>
+                        _imageForCategory(key, departmentProducts),
                     chipKeys: _chipKeys,
                     controller: _chipsController,
                     onSelected: _onCategoryTapped,
@@ -343,7 +396,7 @@ class _UniqqueMarketDepartmentPageState
           ),
           Expanded(
             child: searching
-                ? _buildSearchList(_searchResults)
+                ? _buildSearchList(_searchResultsFor(departmentProducts))
                 : _buildSectionedList(grouped),
           ),
         ],
@@ -397,8 +450,8 @@ class _UniqqueMarketDepartmentPageState
         final entry = entries[index];
         final sectionKey =
             _sectionKeys.putIfAbsent(entry.key, GlobalKey.new);
-        final selected = _selectedCategory == entry.key ||
-            (_selectedCategory == _allKey && index == 0);
+        final selected = _chipSelected == entry.key ||
+            (_chipSelected == _allKey && index == 0);
 
         return KeyedSubtree(
           key: sectionKey,
@@ -513,7 +566,7 @@ class _CircleCategoryRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: sel ? AppColors.navy : Colors.transparent,
+                          color: sel ? AppColors.primary : Colors.transparent,
                           width: 2.5,
                         ),
                       ),
@@ -534,7 +587,7 @@ class _CircleCategoryRow extends StatelessWidget {
                                 key == '__all__'
                                     ? Icons.apps_rounded
                                     : Icons.category_outlined,
-                                color: sel ? AppColors.navy : AppColors.muted,
+                                color: sel ? AppColors.primary : AppColors.muted,
                                 size: 28,
                               ),
                       ),
@@ -548,7 +601,7 @@ class _CircleCategoryRow extends StatelessWidget {
                       style: AppTextStyles.cairo(
                         fontSize: 12,
                         fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                        color: sel ? AppColors.navy : AppColors.body,
+                        color: sel ? AppColors.primary : AppColors.body,
                       ),
                     ),
                   ],

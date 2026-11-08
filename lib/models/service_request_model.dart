@@ -167,12 +167,15 @@ class ServiceRequestParty {
   final String? name;
   final double? avgRating;
   final String? avatar;
+  /// Visible to the driver only after the quote is accepted.
+  final String? phone;
 
   const ServiceRequestParty({
     required this.id,
     this.name,
     this.avgRating,
     this.avatar,
+    this.phone,
   });
 
   factory ServiceRequestParty.fromJson(Map<String, dynamic>? json) {
@@ -184,6 +187,7 @@ class ServiceRequestParty {
       name: json['name']?.toString(),
       avgRating: _toDouble(json['avg_rating']),
       avatar: json['avatar']?.toString(),
+      phone: json['phone']?.toString(),
     );
   }
 }
@@ -203,6 +207,14 @@ class ServiceRequestModel {
   final String? buildingName;
   final String? floor;
   final String? locationNotes;
+  /// From / pickup pin (trip start).
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupAddressApprox;
+  final String? pickupAddressFull;
+  final String? pickupBuildingName;
+  final String? pickupFloor;
+  final String? pickupLocationNotes;
   final bool isGift;
   final String? recipientName;
   final String? recipientPhone;
@@ -216,6 +228,7 @@ class ServiceRequestModel {
   final ServiceRequestParty? driver;
   final String? claimedAt;
   final String? acceptedAt;
+  final String? deliveredAt;
   final String? createdAt;
   final String? updatedAt;
   final String? expiresAt;
@@ -234,6 +247,13 @@ class ServiceRequestModel {
     this.buildingName,
     this.floor,
     this.locationNotes,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupAddressApprox,
+    this.pickupAddressFull,
+    this.pickupBuildingName,
+    this.pickupFloor,
+    this.pickupLocationNotes,
     this.isGift = false,
     this.recipientName,
     this.recipientPhone,
@@ -247,6 +267,7 @@ class ServiceRequestModel {
     this.driver,
     this.claimedAt,
     this.acceptedAt,
+    this.deliveredAt,
     this.createdAt,
     this.updatedAt,
     this.expiresAt,
@@ -262,10 +283,33 @@ class ServiceRequestModel {
   bool get isCompleted => normalizedStatus == 'completed';
   bool get isCancelled => normalizedStatus == 'cancelled';
   bool get hasShoppingItems => items.isNotEmpty;
+  bool get hasPickupLocation =>
+      pickupLatitude != null && pickupLongitude != null;
+  bool get hasDropoffLocation => latitude != null && longitude != null;
   bool get canChat =>
       chatAvailable &&
       const {'claimed', 'quoted', 'accepted'}
           .contains(normalizedStatus);
+
+  /// Phone the driver should call after accept: recipient (someone else) or client.
+  String? get driverContactPhone {
+    if (isGift) {
+      final recipient = recipientPhone?.trim();
+      if (recipient != null && recipient.isNotEmpty) return recipient;
+    }
+    final clientPhone = client?.phone?.trim();
+    if (clientPhone != null && clientPhone.isNotEmpty) return clientPhone;
+    return null;
+  }
+
+  String? get driverContactLabel {
+    if (isGift) {
+      final name = recipientName?.trim();
+      if (name != null && name.isNotEmpty) return name;
+      return null;
+    }
+    return client?.name?.trim();
+  }
 
   factory ServiceRequestModel.fromJson(Map<String, dynamic> json) {
     final photosRaw = json['photos'];
@@ -305,6 +349,13 @@ class ServiceRequestModel {
       buildingName: json['building_name']?.toString(),
       floor: json['floor']?.toString(),
       locationNotes: json['location_notes']?.toString(),
+      pickupLatitude: _toDouble(json['pickup_latitude']),
+      pickupLongitude: _toDouble(json['pickup_longitude']),
+      pickupAddressApprox: json['pickup_address_approx']?.toString(),
+      pickupAddressFull: json['pickup_address_full']?.toString(),
+      pickupBuildingName: json['pickup_building_name']?.toString(),
+      pickupFloor: json['pickup_floor']?.toString(),
+      pickupLocationNotes: json['pickup_location_notes']?.toString(),
       isGift: json['is_gift'] == true ||
           json['is_gift'] == 1 ||
           json['is_gift']?.toString() == '1',
@@ -324,6 +375,7 @@ class ServiceRequestModel {
       driver: ServiceRequestParty.fromJson(asMap(json['driver'])),
       claimedAt: json['claimed_at']?.toString(),
       acceptedAt: json['accepted_at']?.toString(),
+      deliveredAt: json['delivered_at']?.toString(),
       createdAt: json['created_at']?.toString(),
       updatedAt: json['updated_at']?.toString(),
       expiresAt: json['expires_at']?.toString(),
@@ -344,6 +396,13 @@ class ServiceRequestModel {
         'building_name': buildingName,
         'floor': floor,
         'location_notes': locationNotes,
+        'pickup_latitude': pickupLatitude,
+        'pickup_longitude': pickupLongitude,
+        'pickup_address_approx': pickupAddressApprox,
+        'pickup_address_full': pickupAddressFull,
+        'pickup_building_name': pickupBuildingName,
+        'pickup_floor': pickupFloor,
+        'pickup_location_notes': pickupLocationNotes,
         'is_gift': isGift,
         'recipient_name': recipientName,
         'recipient_phone': recipientPhone,
@@ -372,5 +431,6 @@ class ServiceRequestModel {
         'updated_at': updatedAt,
         'expires_at': expiresAt,
         'accepted_at': acceptedAt,
+        'delivered_at': deliveredAt,
       };
 }

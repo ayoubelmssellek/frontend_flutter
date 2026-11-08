@@ -32,6 +32,8 @@ import 'package:food_app/theme/app_theme.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:food_app/services/analytics_service.dart';
+import 'package:food_app/services/meta_ads_service.dart';
+import 'package:food_app/services/home_snap_cache.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 
@@ -78,6 +80,9 @@ void main() async {
   final Locale startLocale = savedLangCode != null
       ? Locale(savedLangCode)
       : const Locale('ar');
+
+  // Warm home snapshots into memory so types/banners can paint without skeleton.
+  await HomeSnapCache.warm(languageCode: startLocale.languageCode);
 
   // 7. Initialize Firebase
   try {
@@ -199,6 +204,9 @@ class _MyAppState extends ConsumerState<MyApp> {
       // Deep links: handles Instagram story links and other in-app navigation
       _deepLinkService = DeepLinkService(ref: ref, navigatorKey: _navigatorKey);
       await _deepLinkService!.init();
+
+      // Meta App Events + iOS ATT (after UI is up so the tracking dialog can show)
+      unawaited(MetaAdsService.initialize());
     } catch (_) {}
   }
 

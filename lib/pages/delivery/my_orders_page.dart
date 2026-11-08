@@ -11,7 +11,6 @@ import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/tracking_provider.dart';
 import '../../services/location/location_permission_handler.dart';
-import '../../providers/feature_flags_provider.dart';
 import '../../services/error_handler_service.dart';
 import '../../pages/auth/token_expired_page.dart';
 import 'driver_cancel_order_page.dart';
@@ -515,8 +514,6 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
   }
 
   void _syncTrackingForAcceptedOrders(List<Order> orders) {
-    final flags = ref.read(featureFlagsProvider).valueOrNull;
-    final trackingEnabled = flags?.showTrackOrder ?? true;
     final tracker = ref.read(trackingControllerProvider.notifier);
 
     final acceptedOrders =
@@ -537,7 +534,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
         : null;
 
     for (final o in orders) {
-      if (trackingEnabled && o.status == OrderStatus.accepted) {
+      if (o.status == OrderStatus.accepted) {
         if (o.id != activeAcceptedOrderId) {
           tracker.stopTrackingForOrder(o.id, clearRemote: true);
         }

@@ -13,6 +13,8 @@ bool isMarketStyleBusinessType(String? name) {
     'groceries',
     'carrefour',
     'marjane',
+    'marche',
+    'marché',
     'بقالة',
     'سوبر',
     'سوق',

@@ -8,6 +8,7 @@ import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 
 /// Open service requests block shown on the Available (orders) tab.
@@ -56,6 +57,49 @@ class _AvailableOpenRequestsSectionState
         ],
       ),
     );
+  }
+
+  Future<bool> _confirmAccept(ServiceRequestModel req) async {
+    final idLabel =
+        req.publicId.isNotEmpty ? req.publicId : '#${req.id}';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          srTr('confirm_accept_title', 'Confirm acceptance'),
+        ),
+        content: Text(
+          srTr(
+            'confirm_accept_message',
+            'Do you want to accept request {id}?',
+            namedArgs: {'id': idLabel},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(srTr('cancel', 'Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              elevation: 0,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(srTr('accept', 'Accept')),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _confirmThenClaim(ServiceRequestModel req) async {
+    if (_claiming.contains(req.id)) return;
+    final ok = await _confirmAccept(req);
+    if (!ok || !mounted) return;
+    await _claim(req);
   }
 
   Future<void> _claim(ServiceRequestModel req) async {
@@ -190,14 +234,17 @@ class _AvailableOpenRequestsSectionState
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.onPrimary,
+                    disabledBackgroundColor: AppColors.surfaceStrong,
+                    disabledForegroundColor: AppColors.muted,
                     minimumSize: const Size.fromHeight(48),
+                    elevation: 0,
                   ),
                   onPressed: _claiming.contains(req.id)
                       ? null
-                      : () {
+                      : () async {
                           Navigator.pop(ctx);
-                          _claim(req);
+                          await _confirmThenClaim(req);
                         },
                   child: Text(srTr('accept', 'Accept')),
                 ),
@@ -225,146 +272,17 @@ class _AvailableOpenRequestsSectionState
             color: AppColors.ink,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         for (final req in open.take(10)) ...[
-          InkWell(
+          DriverServiceRequestCard(
+            request: req,
+            busy: _claiming.contains(req.id),
             onTap: () => _showDetails(req),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.hairline),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                req.publicId.isNotEmpty
-                                    ? req.publicId
-                                    : '#${req.id}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (req.hasShoppingItems)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.appBar.withValues(
-                                    alpha: 0.35,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  srTr('shopping_badge', 'Shopping'),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            if (req.isGift) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF4EC),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: const Color(0xFFFFD4B8),
-                                  ),
-                                ),
-                                child: Text(
-                                  srTr('gift_badge', 'Someone else'),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (req.isGift &&
-                            (req.recipientName?.trim().isNotEmpty ?? false)) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            srTr(
-                              'gift_to',
-                              'To: {name}',
-                              namedArgs: {'name': req.recipientName!.trim()},
-                            ),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.muted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 4),
-                        Text(
-                          req.hasShoppingItems
-                              ? srTr(
-                                  'shopping_preview',
-                                  '{count} items to buy — tap for list',
-                                  namedArgs: {
-                                    'count': '${req.items.length}',
-                                  },
-                                )
-                              : req.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    onPressed:
-                        _claiming.contains(req.id) ? null : () => _claim(req),
-                    child: _claiming.contains(req.id)
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(srTr('accept', 'Accept')),
-                  ),
-                ],
-              ),
-            ),
+            onPrimaryAction: () => _confirmThenClaim(req),
           ),
+          const SizedBox(height: 12),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text(
           srTr('store_orders_section', 'Store orders'),
           style: const TextStyle(

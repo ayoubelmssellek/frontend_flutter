@@ -43,45 +43,85 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
 }
 
 class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Always re-fetch store card on open (dashboard edits must not stay stuck).
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      var id = widget.shop?.id ?? 0;
+      if (id <= 0) {
+        final typeId = widget.typeId;
+        final typeName = widget.typeName;
+        if (typeId != null && typeName != null) {
+          final seed = await ref.read(
+            uniqqueMarketShopProvider(
+              UniqqueMarketLookupArgs(typeId: typeId, typeName: typeName),
+            ).future,
+          );
+          id = seed?.id ?? 0;
+        }
+      }
+      if (!mounted || id <= 0) return;
+      ref.invalidate(marketShopByIdProvider(id));
+    });
+  }
+
   Future<void> _shareStore(Shop shop) async {
     final url = 'https://uniqque.online/open/${shop.id}';
     await Share.share('${shop.name}\n$url', subject: shop.name);
   }
 
-  void _openDepartment(
-    Shop shop,
-    List<Map<String, dynamic>> products,
-    String departmentName,
-  ) {
+  void _openDepartment(Shop shop, String departmentName) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => UniqqueMarketDepartmentPage(
           shop: shop,
           departmentName: departmentName,
-          products: products,
+          products: const [],
         ),
       ),
     );
   }
 
-  void _openGlobalSearch(Shop shop) {
-    final result =
-        ref.read(businessProductsProvider(shop.id.toString())).asData?.value;
-    final raw = (result != null && result['data'] is List)
-        ? result['data'] as List<dynamic>
-        : const <dynamic>[];
-    final products = _typedProducts(raw);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => UniqqueMarketGlobalSearchPage(
-          shop: shop,
-          products: products,
-        ),
-      ),
+  Future<void> _openGlobalSearch(Shop shop) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
     );
+    try {
+      final result = await ref.read(
+        businessProductsProvider(shop.id.toString()).future,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      final raw = (result['success'] == true && result['data'] is List)
+          ? result['data'] as List<dynamic>
+          : const <dynamic>[];
+      final products = _typedProducts(raw);
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => UniqqueMarketGlobalSearchPage(
+            shop: shop,
+            products: products,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _umTr('failed_load_products', 'Failed to load products'),
+          ),
+        ),
+      );
+    }
   }
 
-  Shop? _resolvedShop() {
+  Shop? _seedShop() {
     if (widget.shop != null) return widget.shop;
     final typeId = widget.typeId;
     final typeName = widget.typeName;
@@ -90,8 +130,20 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
     return ref.watch(uniqqueMarketShopProvider(args)).asData?.value;
   }
 
+  /// Prefer live `/businesses?ids=` over the frozen prefetch / type-list snapshot.
+  Shop? _resolvedShop() {
+    final seed = _seedShop();
+    if (seed == null || seed.id <= 0) return seed;
+    final fresh = ref.watch(marketShopByIdProvider(seed.id)).asData?.value;
+    return fresh ?? seed;
+  }
+
   bool _isResolvingShop() {
-    if (widget.shop != null) return false;
+    final seed = _seedShop();
+    if (seed != null) {
+      // Seeded shop is enough to paint; fresh fetch may still be in flight.
+      return false;
+    }
     final typeId = widget.typeId;
     final typeName = widget.typeName;
     if (typeId == null || typeName == null) return false;
@@ -100,13 +152,34 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
   }
 
   bool _shopFailed() {
-    if (widget.shop != null) return false;
+    final seed = _seedShop();
+    if (seed != null) return false;
     final typeId = widget.typeId;
     final typeName = widget.typeName;
     if (typeId == null || typeName == null) return true;
     final args = UniqqueMarketLookupArgs(typeId: typeId, typeName: typeName);
     final async = ref.watch(uniqqueMarketShopProvider(args));
     return async.hasError || (async.hasValue && async.value == null);
+  }
+
+  Future<void> _refreshStore(Shop shop) async {
+    final typeId = widget.typeId;
+    final typeName = widget.typeName;
+    if (typeId != null && typeName != null) {
+      ref.invalidate(
+        uniqqueMarketShopProvider(
+          UniqqueMarketLookupArgs(typeId: typeId, typeName: typeName),
+        ),
+      );
+    }
+    ref.invalidate(marketShopByIdProvider(shop.id));
+    ref.invalidate(marketCatalogHubProvider(shop.id.toString()));
+    ref.invalidate(businessActiveOffersProvider(shop.id.toString()));
+    await Future.wait([
+      ref.read(marketShopByIdProvider(shop.id).future),
+      ref.read(marketCatalogHubProvider(shop.id.toString()).future),
+      ref.read(businessActiveOffersProvider(shop.id.toString()).future),
+    ]);
   }
 
   @override
@@ -153,8 +226,10 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
       );
     }
 
-    final productsAsync =
-        ref.watch(businessProductsProvider(shop.id.toString()));
+    // Kick a fresh store fetch when we only have a prefetch snapshot.
+    ref.watch(marketShopByIdProvider(shop.id));
+
+    final hubAsync = ref.watch(marketCatalogHubProvider(shop.id.toString()));
     final offersAsync =
         ref.watch(businessActiveOffersProvider(shop.id.toString()));
 
@@ -173,103 +248,72 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
 
     return Scaffold(
       backgroundColor: AppColors.pageBg,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                RestaurantHeader(
-                  shop: shop,
-                  showHeader: true,
-                  onShare: () => _shareStore(shop),
-                  onSearch: () => _openGlobalSearch(shop),
-                ),
-                RestaurantInfo(
-                  shop: shop,
-                  showHeader: true,
-                  showLocation: false,
-                  activeOffers: offers,
-                ),
-              ],
-            ),
+      body: RefreshIndicator(
+        onRefresh: () => _refreshStore(shop),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
           ),
-          productsAsync.when(
-            loading: () => const SliverToBoxAdapter(
-              child: _UniqqueMarketSkeleton(
-                topPad: 0,
-                includeHeader: false,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  RestaurantHeader(
+                    shop: shop,
+                    showHeader: true,
+                    onShare: () => _shareStore(shop),
+                    onSearch: () => _openGlobalSearch(shop),
+                  ),
+                  RestaurantInfo(
+                    shop: shop,
+                    showHeader: true,
+                    showLocation: false,
+                    activeOffers: offers,
+                  ),
+                ],
               ),
             ),
-            error: (_, __) => SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    _umTr('failed_load_products', 'Failed to load products'),
-                    style: const TextStyle(color: AppColors.muted),
-                  ),
+            hubAsync.when(
+              loading: () => const SliverToBoxAdapter(
+                child: _UniqqueMarketSkeleton(
+                  topPad: 0,
+                  includeHeader: false,
                 ),
               ),
-            ),
-            data: (result) {
-              if (result['success'] != true) {
-                return ContainedSliverText(
-                  _umTr('failed_load_products', 'Failed to load products'),
-                );
-              }
-
-              final raw = result['data'] as List<dynamic>? ?? const [];
-              final products = _typedProducts(raw);
-              final grouped = _groupByCategory(raw);
-
-              if (grouped.isEmpty) {
-                return ContainedSliverText(
-                  _umTr('no_categories', 'No categories yet'),
-                );
-              }
-
-              return SliverToBoxAdapter(
+              error: (_, __) => SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 28),
-                  child: UniqqueMarketHub(
-                    grouped: grouped,
-                    onCategoryTap: (cat) =>
-                        _openDepartment(shop, products, cat),
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      _umTr('failed_load_products', 'Failed to load products'),
+                      style: const TextStyle(color: AppColors.muted),
+                    ),
                   ),
                 ),
-              );
-            },
-          ),
-        ],
+              ),
+              data: (hubs) {
+                if (hubs.isEmpty) {
+                  return ContainedSliverText(
+                    _umTr('no_categories', 'No categories yet'),
+                  );
+                }
+
+                return SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 28),
+                    child: UniqqueMarketHub(
+                      hubs: hubs,
+                      onCategoryTap: (cat) => _openDepartment(shop, cat),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: CartBottomBar(shop: shop.toJson()),
     );
-  }
-
-  Map<String, List<dynamic>> _groupByCategory(List<dynamic> products) {
-    final order = <String>[];
-    final seen = <String>{};
-    final grouped = <String, List<dynamic>>{};
-
-    for (final raw in products) {
-      if (raw is! Map) continue;
-      final map = Map<String, dynamic>.from(raw);
-      final leaf = (map['category_name']?.toString() ?? '').trim();
-      if (leaf.isEmpty) continue;
-      if (leaf.toLowerCase() == 'extra' || leaf.toLowerCase().contains('extra')) {
-        continue;
-      }
-      final parent = (map['parent_category_name']?.toString() ?? '').trim();
-      final hubKey = parent.isNotEmpty ? parent : leaf;
-      if (seen.add(hubKey)) order.add(hubKey);
-      grouped.putIfAbsent(hubKey, () => <dynamic>[]).add(map);
-    }
-
-    return {
-      for (final c in order)
-        if ((grouped[c] ?? const []).isNotEmpty) c: grouped[c]!,
-    };
   }
 
   List<Map<String, dynamic>> _typedProducts(List<dynamic> products) {

@@ -67,7 +67,7 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.canvas,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottom),
@@ -80,7 +80,7 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: AppColors.hairline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -115,6 +115,7 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
               Checkbox(
                 value: _accepted,
                 activeColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.borderStrong),
                 onChanged: (v) => setState(() => _accepted = v ?? false),
               ),
             ],
@@ -132,7 +133,7 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
                 );
               },
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.success,
+                foregroundColor: AppColors.primary,
                 padding: EdgeInsets.zero,
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -142,6 +143,7 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   decoration: TextDecoration.underline,
+                  decorationColor: AppColors.primary,
                 ),
               ),
             ),
@@ -155,9 +157,9 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
                   : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                disabledBackgroundColor: Colors.grey.shade300,
-                disabledForegroundColor: Colors.grey.shade600,
-                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.surfaceStrong,
+                disabledForegroundColor: AppColors.muted,
+                foregroundColor: AppColors.onPrimary,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -178,8 +180,8 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
             child: TextButton(
               onPressed: () => Navigator.of(context).pop(false),
               style: TextButton.styleFrom(
-                backgroundColor: AppColors.success.withValues(alpha: 0.12),
-                foregroundColor: AppColors.success,
+                backgroundColor: AppColors.surfaceStrong,
+                foregroundColor: AppColors.ink,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),

@@ -8,26 +8,26 @@ import 'package:food_app/theme/app_text_styles.dart';
 class UniqqueMarketHub extends StatelessWidget {
   const UniqqueMarketHub({
     super.key,
-    required this.grouped,
+    required this.hubs,
     required this.onCategoryTap,
   });
 
-  final Map<String, List<dynamic>> grouped;
+  /// Each map: `name` (required), `image` (optional).
+  final List<Map<String, dynamic>> hubs;
   final ValueChanged<String> onCategoryTap;
 
   static const _labelHeight = 34.0;
 
   @override
   Widget build(BuildContext context) {
-    final entries = grouped.entries.toList();
-    if (entries.isEmpty) return const SizedBox.shrink();
+    if (hubs.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: entries.length,
+        itemCount: hubs.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
           mainAxisSpacing: 12,
@@ -36,10 +36,11 @@ class UniqqueMarketHub extends StatelessWidget {
           childAspectRatio: 0.78,
         ),
         itemBuilder: (context, index) {
-          final entry = entries[index];
-          final imageUrl = _firstImage(entry.value);
+          final hub = hubs[index];
+          final name = (hub['name']?.toString() ?? '').trim();
+          final imageUrl = (hub['image']?.toString() ?? '').trim();
           return InkWell(
-            onTap: () => onCategoryTap(entry.key),
+            onTap: () => onCategoryTap(name),
             borderRadius: BorderRadius.circular(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -73,7 +74,7 @@ class UniqqueMarketHub extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: Text(
-                      entry.key,
+                      name,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -92,14 +93,5 @@ class UniqqueMarketHub extends StatelessWidget {
         },
       ),
     );
-  }
-
-  static String _firstImage(List<dynamic> products) {
-    for (final p in products) {
-      if (p is! Map) continue;
-      final url = (p['product_image'] ?? p['image'])?.toString() ?? '';
-      if (url.isNotEmpty) return url;
-    }
-    return '';
   }
 }

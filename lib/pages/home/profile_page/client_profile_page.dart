@@ -372,7 +372,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   bool get _hasActiveChats {
     if (!ref.watch(authStateProvider)) return false;
     final orders =
-        ref.watch(clientOrdersProvider).valueOrNull?.orders ?? const [];
+        ref.watch(activeClientOrdersProvider).valueOrNull ?? const [];
     if (orders.any(ChatInboxRules.clientOrderInInbox)) return true;
     final reqs = ref.watch(clientServiceRequestsProvider);
     return reqs.any(ChatInboxRules.serviceRequestInInbox);

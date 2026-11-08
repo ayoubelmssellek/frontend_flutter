@@ -13,6 +13,7 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/update_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
+import 'package:food_app/services/home_bff_coordinator.dart';
 import 'package:food_app/widgets/update_dialog.dart';
 import 'package:food_app/core/token_refresh_service.dart';
 
@@ -155,7 +156,14 @@ class AppInitializationService {
 
         final cached = await _loadCachedUserAndDetermineRoute();
         if (cached.userData != null) {
-          unawaited(_refreshUserInBackground());
+          final role =
+              cached.userData!['role_name']?.toString().toLowerCase() ?? '';
+          // Client home loads profile via GET /home BFF — don't race GET /me.
+          if (role == 'client') {
+            HomeBffCoordinator.beginPrime();
+          } else {
+            unawaited(_refreshUserInBackground());
+          }
           return cached;
         }
 

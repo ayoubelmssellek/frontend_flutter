@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/repositories/order_repository.dart';
 import 'package:food_app/repositories/service_request_repository.dart';
@@ -37,14 +35,6 @@ class ChatOutboxSync {
 
   bool isInFlight(String clientMsgId) => _inFlight.contains(clientMsgId);
 
-  void _log(String message) {
-    if (kDebugMode) {
-      // ignore: avoid_print
-      print('[ChatOutboxSync] $message');
-    }
-    developer.log(message, name: 'ChatOutboxSync');
-  }
-
   /// Call once from client/driver home — safe to call repeatedly.
   Future<void> start() async {
     if (_started) {
@@ -57,10 +47,8 @@ class ChatOutboxSync {
     _netSub = _connectivity.onConnectivityChanged.listen((results) {
       final offline = results.every((r) => r == ConnectivityResult.none);
       if (offline) {
-        _log('offline');
         return;
       }
-      _log('online → flush outbox');
       unawaited(flushAll());
     });
     unawaited(flushAll());
@@ -114,12 +102,7 @@ class ChatOutboxSync {
         ...srIds.map(_srStore.loadMessages),
         ...orderIds.map(_orderStore.loadMessages),
       ]);
-      _log(
-        'warmed srThreads=${srIds.length} orderThreads=${orderIds.length} '
-        'srOutbox=${srOutbox.length} orderOutbox=${orderOutbox.length}',
-      );
     } catch (e) {
-      _log('warmCaches error: $e');
     }
   }
 
@@ -193,7 +176,6 @@ class ChatOutboxSync {
             server: server,
           ),
         );
-        _log('SR delivered request=${entry.requestId} msg=${entry.clientMsgId}');
         return true;
       }
 
@@ -207,7 +189,6 @@ class ChatOutboxSync {
       }
       return false;
     } catch (e) {
-      _log('SR deliver error: $e');
       return false;
     } finally {
       _inFlight.remove(entry.clientMsgId);
@@ -244,7 +225,6 @@ class ChatOutboxSync {
             server: server,
           ),
         );
-        _log('Order delivered order=${entry.orderId} msg=${entry.clientMsgId}');
         return true;
       }
 
@@ -261,7 +241,6 @@ class ChatOutboxSync {
       }
       return false;
     } catch (e) {
-      _log('Order deliver error: $e');
       return false;
     } finally {
       _inFlight.remove(entry.clientMsgId);

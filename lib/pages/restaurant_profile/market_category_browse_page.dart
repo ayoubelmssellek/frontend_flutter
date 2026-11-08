@@ -60,15 +60,31 @@ class _MarketCategoryBrowsePageState
   void initState() {
     super.initState();
     final cats = _categoryTabs();
-    _selectedCategory = cats.contains(widget.initialCategory)
-        ? widget.initialCategory
-        : (cats.isNotEmpty ? cats.first : widget.initialCategory);
+    _selectedCategory = _resolveInitialHub(cats);
     _searchOpen = widget.initialSearchOpen;
     _searchCtrl.addListener(() {
       final q = _searchCtrl.text.trim();
       if (q == _query) return;
       setState(() => _query = q);
     });
+  }
+
+  /// Map leaf / "All" into a hub tab so parent→child links work like other stores.
+  String _resolveInitialHub(List<String> hubs) {
+    final initial = widget.initialCategory.trim();
+    if (initial.isEmpty || initial.toLowerCase() == 'all') {
+      return hubs.isNotEmpty ? hubs.first : initial;
+    }
+    if (hubs.contains(initial)) return initial;
+
+    // Tapped a leaf category name → open its parent hub.
+    for (final p in widget.products) {
+      final leaf = _leafKeyOf(p);
+      if (leaf != initial) continue;
+      final hub = _hubKeyOf(p);
+      if (hub.isNotEmpty && hubs.contains(hub)) return hub;
+    }
+    return hubs.isNotEmpty ? hubs.first : initial;
   }
 
   @override

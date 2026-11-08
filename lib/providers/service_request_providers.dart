@@ -92,6 +92,35 @@ class ClientServiceRequestsNotifier extends StateNotifier<List<ServiceRequestMod
       await _store.saveClientList(list);
     }
   }
+
+  /// Apply service-requests inbox from GET /home without a second network call.
+  Future<void> applyFromHome(List<ServiceRequestModel> requests) async {
+    final list = requests.where(ChatInboxRules.serviceRequestInInbox).toList();
+    state = list;
+    await _store.saveClientList(list);
+  }
+
+  /// Insert/update one request so Chats tab appears immediately after create.
+  Future<void> upsert(ServiceRequestModel request) async {
+    final merged = <ServiceRequestModel>[
+      request,
+      ...state.where((r) => r.id != request.id),
+    ];
+    var list = merged.where(ChatInboxRules.serviceRequestInInbox).toList();
+    // Guarantee a brand-new open request is visible even if timestamps lag.
+    if (request.isOpen &&
+        !request.isCancelled &&
+        list.every((r) => r.id != request.id)) {
+      list = [request, ...list];
+    }
+    state = list;
+    await _store.saveClientList(list);
+  }
+
+  Future<void> removeById(int id) async {
+    state = state.where((r) => r.id != id).toList();
+    await _store.saveClientList(state);
+  }
 }
 
 final driverServiceRequestsProvider =

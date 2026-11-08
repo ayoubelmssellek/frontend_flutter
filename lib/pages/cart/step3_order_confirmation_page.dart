@@ -98,11 +98,12 @@ class _Step3OrderConfirmationPageState
           order['subtotal_price'] ??
           order['subtotal'],
     );
-    final deliveryFee = (_parseDouble(
-              pricing['delivery_fee'] ?? order['delivery_fee'],
-            ) ??
-            0) +
-        (_parseDouble(pricing['collect_fee'] ?? order['collect_fee']) ?? 0);
+    final deliveryFee = _parseDouble(
+      pricing['delivery_fee'] ?? order['delivery_fee'],
+    );
+    final collectFee = _parseDouble(
+      pricing['collect_fee'] ?? order['collect_fee'],
+    );
     final serviceFee = _parseDouble(
       pricing['service_fee'] ?? order['service_fee'],
     );
@@ -290,10 +291,15 @@ class _Step3OrderConfirmationPageState
                         _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
                         '${deliveryFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
                       ),
-                    if (serviceFee != null && serviceFee > 0)
+                    if (serviceFee != null)
                       _buildSummaryRow(
                         _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
                         '${serviceFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      ),
+                    if (collectFee != null && collectFee > 0.009)
+                      _buildSummaryRow(
+                        _tr('price_breakdown.collect_fee', 'رسوم الشراء'),
+                        '${collectFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
                       ),
                     if (discountAmount > 0)
                       _buildSummaryRow(

@@ -2,9 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:food_app/core/error_mapper.dart';
-import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/reset_password_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -100,28 +98,35 @@ Future<void> _sendResetCode() async {
     }
 
 
-    // ✅ EMERGENCY FIX: Skip OTP, call reset password directly
-    final tempFirebaseUid = 'temp_${cleanPhone}_${DateTime.now().millisecondsSinceEpoch}';
-    await _handleForgotPassword(tempFirebaseUid, cleanPhone);
-      
-  } on FirebaseAuthException catch (e) {
+    if (!mounted) return;
+    // Leave this page immediately — OTP is sent only on VerifyPage.
+    setState(() => _isLoading = false);
+    ScaffoldMessenger.of(context).clearSnackBars();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VerifyPage(
+          flowType: 'forgot_password',
+          phoneNumber: cleanPhone,
+        ),
+      ),
+    );
+    // Back from verify: OTP errors live on VerifyPage only — never show a
+    // false "failed to send" here after the SMS already went out.
     if (mounted) {
-      final firebaseErrorKey = FirebaseAuthService.getFirebaseErrorKey(e);
-      MessageHandler.showMessage(context, firebaseErrorKey);
+      ScaffoldMessenger.of(context).clearSnackBars();
     }
-    
+    return;
   } on DioException catch (e) {
     if (mounted) {
       final errorKey = ErrorMapper.handleDioError(e);
       MessageHandler.showMessage(context, errorKey);
     }
-    
   } catch (e) {
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
   } finally {
-    if (mounted) {
+    if (mounted && _isLoading) {
       setState(() => _isLoading = false);
     }
   }

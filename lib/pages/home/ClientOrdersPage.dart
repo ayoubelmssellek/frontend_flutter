@@ -763,7 +763,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${order.totalPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                            '${order.totalPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'DH')}',
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
@@ -1264,7 +1264,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                                   children: [
                                     if (!item.isVariablePrice)
                                       Text(
-                                        '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                                        '${item.unitPrice.toStringAsFixed(2)} ${_tr('currency.mad', 'DH')}',
                                         style: const TextStyle(
                                           fontSize: 13,
                                           color: Color(0xFF757575),
@@ -1318,7 +1318,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
                             border: Border.all(color: Colors.green.shade200),
                           ),
                           child: Text(
-                            '${_tr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                            '${_tr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.toStringAsFixed(2)} ${_tr('currency.mad', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.green.shade700,
@@ -1378,7 +1378,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
               ),
               if (showPricing)
                 Text(
-                  '${item.subtotal.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}',
+                  '${item.subtotal.toStringAsFixed(2)} ${_tr('currency.mad', 'DH')}',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -1486,7 +1486,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
             ),
           ),
           Text(
-            '+${extra.subtotal.toStringAsFixed(2)} ${_tr('currency.mad', 'MAD')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+            '+${extra.subtotal.toStringAsFixed(2)} ${_tr('currency.mad', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

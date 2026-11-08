@@ -1,16 +1,10 @@
 // lib/pages/auth/register_page.dart
 // ignore_for_file: empty_catches
 
-import 'package:dio/dio.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:food_app/core/api_client.dart';
-import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/message_handler.dart';
-import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -160,139 +154,35 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         }
       } catch (e) {}
 
-      // ✅ EMERGENCY FIX: Skip OTP for clients only
-      // Create temporary Firebase UID
-      final tempFirebaseUid =
-          'temp_${phone}_${DateTime.now().millisecondsSinceEpoch}';
-
-      // Call the same registration logic that was in verify page
-      await _completeClientRegistration(
-        tempFirebaseUid,
-        name,
-        phone,
-        password,
-        confirmPassword,
-      );
-    } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(
-          context,
-          FirebaseAuthService.getFirebaseErrorKey(e).tr(),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.unknown');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
-  // ✅ Copy EXACT logic from verify page _completeClientRegistration
-  Future<void> _completeClientRegistration(
-    String firebaseUid,
-    String name,
-    String phone,
-    String password,
-    String confirmPassword,
-  ) async {
-    try {
-      final Map<String, dynamic> requestData = {
-        'name': name,
-        'phone': phone,
-        'password': password,
-        'password_confirmation': confirmPassword,
-        'firebase_uid': firebaseUid,
-      };
-
-      // 🔥 Step 1: Register client
-      final result = await ref.read(registerClientProvider(requestData).future);
-
-      // 🔥 Step 2: Handle ERROR response (NO token error check)
-      if (result['success'] != true) {
-        final errorKey = ErrorMapper.extractMessageKey(result);
-
-        if (errorKey != null && mounted) {
-          MessageHandler.showMessage(context, errorKey);
-        }
-        return;
-      }
-
-      // 🔥 Step 3: Clear old data and set NEW token
-      await _clearOldUserData();
-
-      final token = result['token'];
-      if (token != null) {
-        await SecureStorage.setToken(token.toString());
-        await ApiClient.setAuthHeader();
-      }
-
-      // 🔥 Step 4: Set auth state
-      ref.read(authStateProvider.notifier).state = true;
-      ref.invalidate(currentUserProvider);
-
-      // 🔥 Step 5: Get user data
-      final userData = result['user'];
-
-      if (userData == null) {
-        if (mounted) {
-          MessageHandler.showMessage(context, 'error.user_data_missing');
-        }
-        return;
-      }
-
-      // 🔥 Step 6: Send FCM token
-      await _sendFcmTokenForUser(userData);
-
-      // 🔥 Step 7: Navigate directly without success popup
-
-      ref.invalidate(currentUserProvider);
-
       if (!mounted) return;
-
-      // 🔥 Step 8: Navigate to ClientHomePage ONLY
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const ClientHomePage()),
-        (route) => false,
+      // Leave register immediately — OTP is sent only on VerifyPage.
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).clearSnackBars();
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VerifyPage(
+            flowType: 'client_register',
+            phoneNumber: phone,
+            registrationData: {
+              'name': name,
+              'phone': phone,
+              'password': password,
+              'password_confirmation': confirmPassword,
+            },
+          ),
+        ),
       );
-    } on DioException catch (e) {
-      if (mounted) {
-        final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
-      }
-      ref.read(authStateProvider.notifier).state = false;
+      if (mounted) ScaffoldMessenger.of(context).clearSnackBars();
+      return;
     } catch (e) {
       if (mounted) {
         MessageHandler.showMessage(context, 'error.unknown');
       }
-      ref.read(authStateProvider.notifier).state = false;
     } finally {
-      if (mounted) {
+      if (mounted && _isLoading) {
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  // ✅ Copy from verify page
-  Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
-    try {
-      if (userData == null) return;
-
-      await FirebaseMessaging.instance.deleteToken();
-      final fcmToken = await FirebaseMessaging.instance.getToken();
-
-      if (fcmToken != null) {
-        final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
-
-        if (result['success'] == true) {
-          final role = userData['role_name']?.toString().toLowerCase();
-        } else {}
-      }
-    } catch (e) {}
   }
 
   InputDecoration _inputDecoration(

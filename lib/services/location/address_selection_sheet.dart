@@ -21,16 +21,22 @@ class AddressSelectionSheet extends ConsumerWidget {
     super.key,
     this.currentLocation,
     this.currentSavedAddressId,
+    this.matchGlobalSelectedLocation = true,
   });
 
   /// When set (e.g. create-request local pick), prefer this over global provider.
   final LocationModel? currentLocation;
   final String? currentSavedAddressId;
 
+  /// When false (gift / someone-else / request destinations), do not treat the
+  /// user's main [selectedLocationProvider] as the highlighted selection.
+  final bool matchGlobalSelectedLocation;
+
   static Future<SavedAddressModel?> show(
     BuildContext context, {
     LocationModel? currentLocation,
     String? currentSavedAddressId,
+    bool matchGlobalSelectedLocation = true,
   }) async {
     return await showModalBottomSheet<SavedAddressModel>(
       context: context,
@@ -39,6 +45,7 @@ class AddressSelectionSheet extends ConsumerWidget {
       builder: (context) => AddressSelectionSheet(
         currentLocation: currentLocation,
         currentSavedAddressId: currentSavedAddressId,
+        matchGlobalSelectedLocation: matchGlobalSelectedLocation,
       ),
     );
   }
@@ -47,7 +54,8 @@ class AddressSelectionSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final savedAddressesAsync = ref.watch(savedAddressesProvider);
     final providerLocation = ref.watch(selectedLocationProvider);
-    final selectedLocation = currentLocation ?? providerLocation;
+    final selectedLocation = currentLocation ??
+        (matchGlobalSelectedLocation ? providerLocation : null);
 
     return Container(
       constraints: BoxConstraints(

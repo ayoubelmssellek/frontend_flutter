@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/client_order_model.dart';
-import 'package:food_app/providers/feature_flags_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'order_theme.dart';
 import 'order_helpers.dart';
@@ -32,6 +31,8 @@ class OrderDetailsPage extends ConsumerStatefulWidget {
 
 class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   late ClientOrder _currentOrder;
+  bool _loadingFull = false;
+  bool _loadFailed = false;
 
   String _resolveImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.trim().isEmpty) {
@@ -65,7 +66,42 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   void initState() {
     super.initState();
     _currentOrder = widget.order;
-    _refreshOrderData();
+    if (widget.order.items.isEmpty && widget.order.id > 0) {
+      _loadingFull = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadFullOrder();
+      });
+    } else {
+      _refreshOrderData();
+    }
+  }
+
+  Future<void> _loadFullOrder() async {
+    try {
+      final full = await ref
+          .read(orderRepositoryProvider)
+          .getOrderDetails(widget.order.id);
+      if (!mounted) return;
+      if (full.isEmpty) {
+        setState(() {
+          _loadingFull = false;
+          _loadFailed = true;
+        });
+        return;
+      }
+      ref.read(activeClientOrdersProvider.notifier).upsertOrder(full);
+      setState(() {
+        _currentOrder = full;
+        _loadingFull = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingFull = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   Future<void> _refreshOrderData() async {
@@ -102,7 +138,6 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final stores = widget.getUniqueStores(_currentOrder);
-    final featureFlagsAsync = ref.watch(featureFlagsProvider);
 
     return Scaffold(
       backgroundColor: greyBg,
@@ -133,50 +168,194 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: orderTr('order.help', 'Help'),
-            onPressed: _openHelpPage,
-            icon: const Icon(Icons.help_outline_rounded, color: black),
-          ),
+          if (!_loadingFull)
+            IconButton(
+              tooltip: orderTr('order.help', 'Help'),
+              onPressed: _openHelpPage,
+              icon: const Icon(Icons.help_outline_rounded, color: black),
+            ),
           const SizedBox(width: 8),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          _buildStatusOneLine(),
-          const SizedBox(height: 12),
-          _buildStoreCard(stores),
-          if (_hasLocationDetails) ...[
-            const SizedBox(height: 12),
-            _buildGiftBanner(),
-            _buildLocationDetailsCard(),
-          ],
-          if (_hasOrderNotes) ...[
-            const SizedBox(height: 12),
-            _buildOrderNotesCard(),
-          ],
-          const SizedBox(height: 12),
-          if (_currentOrder.deliveryDriver != null) ...[
-            _buildDriverCard(),
-            if (_currentOrder.status == OrderStatus.accepted) ...[
-              const SizedBox(height: 10),
-              featureFlagsAsync.when(
-                data: (flags) {
-                  if (!flags.showTrackOrder) return const SizedBox.shrink();
-                  return _buildTrackDriverButton();
-                },
-                loading: () => const SizedBox.shrink(),
-                error: (_, __) => const SizedBox.shrink(),
+      body: _loadingFull
+          ? _buildDetailsSkeleton()
+          : _loadFailed
+              ? _buildLoadFailed()
+              : ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    _buildStatusOneLine(),
+                    const SizedBox(height: 12),
+                    _buildStoreCard(stores),
+                    if (_hasLocationDetails) ...[
+                      const SizedBox(height: 12),
+                      _buildGiftBanner(),
+                      _buildLocationDetailsCard(),
+                    ],
+                    if (_hasOrderNotes) ...[
+                      const SizedBox(height: 12),
+                      _buildOrderNotesCard(),
+                    ],
+                    const SizedBox(height: 12),
+                    if (_currentOrder.deliveryDriver != null) ...[
+                      _buildDriverCard(),
+                      if (_currentOrder.status == OrderStatus.accepted) ...[
+                        const SizedBox(height: 10),
+                        _buildTrackDriverButton(),
+                      ],
+                      const SizedBox(height: 12),
+                    ],
+                    _buildItemsCard(),
+                    const SizedBox(height: 12),
+                    _buildSummaryCard(),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+    );
+  }
+
+  Widget _buildDetailsSkeleton() {
+    Widget bone({
+      double height = 16,
+      double? width,
+      BorderRadius? radius,
+    }) {
+      return Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8E8E8),
+          borderRadius: radius ?? BorderRadius.circular(10),
+        ),
+      );
+    }
+
+    Widget card({required Widget child}) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: child,
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        card(
+          child: Row(
+            children: [
+              bone(height: 40, width: 40, radius: BorderRadius.circular(12)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bone(height: 14, width: 140),
+                    const SizedBox(height: 8),
+                    bone(height: 12, width: 90),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 12),
+          ),
+        ),
+        const SizedBox(height: 12),
+        card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              bone(height: 14, width: 100),
+              const SizedBox(height: 12),
+              bone(height: 12),
+              const SizedBox(height: 8),
+              bone(height: 12, width: 180),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        card(
+          child: Column(
+            children: List.generate(3, (i) {
+              return Padding(
+                padding: EdgeInsets.only(bottom: i == 2 ? 0 : 12),
+                child: Row(
+                  children: [
+                    bone(
+                      height: 56,
+                      width: 56,
+                      radius: BorderRadius.circular(10),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          bone(height: 13),
+                          const SizedBox(height: 8),
+                          bone(height: 12, width: 100),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: 12),
+        card(
+          child: Column(
+            children: [
+              bone(height: 12),
+              const SizedBox(height: 10),
+              bone(height: 12),
+              const SizedBox(height: 10),
+              bone(height: 14, width: 120),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoadFailed() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              orderTr('order.errors.unexpected', 'Could not load order'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: black,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _loadingFull = true;
+                  _loadFailed = false;
+                });
+                _loadFullOrder();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(orderTr('common.retry', 'Retry')),
+            ),
           ],
-          _buildItemsCard(),
-          const SizedBox(height: 12),
-          _buildSummaryCard(),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
@@ -1199,11 +1378,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             orderTr('order.delivery_fee', 'Delivery Fee'),
             '${_currentOrder.deliveryFee.toStringAsFixed(2)} $currency',
           ),
-          if (_currentOrder.serviceFee > 0) ...[
+          const SizedBox(height: 10),
+          _buildSummaryRow(
+            orderTr('order.service_fee', 'Service Fee'),
+            '${_currentOrder.serviceFee.toStringAsFixed(2)} $currency',
+          ),
+          if (_currentOrder.collectFee > 0.009) ...[
             const SizedBox(height: 10),
             _buildSummaryRow(
-              orderTr('order.service_fee', 'Service Fee'),
-              '${_currentOrder.serviceFee.toStringAsFixed(2)} $currency',
+              orderTr('order.collect_fee', 'Collect Fee'),
+              '${_currentOrder.collectFee.toStringAsFixed(2)} $currency',
             ),
           ],
           if (_currentOrder.discountAmount > 0) ...[

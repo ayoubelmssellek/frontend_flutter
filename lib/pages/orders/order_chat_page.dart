@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/services/order_chat_controller.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -67,6 +69,15 @@ class _OrderChatPageState extends State<OrderChatPage> {
     super.initState();
     _chat = OrderChatController();
     _scrollController.addListener(_onScrollPositionChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        final container = ProviderScope.containerOf(context);
+        unawaited(
+          container.read(chatUnreadProvider.notifier).clearOrder(widget.orderId),
+        );
+      } catch (_) {}
+    });
 
     final peeked = OrderChatLocalStore.instance.peekMessages(widget.orderId);
     if (peeked != null && peeked.isNotEmpty) {

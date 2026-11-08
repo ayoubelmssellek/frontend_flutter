@@ -6,6 +6,7 @@ import 'package:food_app/pages/service_requests/create_service_request_page.dart
 import 'package:food_app/pages/service_requests/driver_request_history_page.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
@@ -44,7 +45,11 @@ class _ClientServiceRequestsPageState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load(silent: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // User opened Chats — clear the bottom-nav red dot.
+      ref.read(chatUnreadProvider.notifier).clearAll();
+      _load(silent: true);
+    });
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -118,6 +123,10 @@ class _ClientServiceRequestsPageState
     for (final entry in byDriver.entries) {
       final list = List<ServiceRequestModel>.from(entry.value);
       list.sort((a, b) {
+        // Prefer awaiting-confirm so Confirm is one tap away.
+        if (a.isDelivered != b.isDelivered) {
+          return a.isDelivered ? -1 : 1;
+        }
         final ta = _parseTime(a) ?? DateTime.fromMillisecondsSinceEpoch(0);
         final tb = _parseTime(b) ?? DateTime.fromMillisecondsSinceEpoch(0);
         final byTime = tb.compareTo(ta);
@@ -164,9 +173,10 @@ class _ClientServiceRequestsPageState
       ).then((_) => _load(silent: true));
       return;
     }
-    // Inbox already filters closed threads; only open live chats.
+        // Open live chats + delivered (awaiting confirm) even if age edge-cases.
     if (!ChatInboxRules.serviceRequestInInbox(req) &&
-        !ChatInboxRules.serviceRequestChatOpen(req)) {
+        !ChatInboxRules.serviceRequestChatOpen(req) &&
+        !req.isDelivered) {
       return;
     }
     Navigator.push(
@@ -213,7 +223,12 @@ class _ClientServiceRequestsPageState
     ).then((_) => _load(silent: true));
   }
 
-  String _statusLabel(String status) => srStatusLabelShort(status);
+  String _statusLabel(String status) {
+    if (status == 'delivered') {
+      return srTr('status_confirm_receipt', 'Confirm receipt');
+    }
+    return srStatusLabelShort(status);
+  }
 
   Color _statusColor(String status) {
     switch (status) {

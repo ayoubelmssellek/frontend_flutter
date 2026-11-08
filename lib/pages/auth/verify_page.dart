@@ -23,6 +23,8 @@ import 'package:food_app/core/error_mapper.dart'; // 🔥 ADDED
 import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:sms_autofill/sms_autofill.dart';
+import 'package:smart_auth/smart_auth.dart';
 
 class VerifyPage extends ConsumerStatefulWidget {
   final String flowType;
@@ -46,73 +48,358 @@ class VerifyPage extends ConsumerStatefulWidget {
   ConsumerState<VerifyPage> createState() => _VerifyPageState();
 }
 
-class _VerifyPageState extends ConsumerState<VerifyPage> {
+class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
   final TextEditingController _otpController = TextEditingController();
   final FocusNode _otpFocusNode = FocusNode();
 
   Timer? _countdownTimer;
-  int _countdown = 60;
+  int _countdown = 30;
   bool _isLoading = false;
+  bool _isSendingOtp = false;
   bool _isResending = false;
   String? _errorMessage;
   bool _isFirebaseBlocked = false;
   int _blockTimeRemaining = 86400; // 24 hours in seconds
+  /// false = Firebase SMS, true = Bird/Maileroo SMS fallback.
+  bool _usingMaileroo = false;
+  String _otpProvider = 'firebase';
+  bool _completingAuth = false;
+  bool _smsListenStarted = false;
+  /// True after dispose / intentional leave — stops OTP toasts + SMS loops.
+  bool _sessionClosed = false;
+  bool _mailerooConsentListening = false;
 
   @override
   void initState() {
     super.initState();
-    _startCountdown();
     _otpFocusNode.requestFocus();
-    
-    
-    // Check verification state first
+    // Firebase SMS Retriever only at start (no consent sheet → no activity kill).
+    unawaited(_startSmsAutoRead(includeUserConsent: false));
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
-        // Check if Firebase is blocked from previous attempts
         await _checkFirebaseBlockStatus();
-        
-        // Only clear data for new registration flows, NOT for verification
-        // When coming from registration page, the state should already be set
-        // by the sendOTP call in the registration page
-        
-        // For other flows, check if we need to send OTP
-        if (widget.flowType == 'forgot_password' || widget.flowType == 'change_phone') {
-          // Check if verification is already in progress
-          final isVerificationInProgress = await FirebaseAuthService.isVerificationInProgress();
-          if (!isVerificationInProgress) {
-            // We need to send OTP for these flows
-            await _sendInitialOTP();
-          } else {
-          }
-        }
-      } catch (e) {
-      }
+        if (!mounted || _sessionClosed || _isFirebaseBlocked) return;
+        // Production: Firebase first; Bird then Maileroo only if Firebase fails.
+        await _sendInitialOTP();
+      } catch (_) {}
     });
   }
 
-  Future<void> _sendInitialOTP() async {
+  /// Silent SMS Retriever (Firebase app-hash). User Consent is Maileroo-only
+  /// — starting consent on every visit was crashing the app when the sheet
+  /// appeared / when dispose removed the listener mid-await.
+  Future<void> _startSmsAutoRead({bool includeUserConsent = false}) async {
+    if (_sessionClosed) return;
+    if (!_smsListenStarted) {
+      _smsListenStarted = true;
+      try {
+        await SmsAutoFill().listenForCode();
+      } catch (_) {}
+    }
+    if (includeUserConsent) {
+      unawaited(_listenUserConsentSms());
+    }
+  }
+
+  Future<void> _restartSmsAutoRead({bool includeUserConsent = false}) async {
+    if (_sessionClosed) return;
     try {
-      
-      // Format phone for Firebase
-      String formattedPhone;
-      final cleanPhone = widget.phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
-      
-      if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
-        formattedPhone = '+212${cleanPhone.substring(1)}';
-      } else if (cleanPhone.length == 9) {
-        formattedPhone = '+212$cleanPhone';
-      } else if (cleanPhone.startsWith('212') && cleanPhone.length == 12) {
-        formattedPhone = '+$cleanPhone';
-      } else {
-        formattedPhone = '+212$cleanPhone';
+      await SmsAutoFill().unregisterListener();
+    } catch (_) {}
+    try {
+      // Only remove if we are not mid-consent await — removing while the
+      // system sheet is up can finish the Activity (app looks "closed").
+      if (!_mailerooConsentListening) {
+        SmartAuth.instance.removeUserConsentApiListener();
+        SmartAuth.instance.removeSmsRetrieverApiListener();
       }
-      
-      await FirebaseAuthService.sendOTP(phoneNumber: formattedPhone);
+    } catch (_) {}
+    _smsListenStarted = false;
+    await _startSmsAutoRead(includeUserConsent: includeUserConsent);
+  }
+
+  Future<void> _listenUserConsentSms() async {
+    if (_mailerooConsentListening || _sessionClosed) return;
+    _mailerooConsentListening = true;
+    try {
+      // One listen only. Re-arming in a tight loop stacked listeners and
+      // crashed when the consent UI + dispose raced.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (!mounted || _sessionClosed || _completingAuth) return;
+        try {
+          final res = await SmartAuth.instance.getSmsWithUserConsentApi();
+          if (!mounted || _sessionClosed || _completingAuth) return;
+          if (res.isCanceled) return;
+          if (!res.hasData) {
+            await Future.delayed(const Duration(milliseconds: 800));
+            continue;
+          }
+          final data = res.requireData;
+          final extracted = data.code ??
+              RegExp(r'\b(\d{6})\b').firstMatch(data.sms)?.group(1);
+          if (extracted != null && extracted.length == 6) {
+            _applyDetectedOtp(extracted);
+            return;
+          }
+        } catch (_) {
+          if (_sessionClosed || !mounted) return;
+          await Future.delayed(const Duration(seconds: 1));
+        }
+      }
+    } finally {
+      _mailerooConsentListening = false;
+    }
+  }
+
+  @override
+  void codeUpdated() {
+    final otp = code;
+    if (otp == null || otp.length < 6) return;
+    final digits = otp.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length < 6) return;
+    _applyDetectedOtp(digits.substring(0, 6));
+  }
+
+  void _applyDetectedOtp(String otp) {
+    if (!mounted || _completingAuth || _isFirebaseBlocked) return;
+    _otpController.value = TextEditingValue(
+      text: otp,
+      selection: TextSelection.collapsed(offset: otp.length),
+    );
+    Future.microtask(() => _verifyCode());
+  }
+
+  /// Firebase SMS auto-retrieval (Android) — no manual code entry.
+  void _onFirebaseAutoVerified(PhoneAuthCredential credential) {
+    if (!mounted || _usingMaileroo || _completingAuth || _isFirebaseBlocked) {
+      return;
+    }
+    final sms = credential.smsCode;
+    if (sms != null && sms.isNotEmpty) {
+      _otpController.value = TextEditingValue(
+        text: sms,
+        selection: TextSelection.collapsed(offset: sms.length),
+      );
+    }
+    Future.microtask(() => _verifyCode(alreadySignedIn: true));
+  }
+
+  String get _otpPurpose {
+    switch (widget.flowType) {
+      case 'client_register':
+        return 'client_register';
+      case 'driver_register':
+        return 'driver_register';
+      case 'forgot_password':
+        return 'forgot_password';
+      case 'change_phone':
+      case 'phone_change':
+        return 'change_phone';
+      default:
+        return widget.flowType;
+    }
+  }
+
+  Future<void> _logFirebaseSend() async {
+    try {
+      await ApiClient.dio.post(
+        '/otp/log-firebase-send',
+        data: {
+          'phone': widget.phoneNumber,
+          'purpose': _otpPurpose,
+          if (widget.userId != null) 'user_id': widget.userId,
+          if (widget.oldPhoneNumber != null) 'old_phone': widget.oldPhoneNumber,
+        },
+      );
+    } catch (_) {}
+  }
+
+  /// Bird or Maileroo SMS (Firebase fallback).
+  /// Returns null on success, or a human-readable error string on failure.
+  Future<String?> _sendFallbackSms({
+    required String trigger,
+    String? firebaseErrorCode,
+    String? provider,
+    bool announce = true,
+    bool armConsent = true,
+  }) async {
+    // Listen for SMS before/while the provider sends — otherwise the message
+    // can arrive before User Consent is armed and autofill never fires.
+    if (armConsent && !_sessionClosed) {
+      unawaited(_startSmsAutoRead(includeUserConsent: true));
+    }
+    try {
+      final response = await ApiClient.dio.post(
+        '/otp/send',
+        data: {
+          'phone': widget.phoneNumber,
+          'purpose': _otpPurpose,
+          'trigger': trigger,
+          if (provider != null && provider.isNotEmpty) 'provider': provider,
+          if (firebaseErrorCode != null && firebaseErrorCode.isNotEmpty)
+            'firebase_error_code': firebaseErrorCode,
+          if (widget.userId != null) 'user_id': widget.userId,
+          if (widget.oldPhoneNumber != null) 'old_phone': widget.oldPhoneNumber,
+        },
+      );
+      final ok = response.data is Map && response.data['success'] == true;
+      if (!ok) {
+        final msg = response.data is Map ? response.data['message'] : null;
+        return (msg is String && msg.isNotEmpty) ? msg : 'OTP send failed';
+      }
+      // HTTP succeeded = SMS was accepted. Leaving the page is NOT a send failure.
+      String used = provider ?? 'maileroo';
+      final data = response.data['data'];
+      if (data is Map && data['provider'] is String) {
+        used = data['provider'] as String;
+      }
+      if (mounted && !_sessionClosed) {
+        setState(() {
+          _usingMaileroo = true; // means "external SMS OTP", not Firebase
+          _otpProvider = used;
+          _errorMessage = null;
+        });
+        _startCountdown();
+        if (announce) {
+          MessageHandler.showMessage(context, 'success.otp_sent_sms');
+        }
+      }
+      return null;
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final msg = data is Map ? data['message'] : null;
+      if (msg is String && msg.isNotEmpty) return msg;
+      return 'OTP send failed (HTTP ${e.response?.statusCode ?? '?'})';
     } catch (e) {
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (mounted) {
+      return e.toString();
+    }
+  }
+
+  /// Firebase SMS only. Throws [FirebaseAuthException] on real Firebase failure
+  /// (from verificationFailed) so callers can fall back to Bird/Maileroo.
+  Future<bool> _sendFirebaseOtp({bool announce = false}) async {
+    await FirebaseAuthService.resendOTP(
+      widget.phoneNumber,
+      onAutoVerified: _onFirebaseAutoVerified,
+    );
+    if (!mounted) return false;
+    if (_completingAuth) return true;
+    setState(() {
+      _usingMaileroo = false;
+      _otpProvider = 'firebase';
+    });
+    _startCountdown();
+    unawaited(_logFirebaseSend());
+    if (announce) {
+      MessageHandler.showMessage(context, 'success.otp_sent_sms');
+    }
+    return true;
+  }
+
+  /// Firebase internal "Error code:39" / status 17499 = region/carrier SMS block
+  /// (common for some +212 / MENA numbers). Not an app bug — use Bird/Maileroo.
+  bool _isFirebaseRegionSmsBlock(FirebaseAuthException e) {
+    final msg = (e.message ?? '').toLowerCase();
+    return msg.contains('error code:39') ||
+        msg.contains('error code: 39') ||
+        msg.contains('17499') ||
+        msg.contains('code:39');
+  }
+
+  /// Paid SMS only after Firebase reported verificationFailed with a real code.
+  Future<void> _fallbackAfterFirebaseFailure(FirebaseAuthException e) async {
+    final regionBlock = _isFirebaseRegionSmsBlock(e);
+    debugPrint(
+      '[OTP] Firebase failed → fallback '
+      '(code=${e.code}, regionBlock=$regionBlock, message=${e.message})',
+    );
+    // Switch UI to external-SMS mode immediately so a late Firebase SMS
+    // (log: "code received with no active retrieval session") is verified
+    // against Bird/Maileroo, not the cleared Firebase session.
+    if (mounted && !_sessionClosed) {
+      setState(() {
+        _usingMaileroo = true;
+        _otpProvider = 'bird';
+        _errorMessage = null;
+      });
+    }
+    // Arm User Consent BEFORE the HTTP call — Bird/Maileroo has no Firebase
+    // app-hash; SMS can arrive while the API is still returning.
+    // Stay on this screen and accept the system consent sheet if it appears.
+    if (!_sessionClosed && mounted) {
+      unawaited(_restartSmsAutoRead(includeUserConsent: true));
+    }
+    final err = await _sendFallbackSms(
+      trigger: 'firebase_failed',
+      firebaseErrorCode: regionBlock ? 'error_code_39' : e.code,
+      armConsent: false,
+    );
+    // Firebase failing is expected when we fall back — never toast Firebase's
+    // error if Bird/Maileroo accepted the send.
+    if (err != null && mounted && !_sessionClosed) {
+      setState(() => _errorMessage = err);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    }
+  }
+
+  Future<void> _sendInitialOTP() async {
+    if (mounted) {
+      setState(() {
+        _isSendingOtp = true;
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+    try {
+      // Firebase FIRST. Bird then Maileroo only on FirebaseAuthException.
+      await FirebaseAuthService.sendOTP(
+        phoneNumber: widget.phoneNumber,
+        onAutoVerified: _onFirebaseAutoVerified,
+      );
+      // Send already accepted by Firebase — leaving the page must NOT be treated
+      // as failure (SMS can still arrive a few seconds later).
+      if (!mounted || _sessionClosed) return;
+      if (_completingAuth) return;
+      if (FirebaseAuthService.getCurrentUser() != null) {
+        Future.microtask(() => _verifyCode(alreadySignedIn: true));
+        return;
+      }
+      setState(() {
+        _usingMaileroo = false;
+        _otpProvider = 'firebase';
+        _errorMessage = null;
+      });
+      _startCountdown();
+      // Retriever only (Firebase SMS includes app hash).
+      unawaited(_startSmsAutoRead(includeUserConsent: false));
+      unawaited(_logFirebaseSend());
+      if (mounted && !_sessionClosed) {
+        MessageHandler.showMessage(context, 'success.otp_sent_sms');
+      }
+    } on FirebaseAuthException catch (e) {
+      // Proof Firebase failed: PhoneAuthProvider.verificationFailed → e.code
+      // e.g. too-many-requests, quota-exceeded, app-not-authorized, …
+      await _fallbackAfterFirebaseFailure(e);
+    } catch (e) {
+      // App/network bug — do NOT spend Bird/Maileroo credits.
+      debugPrint('[OTP] Non-Firebase error, no paid fallback: $e');
+      if (mounted && !_sessionClosed) {
+        setState(() => _errorMessage = e.toString());
         MessageHandler.showMessage(context, 'error.otp_send_failed');
+      }
+    } finally {
+      if (mounted && !_sessionClosed) {
+        setState(() {
+          _isSendingOtp = false;
+          if (!_completingAuth) _isLoading = false;
+        });
       }
     }
   }
@@ -157,7 +444,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
 
   void _startCountdown() {
     _countdownTimer?.cancel();
-    _countdown = 60;
+    _countdown = 30;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -188,100 +475,123 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
     }
   }
 
-Future<void> _verifyCode() async {
+Future<void> _verifyCode({bool alreadySignedIn = false}) async {
   if (_isFirebaseBlocked) {
-    // final hours = _blockTimeRemaining ~/ 3600;
-    // final minutes = (_blockTimeRemaining % 3600) ~/ 60;
-    // 🔥 UPDATED: استخدام النظام الجديد
     if (mounted) {
       MessageHandler.showMessage(context, 'error.firebase_blocked');
     }
     return;
   }
+  if (_completingAuth) return;
 
   final String code = _otpController.text.trim();
-  
-  if (code.isEmpty) {
-    setState(() => _errorMessage = tr('verify.errors.enter_code'));
-    _otpFocusNode.requestFocus();
-    return;
-  }
-  
-  if (code.length != 6) {
-    setState(() => _errorMessage = tr('verify.errors.code_length'));
-    _otpFocusNode.requestFocus();
-    return;
+
+  if (!alreadySignedIn) {
+    if (code.isEmpty) {
+      setState(() => _errorMessage = tr('verify.errors.enter_code'));
+      _otpFocusNode.requestFocus();
+      return;
+    }
+
+    if (code.length != 6) {
+      setState(() => _errorMessage = tr('verify.errors.code_length'));
+      _otpFocusNode.requestFocus();
+      return;
+    }
+
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      setState(() => _errorMessage = tr('verify.errors.code_numbers_only'));
+      _otpFocusNode.requestFocus();
+      return;
+    }
   }
 
-  if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
-    setState(() => _errorMessage = tr('verify.errors.code_numbers_only'));
-    _otpFocusNode.requestFocus();
-    return;
-  }
-
+  _completingAuth = true;
   setState(() {
     _isLoading = true;
     _errorMessage = null;
   });
 
   try {
+    if (alreadySignedIn) {
+      _usingMaileroo = false;
+      _otpProvider = 'firebase';
+      unawaited(_logFirebaseSend());
+    } else if (_usingMaileroo) {
+      final response = await ApiClient.dio.post(
+        '/otp/verify',
+        data: {
+          'phone': widget.phoneNumber,
+          'code': code,
+          'purpose': _otpPurpose,
+          if (widget.userId != null) 'user_id': widget.userId,
+          if (widget.oldPhoneNumber != null) 'old_phone': widget.oldPhoneNumber,
+        },
+      );
+      final body = response.data;
+      String? token;
+      if (body is Map) {
+        final data = body['data'];
+        if (data is Map) {
+          token = data['firebase_token']?.toString();
+        }
+      }
+      if (token == null || token.isEmpty) {
+        throw Exception('error.unknown');
+      }
+      await FirebaseAuthService.signInWithCustomToken(token);
+      _otpProvider = 'maileroo';
+    } else {
+      await FirebaseAuthService.verifyOTP(code);
+      _otpProvider = 'firebase';
+    }
 
-    // Step 1: Verify OTP with Firebase
-    final userCredential = await FirebaseAuthService.verifyOTP(code);
-
-    
-    // Step 2: Get Firebase UID
     final firebaseUid = FirebaseAuthService.getFirebaseUid();
-    
     if (firebaseUid == null) {
       throw Exception(tr('verify.errors.firebase_uid_failed'));
     }
-    
-    // Step 3: Verify the user is actually authenticated
+
     final currentUser = FirebaseAuthService.getCurrentUser();
     if (currentUser == null) {
       throw Exception(tr('verify.errors.firebase_not_logged_in'));
     }
-    
-    
-    // Step 4: Handle different flows
+
     switch (widget.flowType) {
       case 'client_register':
         await _completeClientRegistration(firebaseUid);
         break;
-        
       case 'driver_register':
         await _completeDriverRegistration(firebaseUid);
         break;
-        
       case 'forgot_password':
         await _handleForgotPassword(firebaseUid);
         break;
-        
       case 'change_phone':
+      case 'phone_change':
         await _handlePhoneChange(firebaseUid);
         break;
-        
       default:
-        // 🔥 UPDATED: استخدام النظام الجديد
         if (mounted) {
           MessageHandler.showMessage(context, 'error.unknown_flow');
         }
     }
   } on FirebaseAuthException catch (e) {
-    
-    // 🔥 UPDATED: استخدام FirebaseAuthService.getFirebaseErrorKey مباشرة
     if (mounted) {
-      MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
+      MessageHandler.showMessage(
+        context,
+        FirebaseAuthService.getFirebaseErrorKey(e),
+      );
     }
-    
+  } on DioException catch (e) {
+    if (mounted) {
+      MessageHandler.showMessage(context, ErrorMapper.handleDioError(e));
+    }
   } catch (e) {
-    
-    // 🔥 UPDATED: استخدام النظام الجديد
     if (mounted) {
       MessageHandler.showMessage(context, 'error.unknown');
     }
   } finally {
+    _completingAuth = false;
     if (mounted) {
       setState(() => _isLoading = false);
     }
@@ -305,6 +615,8 @@ Future<void> _completeClientRegistration(String firebaseUid) async {
       'password': registrationData['password'] ?? '',
       'password_confirmation': registrationData['password_confirmation'] ?? '',
       'firebase_uid': firebaseUid,
+      'otp_provider': _otpProvider,
+      'otp_channel': 'sms',
     };
 
     
@@ -401,6 +713,8 @@ Future<void> _completeDriverRegistration(String firebaseUid) async {
       'password_confirmation': registrationData['password_confirmation'] ?? '',
       'firebase_uid': firebaseUid,
       'avatar': registrationData['avatar'] ?? '',
+      'otp_provider': _otpProvider,
+      'otp_channel': 'sms',
     };
     
     // 🔥 Step 1: Register driver
@@ -507,6 +821,8 @@ Future<void> _handleForgotPassword(String firebaseUid) async {
       'firebase_uid': firebaseUid,
       'purpose': 'forgot_password',
       'phone': widget.phoneNumber,
+      'otp_provider': _otpProvider,
+      'otp_channel': 'sms',
     };
     
     // 🔥 Step 1: Verify Firebase token
@@ -623,6 +939,8 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       'phone': widget.phoneNumber,
       'old_phone': actualCurrentPhone,
       'user_id': widget.userId,
+      'otp_provider': _otpProvider,
+      'otp_channel': 'sms',
     };
     
     // 🔥 Step 2: Verify Firebase token and change phone
@@ -858,72 +1176,94 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
 
 
   Future<void> _resendCode() async {
-    if (_isFirebaseBlocked) {
-      // final hours = _blockTimeRemaining ~/ 3600;
-      // final minutes = (_blockTimeRemaining % 3600) ~/ 60;
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (mounted) {
-        MessageHandler.showMessage(context, 'error.firebase_blocked');
-      }
-      return;
-    }
-
+    // Resend: Firebase first (with auto-detect); Maileroo if Firebase fails.
     if (_countdown > 0) return;
-    
+
     setState(() {
       _isResending = true;
       _errorMessage = null;
     });
 
     try {
-      
-      // Format phone for Firebase
-      String formattedPhone;
-      final cleanPhone = widget.phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
-      
-      if (cleanPhone.startsWith('0') && cleanPhone.length == 10) {
-        formattedPhone = '+212${cleanPhone.substring(1)}';
-      } else if (cleanPhone.length == 9) {
-        formattedPhone = '+212$cleanPhone';
-      } else if (cleanPhone.startsWith('212') && cleanPhone.length == 12) {
-        formattedPhone = '+$cleanPhone';
-      } else {
-        formattedPhone = '+212$cleanPhone';
+      // Retriever only until we know the channel; Maileroo enables consent.
+      await _restartSmsAutoRead(includeUserConsent: false);
+      String? fallbackErr;
+      var sent = false;
+      // Firebase first; Bird/Maileroo only on real FirebaseAuthException.
+      try {
+        sent = await _sendFirebaseOtp(announce: false);
+      } on FirebaseAuthException catch (e) {
+        debugPrint('[OTP] Resend Firebase failed (${e.code}) → fallback');
+        fallbackErr = await _sendFallbackSms(
+          trigger: 'resend',
+          firebaseErrorCode: e.code,
+          announce: false,
+        );
+        sent = fallbackErr == null;
       }
-      
-      await FirebaseAuthService.resendOTP(formattedPhone);
-      
-      _startCountdown();
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (mounted) {
+      if (sent && mounted && !_sessionClosed && !_completingAuth) {
         MessageHandler.showMessage(context, 'success.otp_resent');
-      }
-      
-      _clearOtpField();
-      _otpFocusNode.requestFocus();
-      
-    } on FirebaseAuthException catch (e) {
-      
-      // 🔥 UPDATED: استخدام FirebaseAuthService.getFirebaseErrorKey مباشرة
-      if (mounted) {
-        MessageHandler.showMessage(context, FirebaseAuthService.getFirebaseErrorKey(e));
+        _clearOtpField();
+        _otpFocusNode.requestFocus();
+      } else if (!sent && mounted && !_sessionClosed) {
+        final err = fallbackErr ?? 'error.otp_send_failed';
+        setState(() => _errorMessage = err);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 8),
+          ),
+        );
       }
     } catch (e) {
-      
-      // 🔥 UPDATED: استخدام النظام الجديد
-      if (mounted) {
+      if (mounted && !_sessionClosed) {
         MessageHandler.showMessage(context, 'error.unknown');
       }
     } finally {
-      if (mounted) {
+      if (mounted && !_sessionClosed) {
         setState(() => _isResending = false);
       }
     }
   }
 
+  void _leaveVerifyPage() {
+    if (_sessionClosed) return;
+    _sessionClosed = true;
+    // Drop any leftover error/success snackbars so the previous page
+    // (forgot password / register) does not look like send failed.
+    if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+    }
+    // Let any in-flight consent await exit via the flag BEFORE removing
+    // listeners — removing while the system sheet is open closes the app.
+    try {
+      cancel();
+      SmsAutoFill().unregisterListener();
+    } catch (_) {}
+    if (!_mailerooConsentListening) {
+      try {
+        SmartAuth.instance.removeUserConsentApiListener();
+        SmartAuth.instance.removeSmsRetrieverApiListener();
+      } catch (_) {}
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   void dispose() {
+    _sessionClosed = true;
+    try {
+      cancel();
+      SmsAutoFill().unregisterListener();
+    } catch (_) {}
+    // Never remove consent listener while its await is still running.
+    if (!_mailerooConsentListening) {
+      try {
+        SmartAuth.instance.removeUserConsentApiListener();
+        SmartAuth.instance.removeSmsRetrieverApiListener();
+      } catch (_) {}
+    }
     _otpController.dispose();
     _otpFocusNode.dispose();
     _countdownTimer?.cancel();
@@ -942,13 +1282,27 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       });
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_isLoading && !_isSendingOtp && !_mailerooConsentListening,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _sessionClosed = true;
+          return;
+        }
+        // System back while sending / consent sheet — close safely.
+        if (!_isLoading && !_isSendingOtp) {
+          _leaveVerifyPage();
+        }
+      },
+      child: Scaffold(
       backgroundColor: greyBg,
       appBar: AppChrome.bar(
         title: Text(_getPageTitle()),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios),
-          onPressed: _isLoading ? null : () => Navigator.pop(context),
+          onPressed: (_isLoading || _isSendingOtp)
+              ? null
+              : _leaveVerifyPage,
         ),
         automaticallyImplyLeading: false,
       ),
@@ -1003,7 +1357,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                
+
                 if (_isFirebaseBlocked)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1034,10 +1388,14 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                 
                 const SizedBox(height: 30),
                 
-                TextField(
+                AutofillGroup(
+                  child: TextField(
                   controller: _otpController,
                   focusNode: _otpFocusNode,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  enableSuggestions: false,
                   textAlign: TextAlign.center,
                   maxLength: 6,
                   style: const TextStyle(
@@ -1046,7 +1404,8 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                     color: AppColors.primary, // secondaryRed
                     letterSpacing: 8,
                   ),
-                  enabled: !_isFirebaseBlocked && !_isLoading,
+                  // Keep enabled while waiting for SMS so autofill can write the code.
+                  enabled: !_isFirebaseBlocked && !_completingAuth && !_isSendingOtp,
                   decoration: InputDecoration(
                     counterText: "",
                     hintText: "••••••",
@@ -1095,6 +1454,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                   ),
                   onChanged: _isFirebaseBlocked ? null : _onOtpChanged,
                   onSubmitted: _isFirebaseBlocked ? null : (_) => _verifyCode(),
+                ),
                 ),
                 const SizedBox(height: 12),
                 
@@ -1254,6 +1614,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
             ),
           ),
         ),
+      ),
       ),
     );
   }

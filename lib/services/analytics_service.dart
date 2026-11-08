@@ -1,5 +1,4 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:flutter/foundation.dart';
 
 /// Fire-and-forget Firebase Analytics for client product insights.
 /// Never await this on the UI critical path — all methods return immediately.
@@ -42,9 +41,6 @@ class AppAnalytics {
           parameters: cleaned.isEmpty ? null : cleaned,
         );
       } catch (e) {
-        if (kDebugMode) {
-          debugPrint('[AppAnalytics] $name failed: $e');
-        }
       }
     }();
   }

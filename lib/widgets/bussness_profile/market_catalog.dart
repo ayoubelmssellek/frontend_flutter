@@ -397,14 +397,12 @@ class MarketProductTile extends ConsumerWidget {
     );
 
     return InkWell(
-      onTap: open
-          ? () => openMarketProductModal(
-                context,
-                product: product,
-                shop: shop,
-                ref: ref,
-              )
-          : null,
+      onTap: () => openMarketProductModal(
+        context,
+        product: product,
+        shop: shop,
+        ref: ref,
+      ),
       borderRadius: BorderRadius.circular(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,14 +467,12 @@ class MarketProductTile extends ConsumerWidget {
                   child: _AddCircleButton(
                     enabled: open,
                     quantity: qty,
-                    onTap: open
-                        ? () => openMarketProductModal(
-                              context,
-                              product: product,
-                              shop: shop,
-                              ref: ref,
-                            )
-                        : null,
+                    onTap: () => openMarketProductModal(
+                      context,
+                      product: product,
+                      shop: shop,
+                      ref: ref,
+                    ),
                   ),
                 ),
               ],
@@ -507,19 +503,19 @@ class MarketProductTile extends ConsumerWidget {
               height: 1.2,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            variable
-                ? variablePriceLabel(unit: productUnit(product))
-                : _fixedPriceLabel(product),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: compact ? 12.5 : 13.5,
-              fontWeight: FontWeight.w700,
-              color: variable ? AppColors.muted : AppColors.ink,
+          if (!variable) ...[
+            const SizedBox(height: 4),
+            Text(
+              _fixedPriceLabel(product),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 12.5 : 13.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -530,7 +526,7 @@ class MarketProductTile extends ConsumerWidget {
         double.tryParse(product['final_price']?.toString() ?? '') ?? 0;
     final price = double.tryParse(product['price']?.toString() ?? '') ?? 0;
     final value = finalP > 0 ? finalP : price;
-    final currency = _mTr('common.currency', 'MAD');
+    final currency = _mTr('common.currency', 'DH');
     return '${value.toStringAsFixed(2)} $currency';
   }
 }

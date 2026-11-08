@@ -1,5 +1,5 @@
 // lib/widgets/home_page/promotional_banners.dart
-// ✅ API ONLY - Section hidden until banners arrive, then shows smoothly
+// SWR: show last snapshot immediately, then refresh in background.
 
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -10,6 +10,7 @@ import 'package:food_app/providers/promotional_banners_provider/promotional_bann
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/api_section_width_reveal.dart';
 
 const int _defaultBannerSeconds = 5;
 const int _storeBannerSeconds = 8;
@@ -86,10 +87,8 @@ class _PromotionalBannersSectionState
     for (final item in rawList) {
       if (item is! Map) continue;
 
-      // Check active
       if (item['active'] == false) continue;
 
-      // Check dates
       try {
         if (item['starts_at'] != null) {
           final starts = DateTime.parse(item['starts_at']);
@@ -115,7 +114,6 @@ class _PromotionalBannersSectionState
           id: item['id'],
           storeId: parsedStoreId,
           imageUrl: imageUrl.toString(),
-          // Store-linked banners stay longer so users can notice/click them.
           duration: parsedStoreId != null
               ? _storeBannerSeconds
               : _defaultBannerSeconds,
@@ -144,113 +142,115 @@ class _PromotionalBannersSectionState
     return true;
   }
 
+  void _syncBanners(List<BannerItem> banners) {
+    if (_sameBannerSet(banners)) return;
+    _banners = banners;
+    _currentIndex = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _startAutoPlay();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = context.locale.languageCode;
     final bannersAsync = ref.watch(promotionalBannersProvider(lang));
 
     return bannersAsync.when(
-      // ✅ Hidden while loading - no spinner, no placeholder, nothing
-      loading: () => const SizedBox.shrink(),
-
-      // ✅ Hidden on error - fail silently
-      error: (_, __) => const SizedBox.shrink(),
-
-      // ✅ Show only when data arrives
+      loading: () => _banners.isEmpty
+          ? const SizedBox.shrink()
+          : _buildCarousel(_banners),
+      error: (_, __) => _banners.isEmpty
+          ? const SizedBox.shrink()
+          : _buildCarousel(_banners),
       data: (result) {
         final banners = _parseApiBanners(result);
-
-        // No banners from API → show nothing
-        if (banners.isEmpty) return const SizedBox.shrink();
-
-        // First time data arrives → set banners and start timer
-        if (_banners.isEmpty || !_sameBannerSet(banners)) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              setState(() {
-                _banners = banners;
-                _currentIndex = 0;
-              });
-              _startAutoPlay();
-            }
-          });
+        if (banners.isEmpty) {
+          _autoPlayTimer?.cancel();
+          _banners = [];
           return const SizedBox.shrink();
         }
 
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: Column(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: CarouselSlider.builder(
-                  carouselController: _carouselController,
-                  itemCount: _banners.length,
-                  options: CarouselOptions(
-                    height: 180,
-                    viewportFraction: 1.0,
-                    autoPlay: false, // Controlled by custom timer
-                    enableInfiniteScroll: true,
-                    onPageChanged: (index, _) {
-                      if (mounted) {
-                        setState(() => _currentIndex = index);
-                        _startAutoPlay();
-                      }
-                    },
-                  ),
-                  itemBuilder: (context, index, _) {
-                    final banner = _banners[index];
-                    return GestureDetector(
-                      onTap: banner.storeId == null
-                          ? null
-                          : () => openStoreProfileById(
+        // Paint this frame from provider (cache or fresh) — no blank flash.
+        _syncBanners(banners);
+        return _buildCarousel(banners);
+      },
+    );
+  }
+
+  Widget _buildCarousel(List<BannerItem> banners) {
+    return ApiSectionWidthReveal(
+      visible: true,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: CarouselSlider.builder(
+                carouselController: _carouselController,
+                itemCount: banners.length,
+                options: CarouselOptions(
+                  height: 180,
+                  viewportFraction: 1.0,
+                  autoPlay: false,
+                  enableInfiniteScroll: true,
+                  onPageChanged: (index, _) {
+                    if (mounted) {
+                      setState(() => _currentIndex = index);
+                      _startAutoPlay();
+                    }
+                  },
+                ),
+                itemBuilder: (context, index, _) {
+                  final banner = banners[index];
+                  return GestureDetector(
+                    onTap: banner.storeId == null
+                        ? null
+                        : () => openStoreProfileById(
                               context: context,
                               ref: ref,
                               storeId: banner.storeId!,
                             ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: CustomNetworkImage(
-                          imageUrl: banner.imageUrl,
-                          fit: BoxFit.cover,
-                          width: MediaQuery.of(context).size.width,
-                          height: 180,
-                          placeholder: 'default',
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Dots indicator
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: _banners.asMap().entries.map((entry) {
-                  final isActive = _currentIndex == entry.key;
-                  return GestureDetector(
-                    onTap: () => _carouselController.animateToPage(entry.key),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      width: isActive ? 24.0 : 8.0,
-                      height: 8.0,
-                      margin: const EdgeInsets.symmetric(horizontal: 4.0),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        color: isActive
-                            ? secondaryRed
-                            : greyText.withOpacity(0.3),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: CustomNetworkImage(
+                        imageUrl: banner.imageUrl,
+                        fit: BoxFit.cover,
+                        width: MediaQuery.of(context).size.width,
+                        height: 180,
+                        placeholder: 'default',
                       ),
                     ),
                   );
-                }).toList(),
+                },
               ),
-            ],
-          ),
-        );
-      },
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: banners.asMap().entries.map((entry) {
+                final isActive = _currentIndex == entry.key;
+                return GestureDetector(
+                  onTap: () => _carouselController.animateToPage(entry.key),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    width: isActive ? 24.0 : 8.0,
+                    height: 8.0,
+                    margin: const EdgeInsets.symmetric(horizontal: 4.0),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: isActive
+                          ? secondaryRed
+                          : greyText.withOpacity(0.3),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/secure_storage.dart';
+import 'package:food_app/pages/ai_chat/ai_shopping_chat_page.dart';
 
 class AuthRepository {
   final FlutterSecureStorage storage = const FlutterSecureStorage();
@@ -59,12 +60,23 @@ class AuthRepository {
     } catch (_) {}
   }
 
-  Future<Map<String, dynamic>> login(String phone, String password) async {
+  Future<Map<String, dynamic>> login(
+    String phone,
+    String password, {
+    String? fcmToken,
+  }) async {
     final watch = Stopwatch()..start();
     try {
+      final payload = <String, dynamic>{
+        'number_phone': phone,
+        'password': password,
+      };
+      if (fcmToken != null && fcmToken.length >= 20) {
+        payload['fcm_token'] = fcmToken;
+      }
       final res = await ApiClient.dio.post(
         '/login',
-        data: {'number_phone': phone, 'password': password},
+        data: payload,
       );
 
       final data = res.data;
@@ -102,6 +114,8 @@ class AuthRepository {
     required String password,
     required String passwordConfirmation,
     required String firebaseUid,
+    String? otpProvider,
+    String? otpChannel,
   }) async {
     final watch = Stopwatch()..start();
     try {
@@ -113,6 +127,8 @@ class AuthRepository {
           'password': password,
           'password_confirmation': passwordConfirmation,
           'firebase_uid': firebaseUid,
+          if (otpProvider != null) 'otp_provider': otpProvider,
+          if (otpChannel != null) 'otp_channel': otpChannel,
         },
       );
 
@@ -162,6 +178,8 @@ class AuthRepository {
     required String passwordConfirmation,
     required String firebaseUid,
     File? avatar,
+    String? otpProvider,
+    String? otpChannel,
   }) async {
     final watch = Stopwatch()..start();
     try {
@@ -171,6 +189,8 @@ class AuthRepository {
         'password': password,
         'password_confirmation': passwordConfirmation,
         'firebase_uid': firebaseUid,
+        if (otpProvider != null) 'otp_provider': otpProvider,
+        if (otpChannel != null) 'otp_channel': otpChannel,
       });
 
       if (avatar != null) {
@@ -316,6 +336,11 @@ class AuthRepository {
     await SecureStorage.deleteToken();
     await _clearUserSnapshot();
     ApiClient.clearAuthHeader();
+    // AI shopping chat is cached on-device — wipe it so the next session
+    // (or another account) never sees the previous conversation.
+    try {
+      await AiShoppingChatPage.clearPersistedSession();
+    } catch (_) {}
 
     return {'success': true, 'message_key': 'auth.success.logout'};
   }
@@ -857,6 +882,58 @@ class AuthRepository {
     }
   }
 
+  /// Light Uniqque Market hub tiles (name + image), no product list.
+  Future<Map<String, dynamic>> getBusinessCatalogHub(String businessId) async {
+    try {
+      final res = await ApiClient.dio.get('/business/$businessId/catalog-hub');
+      final responseData = res.data as Map<String, dynamic>;
+
+      return {
+        'success': responseData['success'] == true,
+        'message_key': responseData['message_key'] ?? 'catalog.hub_fetched',
+        'data': responseData['data'] is List
+            ? responseData['data'] as List<dynamic>
+            : <dynamic>[],
+      };
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
+    }
+  }
+
+  /// Products for one market hub / department only.
+  Future<Map<String, dynamic>> getBusinessCatalogHubProducts({
+    required String businessId,
+    required String hubName,
+  }) async {
+    try {
+      final encoded = Uri.encodeComponent(hubName);
+      final res = await ApiClient.dio.get(
+        '/business/$businessId/catalog-hub/$encoded/products',
+      );
+      final responseData = res.data as Map<String, dynamic>;
+
+      return {
+        'success': responseData['success'] == true,
+        'message_key':
+            responseData['message_key'] ?? 'auth.success.products_fetched',
+        'hub': responseData['hub']?.toString() ?? hubName,
+        'data': responseData['data'] is List
+            ? responseData['data'] as List<dynamic>
+            : <dynamic>[],
+      };
+    } on DioException catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleDioError(e)};
+    } on SocketException {
+      return {'success': false, 'error_key': 'error.no_internet'};
+    } catch (e) {
+      return {'success': false, 'error_key': ErrorMapper.handleGenericError(e)};
+    }
+  }
+
   Future<Map<String, dynamic>> getBusinessPacks(String businessId) async {
     try {
       final res = await ApiClient.dio.get('/business/$businessId/packs');
@@ -1170,6 +1247,9 @@ class AuthRepository {
       await SecureStorage.deleteToken();
       await _clearUserSnapshot();
       ApiClient.clearAuthHeader();
+      try {
+        await AiShoppingChatPage.clearPersistedSession();
+      } catch (_) {}
 
       return {
         'success': true,
@@ -1191,6 +1271,8 @@ class AuthRepository {
     required String phone,
     int? userId,
     String? oldPhone,
+    String? otpProvider,
+    String? otpChannel,
   }) async {
     try {
       final data = {
@@ -1199,8 +1281,9 @@ class AuthRepository {
         'phone': phone,
         if (userId != null) 'user_id': userId,
         if (oldPhone != null) 'old_phone': oldPhone,
+        if (otpProvider != null) 'otp_provider': otpProvider,
+        if (otpChannel != null) 'otp_channel': otpChannel,
       };
-
       final res = await ApiClient.dio.post(
         '/verify-firebase-token',
         data: data,

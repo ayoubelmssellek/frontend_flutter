@@ -338,13 +338,19 @@ class OrderRepository {
   Future<ClientOrder> getOrderDetails(int orderId) async {
     try {
       await ApiClient.setAuthHeader();
-      final res = await ApiClient.dio.get('/orders/$orderId');
+      final res = await ApiClient.dio.get('/client/orders/$orderId');
 
-      if (res.data['success'] == true) {
-        return ClientOrder.fromJson(res.data['order']);
-      } else {
-        throw Exception(res.data['message'] ?? 'Failed to load order details');
+      final data = res.data;
+      if (data is Map && data['success'] == true) {
+        final orderNode = data['order'] ?? data['data'];
+        if (orderNode is Map) {
+          return ClientOrder.fromJson(Map<String, dynamic>.from(orderNode));
+        }
       }
+      throw Exception(
+        (data is Map ? data['message'] : null)?.toString() ??
+            'Failed to load order details',
+      );
     } on DioException catch (e) {
       throw Exception(ErrorMapper.handleDioError(e));
     } on SocketException {

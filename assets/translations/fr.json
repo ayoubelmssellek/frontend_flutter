@@ -56,11 +56,14 @@
     "budget": "Budget client",
     "budget_only": "Budget client : {amount} {currency}",
     "budget_for_product": "{amount} {currency} · {name}",
-    "custom": "Personnalisé",
-    "custom_amount": "Montant (MAD)"
+    "typical_unit_price": "Prix courant ≈ {amount} {currency}/{unit}",
+    "budget_estimate": "Environ {qty}",
+    "estimate_unavailable": "Ajoutez un prix courant par unité dans le tableau de bord pour afficher l’estimation kg/L de ce budget",
+    "custom": "Ajouter votre prix",
+    "custom_amount": "Entrez votre prix (DH)"
   },
   "common": {
-    "currency": "MAD",
+    "currency": "DH",
     "discount": "Remise",
     "products": "produits",
     "unknown_product": "Produit Inconnu",
@@ -72,8 +75,8 @@
     "invalid_characters_patterns": "The text contains invalid patterns",
     "extra": "Supplément",
     "hello": "Bonjour",
-    "password_invalid_sql_pattern": "Mot de passe contient un motif non valide",
-    "password_invalid_pattern": "Mot de passe contient un motif non valide",
+     "password_invalid_sql_pattern": "Mot de passe contient un motif non valide",
+      "password_invalid_pattern": "Mot de passe contient un motif non valide",
     "welcome": "Bienvenue",
     "loading": "Chargement...",
     "close": "Fermer",
@@ -86,7 +89,7 @@
     "delivery_app": "Application de livraison",
     "refresh": "Actualiser",
     "refresh_failed": "Échec de l'actualisation des données",
-    "new_password": "Nouveau mot de passe",
+      "new_password": "Nouveau mot de passe",
     "confirm_password": "Confirmer le mot de passe",
     "cancel": "Annuler",
     "ok": "OK",
@@ -145,7 +148,9 @@
     "category": "Catégorie",
     "store": "Boutique",
     "original": "Original",
-    "special_offer": "Offre spéciale"
+    "special_offer": "Offre spéciale",
+    "offer": "Offre",
+    "offers_available": "Offres disponibles"
   },
   "restaurant_offers": {
     "applies_entire_store": "S'applique à toute la boutique",
@@ -154,12 +159,12 @@
     "valid_until": "Valable jusqu'au {date}"
   },
   "user_info_widget": {
-    "enter_address_manually": "Entrez l'adresse manuellement",
-    "manual_address_description": "Veuillez entrer votre adresse manuellement",
-    "street_address": "Adresse de la rue",
-    "please_enter_street": "Veuillez entrer l'adresse de la rue",
-    "address_saved": "Adresse enregistrée avec succès",
-    "save_address": "Enregistrer l'adresse",
+      "enter_address_manually": "Entrez l'adresse manuellement",
+  "manual_address_description": "Veuillez entrer votre adresse manuellement",
+  "street_address": "Adresse de la rue",
+  "please_enter_street": "Veuillez entrer l'adresse de la rue",
+  "address_saved": "Adresse enregistrée avec succès",
+  "save_address": "Enregistrer l'adresse",
     "user_information": "Informations utilisateur",
     "delivery_address": "Adresse de livraison",
     "delivery_to": "Livrer à",
@@ -241,7 +246,7 @@
     "management": "• Gestion des commandes"
   },
   "cart_bottom_bar": {
-    "view_cart": "Voir le panier ({count} articles) - {total} MAD",
+    "view_cart": "Voir le panier ({count} articles) - {total} DH",
     "request_weighable": "Demander {count} article(s) au poids",
     "view_cart_request": "Voir le panier ({count}) — demander un service"
   },
@@ -278,16 +283,16 @@
   "product_modal": {
     "unknown_product": "Produit inconnu",
     "product": "Produit",
-    "price_dh": "{price} MAD",
+    "price_dh": "{price} DH",
     "extras_question": "Voulez-vous des extras ?",
     "extras_answer": "Choisissez jusqu'à 5 extras ({currentTotalExtras}/5 sélectionnés)",
     "extra": "Extra",
-    "extra_price": "+{price} MAD",
+    "extra_price": "+{price} DH",
     "quantity": "Quantité",
     "kilograms": "Kilogrammes (kg)",
     "amount_unit": "Quantité ({unit})",
     "kg_value": "{n} kg",
-    "button_with_total": "{action} {quantity} pour {total} MAD",
+    "button_with_total": "{action} {quantity} pour {total} DH",
     "currently_closed": "Actuellement fermé"
   },
   "market_catalog": {
@@ -459,8 +464,8 @@
     "deactivate_account": "Désactiver le compte",
     "deactivate_account_description": "Désactiver temporairement votre compte avec une période de grâce de 15 jours"
   },
-  "register_page": {
-    "name_invalid_characters": "Le nom contient des caractères non valides",
+    "register_page": {
+      "name_invalid_characters": "Le nom contient des caractères non valides",
     "title": "Créer un nouveau compte",
     "welcome_title": "Rejoignez-nous aujourd'hui",
     "welcome_subtitle": "Créez votre compte pour commencer à commander",
@@ -478,7 +483,7 @@
     "passwords_not_match": "Les mots de passe ne correspondent pas",
     "create_account_button": "Créer le compte"
   },
-  "delivery_men_section": {
+    "delivery_men_section": {
     "ratings_reviews": "Notes et avis",
     "delivery_stats": "Statistiques de livraison",
     "no_reviews_yet": "Aucun avis pour le moment",
@@ -526,7 +531,7 @@
     "currently_closed": "Actuellement fermé"
   },
   "order_confirmation": {
-    "additional_notes": "Notes supplémentaires",
+        "additional_notes": "Notes supplémentaires",
     "title": "Confirmation de Commande",
     "success_title": "Commande Confirmée !",
     "success_message": "Votre commande a été passée avec succès",
@@ -611,6 +616,12 @@
     "error_new_password_required": "Nouveau mot de passe requis",
     "error_name_required": "Nom requis",
     "error_firebase_uid_required": "UID Firebase requis",
+    "error_firebase_token_required": "La vérification du téléphone est requise",
+    "error_firebase_token_invalid": "Échec de la vérification du téléphone. Veuillez demander un nouveau code",
+    "error_firebase_token_expired": "La session de vérification a expiré. Veuillez demander un nouveau code",
+    "error_firebase_phone_missing": "La vérification ne contenait pas de numéro de téléphone. Veuillez réessayer",
+    "error_firebase_verification_unavailable": "Le service de vérification est temporairement indisponible. Veuillez réessayer",
+    "error_reset_token_invalid": "Le lien de réinitialisation a expiré ou a déjà été utilisé. Veuillez vérifier à nouveau votre téléphone",
     "error_avatar_required": "Avatar requis",
     "success_request_submitted_successfully": "Demande soumise avec succès",
     "error_phone_already_taken": "Numéro de téléphone déjà utilisé",
@@ -820,7 +831,7 @@
     "s9_address5": "Maroc",
     "s10_title": "10. Comment pouvez-vous consulter, mettre à jour ou supprimer les données que nous collectons auprès de vous ?",
     "s10_body1": "Selon les lois applicables de votre pays, vous pouvez avoir le droit de demander l'accès aux informations personnelles que nous collectons auprès de vous, des détails sur la manière dont nous les traitons, de corriger les inexactitudes ou de supprimer vos informations personnelles. Vous pouvez également avoir le droit de retirer votre consentement à notre traitement de vos informations personnelles. Ces droits peuvent être limités dans certaines circonstances par la loi applicable. Pour demander de consulter, mettre à jour ou supprimer vos informations personnelles, veuillez visiter : Disponible via la section profil dans l'application.",
-    "toc_11": "COMMENT SUPPRIMER VOTRE COMPTE ?",
+      "toc_11": "COMMENT SUPPRIMER VOTRE COMPTE ?",
     "s11_title": "11. COMMENT SUPPRIMER VOTRE COMPTE ?",
     "s11_short": "Vous pouvez supprimer votre compte via les paramètres de l'application avec une période de grâce de 15 jours pour récupération.",
     "s11_sub1": "Processus de suppression de compte",
@@ -882,7 +893,7 @@
     "take_photo": "Prendre une photo",
     "image_required": "Image requise",
     "phone_number_invalid": "Numéro de téléphone invalide",
-    "confirm_password_required": "Confirmation du mot de passe requise",
+      "confirm_password_required": "Confirmation du mot de passe requise",
     "password_too_short": "Mot de passe trop court",
     "name_invalid_characters": "Le nom contient des caractères invalides",
     "welcome_back": "Bon retour",
@@ -1001,7 +1012,7 @@
     "error_message": "Échec de la soumission de la suggestion. Veuillez réessayer.",
     "dismissed_message": "Vous avez ignoré l'invite de suggestion de magasin."
   },
-  "error": {
+    "error": {
     "no_internet": "Pas de connexion internet",
     "timeout": "Connexion lente, vérifiez votre connexion et réessayez",
     "unknown": "Une erreur inconnue s'est produite, veuillez réessayer plus tard",
@@ -1010,7 +1021,7 @@
     "phone_not_found": "Numéro de téléphone non trouvé",
     "otp_send_failed": "Échec de l'envoi du code de vérification"
   },
-  "update_dialog": {
+    "update_dialog": {
     "update_required": "Mise à jour requise",
     "update_available": "Mise à jour disponible",
     "version": "Version",
@@ -1028,6 +1039,8 @@
     "home": "Accueil",
     "search": "Recherche",
     "chats": "Messages",
+    "confirm_chats_nudge": "Veuillez confirmer la réception de votre commande",
+    "market_quick_access": "Sélection marché",
     "cart": "Panier",
     "favorites": "Favoris",
     "you": "Vous",
@@ -1107,8 +1120,9 @@
     "subtotal": "Sous-total",
     "delivery_fee": "Frais de livraison",
     "service_fee": "Frais de service",
+    "collect_fee": "Frais de courses",
     "total": "Total",
-    "currency": "MAD",
+    "currency": "DH",
     "delivery_preference": "Préférence de livraison",
     "all_partners": "Tous les partenaires",
     "fastest_delivery": "Livraison la plus rapide",
@@ -1305,7 +1319,7 @@
     "privacy_policy": "Politique de confidentialité"
   },
   "delivery_profile_state": {
-    "load_user_error": "Erreur de chargement des données utilisateur",
+        "load_user_error": "Erreur de chargement des données utilisateur",
     "failed_check_auth": "Échec de la vérification du statut de connexion",
     "failed_load_user_data": "Échec du chargement des données utilisateur",
     "token_error": "Session expirée, veuillez vous reconnecter",
@@ -1322,7 +1336,7 @@
     "delivered_on": "Livré le",
     "all": "Toutes"
   },
-  "categories": {
+    "categories": {
     "restaurants": "Restaurants",
     "shop": "Magasins",
     "electronics": "Électronique",
@@ -1338,7 +1352,7 @@
     "status": "Statut"
   },
   "order": {
-    "additional_notes": "Notes supplémentaires",
+        "additional_notes": "Notes supplémentaires",
     "cancel_order": "Annuler la commande",
     "cancel_reason": "Pourquoi voulez-vous annuler ?",
     "cancel_reasons": {
@@ -1372,6 +1386,21 @@
       "preparing": "En préparation",
       "on_the_way": "En chemin"
     },
+    "active_card": {
+      "waiting_confirm": "En attente de confirmation",
+      "accepted": "Acceptée",
+      "on_the_way": "En chemin",
+      "delivered": "Livrée",
+      "cancelled": "Annulée",
+      "step_placed": "Passée",
+      "step_pending": "En attente",
+      "step_accepted": "Acceptée",
+      "step_delivered": "Livrée",
+      "order_number": "Commande #{id}",
+      "see_details": "Voir les détails",
+      "track_driver": "Suivre le livreur",
+      "view": "Voir"
+    },
     "total": "Total",
     "subtotal": "Sous-total",
     "subtotal_before_discount": "Sous-total avant remises",
@@ -1387,6 +1416,7 @@
     "discount": "Remise",
     "delivery_fee": "Frais de livraison",
     "service_fee": "Frais de service",
+    "collect_fee": "Frais de courses",
     "location_details": "Details de localisation",
     "location_name": "Lieu",
     "building_name": "Batiment",
@@ -1442,7 +1472,7 @@
     }
   },
   "currency": {
-    "mad": "MAD",
+    "mad": "DH",
     "dh": "DH"
   },
   "time": {
@@ -1502,7 +1532,7 @@
     "phone_not_found": "Numéro de téléphone non trouvé",
     "phone_exists": "Numéro de téléphone déjà existant",
     "success_phone_changed": "Numéro de téléphone changé avec succès",
-    "error_user_data_missing": "Les données de l’utilisateur sont manquantes",
+     "error_user_data_missing": "Les données de l’utilisateur sont manquantes",
     "image_required": "L’image est requise",
     "phone_length": "Le numéro de téléphone doit comporter au moins 10 chiffres"
   },
@@ -1525,7 +1555,7 @@
     "order_created": "Commande créée avec succès",
     "order_cancelled": "Commande annulée avec succès",
     "otp_sent": "Code de vérification envoyé avec succès",
-    "password_changed": "Mot de passe changé avec succès",
+        "password_changed": "Mot de passe changé avec succès",
     "otp_resent": "Code de vérification renvoyé avec succès"
   },
   "cart": {
@@ -1657,12 +1687,12 @@
     "contactless_delivery": "Livraison sans contact",
     "leave_at_door": "Laisser à la porte",
     "hand_it_to_me": "Me le remettre en main propre",
-    "success": {
-      "now_online": "Vous êtes maintenant en ligne"
-    },
-    "now_offline": "Vous êtes maintenant hors ligne",
-    "now": "Maintenant",
-    "session_expired_toggle_status": "La session a expiré pendant la bascule de statut"
+     "success": {
+    "now_online": "Vous êtes maintenant en ligne"
+  },
+  "now_offline": "Vous êtes maintenant hors ligne",  
+  "now": "Maintenant",
+  "session_expired_toggle_status": "La session a expiré pendant la bascule de statut"
   },
   "payment": {
     "payment": "Paiement",
@@ -1735,23 +1765,23 @@
     "success_rating_submitted": "Évaluation soumise avec succès",
     "success_rating_skipped": "Évaluation ignorée avec succès",
     "error_invalid_rating": "Évaluation invalide",
-    "rate_your_experience": "Évaluez votre expérience",
-    "rate_driver_message_prefix": "Comment était votre expérience de livraison avec ",
+    "rate_your_experience": "Comment était votre livraison ?",
+    "rate_driver_message_prefix": "Comment était la livraison avec ",
     "rate_driver_message_suffix": " ?",
-    "rate_driver_message": "Comment était votre expérience de livraison avec %s ?",
+    "rate_driver_message": "Comment était la livraison avec %s ?",
     "last_delivery": "Dernière livraison",
-    "rate_now": "Évaluer maintenant",
-    "rate_driver": "Évaluer le livreur",
-    "how_was_delivery": "Comment était votre expérience de livraison ?",
-    "stars": "Étoiles",
-    "comment_optional": "Commentaire (facultatif)",
-    "comment_hint": "Partagez votre expérience... (facultatif)",
-    "submit_rating": "Soumettre l'évaluation",
+    "rate_now": "Donner une note",
+    "rate_driver": "Donnez votre note",
+    "how_was_delivery": "Touchez une étoile pour donner votre note",
+    "stars": "étoiles",
+    "comment_optional": "Ajouter un commentaire (facultatif)",
+    "comment_hint": "Qu’est-ce qui s’est bien passé ?",
+    "submit_rating": "Envoyer",
     "rating_submitted": "Merci pour votre évaluation !",
     "rating_error": "Échec de la soumission de l'évaluation",
     "poor": "Mauvais",
     "excellent": "Excellent",
-    "skip": "Passer"
+    "skip": "Plus tard"
   },
   "admin_profile_page": {
     "profile_management": "Gestion du profil",
@@ -1879,6 +1909,7 @@
     "promo_code": "Code promo",
     "delivery_fee": "Frais de livraison",
     "service_fee": "Frais de service",
+    "collect_fee": "Frais de courses",
     "total": "Total",
     "store_total": "Total magasin",
     "pack_label": "Pack",
@@ -1938,7 +1969,7 @@
     "phone_change_error": "Échec du changement de numéro de téléphone",
     "send_code": "Envoyer le code",
     "update_your_information": "Mettre à jour les informations de votre compte",
-    "Failed_to_check_authentication_status": "Échec de la vérification du statut d'authentification",
+       "Failed_to_check_authentication_status": "Échec de la vérification du statut d'authentification",
     "Failed_to_load_user_data": "Échec du chargement des données utilisateur",
     "profile_load_error": "Erreur lors du chargement du profil",
     "session_expired_message": "Session expirée, veuillez vous reconnecter",
@@ -1991,7 +2022,7 @@
     "tab_requests": "Demandes"
   },
   "order_details_page": {
-    "additional_notes": "Notes supplémentaires",
+        "additional_notes": "Notes supplémentaires",
     "could_not_open_phone": "Impossible d'ouvrir l'application téléphone",
     "error_opening_phone": "Erreur d'ouverture du téléphone : {error}",
     "call_customer": "Appeler le client",
@@ -2026,6 +2057,7 @@
     "number_of_stores": "Nombre de magasins",
     "directions_to_store": "Itinéraire vers le magasin",
     "select_store_for_directions": "Sélectionner un magasin pour l'itinéraire",
+    "no_store_location": "Pas d'adresse magasin — achetez où vous voulez, puis livrez au client",
     "no_store_information": "Aucune information de magasin disponible",
     "order_items": "Articles de commande ({count}){extras}",
     "extras": "Extras",
@@ -2038,6 +2070,7 @@
     "promo_code_used": "Code promo utilise",
     "delivery_fee": "Frais de livraison :",
     "service_fee": "Frais de service :",
+    "collect_fee": "Frais de courses :",
     "total": "Total",
     "total_amount_label": "Total :",
     "accepted_date": "Date d'acceptation",
@@ -2097,8 +2130,8 @@
     "account_status": "Statut du compte",
     "refresh_status": "Actualiser le statut",
     "go_home": "Aller à l'accueil et commencer à livrer",
-    "go_to_home": "Aller à la page d'accueil",
-    "success_status_refreshed": "Statut du compte mis à jour avec succès",
+     "go_to_home": "Aller à la page d'accueil",
+      "success_status_refreshed": "Statut du compte mis à jour avec succès",
     "contact_support": "Contacter le support",
     "contact_support_reapply": "Contacter le support pour réappliquer",
     "phone_verification_required": "Vérification du téléphone requise",
@@ -2127,11 +2160,11 @@
     "support_reapply": "Veuillez contacter notre équipe de support pour comprendre pourquoi votre demande a été rejetée et discuter du processus de réapplication.",
     "support_banned": "Votre compte a été banni. Veuillez contacter notre équipe de support pour plus d'informations.",
     "refreshing_status": "Actualisation du statut du compte..."
-  },
+    },
   "admin_home_page": {
-    "offline_title": "Administrateur - Hors ligne",
-    "you_are_offline": "Vous êtes hors ligne",
-    "offline_description": "Connectez-vous à l'application pour commencer à gérer les opérations et les commandes",
+  "offline_title": "Administrateur - Hors ligne",  
+  "you_are_offline": "Vous êtes hors ligne",
+  "offline_description": "Connectez-vous à l'application pour commencer à gérer les opérations et les commandes",
     "failed_to_check_auth": "Échec de la vérification du statut d'authentification",
     "failed_load_user_data": "Échec du chargement des données utilisateur",
     "admin_panel": "Panneau d'administration",
@@ -2249,7 +2282,7 @@
     "delivered_orders": "Commandes livrées",
     "cancelled_orders": "Commandes annulées",
     "earnings": "Revenus",
-    "earnings_amount": "{amount} MAD",
+    "earnings_amount": "{amount} DH",
     "cancelled_by_driver": "Annulées par le livreur : {count}",
     "cancellation_reason_entry": "• {reason} ({count}×)",
     "recent_reviews": "Avis récents"
@@ -2261,7 +2294,7 @@
     "update_rating": "Mettre a jour la note"
   },
   "checkout_page": {
-    "additional_notes": "Notes supplémentaires",
+   "additional_notes": "Notes supplémentaires",
     "optional": "(facultatif)",
     "notes_hint": "Ajoutez des instructions spéciales pour votre commande ",
     "notes_info": "Les notes supplémentaires aident le magasin et le livreur à mieux comprendre vos besoins.",
@@ -2295,7 +2328,7 @@
     "pending": "En attente",
     "not_assigned": "Non assigné",
     "total": "Total",
-    "location_not_set_message": "Veuillez définir votre emplacement",
+       "location_not_set_message": "Veuillez définir votre emplacement",
     "location_expired_message": "La localisation doit être mise à jour pour continuer"
   },
   "guest_profile_page": {
@@ -2377,7 +2410,7 @@
     "Try_Again": "Réessayer",
     "no_category_found": "Aucun {category} trouvé",
     "Go_Back": "Retour",
-    "We_couldn't_find_any_businesses_in_this_category": "Nous n'avons trouvé aucune entreprise dans cette catégorie.",
+      "We_couldn't_find_any_businesses_in_this_category": "Nous n'avons trouvé aucune entreprise dans cette catégorie.",
     "Please_check_back_later": "Veuillez vérifier plus tard."
   },
   "search_page": {
@@ -2390,7 +2423,7 @@
     "try_different_keywords": "Essayez d'autres mots-clés ou catégories",
     "of_total": " sur ",
     "loading_businesses": "Chargement des entreprises...",
-    "loading_error": "Erreur de chargement",
+     "loading_error": "Erreur de chargement",
     "no_businesses_available": "Aucune entreprise disponible",
     "try_again_later": "Veuillez réessayer plus tard",
     "clear_filters": "Effacer les filtres",
@@ -2541,7 +2574,7 @@
     "no_chats": "Pas encore de messages",
     "no_chats_hint": "Creez une demande et discutez avec votre livreur ici.",
     "create_title": "Demander quelque chose",
-    "create_intro": "Decrivez votre besoin puis choisissez le lieu de livraison — comme au checkout.",
+    "create_intro": "Decrivez votre besoin puis definissez De et A — les frais de livraison utilisent le trajet entre les deux.",
     "who_for": "Pour qui ?",
     "for_me": "Pour moi",
     "gift_someone": "Quelqu'un d'autre",
@@ -2558,6 +2591,19 @@
     "choose_location": "Choisir le lieu de livraison",
     "selected_location": "Lieu selectionne",
     "gift_location_hint": "Seule leur adresse de livraison est requise.",
+    "from_location": "De",
+    "to_location": "A",
+    "choose_from": "Ou le livreur doit-il commencer ?",
+    "choose_to": "Choisir le lieu de livraison",
+    "from_location_hint": "Point de depart / retrait (magasin, marche, …).",
+    "choose_from_error": "Choisissez un lieu De (retrait)",
+    "choose_to_error": "Choisissez un lieu A (livraison)",
+    "estimated_trip_fees": "Frais de trajet estimes",
+    "estimate_only_subtitle": "Le livreur enverra une offre — vous convenez dans le chat.",
+    "estimate_footer": "Le livreur enverra une offre — vous convenez dans le chat.",
+    "trip_distance": "Distance du trajet",
+    "open_from_map_arrow": "Ouvrir De sur la carte →",
+    "open_to_map_arrow": "Ouvrir A sur la carte →",
     "gift_badge": "Quelqu'un d'autre",
     "gift_to": "À : {name}",
     "history_title": "Mes demandes",
@@ -2571,7 +2617,7 @@
     "saved": "Enregistres ({count})",
     "choose_location_error": "Choisissez un lieu de livraison",
     "what_needed": "De quoi avez-vous besoin ?",
-    "what_needed_hint": "ex. Acheter des fleurs et les livrer en cadeau a cette adresse…",
+    "what_needed_hint": "ex. Récupérer ma commande en magasin, acheter des courses, ou livrer un cadeau…",
     "what_needed_min": "Ecrivez au moins 10 caracteres",
     "send_to_drivers": "Envoyer aux livreurs",
     "cancel": "Annuler",
@@ -2612,21 +2658,57 @@
     "cancel_request": "Annuler la demande",
     "waiting_elapsed": "Attente {minutes}m {seconds}s",
     "finding_driver_label": "Recherche d'un livreur…",
+    "driver_card_new_request": "Nouvelle demande",
+    "driver_card_new_shopping": "Nouvelle demande courses",
+    "driver_card_send_price": "Envoyer une offre",
+    "driver_card_awaiting_client": "En attente du client",
+    "driver_card_in_progress": "En cours",
+    "driver_card_awaiting_confirm": "En attente de confirmation",
+    "driver_card_quote_total": "{amount} DH",
+    "driver_card_distance": "{km} km",
+    "view": "Voir",
+    "active_card_agree_price": "Accordez-vous sur le prix",
+    "active_card_in_progress": "En cours",
+    "active_card_open_chat": "Chat",
+    "active_card_step_find": "Trouver",
+    "active_card_step_price": "Prix",
+    "active_card_step_do": "En cours",
     "request_chat": "Chat de la demande",
+    "request_label": "Demande",
     "open_tab": "Ouvertes",
     "mine_tab": "Les miennes",
     "no_open": "Aucune demande ouverte a proximite",
     "no_mine": "Aucune demande acceptee pour l'instant",
     "accept": "Accepter",
+    "confirm_accept_title": "Confirmer l'acceptation",
+    "confirm_accept_message": "Voulez-vous accepter la demande {id} ?",
     "decline": "Refuser",
-    "done": "Termine",
+    "done": "Terminé",
     "confirm": "Confirmer",
+    "confirm_delivery_hint": "Le chauffeur a marqué comme terminé. Appuyez sur Confirmer.",
+    "mark_done_hint": "Quand le travail est fini, appuyez sur Terminé pour que le client confirme.",
+    "awaiting_client_confirm_hint": "Marqué comme terminé. En attente de la confirmation du client.",
+    "not_received_title": "Vous n’avez pas reçu ?",
+    "not_received_message": "Nous préviendrons le livreur. Vous pourrez toujours confirmer plus tard.",
+    "not_received_note_hint": "Note facultative…",
+    "not_received_cta": "Je n’ai pas reçu",
+    "not_received_reported": "Livreur notifié",
+    "success_driver_notified": "Livreur notifié",
+    "not_received_failed": "Impossible d’envoyer le signalement",
+    "report": "Signaler",
+    "status_confirm_receipt": "Confirmer la réception",
+    "active_card_confirm_receipt": "Confirmer la réception",
+    "sys_not_received": "Le client a signalé qu’il n’a pas reçu cette demande.",
+    "done_confirm_title": "Marquer comme terminé ?",
+    "done_confirm_message": "Le client sera informé que le travail est fini. Il devra confirmer.",
+    "confirm_complete_title": "Confirmer la complétion ?",
+    "confirm_complete_message": "Confirmez que vous avez bien tout reçu et que la demande peut être clôturée.",
     "send_price": "Envoyer le prix",
     "send_price_offer": "Envoyer une offre de prix",
     "send_offer": "Envoyer l'offre",
     "items_amount": "Tache / achats (DH)",
     "items_amount_hint": "Prix de la course ou des articles achetes pour le client (pas les frais de service de l'app).",
-    "fees_auto_hint": "Les frais de livraison sont calcules selon la distance (km) via le tableau de bord. Les frais de service sont fixés par l'app.",
+    "fees_auto_hint": "Les frais de livraison sont calcules selon la distance De→A (km) via le tableau de bord. Les frais de service sont fixés par l'app.",
     "delivery_fee": "Frais de livraison (DH)",
     "service_fee": "Frais de service (DH)",
     "note_optional": "Note (optionnel)",
@@ -2649,7 +2731,12 @@
     "notes": "Notes : {text}",
     "open_in_app_map": "Ouvrir la carte de l'app",
     "open_in_app_map_arrow": "Ouvrir la carte de l'app →",
+    "track_driver": "Suivre le livreur",
+    "track_driver_arrow": "Suivre le livreur →",
     "agreed": "Convenu {amount} DH",
+    "call_customer": "Appeler le client",
+    "call_sender": "Appeler l'expéditeur",
+    "call_recipient": "Appeler le destinataire",
     "delivery_pin_tap": "Point GPS — appuyez pour la carte",
     "no_street_address": "Pas d'adresse pour cette demande",
     "address_not_set": "Adresse non definie pour cette demande",
@@ -2730,6 +2817,7 @@
       "submit": "Confirmer l'annulation",
       "success": "Demande annulée",
       "failed": "Impossible d'annuler",
+      "driver_header": "Annuler cette demande ?",
       "reasons": {
         "changed_mind": {
           "title": "J'ai changé d'avis",
@@ -2750,6 +2838,26 @@
         "taking_too_long": {
           "title": "Trop long",
           "subtitle": "Aucun livreur n'a accepté à temps."
+        },
+        "client_not_interested": {
+          "title": "Client pas intéressé",
+          "subtitle": "Le client ne veut plus de cette demande."
+        },
+        "client_unreachable": {
+          "title": "Client injoignable",
+          "subtitle": "Impossible de joindre le client dans le chat."
+        },
+        "cannot_complete": {
+          "title": "Impossible de terminer",
+          "subtitle": "Impossible de finir cette course en sécurité."
+        },
+        "unsafe_route": {
+          "title": "Route bloquée / dangereuse",
+          "subtitle": "Retrait ou livraison inaccessible."
+        },
+        "emergency": {
+          "title": "Urgence",
+          "subtitle": "Je dois m’arrêter pour une urgence."
         }
       }
     },

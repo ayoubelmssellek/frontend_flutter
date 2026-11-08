@@ -1,14 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/repositories/auth_repository.dart';
-import 'package:food_app/services/home_feed_cache.dart';
+import 'package:food_app/services/home_bff_coordinator.dart';
+import 'package:food_app/services/home_snap_cache.dart';
 
 /// ✅ Repository Providers
-final authRepositoryProvider = Provider((ref) => AuthRepository());
-final businessRepositoryProvider = Provider((ref) => AuthRepository());
+final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository());
+final businessRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository());
 
 /// ✅ حالة تسجيل الدخول (true = logged in)
 final authStateProvider = StateProvider<bool>((ref) => false);
@@ -23,6 +25,7 @@ final loginProvider =
       final result = await repo.login(
         creds['number_phone']!,
         creds['password']!,
+        fcmToken: creds['fcm_token'],
       );
 
   if (result['success'] == true) {
@@ -82,6 +85,8 @@ final registerClientProvider =
         password: creds['password']!,
         passwordConfirmation: creds['password_confirmation']!,
         firebaseUid: creds['firebase_uid']!,
+        otpProvider: creds['otp_provider']?.toString(),
+        otpChannel: creds['otp_channel']?.toString(),
       );
       
       if (result['success'] == true) {
@@ -149,6 +154,8 @@ final deliveryDriverRegisterProvider =
         passwordConfirmation: passwordConfirmation,
         firebaseUid: firebaseUid,
         avatar: avatar is File ? avatar : null,
+        otpProvider: creds['otp_provider']?.toString(),
+        otpChannel: creds['otp_channel']?.toString(),
       );
       
       if (result['success'] == true) {
@@ -165,39 +172,149 @@ final deliveryDriverRegisterProvider =
     });
  // deleteAccountProvider
 
-/// ✅ Business Types Provider
+/// ✅ Business Types Provider (SWR: memory snapshot first → no skeleton)
 final businessTypesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
-  final cached = await HomeFeedCache.read(
-    HomeFeedCache.businessTypesKey,
-    ttl: HomeFeedCache.businessTypesTtl,
-  );
-  if (cached != null && cached.data is List) {
+  ref.keepAlive();
+  final repo = ref.read(businessRepositoryProvider);
+
+  if (HomeBffCoordinator.deferSideFetches) {
+    final epoch = HomeSnapCache.businessTypesEpoch;
+    for (var i = 0; i < 60; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (HomeSnapCache.businessTypesEpoch != epoch) {
+        return {
+          'success': true,
+          'message_key': 'auth.success.business_types_fetched',
+          'data': HomeSnapCache.businessTypesMemory ?? const <dynamic>[],
+          'from_cache': true,
+        };
+      }
+      if (!HomeBffCoordinator.deferSideFetches) break;
+    }
+  } else {
+    final mem = HomeSnapCache.businessTypesMemory;
+    if (mem != null && mem.isNotEmpty && HomeSnapCache.businessTypesEpoch > 0) {
+      if (!HomeSnapCache.suppressBackgroundRefresh) {
+        unawaited(_refreshBusinessTypesSnapshot(ref));
+      }
+      return {
+        'success': true,
+        'message_key': 'auth.success.business_types_fetched',
+        'data': mem,
+        'from_cache': true,
+      };
+    }
+  }
+
+  if (!HomeBffCoordinator.deferSideFetches) {
+    final memAfter = HomeSnapCache.businessTypesMemory;
+    if (memAfter != null &&
+        memAfter.isNotEmpty &&
+        HomeSnapCache.businessTypesEpoch > 0) {
+      return {
+        'success': true,
+        'message_key': 'auth.success.business_types_fetched',
+        'data': memAfter,
+        'from_cache': true,
+      };
+    }
+  }
+
+  final cached = await HomeSnapCache.readJson(HomeSnapCache.businessTypesKey);
+  if (cached is List &&
+      cached.isNotEmpty &&
+      HomeSnapCache.businessTypesEpoch > 0) {
+    HomeSnapCache.businessTypesMemory = cached;
+    if (!HomeSnapCache.suppressBackgroundRefresh &&
+        !HomeBffCoordinator.deferSideFetches) {
+      unawaited(_refreshBusinessTypesSnapshot(ref));
+    }
     return {
       'success': true,
       'message_key': 'auth.success.business_types_fetched',
-      'data': cached.data,
+      'data': cached,
       'from_cache': true,
-      'cache_stale': cached.isStale,
     };
   }
 
-  final repo = ref.read(businessRepositoryProvider);
+  // During /home prime: wait for hydrate — never publish empty "deferred" data
+  // (that used to stick forever and hide/skeleton the types grid).
+  if (HomeBffCoordinator.deferSideFetches) {
+    for (var i = 0; i < 60; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final memWait = HomeSnapCache.businessTypesMemory;
+      if (HomeSnapCache.businessTypesEpoch > 0 &&
+          memWait != null &&
+          memWait.isNotEmpty) {
+        return {
+          'success': true,
+          'message_key': 'auth.success.business_types_fetched',
+          'data': memWait,
+          'from_cache': true,
+        };
+      }
+      final disk = await HomeSnapCache.readJson(HomeSnapCache.businessTypesKey);
+      if (disk is List && disk.isNotEmpty && HomeSnapCache.businessTypesEpoch > 0) {
+        HomeSnapCache.businessTypesMemory = disk;
+        return {
+          'success': true,
+          'message_key': 'auth.success.business_types_fetched',
+          'data': disk,
+          'from_cache': true,
+        };
+      }
+      if (!HomeBffCoordinator.deferSideFetches) break;
+    }
+  }
+
   final result = await repo.getBusinessTypes();
   if (result['success'] == true && result['data'] is List) {
-    await HomeFeedCache.write(HomeFeedCache.businessTypesKey, result['data']);
+    await HomeSnapCache.writeJson(
+      HomeSnapCache.businessTypesKey,
+      result['data'],
+    );
   }
   return result;
 });
 
-Future<void> refreshBusinessTypesInBackground(WidgetRef ref) async {
-  final repo = ref.read(businessRepositoryProvider);
-  final result = await repo.getBusinessTypes();
-  if (result['success'] != true || result['data'] is! List) return;
-  await HomeFeedCache.write(HomeFeedCache.businessTypesKey, result['data']);
+Future<Map<String, dynamic>?> _fetchAndStoreBusinessTypes(
+  AuthRepository repo,
+) async {
+  final fresh = await repo.getBusinessTypes();
+  if (fresh['success'] != true || fresh['data'] is! List) return null;
+  await HomeSnapCache.writeJson(
+    HomeSnapCache.businessTypesKey,
+    fresh['data'],
+  );
+  return fresh;
+}
+
+Future<void> _refreshBusinessTypesSnapshot(Ref ref) async {
   try {
+    final fresh = await _fetchAndStoreBusinessTypes(
+      ref.read(businessRepositoryProvider),
+    );
+    if (fresh == null) return;
+    final current = ref.read(businessTypesProvider).valueOrNull;
+    if (!_sameJsonList(current?['data'], fresh['data'])) {
+      ref.invalidate(businessTypesProvider);
+    }
+  } catch (_) {}
+}
+
+Future<void> refreshBusinessTypesInBackground(WidgetRef ref) async {
+  try {
+    await _fetchAndStoreBusinessTypes(ref.read(businessRepositoryProvider));
     ref.invalidate(businessTypesProvider);
+    await ref.read(businessTypesProvider.future);
+  } catch (_) {}
+}
+
+bool _sameJsonList(dynamic a, dynamic b) {
+  try {
+    return jsonEncode(a) == jsonEncode(b);
   } catch (_) {
-    // Widget/ref disposed while a background refresh was still in flight.
+    return false;
   }
 }
 
@@ -262,27 +379,8 @@ final subcategoriesProvider = FutureProvider.family<Map<String, dynamic>, int>((
   ref,
   typeId,
 ) async {
-  final cacheKey = HomeFeedCache.subcategoriesKey(typeId, 'ar');
-  final cached = await HomeFeedCache.read(
-    cacheKey,
-    ttl: HomeFeedCache.subcategoriesTtl,
-  );
-  if (cached != null && cached.data is List) {
-    return {
-      'success': true,
-      'message_key': 'auth.success.subcategories_fetched',
-      'data': cached.data,
-      'from_cache': true,
-      'cache_stale': cached.isStale,
-    };
-  }
-
   final repo = ref.read(businessRepositoryProvider);
-  final result = await repo.getSubcategoriesByBusinessType(typeId);
-  if (result['success'] == true && result['data'] is List) {
-    await HomeFeedCache.write(cacheKey, result['data']);
-  }
-  return result;
+  return await repo.getSubcategoriesByBusinessType(typeId);
 });
 
 /// ✅ Subcategories by business type with localized names
@@ -291,58 +389,12 @@ final localizedSubcategoriesProvider =
       ref,
       args,
     ) async {
-      final lang = (args.languageCode ?? 'ar').toLowerCase();
-      final cacheKey = HomeFeedCache.subcategoriesKey(args.typeId, lang);
-      final cached = await HomeFeedCache.read(
-        cacheKey,
-        ttl: HomeFeedCache.subcategoriesTtl,
-      );
-      if (cached != null && cached.data is List) {
-        return {
-          'success': true,
-          'message_key': 'auth.success.subcategories_fetched',
-          'data': cached.data,
-          'from_cache': true,
-          'cache_stale': cached.isStale,
-        };
-      }
-
       final repo = ref.read(businessRepositoryProvider);
-      final result = await repo.getSubcategoriesByBusinessType(
+      return await repo.getSubcategoriesByBusinessType(
         args.typeId,
         languageCode: args.languageCode,
       );
-      if (result['success'] == true && result['data'] is List) {
-        await HomeFeedCache.write(cacheKey, result['data']);
-      }
-      return result;
     });
-
-Future<void> refreshSubcategoriesInBackground(
-  WidgetRef ref, {
-  required int typeId,
-  String? languageCode,
-}) async {
-  final lang = (languageCode ?? 'ar').toLowerCase();
-  final cacheKey = HomeFeedCache.subcategoriesKey(typeId, lang);
-  final repo = ref.read(businessRepositoryProvider);
-  final result = await repo.getSubcategoriesByBusinessType(
-    typeId,
-    languageCode: languageCode,
-  );
-  if (result['success'] != true || result['data'] is! List) return;
-  await HomeFeedCache.write(cacheKey, result['data']);
-  try {
-    ref.invalidate(subcategoriesProvider(typeId));
-    ref.invalidate(
-      localizedSubcategoriesProvider(
-        SubcategoriesByTypeArgs(typeId: typeId, languageCode: languageCode),
-      ),
-    );
-  } catch (_) {
-    // Widget/ref disposed while a background refresh was still in flight.
-  }
-}
 
 class OwnersBySubcategoryArgs {
   final int typeId;
@@ -405,9 +457,7 @@ class OwnersBySubcategoryNotifier
         );
 
     if (result['success'] != true) {
-      throw Exception(
-        result['error_key']?.toString() ?? 'Failed to load businesses',
-      );
+      return const OwnersBySubcategoryState();
     }
 
     final raw = result['data'] as List<dynamic>? ?? const [];
@@ -494,9 +544,7 @@ class OwnersByTypeNotifier
         );
 
     if (result['success'] != true) {
-      throw Exception(
-        result['error_key']?.toString() ?? 'Failed to load businesses',
-      );
+      return const OwnersBySubcategoryState();
     }
 
     final raw = result['data'] as List<dynamic>? ?? const [];
@@ -755,7 +803,6 @@ final storeClientSubmissionProvider =
   }
 });
  
-/// ✅ NEW: For Firebase token verification
 final verifyFirebaseTokenProvider =
     FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((
       ref,
@@ -767,9 +814,11 @@ final verifyFirebaseTokenProvider =
       final result = await repo.verifyFirebaseToken(
         firebaseUid: data['firebase_uid']!,
         purpose: data['purpose']!,
-        phone: data['phone']!, // This is the new phone
+        phone: data['phone']!,
         userId: data['user_id'],
-        oldPhone: data['old_phone'], // This is the current/old phone
+        oldPhone: data['old_phone'],
+        otpProvider: data['otp_provider']?.toString(),
+        otpChannel: data['otp_channel']?.toString(),
       );
       
       return result;
