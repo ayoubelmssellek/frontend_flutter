@@ -1,21 +1,16 @@
-Reel System (Mock)
+Reel System (UNIQQUE + Cloudflare R2)
 
-This folder contains a TikTok-style food reels feature built with mock data.
-Backend hooks are intentionally minimal so you can connect Laravel endpoints later.
+TikTok-style meal reels fed by the Laravel API. Videos are stored on Cloudflare R2
+(S3-compatible API) and played from the bucket public URL / custom domain.
 
 Entry widget:
 - pages/reel_feed_page.dart (ReelFeedPage)
+- widgets/reels_home_section.dart (home CTA)
 
-Current behavior:
-- Vertical swipe: switch restaurants.
-- Horizontal swipe: switch meals inside the same restaurant.
-- Full-screen autoplay loop videos.
-- Top overlay with location/filter/search controls.
-- Right floating action rail (like/comment/share) with bounce feedback.
-- Bottom info/action overlay with menu, add-to-cart, and price.
-- Bottom navigation bar with Feed highlighted.
-- Skeleton loading state while fetching mock reels.
+API:
+- GET /api/v1/reels — feed (groups by restaurant)
+- POST /api/v1/reels/{id}/like — toggle like (client JWT)
+- POST /api/v1/reels/{id}/view — track watch time
 
-Integration hint:
-- Open this page from your app using Navigator.push(... const ReelFeedPage()).
-- Replace ReelRepository mock methods with API calls later.
+Dashboard:
+- Super-admin Reels page uploads MP4/WebM + optional thumbnail to R2.

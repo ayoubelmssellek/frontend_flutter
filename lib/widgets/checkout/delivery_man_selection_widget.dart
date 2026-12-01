@@ -33,6 +33,19 @@ class _DeliveryManSelectionWidgetState
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final current = ref.read(deliveryDriversProvider);
+      if (current.hasValue) {
+        ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();
+      } else {
+        ref.read(deliveryDriversProvider.notifier).ensureLoaded();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final deliveryDriversAsync = ref.watch(deliveryDriversProvider);
 
@@ -106,7 +119,6 @@ class _DeliveryManSelectionWidgetState
                 final activeDrivers = deliveryDriversList
                     .where((driver) => driver.isActive)
                     .toList();
-
                 if (activeDrivers.isEmpty) {
                   return _buildEmptyState();
                 }

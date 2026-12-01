@@ -1,28 +1,45 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
+import 'package:food_app/pages/home/search_page.dart';
+import 'package:food_app/providers/cart/cart_provider.dart';
+
 import '../models/meal_reel.dart';
-import 'package:food_app/theme/app_colors.dart';
+import '../services/reel_session.dart';
+import '../services/reel_video_pool.dart';
 
 class ReelItem extends StatefulWidget {
   const ReelItem({
     super.key,
     required this.reel,
     required this.isActive,
+    required this.videoPool,
     required this.onLikeToggle,
     required this.onTrackView,
     required this.onComment,
     required this.onShare,
+    required this.onOpenMenu,
+    required this.onAddToCart,
+    this.onBack,
   });
 
   final MealReel reel;
   final bool isActive;
+  final ReelVideoPool videoPool;
   final ValueChanged<MealReel> onLikeToggle;
   final ValueChanged<int> onTrackView;
   final VoidCallback onComment;
   final VoidCallback onShare;
+  final VoidCallback onOpenMenu;
+  final VoidCallback onAddToCart;
+  final VoidCallback? onBack;
 
   @override
   State<ReelItem> createState() => _ReelItemState();
@@ -33,11 +50,64 @@ class _ReelItemState extends State<ReelItem> {
   Timer? _watchTimer;
   int _watchSeconds = 0;
   bool _tracked = false;
+  bool _loading = true;
+  bool _muted = false;
+  bool _inTree = true;
 
   @override
   void initState() {
     super.initState();
-    _initVideo();
+    ReelSession.instance.audible.addListener(_onAudibleChanged);
+    _attachController();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _inTree = true;
+    if (!_controllerUsable) {
+      _attachController();
+      return;
+    }
+    _updatePlayState();
+  }
+
+  bool get _controllerUsable {
+    final controller = _controller;
+    if (controller == null) return false;
+    try {
+      controller.value;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  void deactivate() {
+    _inTree = false;
+    _stopWatchTicker();
+    _pauseController();
+    super.deactivate();
+  }
+
+  void _onAudibleChanged() {
+    if (!_inTree || !mounted) return;
+    if (!ReelSession.instance.audible.value) {
+      _pauseController();
+      _stopWatchTicker();
+      return;
+    }
+    _updatePlayState();
+  }
+
+  void _pauseController() {
+    if (!_controllerUsable) return;
+    final controller = _controller!;
+    if (!controller.value.isInitialized) return;
+    if (controller.value.isPlaying) {
+      controller.pause();
+    }
   }
 
   @override
@@ -45,10 +115,9 @@ class _ReelItemState extends State<ReelItem> {
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.reel.id != widget.reel.id) {
-      _disposeVideo();
       _watchSeconds = 0;
       _tracked = false;
-      _initVideo();
+      _attachController();
       return;
     }
 
@@ -57,33 +126,36 @@ class _ReelItemState extends State<ReelItem> {
     }
   }
 
-  Future<void> _initVideo() async {
-    _controller = VideoPlayerController.networkUrl(
-      Uri.parse(widget.reel.hlsUrl ?? widget.reel.videoUrl),
-    );
-
-    // Start playing immediately without waiting for full buffer (TikTok style)
-    _controller!.initialize().then((_) {
-      if (!mounted) return;
-      _controller!.setLooping(true);
-      _controller!.play(); // Auto-play as soon as data arrives
-      _startWatchTicker();
-      setState(() {});
-    });
-
-    if (mounted) {
-      setState(() {});
+  Future<void> _attachController() async {
+    if (_inTree && mounted) setState(() => _loading = true);
+    try {
+      final controller = await widget.videoPool.obtain(widget.reel);
+      if (!_inTree || !mounted) return;
+      _controller = controller;
+      _loading = controller == null || !controller.value.isInitialized;
+      _updatePlayState();
+      if (_inTree && mounted) setState(() {});
+    } catch (_) {
+      if (!_inTree || !mounted) return;
+      setState(() {
+        _controller = null;
+        _loading = false;
+      });
     }
   }
 
   void _updatePlayState() {
-    if (_controller == null || !_controller!.value.isInitialized) return;
+    if (!_inTree || !_controllerUsable) return;
+    final controller = _controller!;
+    if (!controller.value.isInitialized) return;
 
-    if (widget.isActive) {
-      _controller!.play();
+    if (widget.isActive && ReelSession.instance.audible.value) {
+      controller.setVolume(_muted ? 0 : 1);
+      controller.play();
       _startWatchTicker();
     } else {
-      _controller!.pause();
+      controller.pause();
+      controller.seekTo(Duration.zero);
       _stopWatchTicker();
     }
   }
@@ -104,30 +176,25 @@ class _ReelItemState extends State<ReelItem> {
     _watchTimer = null;
   }
 
-  void _disposeVideo() {
-    _stopWatchTicker();
-    _controller?.dispose();
-    _controller = null;
-  }
-
   @override
   void dispose() {
-    _disposeVideo();
+    _inTree = false;
+    ReelSession.instance.audible.removeListener(_onAudibleChanged);
+    _stopWatchTicker();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    const accent = AppColors.primary;
-
     return GestureDetector(
       onTap: () {
-        if (_controller == null || !_controller!.value.isInitialized) return;
-        if (_controller!.value.isPlaying) {
-          _controller!.pause();
+        final controller = _controller;
+        if (controller == null || !controller.value.isInitialized) return;
+        if (controller.value.isPlaying) {
+          controller.pause();
           _stopWatchTicker();
         } else {
-          _controller!.play();
+          controller.play();
           _startWatchTicker();
         }
         setState(() {});
@@ -136,22 +203,27 @@ class _ReelItemState extends State<ReelItem> {
         fit: StackFit.expand,
         children: [
           _buildVideoBackground(),
-          _TopOverlayBar(),
-          Positioned(
-            right: 12,
-            top: MediaQuery.of(context).size.height * 0.34,
-            child: _ActionRail(
-              reel: widget.reel,
-              onLike: () => widget.onLikeToggle(widget.reel),
-              onComment: widget.onComment,
-              onShare: widget.onShare,
-            ),
+          _TopOverlayBar(onBack: widget.onBack),
+          _DishSheet(
+            reel: widget.reel,
+            muted: _muted,
+            onOpenMenu: widget.onOpenMenu,
+            onAddToCart: widget.onAddToCart,
+            onSave: () => widget.onLikeToggle(widget.reel),
+            onShare: widget.onShare,
+            onToggleMute: () {
+              final controller = _controller;
+              if (controller == null) return;
+              setState(() {
+                _muted = !_muted;
+                controller.setVolume(_muted ? 0 : 1);
+              });
+            },
           ),
-          _BottomOverlay(reel: widget.reel),
-          _BottomActionBar(reel: widget.reel),
           if (_controller != null &&
               _controller!.value.isInitialized &&
-              !_controller!.value.isPlaying)
+              !_controller!.value.isPlaying &&
+              widget.isActive)
             const Center(
               child: Icon(
                 Icons.play_circle_fill_rounded,
@@ -166,291 +238,307 @@ class _ReelItemState extends State<ReelItem> {
 
   Widget _buildVideoBackground() {
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return Container(color: Colors.black);
-    }
+    final ready = controller != null && controller.value.isInitialized;
 
-    // Show video immediately while downloading (true TikTok style)
-    return FittedBox(
-      fit: BoxFit.cover,
-      child: SizedBox(
-        width: controller.value.size.width,
-        height: controller.value.size.height,
-        child: VideoPlayer(controller),
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.reel.thumbnailUrl.isNotEmpty)
+          Image.network(
+            widget.reel.thumbnailUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+          )
+        else
+          const ColoredBox(color: Colors.black),
+        if (ready && widget.isActive)
+          FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: controller.value.size.width,
+              height: controller.value.size.height,
+              child: VideoPlayer(controller),
+            ),
+          ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.58, 0.78, 1],
+              colors: [Color(0x00000000), Color(0x66000000), Color(0xE6000000)],
+            ),
+          ),
+        ),
+        if (_loading && !ready)
+          const Center(
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.4,
+                color: Colors.white54,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
 
 class _TopOverlayBar extends StatelessWidget {
+  const _TopOverlayBar({required this.onBack});
+
+  final VoidCallback? onBack;
+
   @override
   Widget build(BuildContext context) {
     return Positioned(
       top: 0,
       left: 0,
       right: 0,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 48, 14, 22),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x99000000), Color(0x33000000), Color(0x00000000)],
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+          child: Row(
+            textDirection: ui.TextDirection.ltr,
+            children: [
+              if (onBack != null)
+                _PlainIconButton(
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  onTap: onBack!,
+                ),
+              const Spacer(),
+              const _ReelCartButton(),
+              _PlainIconButton(
+                icon: Icons.search_rounded,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const SearchPage()),
+                  );
+                },
+              ),
+            ],
           ),
-        ),
-        child: Row(
-          children: [
-            _GlassIconButton(icon: Icons.tune_rounded, onTap: () {}),
-            const SizedBox(width: 8),
-            _GlassIconButton(icon: Icons.search_rounded, onTap: () {}),
-          ],
         ),
       ),
     );
   }
 }
 
-class _ActionRail extends StatelessWidget {
-  const _ActionRail({
+class _DishSheet extends StatelessWidget {
+  const _DishSheet({
     required this.reel,
-    required this.onLike,
-    required this.onComment,
+    required this.muted,
+    required this.onOpenMenu,
+    required this.onAddToCart,
+    required this.onSave,
     required this.onShare,
+    required this.onToggleMute,
   });
 
   final MealReel reel;
-  final VoidCallback onLike;
-  final VoidCallback onComment;
+  final bool muted;
+  final VoidCallback onOpenMenu;
+  final VoidCallback onAddToCart;
+  final VoidCallback onSave;
   final VoidCallback onShare;
+  final VoidCallback onToggleMute;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _ReelActionButton(
-          icon: reel.isLiked ? Icons.favorite_rounded : Icons.favorite_border,
-          countLabel: _formatCount(reel.likes),
-          active: reel.isLiked,
-          onTap: onLike,
-        ),
-        const SizedBox(height: 14),
-        _ReelActionButton(
-          icon: Icons.chat_bubble_outline_rounded,
-          countLabel: _formatCount(reel.comments),
-          active: false,
-          onTap: onComment,
-        ),
-        const SizedBox(height: 14),
-        _ReelActionButton(
-          icon: Icons.reply_rounded,
-          countLabel: _formatCount(reel.shares),
-          active: false,
-          onTap: onShare,
-        ),
-      ],
-    );
-  }
+    final price = NumberFormat.currency(
+      name: 'MAD',
+      symbol: '',
+      decimalDigits: reel.mealPrice == reel.mealPrice.roundToDouble() ? 0 : 2,
+    ).format(reel.mealPrice).trim();
+    final rating = reel.mealRating > 0 ? reel.mealRating.toStringAsFixed(1) : null;
+    final reviews = reel.reviewCount > 0 ? ' (${reel.reviewCount})' : '';
+    final distance = reel.distanceLabel.trim();
 
-  String _formatCount(int value) {
-    if (value >= 1000000) {
-      return '${(value / 1000000).toStringAsFixed(1)}m';
-    }
-    if (value >= 1000) {
-      return '${(value / 1000).toStringAsFixed(1)}k';
-    }
-    return value.toString();
-  }
-}
-
-class _BottomOverlay extends StatelessWidget {
-  const _BottomOverlay({required this.reel});
-
-  final MealReel reel;
-
-  @override
-  Widget build(BuildContext context) {
     return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 84,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 46, 16, 24),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x00000000), Color(0xAA000000), Color(0xCC000000)],
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _PillTag(text: reel.mealCategory),
-            const SizedBox(height: 10),
-            Text(
-              reel.mealName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(
-                  Icons.location_on_rounded,
-                  color: Colors.white70,
-                  size: 16,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${reel.restaurantName}  •  ${reel.distanceLabel}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              reel.mealDescription,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 13,
-                height: 1.3,
-                shadows: [Shadow(color: Colors.black45, blurRadius: 6)],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(
-                  Icons.star_rounded,
-                  color: Color(0xFFFFC107),
-                  size: 16,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${reel.mealRating} (${reel.reviewCount})',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomActionBar extends StatelessWidget {
-  const _BottomActionBar({required this.reel});
-
-  final MealReel reel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: 0,
-      right: 0,
+      left: 14,
+      right: 14,
       bottom: 0,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x44000000), Color(0xFF1a1a1a)],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.4),
-              blurRadius: 20,
-              offset: const Offset(0, -8),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: SafeArea(
-          top: false,
-          child: Row(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Menu Button
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {},
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    side: const BorderSide(color: Colors.white54, width: 1.5),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              Row(
+                textDirection: ui.TextDirection.ltr,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          reel.mealName.isNotEmpty
+                              ? reel.mealName
+                              : reel.restaurantName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            height: 1.05,
+                            shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
+                          ),
+                        ),
+                        if (reel.mealDescription.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            reel.mealDescription,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xF2FFFFFF),
+                              fontSize: 13.5,
+                              height: 1.2,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.storefront_outlined,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                distance.isEmpty
+                                    ? reel.restaurantName
+                                    : '${reel.restaurantName}  ·  $distance',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (rating != null) ...[
+                          const SizedBox(height: 8),
+                          _RatingPill(
+                            color: const Color(0xFF3DDC84),
+                            text: reviews.isEmpty ? rating : '$rating$reviews',
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  child: const Text(
-                    'Menu',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Add to Cart Button
-              Expanded(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFF824D), AppColors.primary],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withOpacity(0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                  const SizedBox(width: 4),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _SideAction(
+                        icon: reel.isLiked
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        iconColor: reel.isLiked
+                            ? const Color(0xFFFF2D55)
+                            : Colors.white,
+                        label: 'reels.like'.tr(),
+                        onTap: onSave,
+                      ),
+                      const SizedBox(height: 16),
+                      _SideAction(
+                        icon: Icons.ios_share_rounded,
+                        label: 'reels.share'.tr(),
+                        onTap: onShare,
+                      ),
+                      const SizedBox(height: 16),
+                      _SideAction(
+                        icon: muted
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        label: '',
+                        onTap: onToggleMute,
                       ),
                     ],
                   ),
-                  child: ElevatedButton(
-                    onPressed: () {},
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'Add to Cart',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
+                ],
               ),
-              const SizedBox(width: 12),
-              // Price Display
-              Text(
-                '\$${reel.mealPrice.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+              const SizedBox(height: 14),
+              Container(
+                height: 50,
+                padding: const EdgeInsets.only(left: 14, right: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xF2151515),
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: Row(
+                  textDirection: ui.TextDirection.ltr,
+                  children: [
+                    GestureDetector(
+                      onTap: onOpenMenu,
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.restaurant_outlined, color: Colors.white, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            'reels.menu'.tr(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: onAddToCart,
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF7A1A),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 16),
+                            const SizedBox(width: 6),
+                            Text(
+                              'reels.add_to_cart'.tr(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '$price DH',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -461,129 +549,135 @@ class _BottomActionBar extends StatelessWidget {
   }
 }
 
-class _ReelActionButton extends StatefulWidget {
-  const _ReelActionButton({
-    required this.icon,
-    required this.countLabel,
-    required this.onTap,
-    required this.active,
-  });
+class _RatingPill extends StatelessWidget {
+  const _RatingPill({required this.color, required this.text});
 
-  final IconData icon;
-  final String countLabel;
-  final VoidCallback onTap;
-  final bool active;
-
-  @override
-  State<_ReelActionButton> createState() => _ReelActionButtonState();
-}
-
-class _ReelActionButtonState extends State<_ReelActionButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-      lowerBound: 1.0,
-      upperBound: 1.35,
-    )..value = 1.0;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleTap() async {
-    await _controller.forward();
-    await _controller.reverse();
-    widget.onTap();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = widget.active
-        ? const [Color(0xFFFF4D6D), Color(0xFFFF1E56)]
-        : const [Color(0x55FFFFFF), Color(0x22FFFFFF)];
-
-    return Column(
-      children: [
-        Text(
-          widget.countLabel,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
-          ),
-        ),
-        const SizedBox(height: 6),
-        FadeTransition(
-          opacity: _controller.drive(Tween(begin: 0.88, end: 1.0)),
-          child: ScaleTransition(
-            scale: _controller,
-            child: InkWell(
-              onTap: _handleTap,
-              borderRadius: BorderRadius.circular(25),
-              child: Ink(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: bg),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white24),
-                  boxShadow: widget.active
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFFFF1E56).withOpacity(0.5),
-                            blurRadius: 16,
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Icon(widget.icon, color: Colors.white, size: 24),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PillTag extends StatelessWidget {
-  const _PillTag({required this.text});
-
+  final Color color;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.14),
+        color: const Color(0x66000000),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white24),
       ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: 11,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, color: color, size: 14),
+          const SizedBox(width: 3),
+          Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SideAction extends StatelessWidget {
+  const _SideAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.iconColor = Colors.white,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 48,
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: iconColor,
+              size: 24,
+              shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
+            ),
+            if (label.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
 }
 
-class _GlassIconButton extends StatelessWidget {
-  const _GlassIconButton({required this.icon, required this.onTap});
+class _ReelCartButton extends ConsumerWidget {
+  const _ReelCartButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(cartServiceProvider).totalItems;
+    return GestureDetector(
+      onTap: () => openCartCheckoutOrWeighableRequest(context, ref),
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(
+              Icons.shopping_cart_outlined,
+              color: Colors.white,
+              size: 26,
+              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+            ),
+            if (count > 0)
+              Positioned(
+                right: -6,
+                top: -6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF7A1A),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    count > 9 ? '9+' : '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlainIconButton extends StatelessWidget {
+  const _PlainIconButton({required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -592,15 +686,15 @@ class _GlassIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white30),
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Icon(
+          icon,
+          color: Colors.white,
+          size: 26,
+          shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
         ),
-        child: Icon(icon, color: Colors.white, size: 20),
       ),
     );
   }

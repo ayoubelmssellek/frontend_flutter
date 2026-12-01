@@ -3,12 +3,12 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/core/token_refresh_service.dart';
+import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/services/error_handler_service.dart';
-import 'package:food_app/services/analytics_service.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/auth_providers.dart';
@@ -122,7 +122,12 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
 
   Future<void> _checkAuthStatus() async {
     try {
-      final isLogged = ref.read(authStateProvider);
+      // Cold start may open DeliveryHome before authStateProvider is flipped.
+      var isLogged = ref.read(authStateProvider);
+      if (!isLogged) {
+        await ref.read(appStartProvider.future);
+        isLogged = ref.read(authStateProvider);
+      }
 
       state = state.copyWith(
         isLoading: true,
@@ -148,7 +153,27 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
     try {
       state = state.copyWith(isLoading: true, hasTokenError: false);
 
-      final result = await ref.read(currentUserProvider.future);
+      // Bypass cached FutureProvider — stale failed /me after login caused false errors.
+      ref.invalidate(currentUserProvider);
+      var result = await ref.read(authRepositoryProvider).getCurrentUser(
+            caller: 'deliveryHomeState._loadUserData',
+          );
+
+      // Like client: if /me fails auth, try one silent refresh then retry once.
+      if (result['success'] != true) {
+        final errorKey = ErrorMapper.extractMessageKey(result) ?? '';
+        final message = result['message']?.toString() ?? '';
+        if (_isAuthFailure(errorKey, message)) {
+          final refreshed =
+              await TokenRefreshService.ensureFreshToken(force: true);
+          if (refreshed != null && refreshed.isNotEmpty) {
+            ref.invalidate(currentUserProvider);
+            result = await ref.read(authRepositoryProvider).getCurrentUser(
+                  caller: 'deliveryHomeState._loadUserData.afterRefresh',
+                );
+          }
+        }
+      }
 
       if (result['success'] == true && result['data'] != null) {
         DeliveryOrdersBootstrap.applyDriverSessionFromProfile(ref, result);
@@ -164,8 +189,9 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
           hasBootstrappedOrders: true,
         );
       } else {
-        final message = result['message'] ?? '';
-        if (ErrorHandlerService.isTokenError(message)) {
+        final errorKey = ErrorMapper.extractMessageKey(result) ?? '';
+        final message = result['message']?.toString() ?? '';
+        if (_isAuthFailure(errorKey, message)) {
           state = state.copyWith(
             isLoading: false,
             isLoggedIn: false,
@@ -173,10 +199,15 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
             hasTokenError: true,
           );
         } else {
+          final display = errorKey.isNotEmpty
+              ? errorKey.tr()
+              : (message.isNotEmpty
+                  ? message
+                  : 'delivery_home_page.failed_to_load_user_data'.tr());
           state = state.copyWith(
             isLoading: false,
             isLoggedIn: false,
-            errorMessage: result['message'] ?? 'Failed to load user data',
+            errorMessage: display,
             hasTokenError: false,
           );
         }
@@ -198,6 +229,16 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
         );
       }
     }
+  }
+
+  bool _isAuthFailure(String errorKey, String message) {
+    if (ErrorHandlerService.isTokenError(errorKey) ||
+        ErrorHandlerService.isTokenError(message)) {
+      return true;
+    }
+    return ErrorMapper.getMessageType(errorKey) == 'token_error' ||
+        errorKey == 'auth.errors.unauthenticated' ||
+        errorKey == 'api.error_unauthenticated';
   }
 
   Future<void> refreshProfile() async {
@@ -254,7 +295,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     _currentIndex = widget.initialTab;
 
     _initConnectivity();
-    AppAnalytics.setUserRole('driver');
 
     if (widget.fromNotApproved) {
       _checkStatusAfterVerification();
@@ -565,19 +605,17 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   }
 
   void _navigateToTokenExpiredPage([String? customMessage]) {
-    if (mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => TokenExpiredPage(
-            message:
-                customMessage ??
-                'delivery_home_page.session_expired_message'.tr(),
-            allowGuestMode: false,
-          ),
-        ),
-        (route) => false,
-      );
-    }
+    // Never kick the driver out — silent refresh + reload home state.
+    // ignore: discarded_futures
+    _recoverSessionQuietly();
+  }
+
+  Future<void> _recoverSessionQuietly() async {
+    await TokenRefreshService.ensureFreshToken(force: true);
+    if (!mounted) return;
+    _hasHandledTokenNavigation = false;
+    ref.read(deliveryHomeStateProvider.notifier).clearError();
+    await ref.read(deliveryHomeStateProvider.notifier).refreshProfile();
   }
 
   void _handleTokenErrors(DeliveryHomeState state, BuildContext context) {
@@ -587,7 +625,8 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
       _hasHandledTokenNavigation = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _navigateToTokenExpiredPage();
+          // ignore: discarded_futures
+          _recoverSessionQuietly();
         }
       });
     }
@@ -653,7 +692,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         ? _buildErrorState(homeState, context)
         : homeState.isLoggedIn && homeState.userData != null
         ? _buildMainContent(homeState.userData!, homeState)
-        : _buildTokenExpiredState();
+        : const LoginPage();
   }
 
   Widget _buildMainContent(
@@ -715,13 +754,6 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     }
 
     return _buildOnlineState(deliveryStatus, deliveryManId);
-  }
-
-  Widget _buildTokenExpiredState() {
-    return TokenExpiredPage(
-      message: ('common.session_expired_message').tr(),
-      allowGuestMode: false,
-    );
   }
 
   Widget _buildOnlineState(

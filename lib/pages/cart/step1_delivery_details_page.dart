@@ -9,6 +9,7 @@ import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/delivery_fees_providers.dart';
 import 'package:food_app/widgets/checkout/cart_items_widget.dart';
 import 'package:food_app/widgets/checkout/cart_you_might_also_like.dart';
+import 'package:food_app/providers/cart/cart_complementary_provider.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/services/analytics_service.dart';
@@ -38,6 +39,8 @@ class _Step1DeliveryDetailsPageState
     // Prefetch fee rates as soon as checkout opens (Redis→DB on server).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(deliveryFeesProvider);
+      ref.read(cartComplementaryPrefetchBinderProvider);
+      ref.read(cartComplementarySuggestionsProvider);
     });
   }
 

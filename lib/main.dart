@@ -11,10 +11,13 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:food_app/config/driver_app_migration_config.dart';
+import 'package:food_app/pages/welcome/driver_download_dialog.dart';
 import 'package:food_app/config/google_maps_config.dart';
 import 'package:food_app/config/service_areas_config.dart';
 import 'package:food_app/services/location/location_service.dart';
 import 'package:food_app/core/api_client.dart';
+import 'package:food_app/core/device_identity.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 // ❌ REMOVED: import 'package:food_app/services/location_service_widget.dart';
@@ -30,9 +33,11 @@ import 'package:food_app/widgets/tracking/tracking_stop_listener.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_theme.dart';
 import 'package:food_app/theme/app_text_styles.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/services/analytics_service.dart';
 import 'package:food_app/services/meta_ads_service.dart';
+import 'package:food_app/services/feature_flags_service.dart';
+import 'package:food_app/reel_system/services/reel_session.dart';
 import 'package:food_app/services/home_snap_cache.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
@@ -83,6 +88,7 @@ void main() async {
 
   // Warm home snapshots into memory so types/banners can paint without skeleton.
   await HomeSnapCache.warm(languageCode: startLocale.languageCode);
+  await FeatureFlagsService.instance.warm();
 
   // 7. Initialize Firebase
   try {
@@ -91,6 +97,7 @@ void main() async {
   } catch (e) {}
 
   // 8. Initialize API Client
+  await DeviceIdentity.warm();
   ApiClient.init();
 
   // 9. Run app
@@ -106,15 +113,6 @@ void main() async {
   );
 }
 
-Future<void> _ensureFirebaseAnonymousSignIn() async {
-  try {
-    // Firebase.initializeApp() is awaited in main before this runs.
-    if (FirebaseAuth.instance.currentUser == null) {
-      await FirebaseAuth.instance.signInAnonymously();
-    }
-  } catch (_) {}
-}
-
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
@@ -122,10 +120,9 @@ class MyApp extends ConsumerStatefulWidget {
   ConsumerState<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends ConsumerState<MyApp> {
+class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   AppInitializationResult? _appInitResult;
-  bool _isInitializing = true;
   bool _notificationsEnabled = false;
   String _permissionStatus = 'Checking...';
   DeepLinkService? _deepLinkService;
@@ -133,13 +130,22 @@ class _MyAppState extends ConsumerState<MyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initializeApp();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _deepLinkService?.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(FeatureFlagsService.instance.refreshOnResume());
+    }
   }
 
   Future<void> _initializeApp() async {
@@ -151,16 +157,36 @@ class _MyAppState extends ConsumerState<MyApp> {
         ref,
       ).initializeApp(navKey: _navigatorKey);
 
-      setState(() {
-        _appInitResult = result;
-        _isInitializing = false;
+      if (!mounted) return;
+      setState(() => _appInitResult = result);
+
+      // Always replace the bootstrap splash with the resolved role home.
+      // Do not paint ClientHomePage first — drivers were flashing it for ~1s.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final nav = _navigatorKey.currentState;
+        if (nav == null) return;
+        nav.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => TrackingStopListener(child: result.initialPage),
+          ),
+          (route) => false,
+        );
       });
+
+      if (DriverAppMigrationConfig.promptAfterStart && mounted) {
+        DriverAppMigrationConfig.promptAfterStart = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ctx = _navigatorKey.currentContext;
+          if (ctx != null) showDriverDownloadDialog(ctx);
+        });
+      }
 
       // Fire-and-forget: FCM + permissions + update check after UI is shown
       unawaited(_postInitTasks(fcmManager, result));
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _isInitializing = false;
         _appInitResult = AppInitializationResult(
           fcmToken: null,
           initialPage: const ClientHomePage(),
@@ -176,8 +202,10 @@ class _MyAppState extends ConsumerState<MyApp> {
     AppInitializationResult result,
   ) async {
     try {
+      unawaited(FeatureFlagsService.instance.refreshInBackground());
       // Keep these network/IO operations fully off the splash path.
-      unawaited(_ensureFirebaseAnonymousSignIn());
+      // Firebase Auth: custom token when needed (chat/RTDB) — never anonymous.
+      unawaited(FirebaseAuthService.clearAnonymousSessionIfAny());
       final notificationService = ref.read(notificationServiceProvider);
       await notificationService.initialize(
         onNotificationTapped: _handleLocalNotificationTap,
@@ -186,9 +214,14 @@ class _MyAppState extends ConsumerState<MyApp> {
       await _checkNotificationPermissionStatus(fcmManager);
 
       if (result.userData != null) {
-        final token = await fcmManager.getToken();
-        if (token != null) {
-          _sendFcmTokenToServer(token, result.userData!);
+        final role = result.userData!['role_name']?.toString().toLowerCase() ??
+            result.userData!['role']?.toString().toLowerCase();
+        // Migration gate: never steal the dedicated driver-app push token.
+        if (!DriverAppMigrationConfig.shouldSkipClientFcmRegistration(role)) {
+          final token = await fcmManager.getToken();
+          if (token != null) {
+            _sendFcmTokenToServer(token, result.userData!);
+          }
         }
       }
 
@@ -297,30 +330,9 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isInitializing) {
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          backgroundColor: AppColors.appBar,
-          body: ColoredBox(
-            color: AppColors.appBar,
-            child: Center(
-              child: FractionallySizedBox(
-                widthFactor: 0.55,
-                child: Image.asset(
-                  'assets/images/splash_img.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      navigatorObservers: [AppAnalytics.observer],
+      navigatorObservers: [AppAnalytics.observer, reelRouteObserver],
       title: 'Uniqque',
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
@@ -343,8 +355,30 @@ class _MyAppState extends ConsumerState<MyApp> {
       locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
-      // ✅ CHANGED: Direct to home page (no location wrapper)
-      home: TrackingStopListener(child: _appInitResult!.initialPage),
+      // Neutral splash until auth/role resolves, then navigator replaces it.
+      home: const TrackingStopListener(child: _AppStartSplash()),
+    );
+  }
+}
+
+/// Shown only while cold-start auth resolves the correct role home.
+class _AppStartSplash extends StatelessWidget {
+  const _AppStartSplash();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: AppColors.cream,
+      body: Center(
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: AppColors.primary,
+          ),
+        ),
+      ),
     );
   }
 }

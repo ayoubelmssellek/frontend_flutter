@@ -6,7 +6,7 @@
 	<string>production</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>applinks:uniqque.online</string>
+		<string>applinks:uniqque.app</string>
 	</array>
 </dict>
 </plist>

@@ -940,14 +940,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 errorKey == 'auth.errors.unauthenticated') {
               MessageHandler.showMessage(
                 context,
-                'profile_page.session_expired_message',
+                'profile_page.please_sign_in',
               );
               return false;
             }
           } else if (e is String && e.contains('unauthenticated')) {
             MessageHandler.showMessage(
               context,
-              'profile_page.session_expired_message',
+              'profile_page.please_sign_in',
             );
             return false;
           }

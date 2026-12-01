@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -71,6 +72,12 @@ class AuthRepository {
         'number_phone': phone,
         'password': password,
       };
+      // When migration is on, tell the API this is the consumer app so drivers
+      // are rejected server-side. When TEMP in-app driver mode is on, omit
+      // `app` (same as the dedicated driver app) so drivers can log in here.
+      if (DriverAppMigrationConfig.isEnabled) {
+        payload['app'] = 'client';
+      }
       if (fcmToken != null && fcmToken.length >= 20) {
         payload['fcm_token'] = fcmToken;
       }
@@ -86,11 +93,26 @@ class AuthRepository {
         return {'success': false, 'error_key': 'auth.errors.no_token'};
       }
 
-      await SecureStorage.setToken(token);
-      await ApiClient.setAuthHeader();
       final user = data['user'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(data['user'])
           : null;
+      final roleName = _extractRoleName(user);
+      // Never keep a store-owner session inside the consumer client app.
+      if (roleName == 'business_owner' ||
+          roleName == 'store_owner' ||
+          roleName == 'vendor') {
+        try {
+          await SecureStorage.deleteToken();
+        } catch (_) {}
+        await _clearUserSnapshot();
+        return {
+          'success': false,
+          'error_key': 'auth.owner_portal_required',
+        };
+      }
+
+      await SecureStorage.setToken(token);
+      await ApiClient.setAuthHeader();
       await _persistUserSnapshot(user: user);
 
       return {

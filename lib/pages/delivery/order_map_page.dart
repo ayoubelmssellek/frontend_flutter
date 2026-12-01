@@ -19,7 +19,6 @@ import 'package:food_app/services/delivery/driver_client_tracking_pause_state.da
 import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 import 'package:food_app/utils/map_marker_assets.dart';
-import 'package:food_app/theme/app_colors.dart';
 
 class _RouteSnap {
   final LatLng point;
@@ -113,7 +112,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   static const double _routeRefreshMeters = 60;
 
   // ─── App Colors ──────────────────────────────────────────────────────────────
-  static const Color _yellow = AppColors.primary;
+  static const Color _yellow = Color(0xFFCFC000);
   static const Color _black = Color(0xFF000000);
   static const Color _routeColor = Color(0xFF1565C0); // professional route blue
   static const double _walkingConnectorDashMetersMin = 3.5;
@@ -211,7 +210,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (!mounted || _permissionHandler.isPermissionFlowInProgress) return;
 
     final result = await _permissionHandler.resumeAfterGpsSettings(context);
-      _isWaitingForGPS = false;
+    _isWaitingForGPS = false;
 
     if (result == LocationPermissionResult.granted && mounted) {
       await _applyDriverLocationUpdate(fetchRoute: true, fitCamera: true);
@@ -222,19 +221,19 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     bool fetchRoute = false,
     bool fitCamera = false,
   }) async {
-      final pos = await _fetchGPS();
+    final pos = await _fetchGPS();
     if (pos == null || !mounted) return;
 
-        _myLocation = pos;
-        _updateDriverMarker(pos);
-        _startLiveLocationUpdates();
+    _myLocation = pos;
+    _updateDriverMarker(pos);
+    _startLiveLocationUpdates();
 
-        if (_destination != null) {
+    if (_destination != null) {
       if (fetchRoute) {
-          final routeOk = await _fetchRoute(pos, _destination!);
-          if (!routeOk && mounted) {
-            _showRouteUnavailableMessage();
-          }
+        final routeOk = await _fetchRoute(pos, _destination!);
+        if (!routeOk && mounted) {
+          _showRouteUnavailableMessage();
+        }
       }
       _driverHeading = _bearingBetween(pos, _destination!);
       _hasDriverHeading = true;
@@ -276,11 +275,11 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     if (result == LocationPermissionResult.serviceDisabled) {
       _isWaitingForGPS = false;
       await markersReady;
-    if (!mounted) return;
+      if (!mounted) return;
       final dest = await _resolveDestination();
       if (dest == null) {
         _hasGeocodingError = true;
-    } else {
+      } else {
         _destination = dest;
         _setDestinationMarker(dest);
       }
@@ -448,8 +447,8 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     _isWaitingForGPS = false;
     await _applyDriverLocationUpdate(fetchRoute: true, fitCamera: false);
     if (!mounted) return;
-      setState(() {});
-      _isFollowingDriver = true;
+    setState(() {});
+    _isFollowingDriver = true;
     _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
   }
 
@@ -470,54 +469,54 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   }
 
   void _handlePositionUpdate(Position pos) {
-          if (!mounted) return;
+    if (!mounted) return;
 
-          final previous = _myLocation;
-          final current = LatLng(pos.latitude, pos.longitude);
+    final previous = _myLocation;
+    final current = LatLng(pos.latitude, pos.longitude);
     final dest = _destination;
 
     final bool movingQuickly =
         pos.speed.isFinite && pos.speed >= _navMovingMinSpeedMps;
 
-          double? targetHeading;
+    double? targetHeading;
     if (dest != null) {
       if (!movingQuickly) {
         // Sitting still / walking slowly: bearing = direction to destination (stable).
         _driverHeading = _bearingBetween(current, dest);
         _hasDriverHeading = true;
       } else if (pos.heading.isFinite && pos.heading >= 0) {
-            targetHeading = _normalizeBearing(pos.heading);
+        targetHeading = _normalizeBearing(pos.heading);
         _driverHeading = _smoothBearing(
           current: _driverHeading,
           target: targetHeading,
           maxStepDegrees: 22,
         );
         _hasDriverHeading = true;
-          } else if (previous != null) {
-            targetHeading = _bearingBetween(previous, current);
-            _driverHeading = _smoothBearing(
-              current: _driverHeading,
-              target: targetHeading,
-              maxStepDegrees: 22,
-            );
-            _hasDriverHeading = true;
+      } else if (previous != null) {
+        targetHeading = _bearingBetween(previous, current);
+        _driverHeading = _smoothBearing(
+          current: _driverHeading,
+          target: targetHeading,
+          maxStepDegrees: 22,
+        );
+        _hasDriverHeading = true;
       }
-          }
+    }
 
-          _myLocation = current;
-          _updateDriverMarker(current);
+    _myLocation = current;
+    _updateDriverMarker(current);
 
-          if (_destination != null && _shouldRefreshRoute(current)) {
+    if (_destination != null && _shouldRefreshRoute(current)) {
       unawaited(_refreshRouteForPosition(current));
     } else if (_hasRoute && _decodedRoadPoints.length >= 2 && dest != null) {
       _rebuildRoutePolylines(driver: current, destination: dest);
-          }
+    }
 
-          if (_isFollowingDriver) {
+    if (_isFollowingDriver) {
       _applyNavigationCameraIfNeeded(forceUpdate: false);
-          }
+    }
 
-          if (mounted) setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _refreshRouteForPosition(LatLng current) async {
@@ -707,9 +706,9 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     final bearing = _navigationBearing();
     return CameraPosition(
       target: _projectForward(_myLocation!, bearing, 75),
-          zoom: 17,
-          tilt: 55,
-          bearing: bearing,
+      zoom: 17,
+      tilt: 55,
+      bearing: bearing,
     );
   }
 
@@ -1176,14 +1175,14 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: greyBg,
+      backgroundColor: const Color(0xFFF6F7F9),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [primaryYellow, accentYellow],
+              colors: [Color(0xFFCFC000), Color(0xFFFFD600)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -1347,7 +1346,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                 _statChip(
                   icon: Icons.access_time_rounded,
                   label: _routeDuration!,
-                  color: AppColors.primary,
+                  color: Colors.deepOrange,
                 ),
                 if (_myLocation == null) ...[
                   const SizedBox(width: 10),
@@ -1388,7 +1387,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                     width: 12,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      color: Colors.deepOrange,
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
                       boxShadow: const [
@@ -1449,7 +1448,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: Colors.deepOrange,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -1537,7 +1536,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                       : 'order_map.open_in_browser'.tr(),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: Colors.deepOrange,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(

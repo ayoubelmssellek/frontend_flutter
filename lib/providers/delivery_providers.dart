@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -39,7 +39,10 @@ class DeliveryDriversNotifier
   }
 
   Future<void> loadDeliveryDrivers({bool forceRefresh = false}) async {
-    state = const AsyncValue.loading();
+    final hadData = state.hasValue;
+    if (!hadData) {
+      state = const AsyncValue.loading();
+    }
 
     try {
       final deliveryRepo = ref.read(deliveryRepositoryProvider);
@@ -51,16 +54,18 @@ class DeliveryDriversNotifier
           final drivers = data.cast<DeliveryDriver>();
           state = AsyncValue.data(drivers);
         } else {
-          // If data is not a List, use empty list
           state = AsyncValue.data([]);
         }
       } else {
-        // Repository returned error
         final errorKey = result['error_key']?.toString() ?? 'error.unknown';
-        state = AsyncValue.error(errorKey, StackTrace.current);
+        if (!hadData) {
+          state = AsyncValue.error(errorKey, StackTrace.current);
+        }
       }
     } catch (e, stack) {
-      state = AsyncValue.error(e.toString(), stack);
+      if (!hadData) {
+        state = AsyncValue.error(e.toString(), stack);
+      }
     }
   }
 
@@ -171,6 +176,7 @@ final currentDeliveryManIdProvider = StateProvider<int?>((ref) {
   );
 });
 
+/// TEMP in-app driver: update driver name/avatar (same as dedicated driver app).
 final updateDeliveryProfileProvider =
     FutureProvider.family<Map<String, dynamic>, Map<String, dynamic>>((
       ref,
@@ -209,3 +215,4 @@ final updateDeliveryProfileProvider =
         return {'success': false, 'error_key': 'error.unknown'};
       }
     });
+

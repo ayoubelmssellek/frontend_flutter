@@ -6,6 +6,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/cart_complementary.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
+import 'package:shimmer/shimmer.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -35,25 +36,17 @@ class CartYouMightAlsoLike extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(cartComplementaryPrefetchBinderProvider);
     final async = ref.watch(cartComplementarySuggestionsProvider);
 
-    return async.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(
-          child: SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      ),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (suggestions) {
-        if (suggestions.isEmpty) return const SizedBox.shrink();
-        return _SuggestionsSection(suggestions: suggestions);
-      },
-    );
+    // First load only — never flash a spinner on refresh.
+    if (async.isLoading && !async.hasValue) {
+      return const _SuggestionsSkeleton();
+    }
+
+    final suggestions = async.valueOrNull ?? const <CartSuggestion>[];
+    if (suggestions.isEmpty) return const SizedBox.shrink();
+    return _SuggestionsSection(suggestions: suggestions);
   }
 }
 
@@ -96,11 +89,97 @@ class _SuggestionsSection extends StatelessWidget {
                 product: s.product,
                 shop: s.shop,
                 compact: false,
+                allowWhenClosed: true,
                 promoLabel: showOffer
                     ? _tr('cart.on_offer', 'On offer')
                     : null,
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SuggestionsSkeleton extends StatelessWidget {
+  const _SuggestionsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Shimmer.fromColors(
+            baseColor: const Color(0xFFE0E0E0),
+            highlightColor: const Color(0xFFF5F5F5),
+            child: Container(
+              width: 190,
+              height: 22,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 4,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.68,
+            ),
+            itemBuilder: (_, __) => const _ProductTileSkeleton(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductTileSkeleton extends StatelessWidget {
+  const _ProductTileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer.fromColors(
+      baseColor: const Color(0xFFE0E0E0),
+      highlightColor: const Color(0xFFF5F5F5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            height: 14,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: 12,
+            width: 72,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(4),
+            ),
           ),
         ],
       ),

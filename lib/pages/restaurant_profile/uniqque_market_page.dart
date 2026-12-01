@@ -68,7 +68,7 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
   }
 
   Future<void> _shareStore(Shop shop) async {
-    final url = 'https://uniqque.online/open/${shop.id}';
+    final url = 'https://uniqque.app/open/${shop.id}';
     await Share.share('${shop.name}\n$url', subject: shop.name);
   }
 

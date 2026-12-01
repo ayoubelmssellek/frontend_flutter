@@ -10,9 +10,8 @@ import 'package:food_app/core/message_handler.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
 import '../../providers/tracking_provider.dart';
-import '../../services/location/location_permission_handler.dart';
 import '../../services/error_handler_service.dart';
-import '../../pages/auth/token_expired_page.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 import 'driver_cancel_order_page.dart';
 import 'driver_order_details_page.dart';
 import 'driver_service_request_history_list.dart';
@@ -82,27 +81,19 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
 
   void _navigateToTokenExpiredPage([String? customMessage]) {
     if (_hasHandledTokenNavigation || !mounted) return;
-
     _hasHandledTokenNavigation = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => TokenExpiredPage(
-            message:
-                customMessage ?? 'my_orders_page.session_expired_message'.tr(),
-            allowGuestMode: false,
-          ),
-        ),
-        (route) => false,
-      );
-    });
+    // ignore: discarded_futures
+    () async {
+      await TokenRefreshService.ensureFreshToken(force: true);
+      if (!mounted) return;
+      _hasHandledTokenNavigation = false;
+      await _loadMyOrders(reset: true);
+    }();
   }
 
   void _handleTokenError(dynamic error) {
     if (ErrorHandlerService.isTokenError(error)) {
-      _navigateToTokenExpiredPage(
-        'Your session has expired while loading orders.',
-      );
+      _navigateToTokenExpiredPage();
     }
   }
 

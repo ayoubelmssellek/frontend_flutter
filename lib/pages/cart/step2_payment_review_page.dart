@@ -13,6 +13,7 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/delivery_fees_providers.dart' as fees;
+import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/config/service_areas_config.dart';
 import 'package:food_app/widgets/checkout/price_breakdown_card.dart';
@@ -25,6 +26,7 @@ import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/services/analytics_service.dart';
+import 'package:food_app/services/feature_flags_service.dart';
 
 
 String _tr(String key, String fallback) {
@@ -37,6 +39,8 @@ String _tr(String key, String fallback) {
 }
 
 enum _CheckoutDeliverTo { myself, someoneElse }
+
+const _chooseDriverFlag = 'client_choose_driver';
 
 class Step2PaymentReviewPage extends ConsumerStatefulWidget {
   final String? promoCode;
@@ -72,6 +76,12 @@ class _Step2PaymentReviewPageState
   void initState() {
     super.initState();
     _promoInputValue = widget.promoCode?.trim().toUpperCase() ?? '';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FeatureFlagsService.instance.refreshInBackground(force: true);
+      if (FeatureFlagsService.instance.isOn(_chooseDriverFlag)) {
+        ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();
+      }
+    });
   }
 
   @override
@@ -197,29 +207,43 @@ class _Step2PaymentReviewPageState
             ),
             const SizedBox(height: 12),
 
-            // 2️⃣ Price Breakdown (driver selection UI hidden; logic kept for later)
-            PriceBreakdownCard(
+            ListenableBuilder(
+              listenable: FeatureFlagsService.instance,
+              builder: (context, _) {
+                final allowChooseDriver = FeatureFlagsService.instance
+                    .isOn(_chooseDriverFlag);
+                return PriceBreakdownCard(
               subtotal: subtotal,
               deliveryFee: deliveryFee,
               serviceFee: serviceFee,
-              collectFee: collectFee,
+                  collectFee: collectFee,
               discountAmount: _promoResult?.discountAmount ?? 0.0,
               totalOverride: _promoResult?.total,
               appliedPromoCode: _promoResult?.code,
               promoValidated: _promoResult?.validated ?? false,
-              showDeliveryOptions: false,
+                  showDeliveryOptions: allowChooseDriver,
               selectedDeliveryOption: _selectedDeliveryOption,
               selectedDeliveryMan: _selectedDeliveryDriver?.name,
               onDeliveryOptionChanged: (option) {
-                setState(() => _selectedDeliveryOption = option);
+                    setState(() {
+                      _selectedDeliveryOption = option;
+                      if (option != 'choose') {
+                        _selectedDeliveryDriver = null;
+                      }
+                    });
+                    if (option == 'choose') {
+                      _selectDeliveryMan();
+                    }
               },
               onSelectDeliveryMan: _selectDeliveryMan,
-              feesLoading: feeSnap.isLoading,
-              deliveryDistanceLabel: fees.formatDeliveryDistance(
-                feeSnap.distanceKm,
-              ),
-              deliveryHintKey: feeSnap.deliveryHintKey,
-              deliveryHintArgs: feeSnap.deliveryHintArgs,
+                  feesLoading: feeSnap.isLoading,
+                  deliveryDistanceLabel: fees.formatDeliveryDistance(
+                    feeSnap.distanceKm,
+                  ),
+                  deliveryHintKey: feeSnap.deliveryHintKey,
+                  deliveryHintArgs: feeSnap.deliveryHintArgs,
+                );
+              },
             ),
             const SizedBox(height: 100),
           ],
@@ -441,15 +465,17 @@ class _Step2PaymentReviewPageState
   }
 
   void _selectDeliveryMan() {
-    showModalBottomSheet<String>(
+    if (!mounted) return;
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) {
+      builder: (_) {
         return DeliveryManSelectionWidget(
           onDeliveryManSelected: (deliveryDriver) {
             setState(() {
               _selectedDeliveryDriver = deliveryDriver;
+              _selectedDeliveryOption = 'choose';
             });
           },
         );
@@ -970,8 +996,12 @@ class _Step2PaymentReviewPageState
         ? location.fullAddress
         : location.address;
 
+    final allowChooseDriver =
+        FeatureFlagsService.instance.isOn(_chooseDriverFlag);
     final deliveryDriverId =
-        _selectedDeliveryOption == 'choose' && _selectedDeliveryDriver != null
+        allowChooseDriver &&
+            _selectedDeliveryOption == 'choose' &&
+            _selectedDeliveryDriver != null
         ? _selectedDeliveryDriver!.id
         : null;
 

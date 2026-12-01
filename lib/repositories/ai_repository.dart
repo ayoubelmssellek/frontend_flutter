@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
 
@@ -46,10 +48,13 @@ class AiRepository {
             if (s is String && s.trim().isNotEmpty) suggestions.add(s.trim());
           }
         }
+        // Belt-and-suspenders: never show a leaked JSON envelope in the bubble.
+        final unwrapped = _unwrapReplyEnvelope((data['reply'] ?? '').toString());
         return AiChatResult(
-          reply: (data['reply'] ?? '').toString(),
-          cart: cart,
-          suggestions: suggestions,
+          reply: unwrapped.reply,
+          cart: cart.isNotEmpty ? cart : unwrapped.cart,
+          suggestions:
+              suggestions.isNotEmpty ? suggestions : unwrapped.suggestions,
         );
       }
 
@@ -87,6 +92,75 @@ class AiChatResult {
 
   /// Quick-reply chips.
   final List<String> suggestions;
+}
+
+/// If [reply] is a raw `{reply,cart,suggestions}` blob (or two glued together),
+/// unwrap the human text so the chat never shows JSON.
+({String reply, List<Map<String, dynamic>> cart, List<String> suggestions})
+    _unwrapReplyEnvelope(String reply) {
+  const fallback = 'Smahli, ma fhemtch. 3awd goulha liya.';
+  final trimmed = reply.trim();
+  if (trimmed.isEmpty) {
+    return (reply: fallback, cart: const [], suggestions: const []);
+  }
+  final looksJson = trimmed.startsWith('{') ||
+      trimmed.startsWith('[') ||
+      trimmed.startsWith('```');
+  if (!looksJson) {
+    return (reply: reply, cart: const [], suggestions: const []);
+  }
+
+  Map<String, dynamic>? decoded = _tryDecodeMap(trimmed);
+  if (decoded == null) {
+    final start = trimmed.indexOf('{');
+    final glued = trimmed.indexOf('}{');
+    if (start >= 0) {
+      final firstEnd = glued > start ? glued : trimmed.lastIndexOf('}');
+      if (firstEnd > start) {
+        decoded = _tryDecodeMap(trimmed.substring(start, firstEnd + 1));
+      }
+    }
+  }
+
+  if (decoded == null) {
+    return (reply: fallback, cart: const [], suggestions: const []);
+  }
+
+  final innerReply = (decoded['reply'] ?? '').toString().trim();
+  final cart = <Map<String, dynamic>>[];
+  final rawCart = decoded['cart'];
+  if (rawCart is List) {
+    for (final item in rawCart) {
+      if (item is Map) cart.add(Map<String, dynamic>.from(item));
+    }
+  }
+  final suggestions = <String>[];
+  final rawSuggestions = decoded['suggestions'];
+  if (rawSuggestions is List) {
+    for (final s in rawSuggestions) {
+      if (s is String && s.trim().isNotEmpty) suggestions.add(s.trim());
+    }
+  }
+
+  return (
+    reply: innerReply.isNotEmpty ? innerReply : fallback,
+    cart: cart,
+    suggestions: suggestions,
+  );
+}
+
+Map<String, dynamic>? _tryDecodeMap(String raw) {
+  try {
+    var text = raw.trim();
+    if (text.startsWith('```')) {
+      text = text.replaceFirst(RegExp(r'^```(?:json)?\s*', multiLine: true), '');
+      text = text.replaceFirst(RegExp(r'\s*```$', multiLine: true), '');
+      text = text.trim();
+    }
+    final parsed = jsonDecode(text);
+    if (parsed is Map) return Map<String, dynamic>.from(parsed);
+  } catch (_) {}
+  return null;
 }
 
 class AiChatException implements Exception {

@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
-import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/delivery/not_approved_page.dart';
@@ -18,8 +17,6 @@ import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'verify_page.dart';
-import 'package:food_app/theme/app_chrome.dart';
-import 'package:food_app/theme/app_colors.dart';
 
 class DeliveryDriverRegisterPage extends ConsumerStatefulWidget {
   const DeliveryDriverRegisterPage({super.key});
@@ -483,7 +480,7 @@ class _DeliveryDriverRegisterPageState
       labelText: label,
       labelStyle: const TextStyle(color: Color(0xFF666666)),
       filled: true,
-      fillColor: white,
+      fillColor: const Color(0xFFF8F8F8),
       prefixIcon: Icon(icon, color: const Color(0xFF666666)),
       suffixIcon: isPassword
           ? IconButton(
@@ -506,15 +503,15 @@ class _DeliveryDriverRegisterPageState
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFFCFC000), width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFFC63232), width: 1.5),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFFC63232), width: 1.5),
       ),
     );
   }
@@ -522,9 +519,22 @@ class _DeliveryDriverRegisterPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: greyBg,
-      appBar: AppChrome.bar(
-        title: Text("auth_page.delivery_register_title".tr()),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFC63232)),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          "auth_page.delivery_register_title".tr(),
+          style: const TextStyle(
+            color: Colors.black87,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+          ),
+        ),
       ),
       body: SafeArea(
         child: SlideTransition(
@@ -567,7 +577,7 @@ class _DeliveryDriverRegisterPageState
                               child: CircleAvatar(
                                 radius: 50,
                                 backgroundColor: _imageError != null
-                                    ? AppColors.primary.withOpacity(0.1)
+                                    ? const Color(0xFFC63232).withOpacity(0.1)
                                     : const Color(0xFFF0F0F0),
                                 backgroundImage: _avatarImage != null
                                     ? FileImage(_avatarImage!)
@@ -587,7 +597,7 @@ class _DeliveryDriverRegisterPageState
                                               'auth_page.image_required'.tr(),
                                               style: const TextStyle(
                                                 fontSize: 12,
-                                                color: AppColors.primary,
+                                                color: Color(0xFFC63232),
                                               ),
                                             ),
                                         ],
@@ -602,7 +612,7 @@ class _DeliveryDriverRegisterPageState
                                 child: Container(
                                   padding: const EdgeInsets.all(4),
                                   decoration: const BoxDecoration(
-                                    color: AppColors.primary,
+                                    color: Color(0xFFCFC000),
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
@@ -621,7 +631,7 @@ class _DeliveryDriverRegisterPageState
                           "auth_page.upload_profile_photo".tr(),
                           style: TextStyle(
                             color: _imageError != null
-                                ? AppColors.primary
+                                ? const Color(0xFFC63232)
                                 : const Color(0xFF666666),
                             fontWeight: _imageError != null
                                 ? FontWeight.bold
@@ -634,7 +644,7 @@ class _DeliveryDriverRegisterPageState
                           "auth_page.photo_hint".tr(),
                           style: TextStyle(
                             color: _imageError != null
-                                ? AppColors.primary.withOpacity(0.8)
+                                ? const Color(0xFFC63232).withOpacity(0.8)
                                 : const Color(0xFF666666),
                             fontSize: 12,
                           ),
@@ -648,7 +658,7 @@ class _DeliveryDriverRegisterPageState
                             child: Text(
                               _imageError!,
                               style: const TextStyle(
-                                color: AppColors.primary,
+                                color: Color(0xFFC63232),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -756,13 +766,15 @@ class _DeliveryDriverRegisterPageState
                         height: 56,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: const Color(0xFFC63232),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
                             elevation: 2,
-                            shadowColor: AppColors.primary.withOpacity(0.3),
+                            shadowColor: const Color(
+                              0xFFCFC000,
+                            ).withOpacity(0.3),
                           ),
                           onPressed: _isLoading ? null : _register,
                           child: _isLoading

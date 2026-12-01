@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_content.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_state.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:food_app/theme/app_colors.dart';
 
 class DeliveryProfilePage extends ConsumerStatefulWidget {
   const DeliveryProfilePage({super.key});
@@ -208,53 +207,13 @@ class _DeliveryProfilePageState extends ConsumerState<DeliveryProfilePage> {
   }
 
   Widget _buildLoggedOutState(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.login, size: 80, color: Colors.grey),
-            const SizedBox(height: 24),
-            Text(
-              'delivery_profile_page.session_expired'.tr(),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'delivery_profile_page.session_expired_message'.tr(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (_) => const LoginPage()),
-                    (route) => false,
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  'delivery_profile_page.go_to_login'.tr(),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await TokenRefreshService.ensureFreshToken(force: true);
+      if (!mounted) return;
+      await ref.read(deliveryProfileStateProvider.notifier).refreshProfile();
+    });
+    return const Center(child: CircularProgressIndicator());
   }
 
   @override
@@ -264,7 +223,7 @@ class _DeliveryProfilePageState extends ConsumerState<DeliveryProfilePage> {
     _handleTokenErrors(profileState, context);
 
     return Scaffold(
-      backgroundColor: greyBg,
+      backgroundColor: Colors.grey.shade50,
       body: profileState.isLoading
           ? _buildSkeletonLoading()
           : profileState.errorMessage != null

@@ -33,8 +33,8 @@ android {
         applicationId = "com.oramadev.uniqque"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = 71
-        versionName = "1.1.19"
+        versionCode = 79
+        versionName = "1.2.29"
         multiDexEnabled = true
     }
 

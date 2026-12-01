@@ -8,7 +8,6 @@ import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart' as app_msg;
 import 'package:food_app/models/service_request_model.dart';
-import 'package:food_app/pages/delivery/order_map_page.dart';
 import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/pages/service_requests/driver_request_history_page.dart';
 import 'package:food_app/pages/service_requests/service_request_cancel_page.dart';
@@ -55,24 +54,6 @@ void openServiceRequestDeliveryMap({
       : '#${request.id}';
   final title = srTr('to_location', 'To');
 
-  if (isDriver) {
-    final driverId = currentDriverId ?? request.driver?.id;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => OrderMapPage(
-          address: address,
-          title: title,
-          latitude: lat,
-          longitude: lng,
-          orderId: trackingKey,
-          driverId: (driverId != null && driverId > 0) ? driverId : null,
-          destinationKind: OrderMapDestinationKind.customer,
-        ),
-      ),
-    );
-    return;
-  }
-
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => DriverTrackingMapPage(
@@ -108,18 +89,24 @@ void openServiceRequestPickupMap({
           : srTr('from_location', 'From'));
   final trackingKey =
       ServiceRequestTrackingIds.trackingKeyFor(request.id);
-  final driverId = currentDriverId ?? request.driver?.id;
+  final label = request.publicId.isNotEmpty
+      ? request.publicId
+      : '#${request.id}';
+  final title = srTr('from_location', 'From');
 
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => OrderMapPage(
-        address: address,
-        title: srTr('from_location', 'From'),
-        latitude: lat,
-        longitude: lng,
+      builder: (_) => DriverTrackingMapPage(
         orderId: trackingKey,
-        driverId: (driverId != null && driverId > 0) ? driverId : null,
-        destinationKind: OrderMapDestinationKind.store,
+        orderLabel: label,
+        expectedDriverId: request.driver?.id,
+        driverName: request.driver?.name,
+        driverAvatar: request.driver?.avatar,
+        destinationLabel: title,
+        destinationAddress: address,
+        destinationLat: lat,
+        destinationLng: lng,
+        onOpenChat: () => Navigator.of(context).pop(),
       ),
     ),
   );

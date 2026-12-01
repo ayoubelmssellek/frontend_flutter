@@ -170,6 +170,14 @@
     "update_now": "Update Now",
     "maybe_later": "Maybe Later"
   },
+  "driver_app_migration": {
+    "title": "Driver app has moved",
+    "subtitle": "Drivers and delivery admins now use the dedicated Uniqque Driver app. Download it from the store to continue.",
+    "note": "Your account works in the new app. Use the same phone number and password.",
+    "open_play_store": "Get it on Google Play",
+    "open_app_store": "Get it on the App Store",
+    "logout": "Sign out"
+  },
   "maintenance_dialog": {
     "title": "Maintenance Mode",
     "message": "The app is currently under maintenance. Please try again later."
@@ -992,6 +1000,11 @@
     "resend_countdown_suffix": " seconds",
     "didnt_receive_code": "Didn't receive code? ",
     "resend": "Resend",
+    "code_still_valid": "Enter the code already sent to this number",
+    "leave_title": "Leave verification?",
+    "leave_message": "A code was already sent. If you leave, you can come back and enter that same code without waiting for a new SMS.",
+    "leave_stay": "Stay",
+    "leave_confirm": "Leave",
     "recaptcha_help": "💡 If a security verification window appears, please approve it to complete the process",
     "page_title": {
       "forgot_password": "Password Recovery",
@@ -1226,6 +1239,7 @@
     "logging_out": "Logging out...",
     "session_expired": "Session Expired",
     "session_expired_message": "Your session has expired. Please log in again to continue.",
+    "please_sign_in": "Please sign in",
     "go_to_login": "Go to Login",
     "driver": "Driver",
     "not_provided": "Not provided",
@@ -1509,7 +1523,9 @@
     "errors": {
       "invalid_credentials": "Invalid phone number or password",
       "unauthenticated": "Session expired"
-    }
+    },
+    "driver_app_required": "Please use the Uniqque Driver app to sign in.",
+    "owner_portal_required": "This is a store account. Sign in on the store owner portal, not the client app."
   },
   "forgot_password_page": {
     "title": "Forgot Password",
@@ -1981,6 +1997,7 @@
     "Failed_to_load_user_data": "Failed to load user data",
     "profile_load_error": "Error loading profile",
     "session_expired_message": "Session expired, please log in again",
+    "please_sign_in": "Please sign in",
     "retry": "Retry",
     "continue_as_guest": "Continue as Guest",
     "guest_mode_activated": "Guest mode activated",
@@ -2139,6 +2156,8 @@
     "refresh_status": "Refresh Status",
      "go_to_home": "Go to Home",
       "success_status_refreshed": "Account status successfully refreshed",
+    "account_approved": "Your account has been approved!",
+    "still_pending": "Account is still {status}. Please wait for approval.",
     "go_home": "Go to Home and Start Delivering",
     "contact_support": "Contact Support",
     "contact_support_reapply": "Contact Support to Reapply",
@@ -2572,6 +2591,14 @@
       "emergency": "Emergency"
     }
   },
+  "surveys": {
+    "tap_to_answer": "Tap to answer",
+    "not_now": "Not now",
+    "submit": "Submit",
+    "type_answer": "Type your answer",
+    "required": "Please answer all required questions",
+    "no_longer_available": "This question is no longer available"
+  },
   "service_requests": {
     "banner_title": "Need something done?",
     "banner_subtitle": "Request a driver — chat & agree price in-app",
@@ -2887,5 +2914,39 @@
     "failed_tap": "Failed · tap to retry",
     "contact_hidden": "Contact hidden",
     "seen": "Seen"
+  },
+  "reels": {
+    "title": "Reels",
+    "see_all": "See all",
+    "browse_videos": "Browse videos",
+    "add_to_cart": "Add to cart",
+    "view_product": "View product",
+    "see_menu": "See menu",
+    "menu": "Menu",
+    "save": "Save",
+    "like": "Like",
+    "share": "Share",
+    "popular": "POPULAR",
+    "delivering_to_you": "Delivering to you",
+    "share_title": "Share {name}",
+    "share_opens_app": "Opens this reel in the UNIQQUE app",
+    "copy_link": "Copy link",
+    "link_copied": "Link copied",
+    "share_to": "Share to…",
+    "share_to_hint": "WhatsApp, Instagram, Messages…",
+    "comments_title": "Comments · {name}",
+    "comments_coming_soon": "Full comments are coming soon.",
+    "comments_count": "{count} comments on this reel. Full comments are coming soon.",
+    "comments_empty": "No comments yet. Full comments are coming soon.",
+    "close": "Close",
+    "sign_in_to_like": "Sign in to like reels",
+    "like_failed": "Could not update like",
+    "store_not_linked": "Store not linked to this reel",
+    "product_not_linked": "Product not linked to this reel",
+    "added_to_cart": "{name} added to cart",
+    "add_to_cart_failed": "Could not add to cart",
+    "load_failed": "Reels failed to load",
+    "retry": "Retry",
+    "load_more_failed": "Could not load more reels"
   }
 }

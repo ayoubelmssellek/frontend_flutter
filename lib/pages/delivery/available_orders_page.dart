@@ -14,17 +14,17 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/config/firebase_database_config.dart';
 import 'package:food_app/core/error_mapper.dart';
+import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
-import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
 import '../../models/order_model.dart';
 import '../../services/error_handler_service.dart';
 import 'package:food_app/utils/product_pricing.dart';
-import '../../pages/auth/token_expired_page.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
@@ -236,16 +236,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       _currentUserId = DeliveryDriverIdResolver.fromUserData(userDataMap);
     }
 
-    // If not found, try adminHomeStateProvider
-    if (_currentUserId == null) {
-      final adminState = ref.read(adminHomeStateProvider);
-      if (adminState.userData != null) {
-        final userDataMap =
-            adminState.userData!['data'] as Map<String, dynamic>?;
-        _currentUserId = DeliveryDriverIdResolver.fromUserData(userDataMap);
-      }
-    }
-
     // If not found, try deliveryHomeStateProvider
     if (_currentUserId == null) {
       final deliveryState = ref.read(deliveryHomeStateProvider);
@@ -288,18 +278,19 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   void _setupRealtimeOrderEvents() {
-    _debug(
-      'setup RTDB authUser=${FirebaseAuth.instance.currentUser?.uid ?? 'null'}',
-    );
-    if (FirebaseAuth.instance.currentUser != null) {
+    final user = FirebaseAuth.instance.currentUser;
+    _debug('setup RTDB authUser=${user?.uid ?? 'null'} anon=${user?.isAnonymous}');
+    if (user != null && !user.isAnonymous) {
       _startRealtimeOrderEvents();
       return;
     }
 
     _firebaseAuthSub?.cancel();
     _firebaseAuthSub = FirebaseAuth.instance.authStateChanges().listen((user) {
-      _debug('FirebaseAuth state changed uid=${user?.uid ?? 'null'}');
-      if (user != null) {
+      _debug(
+        'FirebaseAuth state changed uid=${user?.uid ?? 'null'} anon=${user?.isAnonymous}',
+      );
+      if (user != null && !user.isAnonymous) {
         _startRealtimeOrderEvents();
       }
     });
@@ -309,13 +300,16 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   Future<void> _ensureFirebaseAuthForRealtimeEvents() async {
     try {
-      if (FirebaseAuth.instance.currentUser == null) {
-        _debug('signing in anonymously for RTDB');
-        await FirebaseAuth.instance.signInAnonymously();
+      _debug('signing in with backend custom token for RTDB');
+      final ok = await FirebaseAuthService.ensureSignedInForAppUser();
+      if (!ok) {
+        _debug('Firebase custom-token auth failed');
+        _startApiFallback();
+        return;
       }
       _startRealtimeOrderEvents();
     } catch (e) {
-      _debug('Firebase anonymous auth failed: $e');
+      _debug('Firebase custom-token auth failed: $e');
       _startApiFallback();
     }
   }
@@ -624,31 +618,19 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   void _navigateToTokenExpiredPage([String? customMessage]) {
     if (_hasHandledTokenNavigation || !mounted) return;
-
     _hasHandledTokenNavigation = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => TokenExpiredPage(
-            message:
-                customMessage ??
-                _trSafe(
-                  'available_orders_page.session_expired_message',
-                  fallback: 'Session expired. Please log in again.',
-                ),
-            allowGuestMode: false,
-          ),
-        ),
-        (route) => false,
-      );
-    });
+    // ignore: discarded_futures
+    () async {
+      await TokenRefreshService.ensureFreshToken(force: true);
+      if (!mounted) return;
+      _hasHandledTokenNavigation = false;
+      await _loadAvailableOrders();
+    }();
   }
 
   void _handleTokenError(dynamic error) {
     if (ErrorHandlerService.isTokenError(error)) {
-      _navigateToTokenExpiredPage(
-        'Your session has expired while loading orders.',
-      );
+      _navigateToTokenExpiredPage();
     }
   }
 
@@ -814,7 +796,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           context,
           'available_orders_page.user_profile_not_loaded',
         );
-        ref.read(adminHomeStateProvider.notifier).refreshProfile();
+        ref.read(deliveryHomeStateProvider.notifier).refreshProfile();
       }
       return;
     }

@@ -9,6 +9,8 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/repositories/ai_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:food_app/config/feature_flags_defaults.dart';
+import 'package:food_app/services/feature_flags_service.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -143,45 +145,60 @@ class _AiShoppingChatPageState extends ConsumerState<AiShoppingChatPage> {
   @override
   void initState() {
     super.initState();
+    FeatureFlagsService.instance.addListener(_onFlagsChanged);
+    if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientAiAssistant)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.maybePop(context);
+      });
+      return;
+    }
     _loadSession();
+  }
+
+  void _onFlagsChanged() {
+    if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientAiAssistant) &&
+        mounted) {
+      Navigator.maybePop(context);
+    }
   }
 
   @override
   void dispose() {
+    FeatureFlagsService.instance.removeListener(_onFlagsChanged);
     _inputDirection.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Suggestion chips that fit the moment (Morocco local time).
+  /// Suggestion chips that fit the moment (Morocco local time) — Darija Latin.
   static List<String> _timeBasedSuggestions() {
     final hour = DateTime.now().hour;
     if (hour >= 5 && hour < 11) {
       return const [
         'Bghit chi ftour: khobz, 7lib, atay',
-        'شي فطور خفيف',
-        'Un petit déjeuner pour 2',
+        'Bghit ftour khfif',
+        'Ftour l juj dyal nass',
       ];
     }
     if (hour >= 11 && hour < 16) {
       return const [
         'Chno nakol f lghda?',
-        'بغيت الخضرة والفواكه',
+        'Bghit khodra w fawakih',
         'Bghit chi pizza',
       ];
     }
     if (hour >= 16 && hour < 22) {
       return const [
         'Chi 3cha khfif',
-        'بغيت سناكس',
-        'Une pizza pour ce soir',
+        'Bghit chi snacks',
+        'Bghit pizza llyoum',
       ];
     }
     return const [
       'Chi snacks o mchrobat',
-      'بغيت الماء والعصير',
-      'Un dessert',
+      'Bghit lmaa w 3assir',
+      'Bghit chi dessert',
     ];
   }
 
@@ -434,7 +451,7 @@ class _AiShoppingChatPageState extends ConsumerState<AiShoppingChatPage> {
         actions: [
           if (isLoggedIn && _messages.isNotEmpty)
             IconButton(
-              tooltip: 'Nouvelle conversation',
+              tooltip: 'Conversation jdid',
               icon: const Icon(Icons.add_comment_outlined),
               onPressed: _sending ? null : _clearSession,
             ),
@@ -617,7 +634,7 @@ class _AiShoppingChatPageState extends ConsumerState<AiShoppingChatPage> {
             children: [
               Icon(Icons.shopping_cart_outlined, size: 18),
               SizedBox(width: 6),
-              Text('Cart proposé',
+              Text('Cart dyalek',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             ],
           ),
@@ -711,7 +728,7 @@ class _AiShoppingChatPageState extends ConsumerState<AiShoppingChatPage> {
                             strokeWidth: 2, color: Colors.white),
                       )
                     : const Icon(Icons.shopping_bag_outlined, size: 18),
-                label: const Text('Sir l checkout',
+                label: const Text('Sir n checkout',
                     style:
                         TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               ),

@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:food_app/core/api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FirebaseAuthService {
@@ -158,6 +159,47 @@ class FirebaseAuthService {
     final userCredential = await _auth.signInWithCustomToken(token);
     await _clearState();
     return userCredential;
+  }
+
+  /// Drop leftover anonymous sessions from older builds.
+  static Future<void> clearAnonymousSessionIfAny() async {
+    try {
+      final current = _auth.currentUser;
+      if (current != null && current.isAnonymous) {
+        await _auth.signOut();
+      }
+    } catch (_) {}
+  }
+
+  /// RTDB / chat auth for logged-in app users (JWT).
+  /// Never uses anonymous — works for Firebase OTP and Bird/Maileroo (custom token).
+  static Future<bool> ensureSignedInForAppUser() async {
+    try {
+      final current = _auth.currentUser;
+      if (current != null && !current.isAnonymous) {
+        return true;
+      }
+
+      await ApiClient.setAuthHeader();
+      final res = await ApiClient.dio.post('/firebase/custom-token');
+      final data = res.data;
+      if (data is! Map || data['success'] != true) return false;
+      final inner = data['data'];
+      if (inner is! Map) return false;
+
+      final token = inner['token']?.toString().trim() ?? '';
+      final expectedUid = inner['firebase_uid']?.toString().trim() ?? '';
+      if (token.isEmpty || expectedUid.isEmpty) return false;
+
+      if (current != null && current.isAnonymous) {
+        await _auth.signOut();
+      }
+
+      await _auth.signInWithCustomToken(token);
+      return _auth.currentUser?.uid == expectedUid;
+    } catch (_) {
+      return false;
+    }
   }
 
   // Verify OTP - SIMPLIFIED AND FIXED

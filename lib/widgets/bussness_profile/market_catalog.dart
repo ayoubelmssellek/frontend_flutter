@@ -39,6 +39,7 @@ void openMarketProductModal(
   required Map<String, dynamic> product,
   required Shop shop,
   WidgetRef? ref,
+  bool allowWhenClosed = false,
 }) async {
   if (shop.requiresAgeVerification) {
     final verified = ref?.read(ageVerifiedProvider) ??
@@ -54,7 +55,11 @@ void openMarketProductModal(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => ProductModal(product: product, shop: shop),
+    builder: (_) => ProductModal(
+      product: product,
+      shop: shop,
+      allowWhenClosed: allowWhenClosed,
+    ),
   );
 }
 
@@ -368,6 +373,7 @@ class MarketProductTile extends ConsumerWidget {
     required this.shop,
     this.compact = true,
     this.promoLabel,
+    this.allowWhenClosed = false,
   });
 
   final Map<String, dynamic> product;
@@ -375,10 +381,12 @@ class MarketProductTile extends ConsumerWidget {
   final bool compact;
   /// Optional label under the image (e.g. "On offer" / "مدعوم").
   final String? promoLabel;
+  /// Keep add enabled even when the shop schedule says closed.
+  final bool allowWhenClosed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final open = shop.isOpen;
+    final open = allowWhenClosed || shop.isOpen;
     final name =
         product['product_name']?.toString() ??
         product['name']?.toString() ??
@@ -402,6 +410,7 @@ class MarketProductTile extends ConsumerWidget {
         product: product,
         shop: shop,
         ref: ref,
+        allowWhenClosed: allowWhenClosed,
       ),
       borderRadius: BorderRadius.circular(12),
       child: Column(
@@ -472,6 +481,7 @@ class MarketProductTile extends ConsumerWidget {
                       product: product,
                       shop: shop,
                       ref: ref,
+                      allowWhenClosed: allowWhenClosed,
                     ),
                   ),
                 ),

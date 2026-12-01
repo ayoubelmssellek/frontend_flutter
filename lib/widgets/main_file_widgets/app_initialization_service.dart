@@ -6,13 +6,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
+import 'package:food_app/config/driver_app_migration_config.dart';
+import 'package:food_app/config/role_home_router.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
-import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/update_providers.dart';
-import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/services/home_bff_coordinator.dart';
 import 'package:food_app/widgets/update_dialog.dart';
 import 'package:food_app/core/token_refresh_service.dart';
@@ -158,6 +156,20 @@ class AppInitializationService {
         if (cached.userData != null) {
           final role =
               cached.userData!['role_name']?.toString().toLowerCase() ?? '';
+          if (_isStoreOwnerRole(role) ||
+              (DriverAppMigrationConfig.isEnabled &&
+                  DriverAppMigrationConfig.isDriverSideRole(role))) {
+            DriverAppMigrationConfig.promptAfterStart =
+                DriverAppMigrationConfig.isEnabled &&
+                    DriverAppMigrationConfig.isDriverSideRole(role);
+            try {
+              await ref.read(authRepositoryProvider).logout();
+            } catch (_) {}
+            return AuthenticationResult(
+              initialPage: const ClientHomePage(),
+              userData: null,
+            );
+          }
           // Client home loads profile via GET /home BFF — don't race GET /me.
           if (role == 'client') {
             HomeBffCoordinator.beginPrime();
@@ -196,14 +208,6 @@ class AppInitializationService {
 
       if (userResult['success'] == true) {
         final userData = userResult['data'];
-        final role = userData['role_name']?.toString().toLowerCase();
-
-        if (role == 'delivery_driver' ||
-            role == 'delivery_man' ||
-            role == 'delivery') {
-          _setDeliveryManId(userData);
-        }
-
         await _storeUserData(userData);
       } else {}
     } catch (e) {}
@@ -225,13 +229,22 @@ class AppInitializationService {
         final userData = userResult['data'];
         final role = userData['role_name']?.toString().toLowerCase();
 
-        final targetPage = _getPageForRole(role);
-
-        if (role == 'delivery_driver' ||
-            role == 'delivery_man' ||
-            role == 'delivery') {
-          _setDeliveryManId(userData);
+        if (_isStoreOwnerRole(role) ||
+            (DriverAppMigrationConfig.isEnabled &&
+                DriverAppMigrationConfig.isDriverSideRole(role))) {
+          DriverAppMigrationConfig.promptAfterStart =
+              DriverAppMigrationConfig.isEnabled &&
+                  DriverAppMigrationConfig.isDriverSideRole(role);
+          try {
+            await ref.read(authRepositoryProvider).logout();
+          } catch (_) {}
+          return AuthenticationResult(
+            initialPage: const ClientHomePage(),
+            userData: null,
+          );
         }
+
+        final targetPage = _getPageForRole(role);
 
         await _storeUserData(userData);
 
@@ -280,13 +293,21 @@ class AppInitializationService {
       final role = (roleFromHint != null && roleFromHint.isNotEmpty)
           ? roleFromHint
           : roleFromData;
-      final targetPage = _getPageForRole(role);
-
-      if (role == 'delivery_driver' ||
-          role == 'delivery_man' ||
-          role == 'delivery') {
-        _setDeliveryManId(decoded);
+      if (_isStoreOwnerRole(role) ||
+          (DriverAppMigrationConfig.isEnabled &&
+              DriverAppMigrationConfig.isDriverSideRole(role))) {
+        DriverAppMigrationConfig.promptAfterStart =
+            DriverAppMigrationConfig.isEnabled &&
+                DriverAppMigrationConfig.isDriverSideRole(role);
+        try {
+          await ref.read(authRepositoryProvider).logout();
+        } catch (_) {}
+        return AuthenticationResult(
+          initialPage: const ClientHomePage(),
+          userData: null,
+        );
       }
+      final targetPage = _getPageForRole(role);
 
       return AuthenticationResult(initialPage: targetPage, userData: decoded);
     } catch (_) {
@@ -310,26 +331,14 @@ class AppInitializationService {
     } catch (e) {}
   }
 
-  Widget _getPageForRole(String? role) {
-    switch (role) {
-      case 'client':
-        return const ClientHomePage();
-      case 'delivery_driver':
-      case 'delivery_man':
-      case 'delivery':
-        return const DeliveryHomePage(initialTab: 0);
-      case 'delivery_admin':
-        return const AdminHomePage();
-      default:
-        return const ClientHomePage();
-    }
+  bool _isStoreOwnerRole(String? role) {
+    final r = (role ?? '').toLowerCase();
+    return r == 'business_owner' || r == 'store_owner' || r == 'vendor';
   }
 
-  void _setDeliveryManId(Map<String, dynamic> userData) {
-    final deliveryDriverId = DeliveryDriverIdResolver.fromUserData(userData);
-    if (deliveryDriverId != null) {
-      ref.read(currentDeliveryManIdProvider.notifier).state = deliveryDriverId;
-    }
+  Widget _getPageForRole(String? role) {
+    // Store owners are logged out above; remaining roles use shared router.
+    return RoleHomeRouter.homeForRole(role);
   }
 
   static void handleNavigation() {

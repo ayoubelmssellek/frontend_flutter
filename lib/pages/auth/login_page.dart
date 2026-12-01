@@ -10,12 +10,12 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/auth/forgot_password_page.dart';
+import 'package:food_app/config/driver_app_migration_config.dart';
+import 'package:food_app/config/role_home_router.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
-import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
-import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
+import 'package:food_app/pages/welcome/driver_download_dialog.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
-import '../home/client_home_page.dart';
 import 'client_register_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -85,9 +85,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
       await SecureStorage.deleteToken();
 
       ref.read(authStateProvider.notifier).state = false;
-      ref.read(deliveryManStatusProvider.notifier).state =
-          DeliveryManStatus.offline;
-      ref.read(currentDeliveryManIdProvider.notifier).state = 0;
     } catch (e) {}
   }
 
@@ -129,13 +126,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
       // Clear old data
       await _clearOldUserData();
 
+      // Do not attach FCM until role is known — avoids overwriting the
+      // dedicated driver-app token when a driver/admin logs into the client.
       final creds = <String, String>{
         'number_phone': phone,
         'password': password,
-        if (fcmToken != null && fcmToken.length >= 20) 'fcm_token': fcmToken,
       };
 
-      // Login (+ optional FCM in the same request — no extra /me or update-fcm)
       final result = await ref.read(loginProvider(creds).future);
 
       if (result['success'] != true) {
@@ -146,6 +143,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
           if (mounted) {
             MessageHandler.showMessage(context, 'error.server');
           }
+        } else if (errorKey == 'auth.driver_app_required' &&
+            mounted &&
+            DriverAppMigrationConfig.isEnabled) {
+          await showDriverDownloadDialog(context);
+        } else if (errorKey == 'auth.owner_portal_required' && mounted) {
+          MessageHandler.showMessage(context, 'auth.owner_portal_required');
         } else if (errorKey != null && mounted) {
           MessageHandler.showMessage(context, errorKey);
         } else if (mounted) {
@@ -175,20 +178,45 @@ class _LoginPageState extends ConsumerState<LoginPage>
         return;
       }
 
-      final role = userData['role_name'] ?? 'unknown';
+      final role =
+          (userData['role_name'] ?? 'unknown').toString().toLowerCase();
+
+      // TEMP: when migration is off, keep driver sessions in this app.
+      if (DriverAppMigrationConfig.isEnabled &&
+          DriverAppMigrationConfig.isDriverSideRole(role)) {
+        await ref.read(authRepositoryProvider).logout();
+        ref.read(authStateProvider.notifier).state = false;
+        if (mounted) await showDriverDownloadDialog(context);
+        return;
+      }
+
+      if (role == 'business_owner' ||
+          role == 'store_owner' ||
+          role == 'vendor') {
+        await ref.read(authRepositoryProvider).logout();
+        ref.read(authStateProvider.notifier).state = false;
+        if (mounted) {
+          MessageHandler.showMessage(context, 'auth.owner_portal_required');
+        }
+        return;
+      }
 
       await _saveUserToLocalStorage(userData);
 
-      if (role == 'delivery_driver' || role == 'delivery_admin') {
+      if (DriverAppMigrationConfig.allowsInAppDriver &&
+          DriverAppMigrationConfig.isDriverSideRole(role)) {
         ref.invalidate(deliveryHomeStateProvider);
-        ref.invalidate(adminHomeStateProvider);
         await _initializeDeliveryStatus(userData);
       }
 
-      // Fallback only if login ran without an FCM token (permissions / delay).
-      if (result['fcm_sent'] != true) {
-        // ignore: unawaited_futures
-        _sendFcmTokenFallback();
+      if (!DriverAppMigrationConfig.shouldSkipClientFcmRegistration(role)) {
+        if (fcmToken != null && fcmToken.length >= 20) {
+          // ignore: unawaited_futures
+          ref.read(updateFcmTokenProvider(fcmToken).future);
+        } else {
+          // ignore: unawaited_futures
+          _sendFcmTokenFallback();
+        }
       }
 
       ref.invalidate(currentUserProvider);
@@ -197,7 +225,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
         return;
       }
 
-      _navigateBasedOnRole(role.toString());
+      _navigateBasedOnRole(role);
     } on DioException catch (e) {
       if (mounted) {
         final errorKey = ErrorMapper.handleDioError(e);
@@ -240,7 +268,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               deliveryDriverId;
         }
       }
-    } catch (e) {
+    } catch (_) {
       ref.read(deliveryManStatusProvider.notifier).state =
           DeliveryManStatus.offline;
     }
@@ -249,33 +277,25 @@ class _LoginPageState extends ConsumerState<LoginPage>
   void _navigateBasedOnRole(String role) {
     if (!mounted) return;
 
-    switch (role) {
-      case 'client':
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const ClientHomePage()),
-        );
-        break;
-
-      case 'delivery_driver':
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
-          (route) => false,
-        );
-        break;
-      case 'delivery_admin':
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const AdminHomePage()),
-          (route) => false,
-        );
-        break;
-      default:
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Unknown role')));
+    if (role == 'client' ||
+        (DriverAppMigrationConfig.allowsInAppDriver &&
+            DriverAppMigrationConfig.isDriverSideRole(role))) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => RoleHomeRouter.homeForRole(role)),
+        (route) => false,
+      );
+      return;
     }
+
+    if (DriverAppMigrationConfig.isDriverSideRole(role)) {
+      showDriverDownloadDialog(context);
+      return;
+    }
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Unknown role')));
   }
 
   Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {

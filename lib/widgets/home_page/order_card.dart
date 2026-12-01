@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:food_app/config/feature_flags_defaults.dart';
 import 'package:food_app/models/client_order_model.dart';
+import 'package:food_app/services/feature_flags_service.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'order_theme.dart';
 import 'order_helpers.dart';
@@ -17,9 +19,48 @@ class OrderCard extends StatelessWidget {
     final step = getActiveOrderStep(order);
     final headline = getActiveOrderHeadline(order);
     final isCancelled = order.status == OrderStatus.cancelled;
-    final showTrack = order.status == OrderStatus.accepted &&
-        order.enableDriverTracking;
+    return ListenableBuilder(
+      listenable: FeatureFlagsService.instance,
+      builder: (context, _) {
+        final showTrack = order.status == OrderStatus.accepted &&
+            order.enableDriverTracking &&
+            FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientTrackDriver);
 
+        return _OrderCardBody(
+          order: order,
+          onTap: onTap,
+          showTrack: showTrack,
+          statusColor: statusColor,
+          step: step,
+          headline: headline,
+          isCancelled: isCancelled,
+        );
+      },
+    );
+  }
+}
+
+class _OrderCardBody extends StatelessWidget {
+  const _OrderCardBody({
+    required this.order,
+    required this.onTap,
+    required this.showTrack,
+    required this.statusColor,
+    required this.step,
+    required this.headline,
+    required this.isCancelled,
+  });
+
+  final ClientOrder order;
+  final VoidCallback onTap;
+  final bool showTrack;
+  final Color statusColor;
+  final int step;
+  final String headline;
+  final bool isCancelled;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: white,

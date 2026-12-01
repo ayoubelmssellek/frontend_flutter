@@ -9,6 +9,7 @@ import 'package:food_app/providers/promotional_banners_provider/promotional_bann
 import 'package:food_app/providers/rating_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/repositories/home_repository.dart';
+import 'package:food_app/services/feature_flags_service.dart';
 import 'package:food_app/services/home_snap_cache.dart';
 
 final homeRepositoryProvider = Provider((ref) => HomeRepository());
@@ -63,6 +64,7 @@ Future<Map<String, dynamic>?> hydrateHomeFromBff(
   required String languageCode,
 }) async {
   final lang = languageCode.isEmpty ? 'ar' : languageCode;
+  FeatureFlagsService.instance.applyFromHome(data);
   final types = data['business_types'];
   final banners = data['banners'];
 

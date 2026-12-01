@@ -218,6 +218,14 @@
     "update_now": "تحديث الآن",
     "maybe_later": "ربما لاحقاً"
   },
+  "driver_app_migration": {
+    "title": "تطبيق السائق انتقل",
+    "subtitle": "السائقون ومشرفو التوصيل يستخدمون الآن تطبيق Uniqque Driver المخصص. حمّله من المتجر للمتابعة.",
+    "note": "حسابك يعمل في التطبيق الجديد. استخدم نفس رقم الهاتف وكلمة المرور.",
+    "open_play_store": "الحصول عليه من Google Play",
+    "open_app_store": "الحصول عليه من App Store",
+    "logout": "تسجيل الخروج"
+  },
   "maintenance_dialog": {
     "title": "وضع الصيانة",
     "message": "التطبيق قيد الصيانة حالياً. يرجى المحاولة لاحقاً."
@@ -993,6 +1001,11 @@
     "resend_countdown_suffix": "ثانية",
     "didnt_receive_code": "لم تستلم الرمز؟ ",
     "resend": "إعادة الإرسال",
+    "code_still_valid": "أدخل الرمز الذي تم إرساله مسبقاً إلى هذا الرقم",
+    "leave_title": "مغادرة التحقق؟",
+    "leave_message": "تم إرسال رمز بالفعل. إذا غادرت يمكنك العودة وإدخال نفس الرمز دون انتظار رسالة جديدة.",
+    "leave_stay": "البقاء",
+    "leave_confirm": "مغادرة",
     "recaptcha_help": "💡 إذا ظهرت نافذة التحقق الأمني، يرجى الموافقة عليها لإكمال العملية",
     "page_title": {
       "forgot_password": "استعادة كلمة المرور",
@@ -1227,6 +1240,7 @@
     "logging_out": "جاري تسجيل الخروج...",
     "session_expired": "انتهت الجلسة",
     "session_expired_message": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى للمتابعة.",
+    "please_sign_in": "يرجى تسجيل الدخول",
     "go_to_login": "الذهاب لتسجيل الدخول",
     "driver": "سائق",
     "not_provided": "غير متوفر",
@@ -1512,7 +1526,9 @@
     "errors": {
       "invalid_credentials": "رقم الهاتف أو كلمة المرور غير صحيحة",
       "unauthenticated": "انتهت الجلسة"
-    }
+    },
+    "driver_app_required": "يرجى استخدام تطبيق Uniqque للسائقين لتسجيل الدخول.",
+    "owner_portal_required": "هذا حساب متجر. سجّل الدخول عبر بوابة صاحب المتجر، وليس تطبيق الزبون."
   },
   "forgot_password_page": {
     "title": "نسيت كلمة المرور",
@@ -1984,6 +2000,7 @@
     "Failed_to_load_user_data": "فشل تحميل بيانات المستخدم",
     "profile_load_error": "خطأ في تحميل الملف الشخصي",
     "session_expired_message": "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى",
+    "please_sign_in": "يرجى تسجيل الدخول",
     "retry": "إعادة المحاولة",
     "continue_as_guest": "المتابعة كزائر",
     "guest_mode_activated": "تم تفعيل وضع الزائر",
@@ -2144,6 +2161,8 @@
     "contact_support": "الاتصال بالدعم",
     "go_to_home": "انتقل إلى الصفحة الرئيسية",
       "success_status_refreshed": "تم تحديث حالة الحساب بنجاح",
+    "account_approved": "تمت الموافقة على حسابك!",
+    "still_pending": "الحساب ما زال {status}. يرجى انتظار الموافقة.",
     "contact_support_reapply": "الاتصال بالدعم لإعادة التقديم",
     "phone_verification_required": "التحقق من الهاتف مطلوب",
     "verification_needed_desc": "يحتاج حسابك إلى التحقق من الهاتف للمتابعة كشريك توصيل.",
@@ -2575,6 +2594,14 @@
       "emergency": "حالة طارئة"
     }
   },
+  "surveys": {
+    "tap_to_answer": "اضغط للإجابة",
+    "not_now": "ليس الآن",
+    "submit": "إرسال",
+    "type_answer": "اكتب إجابتك",
+    "required": "يرجى الإجابة على جميع الأسئلة المطلوبة",
+    "no_longer_available": "هذا السؤال لم يعد متاحاً"
+  },
   "service_requests": {
     "banner_title": "تحتاج شيئاً؟",
     "banner_subtitle": "اطلب سائقاً — الدردشة والاتفاق على السعر داخل التطبيق",
@@ -2891,5 +2918,39 @@
     "contact_hidden": "تم إخفاء جهة الاتصال",
     "seen": "تمت المشاهدة",
     "closed": "هذه المحادثة مغلقة."
+  },
+  "reels": {
+    "title": "ريلز",
+    "see_all": "عرض الكل",
+    "browse_videos": "تصفح الفيديوهات",
+    "add_to_cart": "أضف إلى السلة",
+    "view_product": "عرض المنتج",
+    "see_menu": "عرض القائمة",
+    "menu": "القائمة",
+    "save": "حفظ",
+    "like": "إعجاب",
+    "share": "مشاركة",
+    "popular": "شائع",
+    "delivering_to_you": "التوصيل إليك",
+    "share_title": "مشاركة {name}",
+    "share_opens_app": "يفتح هذا الريل في تطبيق UNIQQUE",
+    "copy_link": "نسخ الرابط",
+    "link_copied": "تم نسخ الرابط",
+    "share_to": "مشاركة إلى…",
+    "share_to_hint": "واتساب، إنستغرام، الرسائل…",
+    "comments_title": "التعليقات · {name}",
+    "comments_coming_soon": "التعليقات الكاملة قادمة قريباً.",
+    "comments_count": "{count} تعليقات على هذا الريل. التعليقات الكاملة قادمة قريباً.",
+    "comments_empty": "لا تعليقات بعد. التعليقات الكاملة قادمة قريباً.",
+    "close": "إغلاق",
+    "sign_in_to_like": "سجّل الدخول للإعجاب بالريلز",
+    "like_failed": "تعذر تحديث الإعجاب",
+    "store_not_linked": "المتجر غير مرتبط بهذا الريل",
+    "product_not_linked": "المنتج غير مرتبط بهذا الريل",
+    "added_to_cart": "تمت إضافة {name} إلى السلة",
+    "add_to_cart_failed": "تعذر الإضافة إلى السلة",
+    "load_failed": "فشل تحميل الريلز",
+    "retry": "إعادة المحاولة",
+    "load_more_failed": "تعذر تحميل المزيد من الريلز"
   }
 }

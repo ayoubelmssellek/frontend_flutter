@@ -2,8 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:food_app/core/secure_storage.dart';
-import 'package:food_app/pages/auth/token_expired_page.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 
 class ErrorHandlerService {
   static bool isTokenError(dynamic error) {
@@ -38,7 +37,6 @@ class ErrorHandlerService {
             (keyword) => message.contains(keyword) || errorMsg.contains(keyword),
           );
         }
-        // Generic 401 with no body — treat as auth failure after interceptor ran.
         return true;
       }
     }
@@ -60,8 +58,8 @@ class ErrorHandlerService {
     return false;
   }
 
-  /// Returns true if token error was handled (navigated to session-expired UI).
-  /// Dio already tries silent /refresh in [ApiClient]; this only runs when that failed.
+  /// On auth/token errors: silent refresh only. Never navigate to login / session UI.
+  /// Returns true so callers skip scary "session expired" handling.
   static bool handleApiError({
     required dynamic error,
     required BuildContext context,
@@ -72,15 +70,6 @@ class ErrorHandlerService {
       return false;
     }
 
-    String errorMessage =
-        customMessage ?? tr('error_handler.session_expired_message');
-    if (error is DioException && error.response?.data is Map) {
-      final message = error.response?.data['message']?.toString();
-      if (message != null && message.isNotEmpty) {
-        errorMessage = message;
-      }
-    }
-
     if (skipGuestModeErrors) {
       final errorStr = error.toString().toLowerCase();
       if (errorStr.contains('token not provided') ||
@@ -89,17 +78,9 @@ class ErrorHandlerService {
       }
     }
 
-    SecureStorage.deleteToken();
-
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => TokenExpiredPage(
-          message: errorMessage,
-          allowGuestMode: true,
-        ),
-      ),
-      (route) => false,
-    );
+    // Keep the user in-app — refresh in the background like nothing happened.
+    // ignore: discarded_futures
+    TokenRefreshService.ensureFreshToken(force: true);
 
     return true;
   }

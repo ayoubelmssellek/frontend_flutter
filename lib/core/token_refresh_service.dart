@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
+import 'package:food_app/core/device_identity.dart';
 import 'package:food_app/core/jwt_utils.dart';
 import 'package:food_app/core/secure_storage.dart';
 
 /// Instagram-style session keep-alive: rotate JWT before/when it expires.
+/// Never clears the stored token — callers must not log the user out on expiry.
 class TokenRefreshService {
   TokenRefreshService._();
 
@@ -14,7 +16,7 @@ class TokenRefreshService {
 
   /// Refresh if missing/expired/near expiry. Returns latest token or null.
   static Future<String?> ensureFreshToken({
-    Duration refreshIfExpiresWithin = const Duration(minutes: 15),
+    Duration refreshIfExpiresWithin = const Duration(minutes: 30),
     bool force = false,
   }) async {
     final current = await SecureStorage.getToken();
@@ -30,6 +32,7 @@ class TokenRefreshService {
   }
 
   /// Call POST /refresh. Serializes concurrent callers onto one request.
+  /// Retries a few times on transient failures — never deletes the JWT.
   static Future<String?> refresh({String? currentToken}) async {
     if (_inFlight != null) {
       return _inFlight!.future;
@@ -45,26 +48,48 @@ class TokenRefreshService {
         return null;
       }
 
-      // Use a bare Dio call so the auth interceptor cannot recurse on /refresh.
-      final refreshDio = Dio(
-        BaseOptions(
-          baseUrl: ApiClient.dio.options.baseUrl,
-          connectTimeout: ApiClient.dio.options.connectTimeout,
-          receiveTimeout: ApiClient.dio.options.receiveTimeout,
-          headers: Map<String, dynamic>.from(ApiClient.dio.options.headers)
-            ..['Authorization'] = 'Bearer $token'
-            ..['Accept'] = 'application/json',
-        ),
-      );
-
-      final res = await refreshDio.post('/refresh');
-      final data = res.data;
       String? newToken;
-      if (data is Map) {
-        newToken = data['token']?.toString();
+      Object? lastError;
+
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          final identity = await DeviceIdentity.headers(appId: ApiClient.appId);
+          final refreshDio = Dio(
+            BaseOptions(
+              baseUrl: ApiClient.dio.options.baseUrl,
+              connectTimeout: ApiClient.dio.options.connectTimeout,
+              receiveTimeout: ApiClient.dio.options.receiveTimeout,
+              headers: Map<String, dynamic>.from(ApiClient.dio.options.headers)
+                ..addAll(identity)
+                ..['Authorization'] = 'Bearer $token'
+                ..['Accept'] = 'application/json',
+            ),
+          );
+
+          final res = await refreshDio.post(
+            '/refresh',
+            options: Options(extra: {'skip_auth_refresh': true}),
+          );
+          final data = res.data;
+          if (data is Map) {
+            newToken = data['token']?.toString();
+          }
+          if (newToken != null && newToken.isNotEmpty) {
+            break;
+          }
+        } catch (e) {
+          lastError = e;
+          await Future<void>.delayed(Duration(milliseconds: 350 * (attempt + 1)));
+        }
       }
 
       if (newToken == null || newToken.isEmpty) {
+        // Keep old token; next API call / resume will try again.
+        assert(() {
+          // ignore: avoid_print
+          print('TokenRefreshService.refresh failed: $lastError');
+          return true;
+        }());
         completer.complete(null);
         return null;
       }

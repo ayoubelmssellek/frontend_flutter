@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../config/api_config.dart';
+import 'device_identity.dart';
 import 'etag_cache_interceptor.dart';
 import 'secure_storage.dart';
 import 'token_refresh_service.dart';
@@ -8,8 +9,10 @@ import 'token_refresh_service.dart';
 class ApiClient {
   static late final Dio dio;
   static bool _initialized = false;
+  static const String appId = 'client';
 
   static const _publicEndpoints = [
+    '/feature-flags',
     '/search',
     '/business-types',
     '/login',
@@ -57,6 +60,9 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          final identity = await DeviceIdentity.headers(appId: appId);
+          options.headers.addAll(identity);
+
           if (!_isPublic(options.path) && !_isRefreshCall(options)) {
             final token = await SecureStorage.getToken();
             if (token != null) {

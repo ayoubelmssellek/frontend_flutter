@@ -10,7 +10,6 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/change_password_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
-import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:image_picker/image_picker.dart';
@@ -214,15 +213,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         if (_selectedAvatar != null) 'avatar': _selectedAvatar,
       };
 
-      final Map<String, dynamic> result;
-      if (_isDriver) {
-        result = await ref.read(
-          updateDeliveryProfileProvider(profileData).future,
-        );
-      } else {
-        // Client and admin share /update-profile
-        result = await ref.read(updateProfileProvider(profileData).future);
-      }
+      final result = await ref.read(updateProfileProvider(profileData).future);
 
       if (!mounted) return;
 

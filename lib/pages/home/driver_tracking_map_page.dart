@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:food_app/config/feature_flags_defaults.dart';
 import 'package:food_app/repositories/tracking_repository.dart';
+import 'package:food_app/services/feature_flags_service.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -141,6 +143,13 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   @override
   void initState() {
     super.initState();
+    FeatureFlagsService.instance.addListener(_onFlagsChanged);
+    if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientTrackDriver)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.maybePop(context);
+      });
+      return;
+    }
     if (widget.destinationLat != null && widget.destinationLng != null) {
       _initialCenter = LatLng(widget.destinationLat!, widget.destinationLng!);
     } else {
@@ -152,6 +161,19 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     });
     _resolveClientPosition();
     _bootstrapInitialCenter();
+  }
+
+  void _onFlagsChanged() {
+    if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientTrackDriver) &&
+        mounted) {
+      Navigator.maybePop(context);
+    }
+  }
+
+  @override
+  void dispose() {
+    FeatureFlagsService.instance.removeListener(_onFlagsChanged);
+    super.dispose();
   }
 
   @override

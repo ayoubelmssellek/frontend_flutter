@@ -133,7 +133,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
             Icon(Icons.error_outline, size: 64, color: AppColors.primary),
             const SizedBox(height: 20),
             Text(
-              _tr("profile_page.session_expired", "Session Expired"),
+              _tr("profile_page.please_sign_in", "Please sign in"),
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -144,7 +144,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
             Text(
               _tr(
                 "profile_page.please_login_again",
-                "Your session has expired. Please login again to continue.",
+                "Sign in to continue using your profile.",
               ),
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade600),

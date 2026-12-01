@@ -26,7 +26,7 @@ class RestaurantHeader extends ConsumerWidget {
   }
 
   String _buildStoreShareUrl() {
-    return 'https://uniqque.online/open/${shop.id}';
+    return 'https://uniqque.app/open/${shop.id}';
   }
 
   Future<void> _shareStore(BuildContext context) async {

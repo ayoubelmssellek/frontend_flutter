@@ -6,17 +6,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:food_app/reel_system/pages/reel_feed_page.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
 import 'package:food_app/services/analytics_service.dart';
 
 /// Handles HTTPS App/Universal links from:
-///                    https://uniqque.online/open
-///                    https://uniqque.online/open/{storeId}
-///                    https://uniqque.online/open/{storeId}/offers
-///                    https://uniqque.online/open/{storeId}/pack/{packId}
-///                    https://uniqque.online/open/{storeId}/product/{productId}
-///                    https://uniqque.online/open/promo/{code}
+///                    https://uniqque.app/open
+///                    https://uniqque.app/open/reel/{reelId}
+///                    https://uniqque.app/open/reels
+///                    https://uniqque.app/open/{storeId}
+///                    https://uniqque.app/open/{storeId}/offers
+///                    https://uniqque.app/open/{storeId}/pack/{packId}
+///                    https://uniqque.app/open/{storeId}/product/{productId}
+///                    https://uniqque.app/open/promo/{code}
 /// Optional query attribution: ?utm_source=&utm_medium=&utm_campaign=&utm_content=&ref=
 class DeepLinkService {
   final WidgetRef ref;
@@ -168,6 +171,19 @@ class DeepLinkService {
         return;
       }
 
+      // /open/reels  or  /open/reel/{reelId}
+      if (segs.length >= 2 && (segs[1] == 'reel' || segs[1] == 'reels')) {
+        final reelId = segs.length >= 3 ? int.tryParse(segs[2]) : null;
+        _trackDeepLink(
+          uri: uri,
+          linkType: 'reel',
+          coldStart: coldStart,
+          productId: reelId,
+        );
+        _openReel(reelId);
+        return;
+      }
+
       // /open/{storeId} or /open/{storeId}/offers or
       // /open/{storeId}/pack/{packId} or /open/{storeId}/product/{productId}
       if (segs.length >= 2) {
@@ -235,6 +251,17 @@ class DeepLinkService {
     final path = uri.path.toLowerCase().replaceAll(RegExp(r'/+$'), '');
     final query = uri.query.toLowerCase();
     return '$host$path?$query';
+  }
+
+  void _openReel(int? reelId) {
+    final context = navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReelFeedPage(initialReelId: reelId),
+      ),
+    );
   }
 
   void _openPromo(String code) {

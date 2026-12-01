@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 class EtagCacheInterceptor extends Interceptor {
   /// Only cache stable public catalog endpoints. Never auth/OTP/orders.
   static const _cacheablePaths = [
+    '/feature-flags',
     '/business-types',
     '/promotional-banners',
     '/market-quick-access',

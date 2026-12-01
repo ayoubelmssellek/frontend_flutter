@@ -12,7 +12,7 @@ import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/home/promotional_banners.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/pages/ai_chat/ai_shopping_chat_page.dart';
-import 'package:food_app/pages/auth/token_expired_page.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/favorites_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
@@ -27,6 +27,7 @@ import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/rating_providers.dart';
 import 'package:food_app/providers/notifications_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/providers/survey_providers.dart';
 import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/services/chat_outbox_sync.dart';
 import 'package:food_app/services/error_handler_service.dart';
@@ -42,7 +43,11 @@ import 'package:food_app/widgets/home_page/custom_app_bar.dart';
 import 'package:food_app/widgets/home_page/orders_section.dart';
 import 'package:food_app/widgets/home_page/rating_section.dart';
 import 'package:food_app/widgets/home_page/service_request_home_banner.dart';
-// import 'package:food_app/reel_system/widgets/reels_home_section.dart';
+import 'package:food_app/widgets/home_page/survey_home_card.dart';
+import 'package:food_app/config/feature_flags_defaults.dart';
+import 'package:food_app/services/feature_flags_service.dart';
+import 'package:food_app/widgets/feature_flags/feature_flag_builder.dart';
+import 'package:food_app/reel_system/widgets/reels_home_section.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:food_app/theme/app_colors.dart';
 
@@ -803,29 +808,25 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       _hasHandledTokenNavigation = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_mounted) {
-          _navigateToTokenExpiredPage();
+          // ignore: discarded_futures
+          _recoverSessionQuietly();
         }
       });
     }
   }
 
+  Future<void> _recoverSessionQuietly() async {
+    await TokenRefreshService.ensureFreshToken(force: true);
+    if (!_mounted) return;
+    _hasHandledTokenNavigation = false;
+    ref.read(clientHomeStateProvider.notifier).clearError();
+    await ref.read(clientHomeStateProvider.notifier).refreshProfile();
+  }
+
   void _navigateToTokenExpiredPage([String? customMessage]) {
-    if (_mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => TokenExpiredPage(
-            message:
-                customMessage ??
-                _tr(
-                  "home_page.token_expired",
-                  "Your session has expired. Please log in again.",
-                ),
-            allowGuestMode: true,
-          ),
-        ),
-        (route) => false,
-      );
-    }
+    // Never kick the user out — silent refresh + reload.
+    // ignore: discarded_futures
+    _recoverSessionQuietly();
   }
 
   void _navigateToChats() {
@@ -898,6 +899,8 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     switch (logical) {
       case 0:
         setState(() => _currentIndex = 0);
+        unawaited(FeatureFlagsService.instance.refreshOnResume());
+        ref.invalidate(activeSurveyProvider);
         break;
       case 1:
         _navigateToChats();
@@ -1170,7 +1173,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                         children: [
                           if (_hasInternet) ...[
                             // Banner first so rating/orders loading can't push it down.
-                            const ServiceRequestHomeBanner(),
+                            FeatureFlagBuilder(
+                              flagKey: FeatureFlagKeys.clientServiceRequests,
+                              child: const ServiceRequestHomeBanner(),
+                            ),
                             const RatingSection(),
                             if (_showOrdersSection) const OrdersSection(),
                             const MarketQuickAccessSection(),
@@ -1184,7 +1190,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                               const PromotionalBannersSection(),
                               const SizedBox(height: 8),
                             ],
-                            // const ReelsHomeSection(),
+                            FeatureFlagBuilder(
+                              flagKey: FeatureFlagKeys.clientReels,
+                              child: const ReelsHomeSection(),
+                            ),
                             const SizedBox(height: 20),
                           ] else ...[
                             const SizedBox(height: 100),
@@ -1328,20 +1337,27 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
       ),
       // AI shopping assistant: chat in darija → ready cart → checkout.
       floatingActionButton: _hasInternet
-          ? FloatingActionButton(
-              heroTag: 'ai_assistant_fab',
-              backgroundColor: secondaryRed,
-              foregroundColor: white,
-              tooltip: 'Assistant Uniqque',
-              onPressed: () {
-                Navigator.push<void>(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AiShoppingChatPage(),
-                  ),
-                );
-              },
-              child: const Icon(Icons.auto_awesome),
+          ? FeatureFlagBuilder(
+              flagKey: FeatureFlagKeys.clientAiAssistant,
+              child: FloatingActionButton(
+                heroTag: 'ai_assistant_fab',
+                backgroundColor: secondaryRed,
+                foregroundColor: white,
+                tooltip: 'Assistant Uniqque',
+                onPressed: () {
+                  if (!FeatureFlagsService.instance
+                      .isOn(FeatureFlagKeys.clientAiAssistant)) {
+                    return;
+                  }
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AiShoppingChatPage(),
+                    ),
+                  );
+                },
+                child: const Icon(Icons.auto_awesome),
+              ),
             )
           : null,
       bottomNavigationBar: _buildBottomNavBar(),
@@ -1401,6 +1417,11 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (_currentIndex == 0 && _hasInternet)
+          FeatureFlagBuilder(
+            flagKey: FeatureFlagKeys.clientSurveys,
+            child: const SurveyHomeCard(),
+          ),
         ApiSectionWidthReveal(
           visible: _showConfirmChatsNudge,
           child: ConfirmChatsNudge(

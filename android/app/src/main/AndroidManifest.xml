@@ -10,11 +10,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
         <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
-    <!-- Required on Android 13+ for Meta / Firebase advertising ID. tools:node keeps
-         libraries from stripping it during manifest merge. -->
-    <uses-permission
-        android:name="com.google.android.gms.permission.AD_ID"
-        tools:node="replace" />
+    <!-- Required on Android 13+ (Meta / Firebase advertising ID). Keep in sync with Play "Advertising ID = Yes". -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="replace" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="merge" />
 
 
     <application
@@ -82,14 +80,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- ✅ HTTPS App Links: Open app via landing link -->
-            <!-- Handles: https://uniqque.online/open and https://uniqque.online/open/* -->
+            <!-- ✅ HTTPS App Links: https://uniqque.app/open and /open/* -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https"
-                      android:host="uniqque.online"
+                      android:host="uniqque.app"
                       android:pathPrefix="/open" />
             </intent-filter>
 

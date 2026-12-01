@@ -18,8 +18,15 @@ import 'package:food_app/services/analytics_service.dart';
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
   final Shop shop;
+  /// Cart "You might also like" can still add when the shop is closed.
+  final bool allowWhenClosed;
 
-  const ProductModal({super.key, required this.product, required this.shop});
+  const ProductModal({
+    super.key,
+    required this.product,
+    required this.shop,
+    this.allowWhenClosed = false,
+  });
 
   @override
   ConsumerState<ProductModal> createState() => _ProductModalState();
@@ -97,7 +104,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
 
   void _checkBusinessHours() {
     setState(() {
-      _isBusinessOpen = widget.shop.isOpen;
+      _isBusinessOpen = widget.allowWhenClosed || widget.shop.isOpen;
     });
   }
 
@@ -642,7 +649,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
 
   String _buildProductShareUrl() {
     final productId = widget.product['id']?.toString() ?? '';
-    return 'https://uniqque.online/open/${widget.shop.id}/product/$productId';
+    return 'https://uniqque.app/open/${widget.shop.id}/product/$productId';
   }
 
   Future<XFile?> _downloadShareImage({

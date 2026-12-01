@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/config/feature_flags_defaults.dart';
 import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/services/feature_flags_service.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'order_theme.dart';
@@ -199,10 +201,23 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     const SizedBox(height: 12),
                     if (_currentOrder.deliveryDriver != null) ...[
                       _buildDriverCard(),
-                      if (_currentOrder.status == OrderStatus.accepted) ...[
-                        const SizedBox(height: 10),
-                        _buildTrackDriverButton(),
-                      ],
+                      ListenableBuilder(
+                        listenable: FeatureFlagsService.instance,
+                        builder: (context, _) {
+                          final showTrack =
+                              _currentOrder.status == OrderStatus.accepted &&
+                                  FeatureFlagsService.instance.isOn(
+                                    FeatureFlagKeys.clientTrackDriver,
+                                  );
+                          if (!showTrack) return const SizedBox.shrink();
+                          return Column(
+                            children: [
+                              const SizedBox(height: 10),
+                              _buildTrackDriverButton(),
+                            ],
+                          );
+                        },
+                      ),
                       const SizedBox(height: 12),
                     ],
                     _buildItemsCard(),

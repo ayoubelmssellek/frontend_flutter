@@ -971,6 +971,11 @@
     "resend_countdown_suffix": " secondes",
     "didnt_receive_code": "Vous n'avez pas reçu le code ? ",
     "resend": "Renvoyer",
+    "code_still_valid": "Saisissez le code déjà envoyé à ce numéro",
+    "leave_title": "Quitter la vérification ?",
+    "leave_message": "Un code a déjà été envoyé. Si vous quittez, vous pourrez revenir et saisir le même code sans attendre un nouvel SMS.",
+    "leave_stay": "Rester",
+    "leave_confirm": "Quitter",
     "recaptcha_help": "💡 Si une fenêtre de vérification de sécurité apparaît, veuillez l'approuver pour terminer le processus",
     "page_title": {
       "forgot_password": "Récupération de mot de passe",
@@ -1030,6 +1035,14 @@
     "whats_new": "Nouveautés",
     "update_now": "Mettre à jour maintenant",
     "maybe_later": "Peut-être plus tard"
+  },
+  "driver_app_migration": {
+    "title": "L'appli chauffeur a déménagé",
+    "subtitle": "Les chauffeurs et admins de livraison utilisent maintenant l'application dédiée Uniqque Driver. Téléchargez-la depuis le store pour continuer.",
+    "note": "Votre compte fonctionne dans la nouvelle appli. Utilisez le même numéro et mot de passe.",
+    "open_play_store": "Obtenir sur Google Play",
+    "open_app_store": "Obtenir sur l'App Store",
+    "logout": "Se déconnecter"
   },
   "maintenance_dialog": {
     "title": "Mode maintenance",
@@ -1228,6 +1241,7 @@
     "logging_out": "Déconnexion...",
     "session_expired": "Session expirée",
     "session_expired_message": "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
+    "please_sign_in": "Veuillez vous connecter",
     "go_to_login": "Aller à la connexion",
     "driver": "Livreur",
     "not_provided": "Non fourni",
@@ -1510,7 +1524,9 @@
     "errors": {
       "invalid_credentials": "Numéro de téléphone ou mot de passe incorrect",
       "unauthenticated": "Session expirée"
-    }
+    },
+    "driver_app_required": "Veuillez utiliser l'application Uniqque Driver pour vous connecter.",
+    "owner_portal_required": "Ceci est un compte magasin. Connectez-vous sur le portail propriétaire, pas sur l'app client."
   },
   "forgot_password_page": {
     "title": "Mot de passe oublié",
@@ -1973,6 +1989,7 @@
     "Failed_to_load_user_data": "Échec du chargement des données utilisateur",
     "profile_load_error": "Erreur lors du chargement du profil",
     "session_expired_message": "Session expirée, veuillez vous reconnecter",
+    "please_sign_in": "Veuillez vous connecter",
     "retry": "Réessayer",
     "continue_as_guest": "Continuer en tant qu'invité",
     "guest_mode_activated": "Mode invité activé",
@@ -2132,6 +2149,8 @@
     "go_home": "Aller à l'accueil et commencer à livrer",
      "go_to_home": "Aller à la page d'accueil",
       "success_status_refreshed": "Statut du compte mis à jour avec succès",
+    "account_approved": "Votre compte a été approuvé !",
+    "still_pending": "Le compte est toujours {status}. Veuillez attendre l'approbation.",
     "contact_support": "Contacter le support",
     "contact_support_reapply": "Contacter le support pour réappliquer",
     "phone_verification_required": "Vérification du téléphone requise",
@@ -2564,6 +2583,14 @@
       "emergency": "Urgence"
     }
   },
+  "surveys": {
+    "tap_to_answer": "Appuyez pour répondre",
+    "not_now": "Pas maintenant",
+    "submit": "Envoyer",
+    "type_answer": "Tapez votre réponse",
+    "required": "Veuillez répondre à toutes les questions obligatoires",
+    "no_longer_available": "Cette question n'est plus disponible"
+  },
   "service_requests": {
     "banner_title": "Besoin de quelque chose ?",
     "banner_subtitle": "Demandez un livreur — discuter et convenir du prix dans l'app",
@@ -2880,5 +2907,39 @@
     "contact_hidden": "Contact masque",
     "seen": "Vu",
     "closed": "Cette discussion est fermee."
+  },
+  "reels": {
+    "title": "Reels",
+    "see_all": "Voir tout",
+    "browse_videos": "Parcourir les videos",
+    "add_to_cart": "Ajouter au panier",
+    "view_product": "Voir le produit",
+    "see_menu": "Voir le menu",
+    "menu": "Menu",
+    "save": "Enregistrer",
+    "like": "J'aime",
+    "share": "Partager",
+    "popular": "POPULAIRE",
+    "delivering_to_you": "Livraison chez vous",
+    "share_title": "Partager {name}",
+    "share_opens_app": "Ouvre ce reel dans l'appli UNIQQUE",
+    "copy_link": "Copier le lien",
+    "link_copied": "Lien copie",
+    "share_to": "Partager via…",
+    "share_to_hint": "WhatsApp, Instagram, Messages…",
+    "comments_title": "Commentaires · {name}",
+    "comments_coming_soon": "Les commentaires complets arrivent bientot.",
+    "comments_count": "{count} commentaires sur ce reel. Les commentaires complets arrivent bientot.",
+    "comments_empty": "Pas encore de commentaires. Les commentaires complets arrivent bientot.",
+    "close": "Fermer",
+    "sign_in_to_like": "Connectez-vous pour aimer les reels",
+    "like_failed": "Impossible de mettre a jour le like",
+    "store_not_linked": "Magasin non lie a ce reel",
+    "product_not_linked": "Produit non lie a ce reel",
+    "added_to_cart": "{name} ajoute au panier",
+    "add_to_cart_failed": "Impossible d'ajouter au panier",
+    "load_failed": "Echec du chargement des reels",
+    "retry": "Reessayer",
+    "load_more_failed": "Impossible de charger plus de reels"
   }
 }

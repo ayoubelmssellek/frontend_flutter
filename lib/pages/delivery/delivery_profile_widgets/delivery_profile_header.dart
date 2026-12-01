@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:food_app/theme/app_colors.dart';
 
 class DeliveryProfileHeader extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -44,7 +43,7 @@ class DeliveryProfileHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.primary,
+                  color: Colors.deepOrange,
                   width: 2,
                 ),
               ),

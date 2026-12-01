@@ -8,6 +8,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/config/firebase_database_config.dart';
+import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/models/service_request_model.dart';
@@ -1051,24 +1052,10 @@ class _ServiceRequestWaitingPageState
 
   Future<bool> _ensureFirebaseAuth() async {
     try {
-      final current = FirebaseAuth.instance.currentUser;
-      if (current != null && !current.isAnonymous) return true;
-
-      final creds = await ref
-          .read(serviceRequestRepositoryProvider)
-          .fetchFirebaseCustomToken();
-      final token = creds?['token']?.toString().trim() ?? '';
-      if (token.isNotEmpty) {
-        await FirebaseAuth.instance.signInWithCustomToken(token);
-        return FirebaseAuth.instance.currentUser != null;
-      }
-
-      if (FirebaseAuth.instance.currentUser == null) {
-        await FirebaseAuth.instance.signInAnonymously();
-      }
-      return FirebaseAuth.instance.currentUser != null;
+      return await FirebaseAuthService.ensureSignedInForAppUser();
     } catch (_) {
-      return FirebaseAuth.instance.currentUser != null;
+      final current = FirebaseAuth.instance.currentUser;
+      return current != null && !current.isAnonymous;
     }
   }
 

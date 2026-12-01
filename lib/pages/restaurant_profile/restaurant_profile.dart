@@ -526,11 +526,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   }
 
   String _buildStoreShareUrl() {
-    return 'https://uniqque.online/open/${widget.shop.id}';
+    return 'https://uniqque.app/open/${widget.shop.id}';
   }
 
   String _buildPackShareUrl(String packId) {
-    return 'https://uniqque.online/open/${widget.shop.id}/pack/$packId';
+    return 'https://uniqque.app/open/${widget.shop.id}/pack/$packId';
   }
 
   String? _pickNonEmptyString(Iterable<dynamic> values) {

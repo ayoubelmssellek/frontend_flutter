@@ -2,7 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/pages/home/profile_page/profile_page_dialogs/contact_support_dialog.dart';
 import 'package:food_app/utils/privacy_policy.dart';
+import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/pages/auth/DeliveryDriverRegisterPage.dart';
+import 'package:food_app/pages/welcome/driver_download_dialog.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/pages/auth/client_register_page.dart';
 import 'package:food_app/pages/home/profile_page/widgets/feature_item.dart';
@@ -351,7 +353,17 @@ return Container(
                           child: ElevatedButton(
                             onPressed: () {
                               Navigator.pop(context);
-                              Navigator.push(context, MaterialPageRoute(builder: (_) => const DeliveryDriverRegisterPage()));
+                              if (DriverAppMigrationConfig.allowsInAppDriver) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const DeliveryDriverRegisterPage(),
+                                  ),
+                                );
+                              } else {
+                                showDriverDownloadDialog(context);
+                              }
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: secondaryRed,

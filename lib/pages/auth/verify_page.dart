@@ -3,7 +3,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' hide MessageHandler;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,17 +15,19 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
-import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/config/driver_app_migration_config.dart';
+import 'package:food_app/config/role_home_router.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/delivery/not_approved_page.dart';
-import 'package:food_app/pages/delivery_admin_pages/admin_home_page.dart';
-import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/pages/welcome/driver_download_dialog.dart';
 import 'package:food_app/pages/auth/reset_password_page.dart';
 import 'package:food_app/core/message_handler.dart'; // 🔥 ADDED
 import 'package:food_app/core/error_mapper.dart'; // 🔥 ADDED
 import 'package:easy_localization/easy_localization.dart'; // 🔥 ADDED for tr()
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/app_dialogs.dart';
+import 'package:food_app/services/pending_otp_resume.dart';
 import 'package:sms_autofill/sms_autofill.dart';
 import 'package:smart_auth/smart_auth.dart';
 
@@ -48,7 +53,7 @@ class VerifyPage extends ConsumerStatefulWidget {
   ConsumerState<VerifyPage> createState() => _VerifyPageState();
 }
 
-class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
+class _VerifyPageState extends ConsumerState<VerifyPage> {
   final TextEditingController _otpController = TextEditingController();
   final FocusNode _otpFocusNode = FocusNode();
 
@@ -68,33 +73,90 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
   /// True after dispose / intentional leave — stops OTP toasts + SMS loops.
   bool _sessionClosed = false;
   bool _mailerooConsentListening = false;
+  /// True after an OTP SMS was accepted — back confirms before leaving.
+  bool _otpSent = false;
+  /// Shown in [TextFieldPinAutoFill] (sms_autofill official widget).
+  String _otpFieldCode = '';
+
+  /// Android-only APIs (SMS Retriever / User Consent). iOS uses system Autofill.
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void initState() {
     super.initState();
     _otpFocusNode.requestFocus();
-    // Firebase SMS Retriever only at start (no consent sheet → no activity kill).
+    // sms_autofill docs: start Retriever before the SMS is requested.
+    // TextFieldPinAutoFill also listens; this arms the native receiver early.
     unawaited(_startSmsAutoRead(includeUserConsent: false));
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await _checkFirebaseBlockStatus();
         if (!mounted || _sessionClosed || _isFirebaseBlocked) return;
+        // Same phone/flow within TTL → keep previous code, do not send again.
+        if (await _tryResumePendingOtp()) return;
         // Production: Firebase first; Bird then Maileroo only if Firebase fails.
         await _sendInitialOTP();
       } catch (_) {}
     });
   }
 
-  /// Silent SMS Retriever (Firebase app-hash). User Consent is Maileroo-only
-  /// — starting consent on every visit was crashing the app when the sheet
-  /// appeared / when dispose removed the listener mid-await.
+  Future<bool> _tryResumePendingOtp() async {
+    final session = await PendingOtpResume.loadMatching(
+      phone: widget.phoneNumber,
+      flowType: widget.flowType,
+    );
+    if (session == null) return false;
+
+    if (!session.usingExternalSms) {
+      final active = await FirebaseAuthService.isVerificationInProgress();
+      if (!active) {
+        await PendingOtpResume.clear();
+        return false;
+      }
+    }
+
+    if (!mounted || _sessionClosed) return false;
+    setState(() {
+      _usingMaileroo = session.usingExternalSms;
+      _otpProvider = session.provider;
+      _otpSent = true;
+      _errorMessage = null;
+    });
+    _startCountdown(session.remainingResendSeconds);
+    // Always arm User Consent — Firebase SMS often has no app hash.
+    unawaited(_restartSmsAutoRead(includeUserConsent: true));
+    if (mounted && !_sessionClosed) {
+      MessageHandler.showMessage(context, 'verify.code_still_valid');
+    }
+    return true;
+  }
+
+  Future<void> _markOtpSent() async {
+    _otpSent = true;
+    await PendingOtpResume.save(
+      phone: widget.phoneNumber,
+      flowType: widget.flowType,
+      provider: _otpProvider,
+      usingExternalSms: _usingMaileroo,
+      oldPhone: widget.oldPhoneNumber,
+      userId: widget.userId,
+      userRole: widget.userRole,
+    );
+  }
+
+  /// Android SMS Retriever (needs app hash) + optional User Consent (no hash).
+  /// iOS: no-op — Apple Security Code AutoFill uses [AutofillHints.oneTimeCode].
   Future<void> _startSmsAutoRead({bool includeUserConsent = false}) async {
-    if (_sessionClosed) return;
+    if (_sessionClosed || !_isAndroid) return;
     if (!_smsListenStarted) {
       _smsListenStarted = true;
       try {
-        await SmsAutoFill().listenForCode();
+        // Official sms_autofill usage: listen before/while OTP SMS is sent.
+        await SmsAutoFill().listenForCode(smsCodeRegexPattern: r'\d{4,6}');
       } catch (_) {}
     }
     if (includeUserConsent) {
@@ -103,7 +165,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
   }
 
   Future<void> _restartSmsAutoRead({bool includeUserConsent = false}) async {
-    if (_sessionClosed) return;
+    if (_sessionClosed || !_isAndroid) return;
     try {
       await SmsAutoFill().unregisterListener();
     } catch (_) {}
@@ -120,11 +182,11 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
   }
 
   Future<void> _listenUserConsentSms() async {
-    if (_mailerooConsentListening || _sessionClosed) return;
+    if (!_isAndroid || _mailerooConsentListening || _sessionClosed) return;
     _mailerooConsentListening = true;
     try {
-      // One listen only. Re-arming in a tight loop stacked listeners and
-      // crashed when the consent UI + dispose raced.
+      // smart_auth / Google User Consent: call while waiting for the SMS.
+      // Shows system "Allow app to read this message?" — no app hash required.
       for (var attempt = 0; attempt < 3; attempt++) {
         if (!mounted || _sessionClosed || _completingAuth) return;
         try {
@@ -152,17 +214,9 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
     }
   }
 
-  @override
-  void codeUpdated() {
-    final otp = code;
-    if (otp == null || otp.length < 6) return;
-    final digits = otp.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length < 6) return;
-    _applyDetectedOtp(digits.substring(0, 6));
-  }
-
   void _applyDetectedOtp(String otp) {
     if (!mounted || _completingAuth || _isFirebaseBlocked) return;
+    setState(() => _otpFieldCode = otp);
     _otpController.value = TextEditingValue(
       text: otp,
       selection: TextSelection.collapsed(offset: otp.length),
@@ -177,6 +231,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
     }
     final sms = credential.smsCode;
     if (sms != null && sms.isNotEmpty) {
+      setState(() => _otpFieldCode = sms);
       _otpController.value = TextEditingValue(
         text: sms,
         selection: TextSelection.collapsed(offset: sms.length),
@@ -261,6 +316,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
           _errorMessage = null;
         });
         _startCountdown();
+        await _markOtpSent();
         if (announce) {
           MessageHandler.showMessage(context, 'success.otp_sent_sms');
         }
@@ -291,6 +347,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
     });
     _startCountdown();
     unawaited(_logFirebaseSend());
+    await _markOtpSent();
     if (announce) {
       MessageHandler.showMessage(context, 'success.otp_sent_sms');
     }
@@ -358,6 +415,10 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
       });
     }
     try {
+      // Google/smart_auth: arm listeners at the same time as requesting SMS.
+      // User Consent is required when Firebase SMS has no app hash
+      // (common when SMS shows project.firebaseapp.com / reCAPTCHA path).
+      unawaited(_restartSmsAutoRead(includeUserConsent: true));
       // Firebase FIRST. Bird then Maileroo only on FirebaseAuthException.
       await FirebaseAuthService.sendOTP(
         phoneNumber: widget.phoneNumber,
@@ -367,7 +428,13 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
       // as failure (SMS can still arrive a few seconds later).
       if (!mounted || _sessionClosed) return;
       if (_completingAuth) return;
-      if (FirebaseAuthService.getCurrentUser() != null) {
+      // Never treat leftover/anonymous Firebase sessions as OTP success.
+      // Only Instant Verification / SMS auto-retrieval (real phone user)
+      // may complete without typing the code.
+      final firebaseUser = FirebaseAuthService.getCurrentUser();
+      if (firebaseUser != null &&
+          !firebaseUser.isAnonymous &&
+          (firebaseUser.phoneNumber?.isNotEmpty ?? false)) {
         Future.microtask(() => _verifyCode(alreadySignedIn: true));
         return;
       }
@@ -377,9 +444,8 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
         _errorMessage = null;
       });
       _startCountdown();
-      // Retriever only (Firebase SMS includes app hash).
-      unawaited(_startSmsAutoRead(includeUserConsent: false));
       unawaited(_logFirebaseSend());
+      await _markOtpSent();
       if (mounted && !_sessionClosed) {
         MessageHandler.showMessage(context, 'success.otp_sent_sms');
       }
@@ -442,9 +508,13 @@ class _VerifyPageState extends ConsumerState<VerifyPage> with CodeAutoFill {
     });
   }
 
-  void _startCountdown() {
+  void _startCountdown([int? fromSeconds]) {
     _countdownTimer?.cancel();
-    _countdown = 30;
+    _countdown = fromSeconds ?? 30;
+    if (_countdown <= 0) {
+      _countdown = 0;
+      return;
+    }
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -555,6 +625,10 @@ Future<void> _verifyCode({bool alreadySignedIn = false}) async {
     if (currentUser == null) {
       throw Exception(tr('verify.errors.firebase_not_logged_in'));
     }
+
+    await PendingOtpResume.clear();
+    // Ends iOS/Android Autofill session after the code was consumed.
+    TextInput.finishAutofillContext(shouldSave: false);
 
     switch (widget.flowType) {
       case 'client_register':
@@ -1051,9 +1125,6 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       await SecureStorage.deleteToken();
       
       ref.read(authStateProvider.notifier).state = false;
-      ref.read(deliveryManStatusProvider.notifier).state = DeliveryManStatus.offline;
-      ref.read(currentDeliveryManIdProvider.notifier).state = 0;
-      
     } catch (e) {
     }
   }
@@ -1061,17 +1132,17 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
   Future<void> _sendFcmTokenForUser(Map<String, dynamic>? userData) async {
     try {
       if (userData == null) return;
+
+      final role = userData['role_name']?.toString().toLowerCase();
+      if (DriverAppMigrationConfig.shouldSkipClientFcmRegistration(role)) {
+        return;
+      }
       
       await FirebaseMessaging.instance.deleteToken();
       final fcmToken = await FirebaseMessaging.instance.getToken();
 
       if (fcmToken != null) {
-        final result = await ref.read(updateFcmTokenProvider(fcmToken).future);
-        
-        if (result['success'] == true) {
-          final role = userData['role_name']?.toString().toLowerCase();
-        } else {
-        }
+        await ref.read(updateFcmTokenProvider(fcmToken).future);
       }
     } catch (e) {
     }
@@ -1106,70 +1177,177 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       return;
     }
     
-    switch (role) {
-      case 'client':
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const ClientHomePage()),
-          (route) => false,
-        );
-        break;
-        
-      case 'delivery_driver':
-        _navigateToDeliveryHome();
-        break;
-        
-      case 'delivery_admin':
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const AdminHomePage()),
-          (route) => false,
-        );
-        break;
-        
-      default:
-        // 🔥 UPDATED: استخدام النظام الجديد
-        MessageHandler.showMessage(context, 'error.unknown_role');
+    if (role == 'client' ||
+        (DriverAppMigrationConfig.allowsInAppDriver &&
+            DriverAppMigrationConfig.isDriverSideRole(role))) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => RoleHomeRouter.homeForRole(role)),
+        (route) => false,
+      );
+      return;
     }
+
+    if (DriverAppMigrationConfig.isDriverSideRole(role)) {
+      showDriverDownloadDialog(context);
+      return;
+    }
+
+    MessageHandler.showMessage(context, 'error.unknown_role');
   }
 
   void _navigateToDeliveryHome() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
-      (route) => false,
-    );
+    if (!mounted) return;
+    if (DriverAppMigrationConfig.allowsInAppDriver) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RoleHomeRouter.homeForRole('delivery_driver'),
+        ),
+        (route) => false,
+      );
+    } else {
+      showDriverDownloadDialog(context);
+    }
   }
 
- void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
-  if (!mounted) {
-    return;
-  }
-  
-  final status = userData['status']?.toString().toLowerCase() ?? 'pending';
-
-  // Delay navigation slightly to ensure UI is ready
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) {
+  void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
+    if (!mounted) return;
+    if (DriverAppMigrationConfig.allowsInAppDriver) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NotApprovedPage(
+            status: userData['status']?.toString() ?? 'pending',
+            user: userData,
+            fromVerifyPage: true,
+          ),
+        ),
+        (route) => false,
+      );
       return;
     }
-    
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => NotApprovedPage(
-          status: status,
-          user: userData,
-          fromVerifyPage: true,
-        ),
-      ),
-      (route) => false,
-    );
-  });
-}
+    _navigateToDeliveryHome();
+  }
 
   void _clearOtpField() {
+    setState(() => _otpFieldCode = '');
     _otpController.clear();
     _otpFocusNode.requestFocus();
+  }
+
+  /// iOS: Apple Security Code AutoFill via [AutofillHints.oneTimeCode] +
+  /// [AutofillGroup] (QuickType bar). No app SMS API exists on iOS.
+  /// Android: sms_autofill [TextFieldPinAutoFill] + Retriever/User Consent.
+  Widget _buildOtpInputField() {
+    final enabled = !_isFirebaseBlocked && !_completingAuth;
+    const style = TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w700,
+      color: AppColors.primary,
+      letterSpacing: 8,
+    );
+    final decoration = InputDecoration(
+      counterText: '',
+      hintText: '••••••',
+      hintStyle: TextStyle(
+        fontSize: 24,
+        color: _isFirebaseBlocked
+            ? const Color(0xFFF0F0F0)
+            : const Color(0xFF666666),
+        letterSpacing: 8,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(
+          color: _errorMessage != null
+              ? AppColors.primary
+              : const Color(0xFFF0F0F0),
+          width: 2,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: 2,
+        ),
+      ),
+      filled: true,
+      fillColor: _errorMessage != null
+          ? AppColors.primary.withOpacity(0.05)
+          : white,
+      contentPadding: const EdgeInsets.symmetric(
+        vertical: 18,
+        horizontal: 20,
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: 2,
+        ),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(
+          color: AppColors.primary,
+          width: 2,
+        ),
+      ),
+    );
+
+    final Widget field;
+    if (_isIOS) {
+      // Apple WWDC / Flutter docs: oneTimeCode + system keyboard + AutofillGroup.
+      field = TextField(
+        controller: _otpController,
+        focusNode: _otpFocusNode,
+        autofocus: true,
+        enabled: enabled,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        autocorrect: false,
+        enableSuggestions: false,
+        textAlign: TextAlign.center,
+        maxLength: 6,
+        style: style,
+        decoration: decoration,
+        onChanged: enabled
+            ? (code) {
+                _otpFieldCode = code;
+                _onOtpChanged(code);
+              }
+            : null,
+        onSubmitted: enabled ? (_) => _verifyCode() : null,
+      );
+    } else {
+      // Android: official sms_autofill widget (Retriever when SMS has app hash).
+      field = TextFieldPinAutoFill(
+        codeLength: 6,
+        autoFocus: true,
+        focusNode: _otpFocusNode,
+        currentCode: _otpFieldCode,
+        enabled: enabled,
+        style: style,
+        decoration: decoration,
+        onCodeChanged: enabled
+            ? (code) {
+                _otpFieldCode = code;
+                _otpController.value = TextEditingValue(
+                  text: code,
+                  selection: TextSelection.collapsed(offset: code.length),
+                );
+                _onOtpChanged(code);
+              }
+            : null,
+        onCodeSubmitted: enabled ? (_) => _verifyCode() : null,
+      );
+    }
+
+    // AutofillGroup is required for iOS QuickType OTP suggestions.
+    return AutofillGroup(child: field);
   }
 
 
@@ -1185,8 +1363,8 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     });
 
     try {
-      // Retriever only until we know the channel; Maileroo enables consent.
-      await _restartSmsAutoRead(includeUserConsent: false);
+      // Retriever + User Consent (Firebase SMS may lack app hash).
+      await _restartSmsAutoRead(includeUserConsent: true);
       String? fallbackErr;
       var sent = false;
       // Firebase first; Bird/Maileroo only on real FirebaseAuthException.
@@ -1227,6 +1405,24 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     }
   }
 
+  Future<void> _handleBackRequest() async {
+    if (_sessionClosed) return;
+    if (_isLoading || _isSendingOtp || _mailerooConsentListening) return;
+
+    if (_otpSent) {
+      final leave = await AppDialog.confirm(
+        context: context,
+        title: tr('verify.leave_title'),
+        message: tr('verify.leave_message'),
+        confirmLabel: tr('verify.leave_confirm'),
+        cancelLabel: tr('verify.leave_stay'),
+        destructive: true,
+      );
+      if (!mounted || leave != true) return;
+    }
+    _leaveVerifyPage();
+  }
+
   void _leaveVerifyPage() {
     if (_sessionClosed) return;
     _sessionClosed = true;
@@ -1235,17 +1431,19 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     if (mounted) {
       ScaffoldMessenger.of(context).clearSnackBars();
     }
+    // Keep PendingOtpResume so reopening VerifyPage can reuse the same SMS.
     // Let any in-flight consent await exit via the flag BEFORE removing
     // listeners — removing while the system sheet is open closes the app.
-    try {
-      cancel();
-      SmsAutoFill().unregisterListener();
-    } catch (_) {}
-    if (!_mailerooConsentListening) {
+    if (_isAndroid) {
       try {
-        SmartAuth.instance.removeUserConsentApiListener();
-        SmartAuth.instance.removeSmsRetrieverApiListener();
+        SmsAutoFill().unregisterListener();
       } catch (_) {}
+      if (!_mailerooConsentListening) {
+        try {
+          SmartAuth.instance.removeUserConsentApiListener();
+          SmartAuth.instance.removeSmsRetrieverApiListener();
+        } catch (_) {}
+      }
     }
     if (mounted) Navigator.pop(context);
   }
@@ -1253,16 +1451,17 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
   @override
   void dispose() {
     _sessionClosed = true;
-    try {
-      cancel();
-      SmsAutoFill().unregisterListener();
-    } catch (_) {}
-    // Never remove consent listener while its await is still running.
-    if (!_mailerooConsentListening) {
+    if (_isAndroid) {
       try {
-        SmartAuth.instance.removeUserConsentApiListener();
-        SmartAuth.instance.removeSmsRetrieverApiListener();
+        SmsAutoFill().unregisterListener();
       } catch (_) {}
+      // Never remove consent listener while its await is still running.
+      if (!_mailerooConsentListening) {
+        try {
+          SmartAuth.instance.removeUserConsentApiListener();
+          SmartAuth.instance.removeSmsRetrieverApiListener();
+        } catch (_) {}
+      }
     }
     _otpController.dispose();
     _otpFocusNode.dispose();
@@ -1283,16 +1482,10 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     }
 
     return PopScope(
-      canPop: !_isLoading && !_isSendingOtp && !_mailerooConsentListening,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          _sessionClosed = true;
-          return;
-        }
-        // System back while sending / consent sheet — close safely.
-        if (!_isLoading && !_isSendingOtp) {
-          _leaveVerifyPage();
-        }
+        if (didPop) return;
+        unawaited(_handleBackRequest());
       },
       child: Scaffold(
       backgroundColor: greyBg,
@@ -1300,9 +1493,9 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
         title: Text(_getPageTitle()),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios),
-          onPressed: (_isLoading || _isSendingOtp)
+          onPressed: (_isLoading || _isSendingOtp || _mailerooConsentListening)
               ? null
-              : _leaveVerifyPage,
+              : () => unawaited(_handleBackRequest()),
         ),
         automaticallyImplyLeading: false,
       ),
@@ -1387,75 +1580,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                   ),
                 
                 const SizedBox(height: 30),
-                
-                AutofillGroup(
-                  child: TextField(
-                  controller: _otpController,
-                  focusNode: _otpFocusNode,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  enableSuggestions: false,
-                  textAlign: TextAlign.center,
-                  maxLength: 6,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary, // secondaryRed
-                    letterSpacing: 8,
-                  ),
-                  // Keep enabled while waiting for SMS so autofill can write the code.
-                  enabled: !_isFirebaseBlocked && !_completingAuth && !_isSendingOtp,
-                  decoration: InputDecoration(
-                    counterText: "",
-                    hintText: "••••••",
-                    hintStyle: TextStyle(
-                      fontSize: 24,
-                      color: _isFirebaseBlocked ? 
-                        const Color(0xFFF0F0F0) : // lightGrey when disabled
-                        const Color(0xFF666666), // greyText when enabled
-                      letterSpacing: 8,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
-                        color: _errorMessage != null ? 
-                          AppColors.primary : // secondaryRed
-                          const Color(0xFFF0F0F0), // lightGrey
-                        width: 2,
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: AppColors.primary, // primaryYellow
-                        width: 2,
-                      ),
-                    ),
-                    filled: true,
-                    fillColor: _errorMessage != null ? 
-                      AppColors.primary.withOpacity(0.05) :
-                      white,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: AppColors.primary, // secondaryRed
-                        width: 2,
-                      ),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(
-                        color: AppColors.primary, // secondaryRed
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                  onChanged: _isFirebaseBlocked ? null : _onOtpChanged,
-                  onSubmitted: _isFirebaseBlocked ? null : (_) => _verifyCode(),
-                ),
-                ),
+                _buildOtpInputField(),
                 const SizedBox(height: 12),
                 
                 if (_errorMessage != null)
@@ -1594,22 +1719,6 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                       ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                
-                // Help text for reCAPTCHA errors
-                if (!_isFirebaseBlocked && _countdown == 0)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      tr('verify.recaptcha_help'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF666666), // greyText
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

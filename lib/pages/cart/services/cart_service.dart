@@ -340,6 +340,9 @@ Future<void> addItem(Map<String, dynamic> product, {int quantity = 1}) async {
     if (product.containsKey('unit')) {
       _cartItems[uniqueKey]!['unit'] = product['unit'];
     }
+    if (imageUrl.trim().isNotEmpty) {
+      _cartItems[uniqueKey]!['image'] = imageUrl;
+    }
     if (isVariable && budgetAmount > 0) {
       _cartItems[uniqueKey]!['budget_amount'] = budgetAmount;
       _cartItems[uniqueKey]!['price'] = budgetAmount;

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:food_app/config/firebase_database_config.dart';
+import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/repositories/service_request_repository.dart';
 import 'package:food_app/services/chat_outbox_sync.dart';
@@ -163,41 +164,7 @@ class ServiceRequestChatController {
   }
 
   Future<bool> _ensureFirebaseAuth() async {
-    try {
-      final creds = await _repo.fetchFirebaseCustomToken();
-      if (creds == null) {
-        return false;
-      }
-
-      final token = creds['token']?.toString().trim() ?? '';
-      final expectedUid = creds['firebase_uid']?.toString().trim() ?? '';
-      if (token.isEmpty || expectedUid.isEmpty) {
-        return false;
-      }
-
-      final parts = token.split('.');
-      if (parts.length != 3) {
-        return false;
-      }
-
-      final current = FirebaseAuth.instance.currentUser;
-      if (current != null &&
-          !current.isAnonymous &&
-          current.uid == expectedUid) {
-        return true;
-      }
-
-      // Drop anonymous session before custom-token sign-in.
-      if (current != null && current.isAnonymous) {
-        await FirebaseAuth.instance.signOut();
-      }
-
-      await FirebaseAuth.instance.signInWithCustomToken(token);
-      final ok = FirebaseAuth.instance.currentUser?.uid == expectedUid;
-      return ok;
-    } catch (e) {
-      return false;
-    }
+    return FirebaseAuthService.ensureSignedInForAppUser();
   }
 
   Future<void> _startAsync(
