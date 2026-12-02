@@ -60,6 +60,14 @@
 			<string>fb2254892421985865</string>
 			<string>fb2254892421985865</string>
 		</array>
+		<key>NSCameraUsageDescription</key>
+		<string>Uniqque needs camera access so you can take photos for delivery requests, profile pictures, and chat with drivers or stores.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Uniqque needs photo library access so you can attach photos to delivery requests, update your profile picture, and share images in chat.</string>
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Uniqque may save images you capture or download to your photo library when you choose to keep them.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Uniqque may use the microphone when recording video with your camera for delivery requests or support chats.</string>
 		<key>NSUserTrackingUsageDescription</key>
 		<string>Uniqque uses this identifier to measure ad performance and show you more relevant offers.</string>
 		<key>SKAdNetworkItems</key>

@@ -239,7 +239,9 @@ class _GoogleMapsLocationPickerState
     _locationRequestInProgress = true;
     final LocationPermissionResult result;
     try {
-      result = await _permissionHandler.requestLocationAccess(context);
+      result = await _permissionHandler.requestLocationAccessForFeature(
+        context,
+      );
     } finally {
       _locationRequestInProgress = false;
     }

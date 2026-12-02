@@ -98,10 +98,11 @@ class LocationPermissionHandler {
       return LocationPermissionResult.granted;
     }
     if (!context.mounted) return LocationPermissionResult.denied;
+    // Do not push App Settings after a denial (App Store 5.1.1(iv)).
     return _requestOsLocationPermission(
       context,
       afterGps: true,
-      showSettingsOnDeniedForever: true,
+      showSettingsOnDeniedForever: false,
     );
   }
 
@@ -421,9 +422,13 @@ class LocationPermissionHandler {
   }
 
   /// Client / general: while-in-use only (address, nearby stores). No background disclosure.
+  ///
+  /// Never shows a post-deny Settings sheet by default (App Store 5.1.1(iv)).
+  /// Use [offerSettingsWhenBlocked] only for an explicit user action.
   Future<LocationPermissionResult> requestLocationAccess(
-    BuildContext context,
-  ) async {
+    BuildContext context, {
+    bool offerSettingsWhenBlocked = false,
+  }) async {
     if (_permissionFlowInProgress) {
       return LocationPermissionResult.denied;
     }
@@ -444,17 +449,27 @@ class LocationPermissionHandler {
         return LocationPermissionResult.granted;
       }
       if (permission == LocationPermission.deniedForever) {
+        if (!offerSettingsWhenBlocked) {
+          return LocationPermissionResult.permanentlyDenied;
+        }
         return _handleDeniedForever(context);
       }
 
       return _requestOsLocationPermission(
         context,
         afterGps: afterGps,
-        showSettingsOnDeniedForever: true,
+        showSettingsOnDeniedForever: offerSettingsWhenBlocked,
       );
     } finally {
       _permissionFlowInProgress = false;
     }
+  }
+
+  /// Explicit map / "use my location" action — may offer Settings if blocked.
+  Future<LocationPermissionResult> requestLocationAccessForFeature(
+    BuildContext context,
+  ) {
+    return requestLocationAccess(context, offerSettingsWhenBlocked: true);
   }
 
   /// Waits until GPS is on or the user cancels. Re-checks after returning from settings.
@@ -658,7 +673,8 @@ class LocationPermissionHandler {
     return DriverBackgroundLocationDisclosure.show(context);
   }
 
-  /// Shown when iOS/Android will not show the system sheet anymore.
+  /// Feature-context notice when OS will not show the system sheet anymore.
+  /// Avoids "reconsider your denial" language (App Store 5.1.1(iv)).
   Future<bool> _showPermanentlyDeniedDialog(
     BuildContext context, {
     bool forBackground = false,
@@ -674,78 +690,42 @@ class LocationPermissionHandler {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: Row(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: secondaryRed.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.settings,
-                  color: secondaryRed,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  _tr(
-                    'location_permission.manual_enable',
-                    'Manual enable required',
+          title: Text(
+            forBackground
+                ? _tr(
+                    'location_permission.feature_needs_background',
+                    'Background location needed',
+                  )
+                : _tr(
+                    'location_permission.feature_needs_location',
+                    'Location needed for this feature',
                   ),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                repeatedDenial
-                    ? _tr(
-                        'location_permission.repeated_denial_message',
-                        'You have denied permission several times. Please allow it manually in app settings',
-                      )
-                    : forBackground
-                    ? _tr(
-                        'location_permission.background_permanently_denied_message',
-                        'Location is blocked. Allow "All the time" in app settings so customers can see you on the map during deliveries.',
-                      )
-                    : _tr(
-                        'location_permission.permanently_denied_message',
-                        'Location permission is permanently denied. Please enable it in app settings',
-                      ),
-                style: const TextStyle(fontSize: 15, height: 1.4),
-              ),
-              const SizedBox(height: 16),
-              _buildSettingsInstructions(forBackground: forBackground),
-            ],
+          content: Text(
+            forBackground
+                ? _tr(
+                    'location_permission.background_feature_message',
+                    'Live delivery tracking needs location set to “Always” in Settings to work while you deliver.',
+                  )
+                : _tr(
+                    'location_permission.feature_message',
+                    'This feature needs location access. You can enable it in Settings if you want to continue.',
+                  ),
+            style: const TextStyle(fontSize: 15, height: 1.4),
           ),
           actions: [
             TextButton(
               onPressed: () => _popDialog(dialogContext, false),
-              child: Text(_tr('common.cancel', 'Cancel')),
+              child: Text(_tr('common.cancel', 'Not now')),
             ),
-            ElevatedButton.icon(
+            TextButton(
               onPressed: () => _popDialog(dialogContext, true),
-              icon: const Icon(Icons.settings_applications, size: 18),
-              label: Text(
-                _tr('location_permission.open_app_settings', 'Open settings'),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: secondaryRed,
-                foregroundColor: white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              child: Text(
+                _tr('location_permission.open_app_settings', 'Open Settings'),
               ),
             ),
           ],
