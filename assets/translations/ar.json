@@ -1905,6 +1905,10 @@
       "new_order_available": "طلب جديد متاح: #{id}"
     },
     "extras_count": "{count} إضافات",
+    "pickup": "الاستلام",
+    "delivery_area": "منطقة التوصيل",
+    "items": "عناصر",
+    "swipe_to_accept": "اسحب للقبول",
     "stores_label": "المتاجر",
     "customer": "العميل",
     "phone": "الهاتف",
@@ -1936,6 +1940,7 @@
     "promo_code": "رمز الترويج",
     "delivery_fee": "رسوم التوصيل",
     "your_payout": "أجرك",
+    "order_total": "إجمالي الطلب",
     "pickup_distance": "الالتقاط",
     "trip_distance": "المسار",
     "collect_cash": "تحصيل",

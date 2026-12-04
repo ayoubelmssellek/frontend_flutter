@@ -1902,6 +1902,10 @@
       "new_order_available": "New order available: #{id}"
     },
     "extras_count": "{count} extras",
+    "pickup": "Pickup",
+    "delivery_area": "Delivery area",
+    "items": "items",
+    "swipe_to_accept": "Swipe to accept",
     "stores_label": "Stores",
     "customer": "Customer",
     "phone": "Phone",
@@ -1933,6 +1937,7 @@
     "promo_code": "Promo Code",
     "delivery_fee": "Delivery Fee",
     "your_payout": "Your payout",
+    "order_total": "Order total",
     "pickup_distance": "Pickup",
     "trip_distance": "Trip",
     "collect_cash": "Collect",

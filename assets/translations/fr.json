@@ -1894,6 +1894,10 @@
       "new_order_available": "Nouvelle commande disponible : #{id}"
     },
     "extras_count": "{count} extras",
+    "pickup": "Ramassage",
+    "delivery_area": "Zone de livraison",
+    "items": "articles",
+    "swipe_to_accept": "Glissez pour accepter",
     "stores_label": "Magasins",
     "customer": "Client",
     "phone": "Téléphone",
@@ -1925,6 +1929,7 @@
     "promo_code": "Code promo",
     "delivery_fee": "Frais de livraison",
     "your_payout": "Votre gain",
+    "order_total": "Total de la commande",
     "pickup_distance": "Ramassage",
     "trip_distance": "Trajet",
     "collect_cash": "Encaisser",

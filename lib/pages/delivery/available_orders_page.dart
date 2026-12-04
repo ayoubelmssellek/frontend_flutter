@@ -2513,12 +2513,87 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   String _areaFromAddress(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return '—';
-    final parts =
-        trimmed.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty);
-    if (parts.isEmpty) return trimmed;
-    final list = parts.toList();
-    if (list.length == 1) return list.first;
-    return list.take(2).join(', ');
+    final parts = trimmed
+        .split(',')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+
+    String cleanSegment(String s) {
+      var out = s;
+      // Remove plus-code fragments like M3W3+R6V or JJXX+HR8.
+      out = out.replaceAll(RegExp(r'\b[A-Z0-9]{2,8}\+[A-Z0-9]{2,4}\b', caseSensitive: false), '');
+      // Remove coordinate-looking chunks and excessive separators.
+      out = out.replaceAll(RegExp(r'^[\.\-_/:\s]+|[\.\-_/:\s]+$'), '');
+      out = out.replaceAll(RegExp(r'\s{2,}'), ' ');
+      return out.trim();
+    }
+
+    final cleaned = parts
+        .map(cleanSegment)
+        .where((p) => p.isNotEmpty && p != '+')
+        .toList();
+
+    if (cleaned.isEmpty) return '—';
+    if (cleaned.length == 1) return cleaned.first;
+    return cleaned.take(2).join(', ');
+  }
+
+  bool _looksLikeGenericPlaceLabel(String? raw) {
+    final text = (raw ?? '').trim().toLowerCase();
+    if (text.isEmpty) return true;
+    const generic = {
+      'home',
+      'work',
+      'house',
+      'office',
+      'منزل',
+      'المنزل',
+      'بيت',
+      'دار',
+      'الدار',
+      'عمل',
+      'الشغل',
+      'العمل',
+      'maison',
+      'domicile',
+      'travail',
+      'bureau',
+    };
+    return generic.contains(text);
+  }
+
+  String _resolveDeliveryArea(Order order) {
+    final locationName = order.locationName?.trim() ?? '';
+    final address = order.address.trim();
+
+    if (locationName.isNotEmpty && !_looksLikeGenericPlaceLabel(locationName)) {
+      return _areaFromAddress(locationName);
+    }
+    if (address.isNotEmpty) {
+      return _areaFromAddress(address);
+    }
+    if (locationName.isNotEmpty) {
+      return _areaFromAddress(locationName);
+    }
+    return '—';
+  }
+
+  String _resolveDeliveryPrimaryLabel(Order order) {
+    final locationName = (order.locationName ?? '').trim();
+    if (locationName.isNotEmpty) {
+      return locationName;
+    }
+    final rawAddress = order.address.trim();
+    if (rawAddress.isNotEmpty) return rawAddress;
+    return _resolveDeliveryArea(order);
+  }
+
+  String? _resolveDeliverySecondaryLine(Order order) {
+    final address = order.address.trim();
+    final primary = _resolveDeliveryPrimaryLabel(order);
+    if (address.isEmpty || address == primary) return null;
+    return address;
   }
 
   double? _distanceKmBetween(
@@ -2530,9 +2605,21 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     if (fromLat == null || fromLng == null || toLat == null || toLng == null) {
       return null;
     }
+    // Ignore junk coordinates so the card never shows absurd km values.
+    final fromLatAbs = fromLat.abs();
+    final fromLngAbs = fromLng.abs();
+    final toLatAbs = toLat.abs();
+    final toLngAbs = toLng.abs();
+    if (fromLatAbs < 0.0001 && fromLngAbs < 0.0001) return null;
+    if (toLatAbs < 0.0001 && toLngAbs < 0.0001) return null;
+    if (fromLat < -90 || fromLat > 90 || toLat < -90 || toLat > 90) return null;
+    if (fromLng < -180 || fromLng > 180 || toLng < -180 || toLng > 180) return null;
+
     final meters = Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng);
     if (meters.isNaN || meters.isInfinite || meters <= 0) return null;
-    return meters / 1000;
+    final km = meters / 1000;
+    if (km < 0.05 || km > 80) return null;
+    return km;
   }
 
   double? _nearestPickupDistanceKm(Order order) {
@@ -2621,11 +2708,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
     final payout = order.deliveryFee > 0 ? order.deliveryFee : order.totalPrice;
     final pickup = _getBusinessesText(order);
-    final deliveryArea = _areaFromAddress(
-      (order.locationName?.trim().isNotEmpty == true)
-          ? order.locationName!.trim()
-          : order.address,
-    );
+    final deliveryPrimary = _resolveDeliveryPrimaryLabel(order);
+    final deliverySecondary = _resolveDeliverySecondaryLine(order);
     final isLikelyNew = order.createdAt != null &&
         DateTime.now().difference(order.createdAt!).inMinutes < 5;
     final pickupKm = _nearestPickupDistanceKm(order);
@@ -2791,14 +2875,27 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            deliveryArea,
-                            maxLines: 1,
+                            deliveryPrimary,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
+                          if (deliverySecondary != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              deliverySecondary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF8D96A3),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -2863,6 +2960,27 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _trSafe(
+                            'available_orders_page.order_total',
+                            fallback: 'Order total',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF7B8492),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          '${order.totalPrice.toStringAsFixed(2)} MAD',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF2E3440),
                           ),
                         ),
                       ],
