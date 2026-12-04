@@ -34,6 +34,7 @@ import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/pages/delivery/widgets/available_open_requests_section.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_list_shell.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_states.dart';
+import 'package:geolocator/geolocator.dart';
 
 
 class AvailableOrdersPage extends ConsumerStatefulWidget {
@@ -2520,6 +2521,96 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     return list.take(2).join(', ');
   }
 
+  double? _distanceKmBetween(
+    double? fromLat,
+    double? fromLng,
+    double? toLat,
+    double? toLng,
+  ) {
+    if (fromLat == null || fromLng == null || toLat == null || toLng == null) {
+      return null;
+    }
+    final meters = Geolocator.distanceBetween(fromLat, fromLng, toLat, toLng);
+    if (meters.isNaN || meters.isInfinite || meters <= 0) return null;
+    return meters / 1000;
+  }
+
+  double? _nearestPickupDistanceKm(Order order) {
+    final loc = ref.read(selectedLocationProvider) ??
+        ref.read(currentLocationProvider).valueOrNull;
+    if (loc == null) return null;
+
+    double? nearest;
+    for (final item in order.items.values) {
+      final km = _distanceKmBetween(
+        loc.latitude,
+        loc.longitude,
+        item.businessLatitude,
+        item.businessLongitude,
+      );
+      if (km == null) continue;
+      if (nearest == null || km < nearest) nearest = km;
+    }
+    return nearest;
+  }
+
+  double? _estimatedTripDistanceKm(Order order) {
+    if (!order.hasCoordinates) return null;
+
+    double? longest;
+    for (final item in order.items.values) {
+      final km = _distanceKmBetween(
+        item.businessLatitude,
+        item.businessLongitude,
+        order.latitude,
+        order.longitude,
+      );
+      if (km == null) continue;
+      if (longest == null || km > longest) longest = km;
+    }
+    return longest;
+  }
+
+  String _ageLabel(DateTime? createdAt) {
+    if (createdAt == null) {
+      return _trSafe('available_orders_page.just_now', fallback: 'Just now');
+    }
+    final mins = DateTime.now().difference(createdAt).inMinutes;
+    if (mins <= 0) {
+      return _trSafe('available_orders_page.just_now', fallback: 'Just now');
+    }
+    if (mins < 60) {
+      return '$mins ${_trSafe('available_orders_page.min_ago', fallback: 'min ago')}';
+    }
+    final hours = (mins / 60).floor();
+    return '$hours ${_trSafe('available_orders_page.hour_ago', fallback: 'h ago')}';
+  }
+
+  Widget _metricPill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F5F8),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: const Color(0xFF4D5562)),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF4D5562),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildOrderCard(
     Order order,
     bool isAcceptedByOther,
@@ -2537,148 +2628,262 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     );
     final isLikelyNew = order.createdAt != null &&
         DateTime.now().difference(order.createdAt!).inMinutes < 5;
+    final pickupKm = _nearestPickupDistanceKm(order);
+    final tripKm = _estimatedTripDistanceKm(order);
+    final cardBorderColor = isAssignedToMe
+        ? const Color(0xFFF5D48D)
+        : (isLikelyNew ? const Color(0xFFB7E6C6) : const Color(0xFFEAECEF));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
-        color: isAssignedToMe
-            ? const Color(0xFFFFF8E1)
-            : (isLikelyNew ? Colors.lightGreen.shade50 : Colors.white),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cardBorderColor),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  order.displayId,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isAssignedToMe
+                    ? const [Color(0xFFFFF8E8), Color(0xFFFFFDF5)]
+                    : (isLikelyNew
+                        ? const [Color(0xFFEFFAF2), Color(0xFFF9FFFB)]
+                        : const [Color(0xFFF7F8FA), Color(0xFFFFFFFF)]),
               ),
-              if (isAssignedToMe)
-                Text(
-                  _trSafe(
-                    'available_orders_page.assigned_to_you',
-                    fallback: 'Assigned',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    order.displayId,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF4D5562),
+                    ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.storefront_rounded,
-                  size: 20, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+                if (isLikelyNew)
+                  Container(
+                    margin: const EdgeInsetsDirectional.only(end: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE7F8ED),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
                       _trSafe(
-                        'available_orders_page.pickup',
-                        fallback: 'Pickup',
+                        'available_orders_page.new_badge',
+                        fallback: 'New',
                       ),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade600,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: Color(0xFF1B8A49),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      pickup.isNotEmpty ? pickup : '—',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  ),
+                if (isAssignedToMe)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFEFC6),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _trSafe(
+                        'available_orders_page.assigned_to_you',
+                        fallback: 'Assigned',
+                      ),
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF9A6A00),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.storefront_rounded,
+                        size: 20, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _trSafe(
+                              'available_orders_page.pickup',
+                              fallback: 'Pickup',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF7B8492),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            pickup.isNotEmpty ? pickup : '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.place_outlined,
-                  size: 20, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
+                const SizedBox(height: 10),
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _trSafe(
-                        'available_orders_page.delivery_area',
-                        fallback: 'Delivery area',
-                      ),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      deliveryArea,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                    const Icon(Icons.place_outlined,
+                        size: 20, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _trSafe(
+                              'available_orders_page.delivery_area',
+                              fallback: 'Delivery area',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF7B8492),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            deliveryArea,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text(
-                '$itemCount ${_trSafe('available_orders_page.items', fallback: 'items')}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade700,
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _metricPill(
+                            Icons.inventory_2_outlined,
+                            '$itemCount ${_trSafe('available_orders_page.items', fallback: 'items')}',
+                          ),
+                          _metricPill(Icons.schedule, _ageLabel(order.createdAt)),
+                          if (pickupKm != null)
+                            _metricPill(
+                              Icons.near_me_rounded,
+                              '${_trSafe('available_orders_page.pickup_distance', fallback: 'Pickup')} ${pickupKm.toStringAsFixed(1)} km',
+                            ),
+                          if (tripKm != null)
+                            _metricPill(
+                              Icons.route_rounded,
+                              '${_trSafe('available_orders_page.trip_distance', fallback: 'Trip')} ${tripKm.toStringAsFixed(1)} km',
+                            ),
+                          if (order.collectFee > 0.01)
+                            _metricPill(
+                              Icons.payments_outlined,
+                              '${_trSafe('available_orders_page.collect_cash', fallback: 'Collect')} ${order.collectFee.toStringAsFixed(0)} MAD',
+                            ),
+                          if (order.hasNotes)
+                            _metricPill(
+                              Icons.sticky_note_2_outlined,
+                              _trSafe('available_orders_page.has_note',
+                                  fallback: 'Has note'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _trSafe(
+                            'available_orders_page.your_payout',
+                            fallback: 'Your payout',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF7B8492),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${payout.toStringAsFixed(2)} MAD',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              const Spacer(),
-              Text(
-                '${payout.toStringAsFixed(2)} MAD',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildOrderButton(
+                        order,
+                        isAcceptedByOther,
+                        isAccepting,
+                        isAssignedToMe,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _buildOrderButton(
-            order,
-            isAcceptedByOther,
-            isAccepting,
-            isAssignedToMe,
+              ],
+            ),
           ),
         ],
       ),
