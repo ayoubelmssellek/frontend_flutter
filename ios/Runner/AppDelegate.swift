@@ -13,9 +13,14 @@ import GoogleMaps
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    if let mapsApiKey = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String,
-       !mapsApiKey.isEmpty {
-      GMSServices.provideAPIKey(mapsApiKey)
+    // Must run before Firebase and before any map view is created.
+    // A missed key leaves the map view up (blue dot, gestures) with no tiles.
+    let mapsApiKey = (Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if mapsApiKey.isEmpty {
+      NSLog("GMSApiKey missing from Info.plist; Google Map tiles will not load")
+    } else if !GMSServices.provideAPIKey(mapsApiKey) {
+      NSLog("GMSServices.provideAPIKey rejected the Maps key")
     }
 
     // Firebase init
