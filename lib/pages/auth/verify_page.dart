@@ -92,7 +92,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
     // sms_autofill docs: start Retriever before the SMS is requested.
     // TextFieldPinAutoFill also listens; this arms the native receiver early.
     unawaited(_startSmsAutoRead(includeUserConsent: false));
-
+    
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await _checkFirebaseBlockStatus();
@@ -408,7 +408,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
   }
 
   Future<void> _sendInitialOTP() async {
-    if (mounted) {
+      if (mounted) {
       setState(() {
         _isSendingOtp = true;
         _isLoading = true;
@@ -556,24 +556,24 @@ Future<void> _verifyCode({bool alreadySignedIn = false}) async {
   if (_completingAuth) return;
 
   final String code = _otpController.text.trim();
-
+  
   if (!alreadySignedIn) {
-    if (code.isEmpty) {
-      setState(() => _errorMessage = tr('verify.errors.enter_code'));
-      _otpFocusNode.requestFocus();
-      return;
-    }
+  if (code.isEmpty) {
+    setState(() => _errorMessage = tr('verify.errors.enter_code'));
+    _otpFocusNode.requestFocus();
+    return;
+  }
+  
+  if (code.length != 6) {
+    setState(() => _errorMessage = tr('verify.errors.code_length'));
+    _otpFocusNode.requestFocus();
+    return;
+  }
 
-    if (code.length != 6) {
-      setState(() => _errorMessage = tr('verify.errors.code_length'));
-      _otpFocusNode.requestFocus();
-      return;
-    }
-
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
-      setState(() => _errorMessage = tr('verify.errors.code_numbers_only'));
-      _otpFocusNode.requestFocus();
-      return;
+  if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+    setState(() => _errorMessage = tr('verify.errors.code_numbers_only'));
+    _otpFocusNode.requestFocus();
+    return;
     }
   }
 
@@ -621,16 +621,16 @@ Future<void> _verifyCode({bool alreadySignedIn = false}) async {
     if (firebaseUid == null) {
       throw Exception(tr('verify.errors.firebase_uid_failed'));
     }
-
+    
     final currentUser = FirebaseAuthService.getCurrentUser();
     if (currentUser == null) {
       throw Exception(tr('verify.errors.firebase_not_logged_in'));
     }
-
+    
     await PendingOtpResume.clear();
     // Ends iOS/Android Autofill session after the code was consumed.
     TextInput.finishAutofillContext(shouldSave: false);
-
+    
     switch (widget.flowType) {
       case 'client_register':
         await _completeClientRegistration(firebaseUid);
@@ -1181,11 +1181,11 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     if (role == 'client' ||
         (DriverAppMigrationConfig.allowsInAppDriver &&
             DriverAppMigrationConfig.isDriverSideRole(role))) {
-      Navigator.pushAndRemoveUntil(
-        context,
+        Navigator.pushAndRemoveUntil(
+          context,
         MaterialPageRoute(builder: (_) => RoleHomeRouter.homeForRole(role)),
-        (route) => false,
-      );
+          (route) => false,
+        );
       return;
     }
 
@@ -1194,19 +1194,19 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       return;
     }
 
-    MessageHandler.showMessage(context, 'error.unknown_role');
+        MessageHandler.showMessage(context, 'error.unknown_role');
   }
 
   void _navigateToDeliveryHome() {
     if (!mounted) return;
     if (DriverAppMigrationConfig.allowsInAppDriver) {
-      Navigator.pushAndRemoveUntil(
-        context,
+    Navigator.pushAndRemoveUntil(
+      context,
         MaterialPageRoute(
           builder: (_) => RoleHomeRouter.homeForRole('delivery_driver'),
         ),
-        (route) => false,
-      );
+      (route) => false,
+    );
     } else {
       showDriverDownloadDialog(context);
     }
@@ -1217,19 +1217,19 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     if (DriverAppMigrationConfig.allowsInAppDriver) {
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => NotApprovedPage(
+      MaterialPageRoute(
+        builder: (_) => NotApprovedPage(
             status: userData['status']?.toString() ?? 'pending',
-            user: userData,
-            fromVerifyPage: true,
-          ),
+          user: userData,
+          fromVerifyPage: true,
         ),
-        (route) => false,
-      );
+      ),
+      (route) => false,
+    );
       return;
     }
     _navigateToDeliveryHome();
-  }
+}
 
   void _clearOtpField() {
     setState(() => _otpFieldCode = '');
@@ -1357,7 +1357,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
   Future<void> _resendCode() async {
     // Resend: Firebase first (with auto-detect); Maileroo if Firebase fails.
     if (_countdown > 0) return;
-
+    
     setState(() {
       _isResending = true;
       _errorMessage = null;
@@ -1382,8 +1382,8 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       }
       if (sent && mounted && !_sessionClosed && !_completingAuth) {
         MessageHandler.showMessage(context, 'success.otp_resent');
-        _clearOtpField();
-        _otpFocusNode.requestFocus();
+      _clearOtpField();
+      _otpFocusNode.requestFocus();
       } else if (!sent && mounted && !_sessionClosed) {
         final err = fallbackErr ?? 'error.otp_send_failed';
         setState(() => _errorMessage = err);
@@ -1554,7 +1554,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
                   ),
                   textAlign: TextAlign.center,
                 ),
-
+                
                 if (_isFirebaseBlocked)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1726,9 +1726,9 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
               ],
             ),
           ),
+            ),
+          ),
         ),
-      ),
-      ),
       ),
     );
   }
