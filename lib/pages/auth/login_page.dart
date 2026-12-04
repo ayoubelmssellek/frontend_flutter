@@ -19,6 +19,7 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'client_register_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/keyboard_dismiss.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -305,14 +306,17 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return KeyboardDismissOnTap(
+      child: Scaffold(
       backgroundColor: greyBg,
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: SlideTransition(
           position: _slideAnimation,
           child: FadeTransition(
             opacity: _fadeAnimation,
             child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
@@ -556,6 +560,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ),
           ),
         ),
+      ),
       ),
     );
   }

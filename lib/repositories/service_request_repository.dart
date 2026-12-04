@@ -343,22 +343,78 @@ class ServiceRequestRepository {
     };
   }
 
-  Future<Map<String, dynamic>> acceptQuote(int id, {bool asDriver = false}) async {
+  Future<Map<String, dynamic>> listQuotes(int id) async {
+    final result = await _wrap(
+      () => ApiClient.dio.get('/client/service-requests/$id/quotes'),
+    );
+    if (result['success'] == true) {
+      final data = result['data'];
+      if (data is Map) {
+        final reqMap = data['request'];
+        if (reqMap is Map) {
+          result['request'] = _oneFrom(Map<String, dynamic>.from(reqMap));
+        }
+        final quotesRaw = data['quotes'];
+        if (quotesRaw is List) {
+          result['quotes'] = quotesRaw
+              .whereType<Object>()
+              .map((row) {
+                if (row is Map<String, dynamic>) {
+                  return ServiceRequestQuote.fromJson(row);
+                }
+                if (row is Map) {
+                  return ServiceRequestQuote.fromJson(
+                    Map<String, dynamic>.from(row),
+                  );
+                }
+                return null;
+              })
+              .whereType<ServiceRequestQuote>()
+              .toList();
+        }
+      }
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> acceptQuote(
+    int id, {
+    bool asDriver = false,
+    int? quoteId,
+  }) async {
     final path = asDriver
         ? '/delivery-driver/service-requests/$id/quotes/accept'
-        : '/client/service-requests/$id/quotes/accept';
-    final result = await _wrap(() => ApiClient.dio.post(path));
+        : (quoteId != null
+            ? '/client/service-requests/$id/quotes/$quoteId/accept'
+            : '/client/service-requests/$id/quotes/accept');
+    final result = await _wrap(
+      () => ApiClient.dio.post(
+        path,
+        data: quoteId != null && asDriver ? {'quote_id': quoteId} : null,
+      ),
+    );
     if (result['success'] == true) {
       result['request'] = _oneFrom(result['data']);
     }
     return result;
   }
 
-  Future<Map<String, dynamic>> denyQuote(int id, {bool asDriver = false}) async {
+  Future<Map<String, dynamic>> denyQuote(
+    int id, {
+    bool asDriver = false,
+    int? quoteId,
+  }) async {
     final path = asDriver
         ? '/delivery-driver/service-requests/$id/quotes/deny'
-        : '/client/service-requests/$id/quotes/deny';
-    final result = await _wrap(() => ApiClient.dio.post(path));
+        : (quoteId != null
+            ? '/client/service-requests/$id/quotes/$quoteId/deny'
+            : '/client/service-requests/$id/quotes/deny');
+    final result = await _wrap(
+      () => ApiClient.dio.post(
+        path,
+        data: quoteId != null && asDriver ? {'quote_id': quoteId} : null,
+      ),
+    );
     if (result['success'] == true) {
       result['request'] = _oneFrom(result['data']);
     }

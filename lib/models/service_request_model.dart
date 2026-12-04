@@ -8,6 +8,7 @@ double _toDoubleOrZero(dynamic value) => _toDouble(value) ?? 0;
 
 class ServiceRequestQuote {
   final int id;
+  final int? driverId;
   /// Who sent this pending/accepted offer: `driver` or `client`.
   final String proposedBy;
   final double itemsAmount;
@@ -17,9 +18,11 @@ class ServiceRequestQuote {
   final String? message;
   final String status;
   final String? createdAt;
+  final ServiceRequestParty? driver;
 
   const ServiceRequestQuote({
     required this.id,
+    this.driverId,
     this.proposedBy = 'driver',
     required this.itemsAmount,
     required this.deliveryFee,
@@ -28,14 +31,24 @@ class ServiceRequestQuote {
     this.message,
     required this.status,
     this.createdAt,
+    this.driver,
   });
 
   bool get isProposedByDriver => proposedBy == 'driver';
   bool get isProposedByClient => proposedBy == 'client';
+  bool get isPending => status.toLowerCase() == 'pending';
 
   factory ServiceRequestQuote.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic>? asMap(dynamic v) {
+      if (v is Map<String, dynamic>) return v;
+      if (v is Map) return Map<String, dynamic>.from(v);
+      return null;
+    }
+
+    final driverMap = asMap(json['driver']);
     return ServiceRequestQuote(
       id: int.tryParse('${json['id']}') ?? 0,
+      driverId: int.tryParse('${json['driver_id'] ?? driverMap?['id'] ?? ''}'),
       proposedBy: json['proposed_by']?.toString() ?? 'driver',
       itemsAmount: _toDoubleOrZero(json['items_amount']),
       deliveryFee: _toDoubleOrZero(json['delivery_fee']),
@@ -44,6 +57,7 @@ class ServiceRequestQuote {
       message: json['message']?.toString(),
       status: json['status']?.toString() ?? 'pending',
       createdAt: json['created_at']?.toString(),
+      driver: driverMap != null ? ServiceRequestParty.fromJson(driverMap) : null,
     );
   }
 }
@@ -224,6 +238,8 @@ class ServiceRequestModel {
   final double? distanceKm;
   final ServiceRequestQuote? activeQuote;
   final ServiceRequestQuote? acceptedQuote;
+  final List<ServiceRequestQuote> pendingQuotes;
+  final bool biddingOpen;
   final ServiceRequestParty? client;
   final ServiceRequestParty? driver;
   final String? claimedAt;
@@ -263,6 +279,8 @@ class ServiceRequestModel {
     this.distanceKm,
     this.activeQuote,
     this.acceptedQuote,
+    this.pendingQuotes = const [],
+    this.biddingOpen = false,
     this.client,
     this.driver,
     this.claimedAt,
@@ -286,6 +304,7 @@ class ServiceRequestModel {
   bool get hasPickupLocation =>
       pickupLatitude != null && pickupLongitude != null;
   bool get hasDropoffLocation => latitude != null && longitude != null;
+  bool get isBiddingOpen => biddingOpen || (isOpen && driver == null);
   bool get canChat =>
       chatAvailable &&
       const {'claimed', 'quoted', 'accepted'}
@@ -371,6 +390,19 @@ class ServiceRequestModel {
       acceptedQuote: asMap(json['accepted_quote']) != null
           ? ServiceRequestQuote.fromJson(asMap(json['accepted_quote'])!)
           : null,
+      pendingQuotes: () {
+        final raw = json['pending_quotes'];
+        if (raw is! List) return const <ServiceRequestQuote>[];
+        return raw
+            .whereType<Object>()
+            .map((row) => asMap(row))
+            .whereType<Map<String, dynamic>>()
+            .map(ServiceRequestQuote.fromJson)
+            .toList();
+      }(),
+      biddingOpen: json['bidding_open'] == true ||
+          json['bidding_open'] == 1 ||
+          json['bidding_open']?.toString() == '1',
       client: ServiceRequestParty.fromJson(asMap(json['client'])),
       driver: ServiceRequestParty.fromJson(asMap(json['driver'])),
       claimedAt: json['claimed_at']?.toString(),

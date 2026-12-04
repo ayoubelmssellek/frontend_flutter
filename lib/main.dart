@@ -145,7 +145,23 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(FeatureFlagsService.instance.refreshOnResume());
+      unawaited(_refreshFcmTokenOnResume());
     }
+  }
+
+  Future<void> _refreshFcmTokenOnResume() async {
+    try {
+      final userData = _appInitResult?.userData;
+      if (userData == null) return;
+      final role = userData['role_name']?.toString().toLowerCase() ??
+          userData['role']?.toString().toLowerCase();
+      if (DriverAppMigrationConfig.shouldSkipClientFcmRegistration(role)) {
+        return;
+      }
+      final token = await ref.read(fcmManagerProvider).getToken();
+      if (token == null || token.isEmpty) return;
+      await _sendFcmTokenToServer(token, userData);
+    } catch (_) {}
   }
 
   Future<void> _initializeApp() async {
@@ -222,6 +238,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           if (token != null) {
             _sendFcmTokenToServer(token, result.userData!);
           }
+          fcmManager.listenTokenRefresh((newToken) async {
+            await _sendFcmTokenToServer(newToken, result.userData!);
+          });
         }
       }
 

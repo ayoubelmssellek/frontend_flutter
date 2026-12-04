@@ -1,4 +1,4 @@
-// pages/delivery/available_orders_page.dart (Fixed)
+﻿// pages/delivery/available_orders_page.dart (Fixed)
 // ignore_for_file: empty_catches
 
 import 'dart:async';
@@ -2499,19 +2499,26 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
         final isAccepting = _acceptingOrderIds.contains(order.id);
 
-        return GestureDetector(
-          onTap: () => _showOrderDetails(order),
-          child: _buildOrderCard(
-            order,
-            isAcceptedByOther,
-            isAccepting,
-            isAssignedToMe,
-          ),
+        return _buildOrderCard(
+          order,
+          isAcceptedByOther,
+          isAccepting,
+          isAssignedToMe,
         );
       },
     );
   }
 
+  String _areaFromAddress(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '—';
+    final parts =
+        trimmed.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty);
+    if (parts.isEmpty) return trimmed;
+    final list = parts.toList();
+    if (list.length == 1) return list.first;
+    return list.take(2).join(', ');
+  }
 
   Widget _buildOrderCard(
     Order order,
@@ -2519,418 +2526,161 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     bool isAccepting,
     bool isAssignedToMe,
   ) {
-    final businesses = _getUniqueBusinesses(order);
-    final int previewCount = order.itemCount > 0
-        ? order.itemCount
-        : order.topLevelItemCount;
-
-    // Check if order is recent (less than 5 minutes old)
-    final isLikelyNew =
-        order.createdAt != null &&
+    final int itemCount =
+        order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
+    final payout = order.deliveryFee > 0 ? order.deliveryFee : order.totalPrice;
+    final pickup = _getBusinessesText(order);
+    final deliveryArea = _areaFromAddress(
+      (order.locationName?.trim().isNotEmpty == true)
+          ? order.locationName!.trim()
+          : order.address,
+    );
+    final isLikelyNew = order.createdAt != null &&
         DateTime.now().difference(order.createdAt!).inMinutes < 5;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: 2, // Same elevation for all cards
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: Colors.grey.shade200,
-          width: 1,
-        ), // Same border for all
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: isAssignedToMe
+            ? const Color(0xFFFFF8E1)
+            : (isLikelyNew ? Colors.lightGreen.shade50 : Colors.white),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
       ),
-      // Different background colors based on order status
-      color: () {
-        if (isAssignedToMe) {
-          return Color(
-            0xFFFFF8E1,
-          ); // Light yellow background for assigned orders
-        } else if (isLikelyNew) {
-          return Colors
-              .lightGreen
-              .shade50; // Light green background for new orders
-        } else {
-          return Colors.white; // White background for regular public orders
-        }
-      }(),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ✅ UPDATED: Status badges - Show both "assigned" and "new" when applicable
-            Row(
-              children: [
-                // Assigned badge - always show if order is assigned to me
-                if (isAssignedToMe) ...[
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary, // assigned badge
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.star, size: 12, color: Colors.white),
-                        SizedBox(width: 6),
-                        Text(
-                          _trSafe(
-                            'available_orders_page.assigned_to_you',
-                            fallback: 'Assigned to you',
-                          ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                // Add spacing between badges if both are shown
-                if (isAssignedToMe && isLikelyNew) SizedBox(width: 8),
-
-                // New badge - show if order is new
-                if (isLikelyNew) ...[
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade100,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.new_releases, size: 12, color: Colors.blue),
-                        SizedBox(width: 4),
-                        Text(
-                          _trSafe(
-                            'available_orders_page.new_badge',
-                            fallback: 'New Order',
-                          ),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.blue.shade800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-
-            // Add spacing after badges if any badge is shown
-            if (isAssignedToMe || isLikelyNew) SizedBox(height: 10),
-
-            // Order header - SAME STYLING FOR ALL ORDERS
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Order ${order.displayId}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  order.displayId,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black, // Same as public orders
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryDisabled, // Same as public orders
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${order.totalPrice.toStringAsFixed(2)} MAD',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryActive, // Same as public orders
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            // Store Information - SAME STYLING FOR ALL ORDERS
-            Row(
-              children: [
-                Icon(
-                  Icons.store,
-                  size: 16,
-                  color: Colors.grey,
-                ), // Same as public orders
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _getBusinessesText(order),
-                        style: TextStyle(
-                          color: Colors.grey, // Same as public orders
-                          fontWeight:
-                              FontWeight.normal, // Same as public orders
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      // Show business badges for multiple stores - SAME AS PUBLIC ORDERS
-                      if (businesses.length > 1) ...[
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 2,
-                          children: businesses.take(2).map((business) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors
-                                    .blue
-                                    .shade50, // Same as public orders
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: Colors
-                                      .blue
-                                      .shade100, // Same as public orders
-                                  width: 0.5,
-                                ),
-                              ),
-                              child: Text(
-                                business,
-                                style: TextStyle(
-                                  fontSize: 8,
-                                  color: Colors.blue, // Same as public orders
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        if (businesses.length > 2)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              _trSafe(
-                                'available_orders_page.more_stores',
-                                fallback:
-                                    '+ ${(businesses.length - 2).toString()} more',
-                                namedArgs: {
-                                  'count': (businesses.length - 2).toString(),
-                                },
-                              ),
-                              style: TextStyle(
-                                fontSize: 8,
-                                color: Colors.grey, // Same as public orders
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 4),
-
-            // Customer Info - SAME STYLING FOR ALL ORDERS
-            Row(
-              children: [
-                Icon(
-                  Icons.person,
-                  size: 16,
-                  color: Colors.grey,
-                ), // Same as public orders
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    order.customerName,
-                    style: TextStyle(
-                      color: Colors.grey, // Same as public orders
-                      fontWeight: FontWeight.normal, // Same as public orders
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 4),
-
-            // ✅ ADDED: Additional Notes preview in card (if available)
-            if (order.hasNotes) ...[
-              Row(
-                children: [
-                  Icon(Icons.note, size: 14, color: Colors.grey),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      order.notes!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color:
-                            AppColors.primaryActive, // Highlight color for notes
-                        fontStyle: FontStyle.italic,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-            ],
-
-            Row(
-              children: [
-                Icon(
-                  Icons.location_on,
-                  size: 16,
-                  color: Colors.grey,
-                ), // Same as public orders
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    order.address,
-                    style: TextStyle(
-                      color: Colors.grey, // Same as public orders
-                      fontWeight: FontWeight.normal, // Same as public orders
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            Row(
-              children: [
-                Icon(Icons.shopping_bag_outlined, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Text(
-                  '$previewCount ${previewCount > 1 ? _trSafe('order.items', fallback: 'Items') : _trSafe('common.items', fallback: 'Item')}',
-                  style: const TextStyle(
                     fontSize: 12,
-                    color: Colors.grey,
                     fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
                   ),
                 ),
-              ],
-            ),
-
-            const SizedBox(height: 8),
-
-            // Order Items - SAME STYLING FOR ALL ORDERS
-            if (order.items.isNotEmpty) ...[
-              ...order.itemsList
-                  .take(2)
-                  .map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Row(
-                        children: [
-                          Text(
-                            item.isVariablePrice
-                                ? (item.budgetHint.isNotEmpty
-                                    ? '${item.budgetHint} '
-                                    : '')
-                                : (item.quantityLabel.isNotEmpty
-                                    ? '${item.quantityLabel} '
-                                    : ''),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black, // Same as public orders
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.productName,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color:
-                                        Colors.black, // Same as public orders
-                                    fontWeight: FontWeight
-                                        .normal, // Same as public orders
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                if (item.businessName.isNotEmpty &&
-                                    businesses.length > 1)
-                                  Text(
-                                    _trSafe(
-                                      'available_orders_page.from_store',
-                                      fallback: 'From: ${item.businessName}',
-                                      namedArgs: {'store': item.businessName},
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color:
-                                          Colors.grey, // Same as public orders
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            '${item.totalPrice.toStringAsFixed(2)} MAD',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black, // Same as public orders
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                  .toList(),
-              if (previewCount > 2)
+              ),
+              if (isAssignedToMe)
                 Text(
                   _trSafe(
-                    'available_orders_page.more_items',
-                    fallback: '+ ${(previewCount - 2).toString()} more items',
-                    namedArgs: {'count': (previewCount - 2).toString()},
+                    'available_orders_page.assigned_to_you',
+                    fallback: 'Assigned',
                   ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey, // Same as public orders
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
                   ),
                 ),
-              const SizedBox(height: 12),
             ],
-
-            SizedBox(
-              width: double.infinity,
-              child: _buildOrderButton(
-                order,
-                isAcceptedByOther,
-                isAccepting,
-                isAssignedToMe,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.storefront_rounded,
+                  size: 20, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _trSafe(
+                        'available_orders_page.pickup',
+                        fallback: 'Pickup',
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      pickup.isNotEmpty ? pickup : '—',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.place_outlined,
+                  size: 20, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _trSafe(
+                        'available_orders_page.delivery_area',
+                        fallback: 'Delivery area',
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      deliveryArea,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                '$itemCount ${_trSafe('available_orders_page.items', fallback: 'items')}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${payout.toStringAsFixed(2)} MAD',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _buildOrderButton(
+            order,
+            isAcceptedByOther,
+            isAccepting,
+            isAssignedToMe,
+          ),
+        ],
       ),
     );
   }
@@ -2978,81 +2728,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         ),
       );
     } else {
-      // Available order (both assigned and public) - ORANGE BUTTON
-      return ElevatedButton(
-        onPressed: () => _showAcceptOrderConfirmation(order),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      return _SwipeToAcceptButton(
+        label: _trSafe(
+          'available_orders_page.swipe_to_accept',
+          fallback: 'Swipe to accept',
         ),
-        child: Text(
-          _trSafe(
-            'available_orders_page.accept_order',
-            fallback: 'Accept Order',
-          ),
-        ),
+        onAccept: () => _acceptOrder(order),
       );
-    }
-  }
-
-  Future<void> _showAcceptOrderConfirmation(Order order) async {
-    final isAssignedToMe =
-        _currentUserId != null && order.deliveryDriverId == _currentUserId;
-
-    final title = isAssignedToMe
-        ? _trSafe(
-            'available_orders_page.confirm_assigned_acceptance',
-            fallback: 'Confirm assigned acceptance',
-          )
-        : _trSafe(
-            'available_orders_page.confirm_acceptance',
-            fallback: 'Confirm Acceptance',
-          );
-
-    final content = isAssignedToMe
-        ? _trSafe(
-            'available_orders_page.confirm_assigned_acceptance_msg',
-            fallback:
-                'Are you sure you want to accept this assigned order {id}?',
-            namedArgs: {'id': order.displayId.toString()},
-          )
-        : _trSafe(
-            'available_orders_page.confirm_acceptance_msg',
-            fallback: 'Do you want to accept order {id}?',
-            namedArgs: {'id': order.displayId.toString()},
-          );
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(content),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(_trSafe('common.cancel', fallback: 'Cancel')),
-          ),
-          // In _showAcceptOrderConfirmation method:
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary, // Same orange for all orders
-              foregroundColor: Colors.white,
-            ),
-            child: Text(
-              _trSafe('available_orders_page.accept_order', fallback: 'Accept'),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-      await _acceptOrder(order);
     }
   }
 
@@ -3070,5 +2752,148 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     _scrollController.dispose();
     _hasHandledTokenNavigation = false;
     super.dispose();
+  }
+}
+
+/// Swipe thumb fully across to accept — no confirmation popup.
+class _SwipeToAcceptButton extends StatefulWidget {
+  const _SwipeToAcceptButton({
+    required this.label,
+    required this.onAccept,
+  });
+
+  final String label;
+  final Future<void> Function() onAccept;
+
+  @override
+  State<_SwipeToAcceptButton> createState() => _SwipeToAcceptButtonState();
+}
+
+class _SwipeToAcceptButtonState extends State<_SwipeToAcceptButton> {
+  double _progress = 0;
+  bool _accepting = false;
+  static const double _thumbSize = 52;
+  static const double _threshold = 0.88;
+
+  Future<void> _complete() async {
+    if (_accepting) return;
+    setState(() {
+      _accepting = true;
+      _progress = 1;
+    });
+    try {
+      await widget.onAccept();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _accepting = false;
+          _progress = 0;
+        });
+      }
+    }
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double trackWidth) {
+    if (_accepting || trackWidth <= 0) return;
+    final maxDx = trackWidth - _thumbSize;
+    if (maxDx <= 0) return;
+    setState(() {
+      _progress = (_progress + details.delta.dx / maxDx).clamp(0.0, 1.0);
+    });
+  }
+
+  void _onDragEnd() {
+    if (_accepting) return;
+    if (_progress >= _threshold) {
+      unawaited(_complete());
+    } else {
+      setState(() => _progress = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final maxDx = (width - _thumbSize).clamp(0.0, width);
+        final dx = maxDx * _progress;
+
+        return SizedBox(
+          height: _thumbSize,
+          width: width,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Container(
+                height: _thumbSize,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(_thumbSize / 2),
+                ),
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(_thumbSize / 2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: dx + _thumbSize / 2,
+                    height: _thumbSize,
+                    color: AppColors.primary.withValues(alpha: 0.28),
+                  ),
+                ),
+              ),
+              Center(
+                child: Text(
+                  _accepting
+                      ? '...'
+                      : widget.label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppColors.primary.withValues(alpha: 0.9),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: dx,
+                child: GestureDetector(
+                  onHorizontalDragUpdate: (d) => _onDragUpdate(d, width),
+                  onHorizontalDragEnd: (_) => _onDragEnd(),
+                  child: Container(
+                    width: _thumbSize,
+                    height: _thumbSize,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: _accepting
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Colors.white,
+                            size: 30,
+                          ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

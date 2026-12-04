@@ -20,6 +20,7 @@ import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/keyboard_dismiss.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_app/pages/auth/login_page.dart';
@@ -376,8 +377,10 @@ class _CreateServiceRequestPageState
 
     return Directionality(
       textDirection: srTextDirection(context),
+      child: KeyboardDismissOnTap(
       child: Scaffold(
         backgroundColor: AppColors.cream,
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(
           backgroundColor: AppColors.appBar,
           foregroundColor: AppColors.onAppBar,
@@ -386,6 +389,7 @@ class _CreateServiceRequestPageState
         body: Form(
           key: _formKey,
           child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(16),
             children: [
               Text(
@@ -665,6 +669,7 @@ class _CreateServiceRequestPageState
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -968,9 +973,12 @@ class _ServiceRequestWaitingPageState
     extends ConsumerState<ServiceRequestWaitingPage>
     with SingleTickerProviderStateMixin {
   late ServiceRequestModel _request;
+  List<ServiceRequestQuote> _offers = const [];
   bool _active = true;
   bool _openingChat = false;
   bool _cancelledFromRtdb = false;
+  bool _loadingOffers = false;
+  int? _actingQuoteId;
   late final AnimationController _pulse;
   StreamSubscription<DatabaseEvent>? _rtdbSub;
   StreamSubscription<RemoteMessage>? _fcmSub;
@@ -980,23 +988,27 @@ class _ServiceRequestWaitingPageState
   void initState() {
     super.initState();
     _request = widget.request;
+    _offers = widget.request.pendingQuotes
+        .where((q) => q.isPending)
+        .toList(growable: false);
     _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_refreshOffers());
       unawaited(_startRealtimeWait());
     });
   }
 
   void _startApiFallback() {
     if (_apiFallbackTimer != null || !_active) return;
-    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (!_active || !mounted) {
         _stopApiFallback();
         return;
       }
-      unawaited(_fetchAndOpenChat(onlyIfReady: true));
+      unawaited(_refreshOffers(openChatIfReady: true));
     });
   }
 
@@ -1008,20 +1020,21 @@ class _ServiceRequestWaitingPageState
   Future<void> _startRealtimeWait() async {
     if (!_active || !mounted) return;
 
-    // FCM backup if RTDB is delayed / offline for this device.
     _fcmSub = FirebaseMessaging.onMessage.listen((msg) {
       final type = msg.data['type']?.toString();
-      if (type == 'service_request_claimed' ||
-          type == 'service_request_quoted' ||
-          type == 'service_request_accepted') {
-        unawaited(_fetchAndOpenChat());
+      if (type == 'service_request_offer' ||
+          type == 'service_request_quoted') {
+        unawaited(_refreshOffers());
+      } else if (type == 'service_request_claimed' ||
+          type == 'service_request_accepted' ||
+          type == 'service_request_quote_accepted') {
+        unawaited(_refreshOffers(openChatIfReady: true));
       }
     });
 
     final authed = await _ensureFirebaseAuth();
     if (!_active || !mounted) return;
     if (!authed) {
-      // Firebase unavailable → last resort API poll.
       _startApiFallback();
       return;
     }
@@ -1034,14 +1047,12 @@ class _ServiceRequestWaitingPageState
 
       _rtdbSub = eventsRef.onValue.listen(
         (event) {
-          // RTDB is alive — do not hammer MySQL.
           _stopApiFallback();
           final value = event.snapshot.value;
           if (value is! Map) return;
           _handleOpenEvent(Map<Object?, Object?>.from(value));
         },
         onError: (_) {
-          // Firebase down → last resort API poll.
           _startApiFallback();
         },
       );
@@ -1073,69 +1084,173 @@ class _ServiceRequestWaitingPageState
       return;
     }
 
-    final claimed = status == 'claimed' ||
+    if (action == 'new_offer' || (status == 'open' && action.isNotEmpty)) {
+      unawaited(_refreshOffers());
+      return;
+    }
+
+    final ready = status == 'accepted' ||
+        status == 'claimed' ||
         status == 'quoted' ||
-        status == 'accepted' ||
-        (action == 'remove_open' && status == 'claimed');
-    if (claimed) {
-      unawaited(_fetchAndOpenChat());
+        (action == 'remove_open' &&
+            (status == 'accepted' || status == 'claimed'));
+    if (ready) {
+      unawaited(_refreshOffers(openChatIfReady: true));
     }
   }
 
-  Future<void> _fetchAndOpenChat({bool onlyIfReady = false}) async {
-    if (!_active || _openingChat) return;
-    _openingChat = true;
+  Future<void> _refreshOffers({bool openChatIfReady = false}) async {
+    if (!_active || !mounted) return;
+    if (_loadingOffers && !openChatIfReady) return;
+    _loadingOffers = true;
     try {
-      final result =
-          await ref.read(serviceRequestRepositoryProvider).show(_request.id);
-      if (!mounted || !_active) return;
-      if (result['success'] != true ||
-          result['request'] is! ServiceRequestModel) {
-        _openingChat = false;
-        return;
-      }
-      final next = result['request'] as ServiceRequestModel;
-      setState(() => _request = next);
+      final repo = ref.read(serviceRequestRepositoryProvider);
+      final listed = await repo.listQuotes(_request.id);
+      ServiceRequestModel? next;
+      List<ServiceRequestQuote> offers = _offers;
 
-      if (next.isCancelled) {
+      if (listed['success'] == true) {
+        if (listed['request'] is ServiceRequestModel) {
+          next = listed['request'] as ServiceRequestModel;
+        }
+        if (listed['quotes'] is List<ServiceRequestQuote>) {
+          offers = (listed['quotes'] as List<ServiceRequestQuote>)
+              .where((q) => q.isPending)
+              .toList(growable: false);
+        } else if (next != null) {
+          offers = next.pendingQuotes
+              .where((q) => q.isPending)
+              .toList(growable: false);
+        }
+      } else {
+        final shown = await repo.show(_request.id);
+        if (shown['success'] == true &&
+            shown['request'] is ServiceRequestModel) {
+          next = shown['request'] as ServiceRequestModel;
+          offers = next!.pendingQuotes
+              .where((q) => q.isPending)
+              .toList(growable: false);
+        }
+      }
+
+      if (!mounted || !_active) return;
+      if (next != null) {
+        setState(() {
+          _request = next!;
+          _offers = offers;
+        });
+      } else {
+        setState(() => _offers = offers);
+      }
+
+      final req = next ?? _request;
+      if (req.isCancelled) {
         _active = false;
         _cancelledFromRtdb = true;
         _stopApiFallback();
         return;
       }
 
-      final ready = next.canChat ||
-          next.isClaimed ||
-          next.isQuoted ||
-          next.isAccepted;
-      if (!ready) {
-        if (!onlyIfReady) {
-          // Event said claimed but API not ready yet — retry once shortly.
-          await Future<void>.delayed(const Duration(milliseconds: 800));
-          if (!mounted || !_active) return;
-          _openingChat = false;
-          await _fetchAndOpenChat(onlyIfReady: true);
-          return;
-        }
-        _openingChat = false;
-        return;
+      final ready = req.isAccepted ||
+          req.canChat ||
+          (req.isClaimed && req.driver != null) ||
+          (req.isQuoted && req.driver != null);
+      if (openChatIfReady && ready) {
+        await _openChat(req);
       }
-
-      _active = false;
-      _stopApiFallback();
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ServiceRequestChatPage(
-            requestId: next.id,
-            isDriver: false,
-            initialRequest: next,
-          ),
-        ),
-      );
     } catch (_) {
-      _openingChat = false;
+    } finally {
+      _loadingOffers = false;
+    }
+  }
+
+  Future<void> _openChat(ServiceRequestModel next) async {
+    if (!_active || _openingChat) return;
+    _openingChat = true;
+    _active = false;
+    _stopApiFallback();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ServiceRequestChatPage(
+          requestId: next.id,
+          isDriver: false,
+          initialRequest: next,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _acceptOffer(ServiceRequestQuote quote) async {
+    if (_actingQuoteId != null) return;
+    setState(() => _actingQuoteId = quote.id);
+    try {
+      final result = await ref.read(serviceRequestRepositoryProvider).acceptQuote(
+            _request.id,
+            quoteId: quote.id,
+          );
+      if (!mounted) return;
+      if (result['success'] == true &&
+          result['request'] is ServiceRequestModel) {
+        final next = result['request'] as ServiceRequestModel;
+        setState(() {
+          _request = next;
+          _offers = const [];
+        });
+        await _openChat(next);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result['error_key']?.toString() ??
+                  srTr('offer_accept_failed', 'Could not accept offer'),
+            ),
+          ),
+        );
+        unawaited(_refreshOffers());
+      }
+    } finally {
+      if (mounted) setState(() => _actingQuoteId = null);
+    }
+  }
+
+  Future<void> _denyOffer(ServiceRequestQuote quote) async {
+    if (_actingQuoteId != null) return;
+    setState(() => _actingQuoteId = quote.id);
+    try {
+      final result = await ref.read(serviceRequestRepositoryProvider).denyQuote(
+            _request.id,
+            quoteId: quote.id,
+          );
+      if (!mounted) return;
+      if (result['success'] == true) {
+        if (result['request'] is ServiceRequestModel) {
+          final next = result['request'] as ServiceRequestModel;
+          setState(() {
+            _request = next;
+            _offers = next.pendingQuotes
+                .where((q) => q.isPending)
+                .toList(growable: false);
+          });
+        } else {
+          setState(() {
+            _offers = _offers.where((q) => q.id != quote.id).toList();
+          });
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result['error_key']?.toString() ??
+                  srTr('offer_deny_failed', 'Could not decline offer'),
+            ),
+          ),
+        );
+        unawaited(_refreshOffers());
+      }
+    } finally {
+      if (mounted) setState(() => _actingQuoteId = null);
     }
   }
 
@@ -1246,10 +1361,15 @@ class _ServiceRequestWaitingPageState
                 Text(
                   cancelled
                       ? srTr('request_cancelled', 'This request was cancelled')
-                      : srTr(
-                          'waiting_accept',
-                          'Waiting for a driver to accept…',
-                        ),
+                      : (_offers.isEmpty
+                          ? srTr(
+                              'waiting_offers',
+                              'Waiting for driver prices…',
+                            )
+                          : srTr(
+                              'choose_offer',
+                              'Choose a driver offer',
+                            )),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -1261,10 +1381,15 @@ class _ServiceRequestWaitingPageState
                 if (!cancelled) ...[
                   const SizedBox(height: 12),
                   Text(
-                    srTr(
-                      'waiting_hint',
-                      'Nearby drivers were notified. You will open chat as soon as one accepts.',
-                    ),
+                    _offers.isEmpty
+                        ? srTr(
+                            'waiting_offers_hint',
+                            'Drivers will send prices. Accept one to start chat.',
+                          )
+                        : srTr(
+                            'waiting_offers_pick_hint',
+                            'Accept one offer. Other pending offers are declined.',
+                          ),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 13,
@@ -1273,7 +1398,7 @@ class _ServiceRequestWaitingPageState
                     ),
                   ),
                 ],
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -1333,8 +1458,166 @@ class _ServiceRequestWaitingPageState
                     ],
                   ),
                 ),
-                const Spacer(),
-                if (cancelled)
+                if (!cancelled) ...[
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      srTr('offers_title', 'Offers'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: _offers.isEmpty
+                        ? Center(
+                            child: Text(
+                              srTr(
+                                'no_offers_yet',
+                                'No offers yet — hang tight',
+                              ),
+                              style: const TextStyle(color: AppColors.muted),
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: _offers.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final offer = _offers[index];
+                              final busy = _actingQuoteId == offer.id;
+                              final name = offer.driver?.name?.trim().isNotEmpty ==
+                                      true
+                                  ? offer.driver!.name!.trim()
+                                  : srTr('driver', 'Driver');
+                              final rating = offer.driver?.avgRating;
+                              final total = offer.total.toStringAsFixed(
+                                offer.total == offer.total.roundToDouble()
+                                    ? 0
+                                    : 2,
+                              );
+                              return Container(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  12,
+                                  14,
+                                  12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppColors.hairlineSoft,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                name,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 15,
+                                                  color: AppColors.ink,
+                                                ),
+                                              ),
+                                              if (rating != null) ...[
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  '★ ${rating.toStringAsFixed(1)}',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppColors.muted,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                        Text(
+                                          '$total DH',
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if ((offer.message ?? '')
+                                        .trim()
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        offer.message!.trim(),
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.body,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton(
+                                            onPressed: busy ||
+                                                    _actingQuoteId != null
+                                                ? null
+                                                : () => _denyOffer(offer),
+                                            child: Text(
+                                              srTr('decline', 'Decline'),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  AppColors.primary,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            onPressed: busy ||
+                                                    _actingQuoteId != null
+                                                ? null
+                                                : () => _acceptOffer(offer),
+                                            child: busy
+                                                ? const SizedBox(
+                                                    width: 18,
+                                                    height: 18,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
+                                                  )
+                                                : Text(
+                                                    srTr('accept', 'Accept'),
+                                                  ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ] else ...[
+                  const Spacer(),
                   Text(
                     srTr('request_cancelled', 'This request was cancelled'),
                     textAlign: TextAlign.center,
@@ -1343,6 +1626,7 @@ class _ServiceRequestWaitingPageState
                       color: AppColors.muted,
                     ),
                   ),
+                ],
               ],
             ),
           ),

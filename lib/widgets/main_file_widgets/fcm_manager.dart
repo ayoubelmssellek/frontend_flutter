@@ -51,6 +51,18 @@ class FCMManager {
     }
   }
 
+  /// Keep server token in sync when FCM rotates it.
+  void listenTokenRefresh(Future<void> Function(String token) onRefresh) {
+    _messaging.onTokenRefresh.listen((token) async {
+      if (token.trim().isEmpty) return;
+      try {
+        await onRefresh(token);
+      } catch (e, stackTrace) {
+        _fcmDebug('onTokenRefresh handler exception=$e stack=$stackTrace');
+      }
+    });
+  }
+
   void _setupMessageListeners() {
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {

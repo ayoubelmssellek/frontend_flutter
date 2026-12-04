@@ -28,6 +28,7 @@ import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_dialogs.dart';
 import 'package:food_app/services/pending_otp_resume.dart';
+import 'package:food_app/utils/keyboard_dismiss.dart';
 import 'package:sms_autofill/sms_autofill.dart';
 import 'package:smart_auth/smart_auth.dart';
 
@@ -1487,8 +1488,10 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
         if (didPop) return;
         unawaited(_handleBackRequest());
       },
+      child: KeyboardDismissOnTap(
       child: Scaffold(
       backgroundColor: greyBg,
+      resizeToAvoidBottomInset: true,
       appBar: AppChrome.bar(
         title: Text(_getPageTitle()),
         leading: IconButton(
@@ -1501,6 +1504,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -1723,6 +1727,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
             ),
           ),
         ),
+      ),
       ),
       ),
     );

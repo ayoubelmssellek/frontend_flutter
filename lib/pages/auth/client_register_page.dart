@@ -12,6 +12,7 @@ import 'package:food_app/pages/auth/verify_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/keyboard_dismiss.dart';
 
 
 class RegisterPage extends ConsumerStatefulWidget {
@@ -227,8 +228,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return KeyboardDismissOnTap(
+      child: Scaffold(
       backgroundColor: greyBg,
+      resizeToAvoidBottomInset: true,
       appBar: AppChrome.bar(
         title: Text('register_page.title'.tr()),
       ),
@@ -236,6 +239,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Form(
               key: _formKey,
               child: Column(
@@ -389,6 +393,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

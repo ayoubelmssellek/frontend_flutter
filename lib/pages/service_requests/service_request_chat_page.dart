@@ -25,6 +25,7 @@ import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/phone_call.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/widgets/home_page/driver_rating_sheet.dart';
+import 'package:food_app/utils/keyboard_dismiss.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 import 'package:geolocator/geolocator.dart';
@@ -828,8 +829,10 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     // Keep chat LTR: Arabic app locale was reversing layout + period placement.
     return Directionality(
       textDirection: srTextDirection(context),
+      child: KeyboardDismissOnTap(
       child: Scaffold(
         backgroundColor: _chatBg,
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(
           elevation: 0.5,
           backgroundColor: const Color(0xFF075E54),
@@ -1058,6 +1061,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
             ],
           ],
         ),
+      ),
       ),
     );
   }
