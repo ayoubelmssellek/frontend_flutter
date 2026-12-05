@@ -48,6 +48,7 @@ class AvailableOrdersPage extends ConsumerStatefulWidget {
 class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     with WidgetsBindingObserver {
   bool _isLoading = false;
+  bool _reloadQueued = false;
   final Set<int> _acceptingOrderIds = {};
   final Set<int> _acceptedOrderIds = {};
   bool _hasHandledTokenNavigation = false;
@@ -450,11 +451,31 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           action == 'remove_available_order') {
         _debug('RTDB remove orderId=$orderId status=$status action=$action');
         _handleOrderAcceptedByOtherDriver(orderId);
-      } else {
-        _debug(
-          'RTDB ignored event orderId=$orderId status=$status action=$action',
-        );
+        return;
       }
+
+      if (action == 'add_order' || status == 'pending') {
+        final assigned = int.tryParse(
+              data['assignedDriverId']?.toString() ?? '',
+            ) ??
+            int.tryParse(data['assigned_driver_id']?.toString() ?? '');
+        if (assigned != null &&
+            assigned > 0 &&
+            _currentUserId != null &&
+            assigned != _currentUserId) {
+          _debug(
+            'RTDB add ignored for other driver orderId=$orderId assigned=$assigned current=$_currentUserId',
+          );
+          return;
+        }
+        _debug('RTDB add orderId=$orderId — reload available orders');
+        unawaited(_loadAvailableOrders());
+        return;
+      }
+
+      _debug(
+        'RTDB ignored event orderId=$orderId status=$status action=$action',
+      );
     } catch (e) {
       _debug('RTDB handler exception=$e');
     }
@@ -637,7 +658,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   Future<void> _loadAvailableOrders() async {
     if (_isLoading) {
-      _debug('load available skipped already loading');
+      _reloadQueued = true;
+      _debug('load available queued because a load is already running');
       return;
     }
 
@@ -731,6 +753,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
+      }
+      if (_reloadQueued) {
+        _reloadQueued = false;
+        await _loadAvailableOrders();
       }
     }
   }
