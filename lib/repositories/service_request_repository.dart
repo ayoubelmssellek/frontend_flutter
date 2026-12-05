@@ -245,7 +245,9 @@ class ServiceRequestRepository {
 
   Future<Map<String, dynamic>> createQuote(
     int id, {
-    required double itemsAmount,
+    double itemsAmount = 0,
+    double? offeredPrice,
+    bool acceptClientPrice = false,
     String? message,
     double? driverLatitude,
     double? driverLongitude,
@@ -254,15 +256,18 @@ class ServiceRequestRepository {
     final path = asDriver
         ? '/delivery-driver/service-requests/$id/quotes'
         : '/client/service-requests/$id/quotes';
+    final fareBid = offeredPrice != null || acceptClientPrice;
     final result = await _wrap(
       () => ApiClient.dio.post(
         path,
         data: {
-          'items_amount': itemsAmount,
+          if (!fareBid) 'items_amount': itemsAmount,
+          if (offeredPrice != null) 'offered_price': offeredPrice,
+          if (acceptClientPrice) 'accept_client_price': true,
           if (message != null && message.isNotEmpty) 'message': message,
-          if (asDriver && driverLatitude != null)
+          if (asDriver && driverLatitude != null && !fareBid)
             'driver_latitude': driverLatitude,
-          if (asDriver && driverLongitude != null)
+          if (asDriver && driverLongitude != null && !fareBid)
             'driver_longitude': driverLongitude,
         },
       ),

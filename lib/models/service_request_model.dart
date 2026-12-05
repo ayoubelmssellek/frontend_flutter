@@ -210,6 +210,10 @@ class ServiceRequestModel {
   final int id;
   final String publicId;
   final String description;
+  /// Price the client pays for the service. Delivery fee is added on top.
+  final double? clientOfferAmount;
+  final double? deliveryFee;
+  final double? serviceFee;
   final String status;
   final List<String> photos;
   /// Structured shopping list for weighable / no-price requests.
@@ -253,6 +257,9 @@ class ServiceRequestModel {
     required this.id,
     required this.publicId,
     required this.description,
+    this.clientOfferAmount,
+    this.deliveryFee,
+    this.serviceFee,
     required this.status,
     this.photos = const [],
     this.items = const [],
@@ -292,6 +299,15 @@ class ServiceRequestModel {
   });
 
   String get normalizedStatus => status.toLowerCase().trim();
+
+  /// Delivery fee plus service fee added on the service price.
+  double get addedTripFees => (deliveryFee ?? 0) + (serviceFee ?? 0);
+
+  double? get clientPayTotal {
+    final service = clientOfferAmount;
+    if (service == null) return null;
+    return service + addedTripFees;
+  }
 
   bool get isOpen => normalizedStatus == 'open';
   bool get isClaimed => normalizedStatus == 'claimed';
@@ -358,6 +374,9 @@ class ServiceRequestModel {
       id: int.tryParse('${json['id']}') ?? 0,
       publicId: (json['public_id'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
+      clientOfferAmount: _toDouble(json['client_offer_amount']),
+      deliveryFee: _toDouble(json['delivery_fee']),
+      serviceFee: _toDouble(json['service_fee']),
       status: (json['status'] ?? 'open').toString().toLowerCase().trim(),
       photos: photos,
       items: items,

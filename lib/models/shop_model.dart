@@ -133,17 +133,17 @@ class Shop {
       final openToday = DateTime(now.year, now.month, now.day, openHour, openMinute);
       DateTime closeToday = DateTime(now.year, now.month, now.day, closeHour, closeMinute);
 
-      if (closeToday.isBefore(openToday)) {
-        // فترة العمل تمتد بعد منتصف الليل
-        if (now.isBefore(closeToday)) {
-          // ما زلنا بعد منتصف الليل، نعتبر المتجر مفتوح من اليوم السابق
+      if (closeToday.isBefore(openToday) || closeToday.isAtSameMomentAs(openToday)) {
+        // Overnight hours (e.g. 15:00 → 02:00).
+        if (!now.isAfter(closeToday)) {
+          // Still after midnight and before/at close.
           return true;
-        } else {
-          closeToday = closeToday.add(const Duration(days: 1));
         }
+        closeToday = closeToday.add(const Duration(days: 1));
       }
 
-      return now.isAfter(openToday) && now.isBefore(closeToday);
+      // Inclusive open/close so "opens at 15:00" is open at 15:00:00.
+      return !now.isBefore(openToday) && !now.isAfter(closeToday);
     } catch (e) {
       return true;
     }

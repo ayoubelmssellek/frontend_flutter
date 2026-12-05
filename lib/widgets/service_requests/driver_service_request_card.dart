@@ -11,6 +11,8 @@ class DriverServiceRequestCard extends StatelessWidget {
     required this.request,
     required this.onTap,
     this.onPrimaryAction,
+    this.onChangePrice,
+    this.myOfferAmount,
     this.busy = false,
     this.compact = false,
   });
@@ -18,8 +20,14 @@ class DriverServiceRequestCard extends StatelessWidget {
   final ServiceRequestModel request;
   final VoidCallback onTap;
 
-  /// Accept (open) or Chat (claimed+). If null, only [onTap] is used.
+  /// Accept the client's price (open) or Chat (claimed+). If null, only [onTap] is used.
   final VoidCallback? onPrimaryAction;
+
+  /// Driver sends a different price. Shown next to accept on open requests.
+  final VoidCallback? onChangePrice;
+
+  /// This driver's current pending fare, when they already offered.
+  final double? myOfferAmount;
   final bool busy;
 
   /// Tighter layout for message inbox rows.
@@ -97,8 +105,22 @@ class DriverServiceRequestCard extends StatelessWidget {
     return '${srTr('request_label', 'Request')} $id';
   }
 
+  String _money(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+  }
+
   String get _ctaLabel {
     if (request.isOpen) {
+      final price = request.clientOfferAmount;
+      if (price != null && price > 0) {
+        return srTr(
+          'accept_client_price',
+          'Accept {amount} DH',
+          namedArgs: {'amount': _money(price)},
+        );
+      }
       return srTr('accept', 'Accept');
     }
     if (request.canChat ||
@@ -270,6 +292,80 @@ class DriverServiceRequestCard extends StatelessWidget {
                   ),
                 ],
 
+                if (request.isOpen &&
+                    request.clientOfferAmount != null &&
+                    request.clientOfferAmount! > 0) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    srTr(
+                      'service_price_amount',
+                      'Service {amount}',
+                      namedArgs: {
+                        'amount':
+                            '${_money(request.clientOfferAmount!)} ${srTr('currency_short', 'DH')}',
+                      },
+                    ),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  if ((request.deliveryFee ?? 0) > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      srTr(
+                        'delivery_fee_added_amount',
+                        'Delivery fee added: {amount}',
+                        namedArgs: {
+                          'amount':
+                              '${_money(request.deliveryFee!)} ${srTr('currency_short', 'DH')}',
+                        },
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.body,
+                      ),
+                    ),
+                  ],
+                  if (request.clientPayTotal != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      srTr(
+                        'client_pays',
+                        'Client pays {amount}',
+                        namedArgs: {
+                          'amount':
+                              '${_money(request.clientPayTotal!)} ${srTr('currency_short', 'DH')}',
+                        },
+                      ),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ],
+                if (request.isOpen &&
+                    myOfferAmount != null &&
+                    myOfferAmount! > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    srTr(
+                      'you_offered',
+                      'You offered {amount} DH',
+                      namedArgs: {'amount': _money(myOfferAmount!)},
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ],
+
                 if (_preview.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -380,6 +476,77 @@ class DriverServiceRequestCard extends StatelessWidget {
                 ],
 
                 const SizedBox(height: 12),
+                if (request.isOpen && onChangePrice != null)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 42,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.onPrimary,
+                              disabledBackgroundColor: AppColors.surfaceStrong,
+                              disabledForegroundColor: AppColors.muted,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: busy
+                                ? null
+                                : (onPrimaryAction ?? onTap),
+                            child: busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.onPrimary,
+                                    ),
+                                  )
+                                : Text(
+                                    _ctaLabel,
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 42,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.ink,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              side: const BorderSide(color: AppColors.hairlineSoft),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: busy ? null : onChangePrice,
+                            child: Text(
+                              srTr('offer_another_price', 'Offer another price'),
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
                 SizedBox(
                   width: double.infinity,
                   height: 42,

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/service_request_model.dart';
-import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
@@ -59,20 +61,48 @@ class _AvailableOpenRequestsSectionState
     );
   }
 
-  Future<bool> _confirmAccept(ServiceRequestModel req) async {
-    final idLabel =
-        req.publicId.isNotEmpty ? req.publicId : '#${req.id}';
+  String _money(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+  }
+
+  int? _driverId() {
+    final cached = ref.read(currentDeliveryManIdProvider);
+    if (cached != null) return cached;
+    final currentUser = ref.read(currentUserProvider).valueOrNull;
+    final data = currentUser?['data'];
+    if (data is Map) {
+      return DeliveryDriverIdResolver.fromUserData(
+        Map<String, dynamic>.from(data),
+      );
+    }
+    return null;
+  }
+
+  double? _myOffer(ServiceRequestModel req) {
+    final driverId = _driverId();
+    if (driverId == null) return null;
+    for (final quote in req.pendingQuotes) {
+      if (quote.driverId == driverId && quote.total > 0) {
+        return quote.itemsAmount > 0 ? quote.itemsAmount : quote.total;
+      }
+    }
+    return null;
+  }
+
+  Future<bool> _confirmAcceptPrice(ServiceRequestModel req) async {
+    final price = req.clientOfferAmount;
+    final amount = price == null ? '' : _money(price);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          srTr('confirm_accept_title', 'Confirm acceptance'),
-        ),
+        title: Text(srTr('confirm_accept_title', 'Accept this price')),
         content: Text(
           srTr(
-            'confirm_accept_message',
-            'Do you want to accept request {id}?',
-            namedArgs: {'id': idLabel},
+            'confirm_accept_price_message',
+            'Accept {amount} DH? The client will see your offer and choose a driver.',
+            namedArgs: {'amount': amount},
           ),
         ),
         actions: [
@@ -95,78 +125,140 @@ class _AvailableOpenRequestsSectionState
     return confirmed == true;
   }
 
-  Future<void> _confirmThenClaim(ServiceRequestModel req) async {
-    if (_claiming.contains(req.id)) return;
-    final ok = await _confirmAccept(req);
-    if (!ok || !mounted) return;
-    await _claim(req);
+  Future<double?> _askCounterPrice(ServiceRequestModel req) async {
+    final seed = req.clientOfferAmount;
+    final ctrl = TextEditingController(
+      text: seed != null && seed > 0 ? _money(seed) : '',
+    );
+    final value = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(srTr('offer_another_title', 'Your price')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: srTr('your_price', 'Your price'),
+            suffixText: srTr('currency_short', 'DH'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(srTr('cancel', 'Cancel')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              elevation: 0,
+            ),
+            onPressed: () {
+              final parsed = double.tryParse(
+                ctrl.text.trim().replaceAll(',', '.'),
+              );
+              if (parsed == null || parsed < 1) return;
+              Navigator.pop(ctx, parsed);
+            },
+            child: Text(srTr('offer_another_price', 'Offer another price')),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return value;
   }
 
-  Future<void> _claim(ServiceRequestModel req) async {
+  Future<void> _sendOffer(
+    ServiceRequestModel req, {
+    double? price,
+    bool acceptClient = false,
+  }) async {
     if (_claiming.contains(req.id)) return;
     setState(() => _claiming.add(req.id));
     try {
       final repo = ref.read(serviceRequestRepositoryProvider);
-      final result = await repo.claim(req.id);
+      final result = await repo.createQuote(
+        req.id,
+        offeredPrice: price,
+        acceptClientPrice: acceptClient && price == null,
+      );
       if (!mounted) return;
-      if (result['success'] == true && result['request'] is ServiceRequestModel) {
-        final claimed = result['request'] as ServiceRequestModel;
-        ref.read(openServiceRequestsProvider.notifier).removeById(req.id);
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => ServiceRequestChatPage(
-              requestId: claimed.id,
-              isDriver: true,
-              initialRequest: claimed,
+      if (result['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              srTr(
+                'offer_sent',
+                'Offer sent. The client will choose a driver.',
+              ),
             ),
           ),
         );
-      } else {
-        final key = result['error_key']?.toString() ?? '';
+        await _load();
+        return;
+      }
+
+      final key = result['error_key']?.toString() ?? '';
+      if (key == 'api.service_request_cancelled' ||
+          key == 'api.service_request_expired' ||
+          key == 'api.already_accepted') {
         ref.read(openServiceRequestsProvider.notifier).removeById(req.id);
-        if (key == 'api.service_request_cancelled') {
-          await _showGoneDialog(
-            title: srTr(
-              'request_cancelled_by_client_title',
-              'Request cancelled',
+      }
+      if (key == 'api.service_request_cancelled') {
+        await _showGoneDialog(
+          title: srTr('request_cancelled_by_client_title', 'Request cancelled'),
+          body: srTr(
+            'request_cancelled_by_client_body',
+            'This request was cancelled by the client.',
+          ),
+        );
+      } else if (key == 'api.service_request_expired') {
+        await _showGoneDialog(
+          title: srTr('request_expired_title', 'Request expired'),
+          body: srTr(
+            'request_expired_body',
+            'This request is no longer available.',
+          ),
+        );
+      } else if (key == 'api.already_accepted') {
+        await _showGoneDialog(
+          title: srTr('already_taken_title', 'Already taken'),
+          body: srTr(
+            'already_taken_body',
+            'The client already chose a driver.',
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              srTr('claim_failed', 'Could not send your price'),
             ),
-            body: srTr(
-              'request_cancelled_by_client_body',
-              'This request was cancelled by the client.',
-            ),
-          );
-        } else if (key == 'api.service_request_expired') {
-          await _showGoneDialog(
-            title: srTr('request_expired_title', 'Request expired'),
-            body: srTr(
-              'request_expired_body',
-              'This request is no longer available.',
-            ),
-          );
-        } else if (key == 'api.already_accepted') {
-          await _showGoneDialog(
-            title: srTr('already_taken_title', 'Already taken'),
-            body: srTr(
-              'already_taken_body',
-              'Another driver already claimed this request.',
-            ),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                key.isNotEmpty
-                    ? key
-                    : srTr('claim_failed', 'Could not accept request'),
-              ),
-            ),
-          );
-        }
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _claiming.remove(req.id));
     }
+  }
+
+  Future<void> _acceptClientPrice(ServiceRequestModel req) async {
+    final price = req.clientOfferAmount;
+    if (price == null || price <= 0) {
+      await _changePrice(req);
+      return;
+    }
+    final ok = await _confirmAcceptPrice(req);
+    if (!ok || !mounted) return;
+    await _sendOffer(req, acceptClient: true);
+  }
+
+  Future<void> _changePrice(ServiceRequestModel req) async {
+    final price = await _askCounterPrice(req);
+    if (price == null || !mounted) return;
+    await _sendOffer(req, price: price);
   }
 
   void _showDetails(ServiceRequestModel req) {
@@ -244,9 +336,31 @@ class _AvailableOpenRequestsSectionState
                       ? null
                       : () async {
                           Navigator.pop(ctx);
-                          await _confirmThenClaim(req);
+                          await _acceptClientPrice(req);
                         },
-                  child: Text(srTr('accept', 'Accept')),
+                  child: Text(
+                    (req.clientOfferAmount != null && req.clientOfferAmount! > 0)
+                        ? srTr(
+                            'accept_client_price',
+                            'Accept {amount} DH',
+                            namedArgs: {'amount': _money(req.clientOfferAmount!)},
+                          )
+                        : srTr('accept', 'Accept'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.ink,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _claiming.contains(req.id)
+                      ? null
+                      : () async {
+                          Navigator.pop(ctx);
+                          await _changePrice(req);
+                        },
+                  child: Text(srTr('offer_another_price', 'Offer another price')),
                 ),
               ],
             ),
@@ -277,8 +391,10 @@ class _AvailableOpenRequestsSectionState
           DriverServiceRequestCard(
             request: req,
             busy: _claiming.contains(req.id),
+            myOfferAmount: _myOffer(req),
             onTap: () => _showDetails(req),
-            onPrimaryAction: () => _confirmThenClaim(req),
+            onPrimaryAction: () => _acceptClientPrice(req),
+            onChangePrice: () => _changePrice(req),
           ),
           const SizedBox(height: 12),
         ],

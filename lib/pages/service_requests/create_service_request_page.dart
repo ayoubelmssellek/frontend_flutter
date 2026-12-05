@@ -40,6 +40,7 @@ class _CreateServiceRequestPageState
     extends ConsumerState<CreateServiceRequestPage> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionCtrl = TextEditingController();
+  final _priceCtrl = TextEditingController();
   final _recipientCtrl = TextEditingController();
   final _recipientPhoneCtrl = TextEditingController();
 
@@ -57,9 +58,66 @@ class _CreateServiceRequestPageState
   final List<File> _photos = [];
   static const _maxPhotos = 5;
 
+  double? _deliveryFee;
+  double? _serviceFee;
+  bool _loadingFees = false;
+
+  double? _parseOfferPrice(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '.');
+    if (cleaned.isEmpty) return null;
+    return double.tryParse(cleaned);
+  }
+
+  String _money(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _priceCtrl.addListener(_onPriceTyped);
+  }
+
+  void _onPriceTyped() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadTripFees() async {
+    final from = _fromLocation;
+    final to = _toLocation;
+    if (from == null || to == null) {
+      if (mounted) {
+        setState(() {
+          _deliveryFee = null;
+          _serviceFee = null;
+        });
+      }
+      return;
+    }
+    setState(() => _loadingFees = true);
+    final result = await ref.read(serviceRequestRepositoryProvider).tripFeePreview(
+          pickupLatitude: from.latitude,
+          pickupLongitude: from.longitude,
+          latitude: to.latitude,
+          longitude: to.longitude,
+        );
+    if (!mounted) return;
+    setState(() {
+      _loadingFees = false;
+      if (result['success'] == true) {
+        _deliveryFee = (result['delivery_fee'] as num?)?.toDouble() ?? 0;
+        _serviceFee = (result['service_fee'] as num?)?.toDouble() ?? 0;
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _priceCtrl.removeListener(_onPriceTyped);
     _descriptionCtrl.dispose();
+    _priceCtrl.dispose();
     _recipientCtrl.dispose();
     _recipientPhoneCtrl.dispose();
     super.dispose();
@@ -90,6 +148,7 @@ class _CreateServiceRequestPageState
         _toError = null;
       }
     });
+    unawaited(_loadTripFees());
   }
 
   Future<void> _pickSavedAddress({required bool isFrom}) async {
@@ -113,6 +172,7 @@ class _CreateServiceRequestPageState
         _toError = null;
       }
     });
+    unawaited(_loadTripFees());
   }
 
   String _addressFullFor(LocationModel location) {
@@ -303,9 +363,24 @@ class _CreateServiceRequestPageState
       photoPaths.add(path);
     }
 
+    final price = _parseOfferPrice(_priceCtrl.text);
+    if (price == null || price < 1) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            srTr('your_price_required', 'Enter the price you will pay'),
+          ),
+        ),
+      );
+      return;
+    }
+
     final description = _descriptionCtrl.text.trim();
     if (description.length < 10) {
-      if (mounted) setState(() => _submitting = false);
+      if (!mounted) return;
+      setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -321,6 +396,7 @@ class _CreateServiceRequestPageState
 
     final result = await repo.create({
       'description': description,
+      'client_offer_amount': price,
       'latitude': to.latitude,
       'longitude': to.longitude,
       'address_full': toAddressFull,
@@ -524,6 +600,44 @@ class _CreateServiceRequestPageState
                 const SizedBox(height: 14),
                 const _DriverOfferHintCard(),
               ],
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _priceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textAlign: TextAlign.start,
+                textDirection: srTextDirection(context),
+                decoration: InputDecoration(
+                  labelText: srTr('your_price', 'Your price'),
+                  hintText: srTr('your_price_hint', 'How much you will pay'),
+                  helperText: srTr(
+                    'your_price_helper',
+                    'Drivers can accept this price or offer another. You choose one.',
+                  ),
+                  suffixText: srTr('currency_short', 'DH'),
+                  filled: true,
+                  fillColor: Colors.white,
+                ),
+                validator: (v) {
+                  final price = _parseOfferPrice(v ?? '');
+                  if (price == null || price < 1) {
+                    return srTr(
+                      'your_price_required',
+                      'Enter the price you will pay',
+                    );
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              _ServicePriceBreakdown(
+                servicePrice: _parseOfferPrice(_priceCtrl.text),
+                deliveryFee: _deliveryFee,
+                serviceFee: _serviceFee,
+                loading: _loadingFees,
+                money: _money,
+              ),
               const SizedBox(height: 16),
               TextFormField(
                   controller: _descriptionCtrl,
@@ -875,6 +989,98 @@ class _LocationPickerCard extends StatelessWidget {
   }
 }
 
+class _ServicePriceBreakdown extends StatelessWidget {
+  const _ServicePriceBreakdown({
+    required this.servicePrice,
+    required this.deliveryFee,
+    required this.serviceFee,
+    required this.loading,
+    required this.money,
+  });
+
+  final double? servicePrice;
+  final double? deliveryFee;
+  final double? serviceFee;
+  final bool loading;
+  final String Function(double value) money;
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = srTr('currency_short', 'DH');
+    final delivery = deliveryFee ?? 0;
+    final service = serviceFee ?? 0;
+    final base = servicePrice ?? 0;
+    final hasPrice = servicePrice != null && servicePrice! >= 1;
+    final total = base + delivery + service;
+
+    String line(double value) => '${money(value)} $currency';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.hairlineSoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _FeeRow(
+            label: srTr('service_price_line', 'Price for this service'),
+            value: hasPrice ? line(base) : '—',
+          ),
+          const SizedBox(height: 8),
+          _FeeRow(
+            label: srTr('delivery_fee_added', 'Delivery fee (added)'),
+            value: loading ? '…' : line(delivery),
+          ),
+          if (service > 0) ...[
+            const SizedBox(height: 8),
+            _FeeRow(
+              label: srTr('service_fee_added', 'Service fee (added)'),
+              value: loading ? '…' : line(service),
+            ),
+          ],
+          const SizedBox(height: 10),
+          _FeeRow(
+            label: srTr('you_pay', 'You pay'),
+            value: hasPrice && !loading ? line(total) : '—',
+            emphasize: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeeRow extends StatelessWidget {
+  const _FeeRow({
+    required this.label,
+    required this.value,
+    this.emphasize = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: emphasize ? 16 : 13,
+      fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
+      color: emphasize ? AppColors.primary : AppColors.ink,
+    );
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: style)),
+        Text(value, style: style),
+      ],
+    );
+  }
+}
+
 class _DriverOfferHintCard extends StatelessWidget {
   const _DriverOfferHintCard();
 
@@ -891,7 +1097,7 @@ class _DriverOfferHintCard extends StatelessWidget {
       child: Text(
         srTr(
           'estimate_only_subtitle',
-          'Driver will send an offer — you agree in chat.',
+          'You set the price. Drivers can accept it or offer another. You choose one.',
         ),
         style: const TextStyle(
           fontSize: 13,
@@ -983,6 +1189,12 @@ class _ServiceRequestWaitingPageState
   StreamSubscription<DatabaseEvent>? _rtdbSub;
   StreamSubscription<RemoteMessage>? _fcmSub;
   Timer? _apiFallbackTimer;
+
+  String _moneyLabel(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+  }
 
   @override
   void initState() {
@@ -1127,7 +1339,7 @@ class _ServiceRequestWaitingPageState
         if (shown['success'] == true &&
             shown['request'] is ServiceRequestModel) {
           next = shown['request'] as ServiceRequestModel;
-          offers = next!.pendingQuotes
+          offers = next.pendingQuotes
               .where((q) => q.isPending)
               .toList(growable: false);
         }
@@ -1364,11 +1576,11 @@ class _ServiceRequestWaitingPageState
                       : (_offers.isEmpty
                           ? srTr(
                               'waiting_offers',
-                              'Waiting for driver prices…',
+                              'Waiting for drivers…',
                             )
                           : srTr(
                               'choose_offer',
-                              'Choose a driver offer',
+                              'Choose a driver',
                             )),
                   style: const TextStyle(
                     fontSize: 20,
@@ -1384,11 +1596,11 @@ class _ServiceRequestWaitingPageState
                     _offers.isEmpty
                         ? srTr(
                             'waiting_offers_hint',
-                            'Drivers will send prices. Accept one to start chat.',
+                            'Drivers can accept your price or send another. You choose one.',
                           )
                         : srTr(
                             'waiting_offers_pick_hint',
-                            'Accept one offer. Other pending offers are declined.',
+                            'Pick one driver. The others are declined.',
                           ),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -1430,6 +1642,65 @@ class _ServiceRequestWaitingPageState
                           color: AppColors.ink,
                         ),
                       ),
+                      if ((_request.clientOfferAmount ?? 0) > 0) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          srTr(
+                            'service_price_line',
+                            'Price for this service',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_moneyLabel(_request.clientOfferAmount!)} ${srTr('currency_short', 'DH')}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        if ((_request.deliveryFee ?? 0) > 0) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            srTr(
+                              'delivery_fee_added_amount',
+                              'Delivery fee added: {amount}',
+                              namedArgs: {
+                                'amount':
+                                    '${_moneyLabel(_request.deliveryFee!)} ${srTr('currency_short', 'DH')}',
+                              },
+                            ),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.body,
+                            ),
+                          ),
+                        ],
+                        if (_request.clientPayTotal != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            srTr(
+                              'you_pay_amount',
+                              'You pay {amount}',
+                              namedArgs: {
+                                'amount':
+                                    '${_moneyLabel(_request.clientPayTotal!)} ${srTr('currency_short', 'DH')}',
+                              },
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ],
                       if (tripLabel.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Row(
@@ -1461,7 +1732,7 @@ class _ServiceRequestWaitingPageState
                 if (!cancelled) ...[
                   const SizedBox(height: 16),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
                       srTr('offers_title', 'Offers'),
                       style: const TextStyle(
@@ -1542,11 +1813,34 @@ class _ServiceRequestWaitingPageState
                                                   ),
                                                 ),
                                               ],
+                                              if ((_request.clientOfferAmount ?? 0) > 0) ...[
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  ((offer.itemsAmount > 0 ? offer.itemsAmount : offer.total) - _request.clientOfferAmount!).abs() < 0.01
+                                                      ? srTr(
+                                                          'same_as_your_price',
+                                                          'Accepted your price',
+                                                        )
+                                                      : srTr(
+                                                          'different_price',
+                                                          'Offered another price',
+                                                        ),
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.body,
+                                                  ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),
                                         Text(
-                                          '$total DH',
+                                          srTr(
+                                            'driver_card_quote_total',
+                                            '{amount} DH',
+                                            namedArgs: {'amount': total},
+                                          ),
                                           style: const TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.w800,
