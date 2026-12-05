@@ -54,7 +54,8 @@ void main() async {
     }
   }
 
-  // Force dark status bar icons (black) on iOS and Android globally
+  // Keep the iOS/Android status bar visible with dark icons.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,

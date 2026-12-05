@@ -168,7 +168,8 @@ flutter_launcher_icons:
 flutter_native_splash:
   color: "#CFC000"
   image: assets/images/splash_img.png
-  fullscreen: true
+  # Keep the iOS status bar visible (fullscreen: true hides it).
+  fullscreen: false
 
   android: true
   android_gravity: center
