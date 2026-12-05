@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -67,7 +67,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
   Future<void> _getFcmToken() async {
     try {
-      _fcmToken = await FirebaseMessaging.instance.getToken();
+      _fcmToken = await resolveFcmToken();
     } catch (e) {}
   }
 
@@ -119,7 +119,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       var fcmToken = _fcmToken;
       if (fcmToken == null || fcmToken.length < 20) {
         try {
-          fcmToken = await FirebaseMessaging.instance.getToken();
+          fcmToken = await resolveFcmToken();
           _fcmToken = fcmToken;
         } catch (_) {}
       }
@@ -248,7 +248,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   /// Used only when login could not include fcm_token (rare).
   Future<void> _sendFcmTokenFallback() async {
     try {
-      final fcmToken = await FirebaseMessaging.instance.getToken();
+      final fcmToken = await resolveFcmToken();
       if (fcmToken == null || fcmToken.length < 20) return;
       await ref.read(updateFcmTokenProvider(fcmToken).future);
     } catch (_) {}

@@ -3,6 +3,7 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:flutter/foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -421,6 +422,8 @@ class _DeliveryDriverRegisterPageState
     try {
       if (userData == null) return;
 
+      final ready = await resolveFcmToken();
+      if (ready == null) return;
       await FirebaseMessaging.instance.deleteToken();
       final fcmToken = await FirebaseMessaging.instance.getToken();
 

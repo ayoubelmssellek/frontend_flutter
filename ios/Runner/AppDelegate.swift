@@ -30,13 +30,19 @@ import GoogleMaps
     Messaging.messaging().delegate = self
     UNUserNotificationCenter.current().delegate = self
     
-    // طلب الإذن من iOS
+    // Ask first, then register. Registering before the user answers
+    // leaves iOS without an APNs token, so FCM pushes never arrive.
     UNUserNotificationCenter.current().requestAuthorization(
       options: [.alert, .badge, .sound]
     ) { granted, error in
+      if let error = error {
+        NSLog("Notification permission error: \(error.localizedDescription)")
+      }
+      NSLog("Notification permission granted=\(granted)")
+      DispatchQueue.main.async {
+        application.registerForRemoteNotifications()
+      }
     }
-    
-    application.registerForRemoteNotifications()
     GeneratedPluginRegistrant.register(with: self)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -51,10 +57,19 @@ import GoogleMaps
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
     // ← ADD THIS FOR FIREBASE AUTH
+    NSLog("APNs token received (\(deviceToken.count) bytes)")
     Auth.auth().setAPNSToken(deviceToken, type: .unknown)
     
     Messaging.messaging().apnsToken = deviceToken
     super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    NSLog("APNs registration failed: \(error.localizedDescription)")
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
   }
   
   // ← ADD THIS METHOD FOR FIREBASE AUTH

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide MessageHandler;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -1139,6 +1140,8 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
         return;
       }
       
+      final ready = await resolveFcmToken();
+      if (ready == null) return;
       await FirebaseMessaging.instance.deleteToken();
       final fcmToken = await FirebaseMessaging.instance.getToken();
 

@@ -18,6 +18,27 @@ final fcmManagerProvider = Provider<FCMManager>((ref) {
 
 void _fcmDebug(String message) {}
 
+/// iOS FCM is useless until Apple returns an APNs token.
+/// The simulator never does; a real iPhone does after permission.
+Future<String?> resolveFcmToken() async {
+  final messaging = FirebaseMessaging.instance;
+  try {
+    if (Platform.isIOS) {
+      String? apns;
+      for (var attempt = 0; attempt < 10; attempt++) {
+        apns = await messaging.getAPNSToken();
+        if (apns != null && apns.isNotEmpty) break;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+      if (apns == null || apns.isEmpty) return null;
+    }
+    return await messaging.getToken();
+  } catch (e, stackTrace) {
+    _fcmDebug('resolveFcmToken exception=$e stack=$stackTrace');
+    return null;
+  }
+}
+
 class FCMManager {
   static bool _listenersRegistered = false;
 
@@ -194,19 +215,8 @@ class FCMManager {
     return null;
   }
 
-  // Get FCM token
-  Future<String?> getToken() async {
-    try {
-      final token = await _messaging.getToken();
-      _fcmDebug(
-        'getToken token=${token == null ? 'null' : '${token.substring(0, token.length < 12 ? token.length : 12)}...'}',
-      );
-      return token;
-    } catch (e, stackTrace) {
-      _fcmDebug('getToken exception=$e stack=$stackTrace');
-      return null;
-    }
-  }
+  // Get FCM token. On iOS this waits for the APNs token first.
+  Future<String?> getToken() => resolveFcmToken();
 
   // Request notification permissions
   Future<void> requestPermissions() async {
