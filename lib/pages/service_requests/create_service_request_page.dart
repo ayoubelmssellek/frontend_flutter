@@ -553,8 +553,14 @@ class _CreateServiceRequestPageState
                 textAlign: TextAlign.start,
                 textDirection: srTextDirection(context),
                 decoration: InputDecoration(
-                  labelText: srTr('your_price', 'Your price'),
-                  hintText: srTr('your_price_hint', 'How much you will pay'),
+                  labelText: srTr(
+                    'your_price',
+                    'Price for this service',
+                  ),
+                  hintText: srTr(
+                    'your_price_hint',
+                    'The price you will pay for this service',
+                  ),
                   helperText: srTr(
                     'your_price_helper',
                     'Drivers can accept this price or offer another. You choose one.',
@@ -1609,6 +1615,24 @@ class _ServiceRequestWaitingPageState
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.w600,
                                                     color: AppColors.body,
+                                                  ),
+                                                ),
+                                              ],
+                                              if (offer.deliveryFee > 0) ...[
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  srTr(
+                                                    'delivery_fee_km_short',
+                                                    'Delivery fee {amount} · based on the km',
+                                                    namedArgs: {
+                                                      'amount':
+                                                          '${_moneyLabel(offer.deliveryFee)} ${srTr('currency_short', 'DH')}',
+                                                    },
+                                                  ),
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.primary,
                                                   ),
                                                 ),
                                               ],

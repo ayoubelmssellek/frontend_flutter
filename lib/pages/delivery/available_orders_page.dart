@@ -69,10 +69,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   void _debug(String message) {}
 
   void _startApiFallback() {
-    if (_apiFallbackTimer != null || _rtdbLive) return;
-    _debug('API fallback START (Firebase down)');
-    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!mounted || _rtdbLive) {
+    if (_apiFallbackTimer != null) return;
+    _debug('orders refresh timer start');
+    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (!mounted) {
         _stopApiFallback();
         return;
       }
@@ -90,9 +90,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   void _markRtdbLive() {
-    if (_rtdbLive) return;
     _rtdbLive = true;
-    _stopApiFallback();
   }
 
   Map<String, dynamic> _parseFcmJsonMap(dynamic value) {
@@ -212,6 +210,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     }
     _setupFirebaseMessaging();
     _setupRealtimeOrderEvents();
+    _startApiFallback();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final loc = ref.read(selectedLocationProvider) ??
           ref.read(currentLocationProvider).valueOrNull;
@@ -433,11 +432,16 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         'RTDB $stream key=${event.snapshot.key} orderId=$orderId status=$status action=$action updatedAt=$updatedAt data=$data',
       );
 
-      if (_isOldRealtimeEvent(updatedAt)) {
-        _debug(
-          'RTDB ignored stale event orderId=$orderId updatedAt=$updatedAt listenerStartedAt=$_orderEventsListenStartedAtMs',
-        );
-        return;
+      final alreadyShown = orderId != null &&
+          ref.read(availableOrdersProvider).any((order) => order.id == orderId);
+      if (_isOldRealtimeEvent(updatedAt) &&
+          (stream != 'onChildChanged' || alreadyShown)) {
+        if (alreadyShown || action != 'add_order') {
+          _debug(
+            'RTDB ignored stale event orderId=$orderId updatedAt=$updatedAt listenerStartedAt=$_orderEventsListenStartedAtMs',
+          );
+          return;
+        }
       }
 
       if (orderId == null) {
