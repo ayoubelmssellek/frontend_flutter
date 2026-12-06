@@ -32,6 +32,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/pages/delivery/widgets/available_open_requests_section.dart';
+import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_list_shell.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_states.dart';
 import 'package:geolocator/geolocator.dart';
@@ -65,6 +66,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   int? _orderEventsListenStartedAtMs;
   Timer? _apiFallbackTimer;
   bool _rtdbLive = false;
+  final Set<int> _openedAcceptedServiceChatIds = {};
 
   void _debug(String message) {}
 
@@ -258,7 +260,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       RemoteMessage message,
     ) {
       _debug('page FCM onMessage data=${message.data}');
-      _handleFcmOrderMessage(message);
+      _handleFcmOrderMessage(message, openAcceptedChat: true);
     });
 
     _fcmOnMessageOpenedSub = FirebaseMessaging.onMessageOpenedApp.listen((
@@ -385,7 +387,18 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       if (id == null || action == null) return;
 
       if (action == 'remove_open') {
+        final status = data['status']?.toString().toLowerCase().trim();
+        final acceptedBy = int.tryParse(
+          data['acceptedByDriverId']?.toString() ?? '',
+        );
+        final mine = _currentUserId ?? ref.read(currentDeliveryManIdProvider);
         ref.read(openServiceRequestsProvider.notifier).removeById(id);
+        if (status == 'accepted' &&
+            acceptedBy != null &&
+            mine != null &&
+            acceptedBy == mine) {
+          _openAcceptedServiceChat(id);
+        }
         return;
       }
       if (action == 'add_open') {
@@ -512,7 +525,26 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     return updatedAtMs < startedAt - const Duration(seconds: 30).inMilliseconds;
   }
 
-  void _handleFcmOrderMessage(RemoteMessage message) {
+  void _openAcceptedServiceChat(int id) {
+    if (!mounted || _openedAcceptedServiceChatIds.contains(id)) return;
+    _openedAcceptedServiceChatIds.add(id);
+    ref.read(openServiceRequestsProvider.notifier).removeById(id);
+    unawaited(ref.read(driverServiceRequestsProvider.notifier).load());
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: 'service_request_chat_$id'),
+        builder: (_) => ServiceRequestChatPage(
+          requestId: id,
+          isDriver: true,
+        ),
+      ),
+    );
+  }
+
+  void _handleFcmOrderMessage(
+    RemoteMessage message, {
+    bool openAcceptedChat = false,
+  }) {
     try {
       final data = message.data;
       final type = data['type']?.toString().toLowerCase().trim() ?? '';
@@ -523,9 +555,22 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         unawaited(_reloadOpenServiceRequests());
         return;
       }
-      if (type == 'service_request_cancelled') {
+      if (type == 'service_request_cancelled' ||
+          type == 'service_request_offer_superseded') {
         final id = int.tryParse(data['id']?.toString() ?? '');
         if (id != null) {
+          ref.read(openServiceRequestsProvider.notifier).removeById(id);
+        }
+        return;
+      }
+      if (type == 'service_request_quote_accepted') {
+        final role = data['role']?.toString().toLowerCase().trim() ?? '';
+        final id = int.tryParse(data['id']?.toString() ?? '');
+        if (id != null &&
+            openAcceptedChat &&
+            (role.isEmpty || role == 'driver')) {
+          _openAcceptedServiceChat(id);
+        } else if (id != null) {
           ref.read(openServiceRequestsProvider.notifier).removeById(id);
         }
         return;

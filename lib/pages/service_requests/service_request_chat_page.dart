@@ -8,6 +8,7 @@ import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart' as app_msg;
 import 'package:food_app/models/service_request_model.dart';
+import 'package:food_app/pages/delivery/order_map_page.dart';
 import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/pages/service_requests/driver_request_history_page.dart';
 import 'package:food_app/pages/service_requests/service_request_cancel_page.dart';
@@ -55,6 +56,20 @@ void openServiceRequestDeliveryMap({
       : '#${request.id}';
   final title = srTr('to_location', 'To');
 
+  if (isDriver) {
+    _openDriverNavigationMap(
+      context: context,
+      address: address,
+      title: title,
+      lat: lat,
+      lng: lng,
+      trackingKey: trackingKey,
+      driverId: currentDriverId ?? request.driver?.id,
+      kind: OrderMapDestinationKind.customer,
+    );
+    return;
+  }
+
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => DriverTrackingMapPage(
@@ -90,24 +105,44 @@ void openServiceRequestPickupMap({
           : srTr('from_location', 'From'));
   final trackingKey =
       ServiceRequestTrackingIds.trackingKeyFor(request.id);
-  final label = request.publicId.isNotEmpty
-      ? request.publicId
-      : '#${request.id}';
   final title = srTr('from_location', 'From');
 
+  _openDriverNavigationMap(
+    context: context,
+    address: address,
+    title: title,
+    lat: lat,
+    lng: lng,
+    trackingKey: trackingKey,
+    driverId: currentDriverId ?? request.driver?.id,
+    kind: OrderMapDestinationKind.customer,
+  );
+}
+
+/// Driver face: route from the driver's GPS to the pin, with turn-by-turn.
+/// The client keeps [DriverTrackingMapPage] (watch the driver).
+/// [OrderMapDestinationKind.customer] also keeps publishing this driver's
+/// location on the service-request tracking key so the client map stays live.
+void _openDriverNavigationMap({
+  required BuildContext context,
+  required String address,
+  required String title,
+  required double lat,
+  required double lng,
+  required int trackingKey,
+  required int? driverId,
+  required OrderMapDestinationKind kind,
+}) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => DriverTrackingMapPage(
+      builder: (_) => OrderMapPage(
+        address: address,
+        title: title,
+        latitude: lat,
+        longitude: lng,
         orderId: trackingKey,
-        orderLabel: label,
-        expectedDriverId: request.driver?.id,
-        driverName: request.driver?.name,
-        driverAvatar: request.driver?.avatar,
-        destinationLabel: title,
-        destinationAddress: address,
-        destinationLat: lat,
-        destinationLng: lng,
-        onOpenChat: () => Navigator.of(context).pop(),
+        driverId: driverId,
+        destinationKind: kind,
       ),
     ),
   );
@@ -1002,6 +1037,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                 child: _NegotiationBottomBar(
                   isDriver: widget.isDriver,
                   quote: req?.activeQuote,
+                  clientOfferAmount: req?.clientOfferAmount,
                   canRespond: _canRespondToOffer(req),
                   waitingOnOwn: _isWaitingOnOwnOffer(req),
                   canSendOffer: _canSendOffer(req),
@@ -1749,10 +1785,120 @@ class _RequestContextBanner extends StatelessWidget {
   }
 }
 
+String _quoteHeadline(ServiceRequestQuote quote, double? clientOfferAmount) {
+  if (quote.isProposedByClient) {
+    return srTr('offer_from_client', 'Your price');
+  }
+  final acceptedYours = clientOfferAmount != null &&
+      clientOfferAmount > 0 &&
+      (quote.itemsAmount - clientOfferAmount).abs() < 0.01;
+  return acceptedYours
+      ? srTr('accepted_price_line', 'This driver accepted your price')
+      : srTr('offered_price_line', 'This driver offered this price');
+}
+
+String _chatMoney(double value) {
+  final text = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(2);
+  return '$text ${srTr('currency_short', 'DH')}';
+}
+
+class _QuotePriceBlock extends StatelessWidget {
+  const _QuotePriceBlock({
+    required this.quote,
+    this.totalLabel,
+  });
+
+  final ServiceRequestQuote quote;
+  final String? totalLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _row(
+          srTr('service_price_line', 'Price for this service'),
+          _chatMoney(quote.itemsAmount),
+        ),
+        _row(
+          srTr('row_delivery_fee', 'Delivery fee'),
+          _chatMoney(quote.deliveryFee),
+        ),
+        if (quote.serviceFee > 0)
+          _row(
+            srTr('row_service_fee', 'Service fee'),
+            _chatMoney(quote.serviceFee),
+          ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.cream,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  totalLabel ?? srTr('you_pay', 'You pay'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              Text(
+                _chatMoney(quote.total),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(String label, String amount) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.body,
+              ),
+            ),
+          ),
+          Text(
+            amount,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NegotiationBottomBar extends StatelessWidget {
   const _NegotiationBottomBar({
     required this.isDriver,
     required this.quote,
+    this.clientOfferAmount,
     required this.canRespond,
     required this.waitingOnOwn,
     required this.canSendOffer,
@@ -1764,6 +1910,7 @@ class _NegotiationBottomBar extends StatelessWidget {
 
   final bool isDriver;
   final ServiceRequestQuote? quote;
+  final double? clientOfferAmount;
   final bool canRespond;
   final bool waitingOnOwn;
   final bool canSendOffer;
@@ -1820,34 +1967,20 @@ class _NegotiationBottomBar extends StatelessWidget {
               if (canRespond && quote != null) ...[
                 const SizedBox(height: 10),
                 Text(
-                  quote!.isProposedByClient
-                      ? srTr('offer_from_client', 'Client offer')
-                      : srTr('offer_from_driver', 'Driver offer'),
+                  _quoteHeadline(quote!, clientOfferAmount),
                   style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.muted,
+                    fontSize: 14,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
                   ),
                 ),
-                Text(
-                  '${quote!.total.toStringAsFixed(2)} DH',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                    color: AppColors.primary,
-                  ),
-                ),
-                Text(
-                  srTr(
-                    'offer_breakdown',
-                    'Items {items} · delivery {delivery} · service {service}',
-                    namedArgs: {
-                      'items': quote!.itemsAmount.toStringAsFixed(0),
-                      'delivery': quote!.deliveryFee.toStringAsFixed(0),
-                      'service': quote!.serviceFee.toStringAsFixed(0),
-                    },
-                  ),
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                const SizedBox(height: 8),
+                _QuotePriceBlock(
+                  quote: quote!,
+                  totalLabel: isDriver
+                      ? srTr('client_pays_label', 'Client pays')
+                      : srTr('you_pay', 'You pay'),
                 ),
                 if ((quote!.message ?? '').trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -1877,7 +2010,14 @@ class _NegotiationBottomBar extends StatelessWidget {
                           backgroundColor: AppColors.primary,
                         ),
                         onPressed: acting ? null : onAccept,
-                        child: Text(srTr('accept', 'Accept')),
+                        child: Text(
+                          isDriver
+                              ? srTr('accept', 'Accept')
+                              : srTr(
+                                  'accept_this_driver',
+                                  'Accept this driver',
+                                ),
+                        ),
                       ),
                     ),
                   ],
@@ -1915,7 +2055,7 @@ class _NegotiationBottomBar extends StatelessWidget {
                             Text(
                               srTr(
                                 'waiting_for_response',
-                                'Waiting for a response to your offer',
+                                'Waiting for the client to accept your price',
                               ),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
@@ -1923,12 +2063,12 @@ class _NegotiationBottomBar extends StatelessWidget {
                                 color: AppColors.navy,
                               ),
                             ),
-                            Text(
-                              '${quote!.total.toStringAsFixed(2)} DH',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.muted,
-                              ),
+                            const SizedBox(height: 8),
+                            _QuotePriceBlock(
+                              quote: quote!,
+                              totalLabel: isDriver
+                                  ? srTr('client_pays_label', 'Client pays')
+                                  : srTr('you_pay', 'You pay'),
                             ),
                             if ((quote!.message ?? '').trim().isNotEmpty) ...[
                               const SizedBox(height: 4),

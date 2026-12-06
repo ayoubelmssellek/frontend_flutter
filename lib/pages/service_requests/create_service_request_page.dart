@@ -22,6 +22,7 @@ import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/keyboard_dismiss.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
+import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_app/pages/auth/login_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -1546,197 +1547,17 @@ class _ServiceRequestWaitingPageState
                                 const SizedBox(height: 10),
                             itemBuilder: (context, index) {
                               final offer = _offers[index];
-                              final busy = _actingQuoteId == offer.id;
-                              final name = offer.driver?.name?.trim().isNotEmpty ==
-                                      true
-                                  ? offer.driver!.name!.trim()
-                                  : srTr('driver', 'Driver');
-                              final rating = offer.driver?.avgRating;
-                              final total = offer.total.toStringAsFixed(
-                                offer.total == offer.total.roundToDouble()
-                                    ? 0
-                                    : 2,
-                              );
-                              return Container(
-                                padding: const EdgeInsets.fromLTRB(
-                                  14,
-                                  12,
-                                  14,
-                                  12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: AppColors.hairlineSoft,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                name,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 15,
-                                                  color: AppColors.ink,
-                                                ),
-                                              ),
-                                              if (rating != null) ...[
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  '★ ${rating.toStringAsFixed(1)}',
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.muted,
-                                                  ),
-                                                ),
-                                              ],
-                                              const SizedBox(height: 6),
-                                              Text(
-                                                ((_request.clientOfferAmount ?? 0) > 0 &&
-                                                        (offer.itemsAmount - _request.clientOfferAmount!).abs() < 0.01)
-                                                    ? srTr(
-                                                        'accepted_price_line',
-                                                        'Accepted your price {amount}',
-                                                        namedArgs: {
-                                                          'amount':
-                                                              '${_moneyLabel(offer.itemsAmount)} ${srTr('currency_short', 'DH')}',
-                                                        },
-                                                      )
-                                                    : srTr(
-                                                        'offered_price_line',
-                                                        'Offered {amount}',
-                                                        namedArgs: {
-                                                          'amount':
-                                                              '${_moneyLabel(offer.itemsAmount)} ${srTr('currency_short', 'DH')}',
-                                                        },
-                                                      ),
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: AppColors.ink,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                srTr(
-                                                  'delivery_fee_line',
-                                                  'Delivery fee {amount}',
-                                                  namedArgs: {
-                                                    'amount':
-                                                        '${_moneyLabel(offer.deliveryFee)} ${srTr('currency_short', 'DH')}',
-                                                  },
-                                                ),
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.body,
-                                                ),
-                                              ),
-                                              if (offer.serviceFee > 0) ...[
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  srTr(
-                                                    'service_fee_line',
-                                                    'Service fee {amount}',
-                                                    namedArgs: {
-                                                      'amount':
-                                                          '${_moneyLabel(offer.serviceFee)} ${srTr('currency_short', 'DH')}',
-                                                    },
-                                                  ),
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: AppColors.body,
-                                                  ),
-                                                ),
-                                              ],
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                srTr(
-                                                  'offer_total_line',
-                                                  'Total {amount}',
-                                                  namedArgs: {
-                                                    'amount':
-                                                        '$total ${srTr('currency_short', 'DH')}',
-                                                  },
-                                                ),
-                                                style: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: AppColors.primary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if ((offer.message ?? '')
-                                        .trim()
-                                        .isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        offer.message!.trim(),
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: AppColors.body,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: OutlinedButton(
-                                            onPressed: busy ||
-                                                    _actingQuoteId != null
-                                                ? null
-                                                : () => _denyOffer(offer),
-                                            child: Text(
-                                              srTr('decline', 'Decline'),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  AppColors.primary,
-                                              foregroundColor: Colors.white,
-                                            ),
-                                            onPressed: busy ||
-                                                    _actingQuoteId != null
-                                                ? null
-                                                : () => _acceptOffer(offer),
-                                            child: busy
-                                                ? const SizedBox(
-                                                    width: 18,
-                                                    height: 18,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: Colors.white,
-                                                    ),
-                                                  )
-                                                : Text(
-                                                    srTr('accept', 'Accept'),
-                                                  ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                              final clientPrice =
+                                  _request.clientOfferAmount ?? 0;
+                              return _DriverPriceCard(
+                                offer: offer,
+                                acceptedYourPrice: clientPrice > 0 &&
+                                    (offer.itemsAmount - clientPrice).abs() <
+                                        0.01,
+                                busy: _actingQuoteId == offer.id,
+                                locked: _actingQuoteId != null,
+                                onDecline: () => _denyOffer(offer),
+                                onAccept: () => _acceptOffer(offer),
                               );
                             },
                           ),
@@ -1756,6 +1577,248 @@ class _ServiceRequestWaitingPageState
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+String _srMoney(double value) {
+  final text = value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(2);
+  return '$text ${srTr('currency_short', 'DH')}';
+}
+
+class _DriverPriceCard extends StatelessWidget {
+  const _DriverPriceCard({
+    required this.offer,
+    required this.acceptedYourPrice,
+    required this.busy,
+    required this.locked,
+    required this.onDecline,
+    required this.onAccept,
+  });
+
+  final ServiceRequestQuote offer;
+  final bool acceptedYourPrice;
+  final bool busy;
+  final bool locked;
+  final VoidCallback onDecline;
+  final VoidCallback onAccept;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = offer.driver?.name?.trim().isNotEmpty == true
+        ? offer.driver!.name!.trim()
+        : srTr('driver', 'Driver');
+    final rating = offer.driver?.avgRating;
+    final note = offer.message?.trim() ?? '';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.hairlineSoft),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              PeerAvatar(
+                name: name,
+                avatarUrl: offer.driver?.avatar,
+                radius: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    if (rating != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '★ ${rating.toStringAsFixed(1)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            acceptedYourPrice
+                ? srTr(
+                    'accepted_price_line',
+                    'This driver accepted your price',
+                  )
+                : srTr(
+                    'offered_price_line',
+                    'This driver offered this price',
+                  ),
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.3,
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _priceRow(
+            srTr('service_price_line', 'Price for this service'),
+            _srMoney(offer.itemsAmount),
+          ),
+          _priceRow(
+            srTr('row_delivery_fee', 'Delivery fee'),
+            _srMoney(offer.deliveryFee),
+          ),
+          if (offer.serviceFee > 0)
+            _priceRow(
+              srTr('row_service_fee', 'Service fee'),
+              _srMoney(offer.serviceFee),
+            ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: AppColors.cream,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    srTr('you_pay', 'You pay'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+                Text(
+                  _srMoney(offer.total),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              note,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                color: AppColors.body,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    foregroundColor: AppColors.ink,
+                    side: const BorderSide(color: AppColors.hairline),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: busy || locked ? null : onDecline,
+                  child: Text(srTr('decline', 'Decline')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: busy || locked ? null : onAccept,
+                  child: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          srTr('accept_this_driver', 'Accept this driver'),
+                          textAlign: TextAlign.center,
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _priceRow(String label, String amount) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.body,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            amount,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ],
       ),
     );
   }
