@@ -58,64 +58,14 @@ class _CreateServiceRequestPageState
   final List<File> _photos = [];
   static const _maxPhotos = 5;
 
-  double? _deliveryFee;
-  double? _serviceFee;
-  bool _loadingFees = false;
-
   double? _parseOfferPrice(String raw) {
     final cleaned = raw.trim().replaceAll(',', '.');
     if (cleaned.isEmpty) return null;
     return double.tryParse(cleaned);
   }
 
-  String _money(double value) {
-    return value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(2);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _priceCtrl.addListener(_onPriceTyped);
-  }
-
-  void _onPriceTyped() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _loadTripFees() async {
-    final from = _fromLocation;
-    final to = _toLocation;
-    if (from == null || to == null) {
-      if (mounted) {
-        setState(() {
-          _deliveryFee = null;
-          _serviceFee = null;
-        });
-      }
-      return;
-    }
-    setState(() => _loadingFees = true);
-    final result = await ref.read(serviceRequestRepositoryProvider).tripFeePreview(
-          pickupLatitude: from.latitude,
-          pickupLongitude: from.longitude,
-          latitude: to.latitude,
-          longitude: to.longitude,
-        );
-    if (!mounted) return;
-    setState(() {
-      _loadingFees = false;
-      if (result['success'] == true) {
-        _deliveryFee = (result['delivery_fee'] as num?)?.toDouble() ?? 0;
-        _serviceFee = (result['service_fee'] as num?)?.toDouble() ?? 0;
-      }
-    });
-  }
-
   @override
   void dispose() {
-    _priceCtrl.removeListener(_onPriceTyped);
     _descriptionCtrl.dispose();
     _priceCtrl.dispose();
     _recipientCtrl.dispose();
@@ -148,7 +98,6 @@ class _CreateServiceRequestPageState
         _toError = null;
       }
     });
-    unawaited(_loadTripFees());
   }
 
   Future<void> _pickSavedAddress({required bool isFrom}) async {
@@ -172,7 +121,6 @@ class _CreateServiceRequestPageState
         _toError = null;
       }
     });
-    unawaited(_loadTripFees());
   }
 
   String _addressFullFor(LocationModel location) {
@@ -596,10 +544,6 @@ class _CreateServiceRequestPageState
                 onPickMap: () => _pickOnMap(isFrom: false),
                 onPickSaved: () => _pickSavedAddress(isFrom: false),
               ),
-              if (_fromLocation != null && _toLocation != null) ...[
-                const SizedBox(height: 14),
-                const _DriverOfferHintCard(),
-              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _priceCtrl,
@@ -629,14 +573,6 @@ class _CreateServiceRequestPageState
                   }
                   return null;
                 },
-              ),
-              const SizedBox(height: 12),
-              _ServicePriceBreakdown(
-                servicePrice: _parseOfferPrice(_priceCtrl.text),
-                deliveryFee: _deliveryFee,
-                serviceFee: _serviceFee,
-                loading: _loadingFees,
-                money: _money,
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -985,126 +921,6 @@ class _LocationPickerCard extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _ServicePriceBreakdown extends StatelessWidget {
-  const _ServicePriceBreakdown({
-    required this.servicePrice,
-    required this.deliveryFee,
-    required this.serviceFee,
-    required this.loading,
-    required this.money,
-  });
-
-  final double? servicePrice;
-  final double? deliveryFee;
-  final double? serviceFee;
-  final bool loading;
-  final String Function(double value) money;
-
-  @override
-  Widget build(BuildContext context) {
-    final currency = srTr('currency_short', 'DH');
-    final delivery = deliveryFee ?? 0;
-    final service = serviceFee ?? 0;
-    final base = servicePrice ?? 0;
-    final hasPrice = servicePrice != null && servicePrice! >= 1;
-    final total = base + delivery + service;
-
-    String line(double value) => '${money(value)} $currency';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.hairlineSoft),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _FeeRow(
-            label: srTr('service_price_line', 'Price for this service'),
-            value: hasPrice ? line(base) : '—',
-          ),
-          const SizedBox(height: 8),
-          _FeeRow(
-            label: srTr('delivery_fee_added', 'Delivery fee (added)'),
-            value: loading ? '…' : line(delivery),
-          ),
-          if (service > 0) ...[
-            const SizedBox(height: 8),
-            _FeeRow(
-              label: srTr('service_fee_added', 'Service fee (added)'),
-              value: loading ? '…' : line(service),
-            ),
-          ],
-          const SizedBox(height: 10),
-          _FeeRow(
-            label: srTr('you_pay', 'You pay'),
-            value: hasPrice && !loading ? line(total) : '—',
-            emphasize: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeeRow extends StatelessWidget {
-  const _FeeRow({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasize;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontSize: emphasize ? 16 : 13,
-      fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
-      color: emphasize ? AppColors.primary : AppColors.ink,
-    );
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: style)),
-        Text(value, style: style),
-      ],
-    );
-  }
-}
-
-class _DriverOfferHintCard extends StatelessWidget {
-  const _DriverOfferHintCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.hairlineSoft),
-      ),
-      child: Text(
-        srTr(
-          'estimate_only_subtitle',
-          'You set the price. Drivers can accept it or offer another. You choose one.',
-        ),
-        style: const TextStyle(
-          fontSize: 13,
-          color: AppColors.body,
-          height: 1.4,
-        ),
-      ),
     );
   }
 }
@@ -1664,42 +1480,6 @@ class _ServiceRequestWaitingPageState
                             color: AppColors.ink,
                           ),
                         ),
-                        if ((_request.deliveryFee ?? 0) > 0) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            srTr(
-                              'delivery_fee_added_amount',
-                              'Delivery fee added: {amount}',
-                              namedArgs: {
-                                'amount':
-                                    '${_moneyLabel(_request.deliveryFee!)} ${srTr('currency_short', 'DH')}',
-                              },
-                            ),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.body,
-                            ),
-                          ),
-                        ],
-                        if (_request.clientPayTotal != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            srTr(
-                              'you_pay_amount',
-                              'You pay {amount}',
-                              namedArgs: {
-                                'amount':
-                                    '${_moneyLabel(_request.clientPayTotal!)} ${srTr('currency_short', 'DH')}',
-                              },
-                            ),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
                       ],
                       if (tripLabel.isNotEmpty) ...[
                         const SizedBox(height: 10),

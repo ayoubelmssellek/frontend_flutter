@@ -178,11 +178,15 @@ class _AvailableOpenRequestsSectionState
     if (_claiming.contains(req.id)) return;
     setState(() => _claiming.add(req.id));
     try {
+      final loc = ref.read(selectedLocationProvider) ??
+          ref.read(currentLocationProvider).valueOrNull;
       final repo = ref.read(serviceRequestRepositoryProvider);
       final result = await repo.createQuote(
         req.id,
         offeredPrice: price,
         acceptClientPrice: acceptClient && price == null,
+        driverLatitude: loc?.latitude,
+        driverLongitude: loc?.longitude,
       );
       if (!mounted) return;
       if (result['success'] == true) {

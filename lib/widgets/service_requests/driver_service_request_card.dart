@@ -311,42 +311,6 @@ class DriverServiceRequestCard extends StatelessWidget {
                       color: AppColors.ink,
                     ),
                   ),
-                  if ((request.deliveryFee ?? 0) > 0) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      srTr(
-                        'delivery_fee_added_amount',
-                        'Delivery fee added: {amount}',
-                        namedArgs: {
-                          'amount':
-                              '${_money(request.deliveryFee!)} ${srTr('currency_short', 'DH')}',
-                        },
-                      ),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.body,
-                      ),
-                    ),
-                  ],
-                  if (request.clientPayTotal != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      srTr(
-                        'client_pays',
-                        'Client pays {amount}',
-                        namedArgs: {
-                          'amount':
-                              '${_money(request.clientPayTotal!)} ${srTr('currency_short', 'DH')}',
-                        },
-                      ),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
                 ],
                 if (request.isOpen &&
                     myOfferAmount != null &&

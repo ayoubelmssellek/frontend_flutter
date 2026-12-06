@@ -265,9 +265,9 @@ class ServiceRequestRepository {
           if (offeredPrice != null) 'offered_price': offeredPrice,
           if (acceptClientPrice) 'accept_client_price': true,
           if (message != null && message.isNotEmpty) 'message': message,
-          if (asDriver && driverLatitude != null && !fareBid)
+          if (asDriver && driverLatitude != null)
             'driver_latitude': driverLatitude,
-          if (asDriver && driverLongitude != null && !fareBid)
+          if (asDriver && driverLongitude != null)
             'driver_longitude': driverLongitude,
         },
       ),
