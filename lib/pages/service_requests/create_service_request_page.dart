@@ -1599,56 +1599,83 @@ class _ServiceRequestWaitingPageState
                                                   ),
                                                 ),
                                               ],
-                                              if ((_request.clientOfferAmount ?? 0) > 0) ...[
-                                                const SizedBox(height: 4),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                ((_request.clientOfferAmount ?? 0) > 0 &&
+                                                        (offer.itemsAmount - _request.clientOfferAmount!).abs() < 0.01)
+                                                    ? srTr(
+                                                        'accepted_price_line',
+                                                        'Accepted your price {amount}',
+                                                        namedArgs: {
+                                                          'amount':
+                                                              '${_moneyLabel(offer.itemsAmount)} ${srTr('currency_short', 'DH')}',
+                                                        },
+                                                      )
+                                                    : srTr(
+                                                        'offered_price_line',
+                                                        'Offered {amount}',
+                                                        namedArgs: {
+                                                          'amount':
+                                                              '${_moneyLabel(offer.itemsAmount)} ${srTr('currency_short', 'DH')}',
+                                                        },
+                                                      ),
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.ink,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                srTr(
+                                                  'delivery_fee_line',
+                                                  'Delivery fee {amount}',
+                                                  namedArgs: {
+                                                    'amount':
+                                                        '${_moneyLabel(offer.deliveryFee)} ${srTr('currency_short', 'DH')}',
+                                                  },
+                                                ),
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.body,
+                                                ),
+                                              ),
+                                              if (offer.serviceFee > 0) ...[
+                                                const SizedBox(height: 2),
                                                 Text(
-                                                  ((offer.itemsAmount > 0 ? offer.itemsAmount : offer.total) - _request.clientOfferAmount!).abs() < 0.01
-                                                      ? srTr(
-                                                          'same_as_your_price',
-                                                          'Accepted your price',
-                                                        )
-                                                      : srTr(
-                                                          'different_price',
-                                                          'Offered another price',
-                                                        ),
+                                                  srTr(
+                                                    'service_fee_line',
+                                                    'Service fee {amount}',
+                                                    namedArgs: {
+                                                      'amount':
+                                                          '${_moneyLabel(offer.serviceFee)} ${srTr('currency_short', 'DH')}',
+                                                    },
+                                                  ),
                                                   style: const TextStyle(
-                                                    fontSize: 12,
+                                                    fontSize: 13,
                                                     fontWeight: FontWeight.w600,
                                                     color: AppColors.body,
                                                   ),
                                                 ),
                                               ],
-                                              if (offer.deliveryFee > 0) ...[
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  srTr(
-                                                    'delivery_fee_km_short',
-                                                    'Delivery fee {amount} · based on the km',
-                                                    namedArgs: {
-                                                      'amount':
-                                                          '${_moneyLabel(offer.deliveryFee)} ${srTr('currency_short', 'DH')}',
-                                                    },
-                                                  ),
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: AppColors.primary,
-                                                  ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                srTr(
+                                                  'offer_total_line',
+                                                  'Total {amount}',
+                                                  namedArgs: {
+                                                    'amount':
+                                                        '$total ${srTr('currency_short', 'DH')}',
+                                                  },
                                                 ),
-                                              ],
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: AppColors.primary,
+                                                ),
+                                              ),
                                             ],
-                                          ),
-                                        ),
-                                        Text(
-                                          srTr(
-                                            'driver_card_quote_total',
-                                            '{amount} DH',
-                                            namedArgs: {'amount': total},
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.primary,
                                           ),
                                         ),
                                       ],
