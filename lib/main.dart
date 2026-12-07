@@ -33,6 +33,7 @@ import 'package:food_app/widgets/tracking/tracking_stop_listener.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_theme.dart';
 import 'package:food_app/theme/app_text_styles.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/services/analytics_service.dart';
 import 'package:food_app/services/meta_ads_service.dart';
@@ -44,6 +45,9 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
 
   // Reduce platform-view crashes on some Android devices by forcing
   // hybrid composition for Google Maps.
@@ -359,7 +363,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         final isArabic = context.locale.languageCode.toLowerCase().startsWith(
           'ar',
         );
-        return Directionality(
+        final mq = MediaQuery.of(context);
+        final nav = systemNavInset(context);
+        final page = Directionality(
           textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
           child: DefaultTextStyle(
             style: AppTextStyles.cairo(
@@ -368,6 +374,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
               color: AppColors.body,
             ),
             child: child ?? const SizedBox.shrink(),
+          ),
+        );
+        return Padding(
+          padding: EdgeInsets.only(bottom: nav),
+          child: MediaQuery(
+            data: mq.copyWith(
+              padding: mq.padding.copyWith(bottom: 0),
+              viewPadding: mq.viewPadding.copyWith(bottom: 0),
+            ),
+            child: page,
           ),
         );
       },
