@@ -218,45 +218,70 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
           hasTokenError: false,
         );
       } else {
-        final message = result['message'] ?? '';
-        if (ErrorHandlerService.isTokenError(message)) {
-          state = state.copyWith(
-            isLoading: false,
-            isLoggedIn: false,
-            errorMessage: null,
-            hasTokenError: true,
-          );
-        } else {
-          state = state.copyWith(
-            isLoading: false,
-            isLoggedIn: false,
-            errorMessage:
-                result['message'] ??
-                _tr(
-                  'profile_page.failed_to_load_user_data',
-                  'Failed to load user data',
-                ),
-            hasTokenError: false,
-          );
+        final errorKey = ErrorMapper.extractMessageKey(result) ?? '';
+        final message = result['message']?.toString() ?? '';
+        if (_isAuthFailure(errorKey, message)) {
+          final refreshed =
+              await TokenRefreshService.ensureFreshToken(force: true);
+          if (refreshed != null && refreshed.isNotEmpty) {
+            final retry = await ref.read(authRepositoryProvider).getCurrentUser(
+                  caller: 'clientHomeStateNotifier._loadUserData.afterRefresh',
+                );
+            if (retry['success'] == true && retry['data'] != null) {
+              state = state.copyWith(
+                userData: retry,
+                isLoading: false,
+                errorMessage: null,
+                isLoggedIn: true,
+                hasTokenError: false,
+              );
+              return;
+            }
+          }
         }
+        _stopWithoutBlankScreen(
+          errorKey.isNotEmpty
+              ? errorKey.tr()
+              : (message.isNotEmpty
+                  ? message
+                  : _tr(
+                      'profile_page.failed_to_load_user_data',
+                      'Failed to load user data',
+                    )),
+        );
       }
     } catch (e) {
-      if (ErrorHandlerService.isTokenError(e)) {
-        state = state.copyWith(
-          isLoading: false,
-          isLoggedIn: false,
-          errorMessage: null,
-          hasTokenError: true,
-        );
-      } else {
-        state = state.copyWith(
-          isLoading: false,
-          isLoggedIn: false,
-          errorMessage: ErrorHandlerService.getErrorMessage(e),
-          hasTokenError: false,
-        );
-      }
+      _stopWithoutBlankScreen(ErrorHandlerService.getErrorMessage(e));
     }
+  }
+
+  bool _isAuthFailure(String errorKey, String message) {
+    if (errorKey == 'error.unauthorized_app') return false;
+    if (ErrorHandlerService.isTokenError(errorKey) ||
+        ErrorHandlerService.isTokenError(message)) {
+      return true;
+    }
+    return errorKey == 'auth.errors.unauthenticated' ||
+        errorKey == 'api.error_unauthenticated';
+  }
+
+  /// Keep the open home. A failed /me must not swap in a spinner and reload.
+  void _stopWithoutBlankScreen(String message) {
+    if (state.userData != null) {
+      state = state.copyWith(
+        isLoading: false,
+        isLoggedIn: true,
+        hasTokenError: false,
+        errorMessage: null,
+      );
+      return;
+    }
+    state = state.copyWith(
+      isLoading: false,
+      isLoggedIn: false,
+      hasTokenError: false,
+      errorMessage: message,
+    );
   }
 
   Future<void> refreshProfile() async {
@@ -816,9 +841,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
   }
 
   Future<void> _recoverSessionQuietly() async {
+    if (_hasHandledTokenNavigation) return;
+    _hasHandledTokenNavigation = true;
     await TokenRefreshService.ensureFreshToken(force: true);
     if (!_mounted) return;
-    _hasHandledTokenNavigation = false;
     ref.read(clientHomeStateProvider.notifier).clearError();
     await ref.read(clientHomeStateProvider.notifier).refreshProfile();
   }
@@ -1083,16 +1109,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     });
 
     _handleTokenErrors(clientHomeState, context);
-
-    // Never leave guests on a blank scaffold with no bottom nav while
-    // token-expired navigation is scheduled.
-    if (clientHomeState.hasTokenError) {
-      return Scaffold(
-        backgroundColor: greyBg,
-        body: const Center(child: CircularProgressIndicator()),
-        bottomNavigationBar: _buildBottomNavBar(),
-      );
-    }
 
     if (!_hasInternet) {
       return Scaffold(

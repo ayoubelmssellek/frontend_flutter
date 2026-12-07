@@ -3,6 +3,7 @@ import 'package:food_app/models/order_model.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/repositories/delivery_repository.dart';
+import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 
 /// Prefetches driver session data so the delivery home shows once, not in stages.
@@ -38,7 +39,16 @@ class DeliveryOrdersBootstrap {
   /// Available orders only — [MyOrdersPage] loads when the driver opens that tab.
   static Future<void> prefetchOrders(Ref ref) async {
     final repo = ref.read(deliveryRepositoryProvider);
-    await _prefetchAvailableOrders(ref, repo);
+    await Future.wait([
+      _prefetchAvailableOrders(ref, repo),
+      _prefetchOpenServiceRequests(ref),
+    ]);
+  }
+
+  static Future<void> _prefetchOpenServiceRequests(Ref ref) async {
+    try {
+      await ref.read(openServiceRequestsProvider.notifier).load();
+    } catch (_) {}
   }
 
   static Future<void> _prefetchAvailableOrders(

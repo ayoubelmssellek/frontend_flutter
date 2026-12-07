@@ -23,6 +23,10 @@ class ErrorMapper {
       if (errorKey != null) return errorKey;
       final messageKey = data['message_key']?.toString();
       if (messageKey != null) return messageKey;
+      final errorText = data['error']?.toString().toLowerCase() ?? '';
+      if (errorText.contains('unauthorized app')) {
+        return 'error.unauthorized_app';
+      }
     }
     
     if (e.type == DioExceptionType.connectionError ||

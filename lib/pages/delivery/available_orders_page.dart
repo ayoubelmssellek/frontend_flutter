@@ -67,6 +67,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   Timer? _apiFallbackTimer;
   bool _rtdbLive = false;
   final Set<int> _openedAcceptedServiceChatIds = {};
+  bool _firstListsReady = false;
 
   void _debug(String message) {}
 
@@ -207,20 +208,23 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     _debug('init currentDriverId=$_currentUserId');
     final bootstrapped = ref.read(deliveryOrdersBootstrappedProvider);
     _debug('init bootstrapped=$bootstrapped');
-    if (!bootstrapped) {
-      _loadAvailableOrders();
-    }
     _setupFirebaseMessaging();
     _setupRealtimeOrderEvents();
     _startApiFallback();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final loc = ref.read(selectedLocationProvider) ??
-          ref.read(currentLocationProvider).valueOrNull;
-      await ref.read(openServiceRequestsProvider.notifier).load(
-            latitude: loc?.latitude,
-            longitude: loc?.longitude,
-          );
-    });
+    unawaited(_prepareFirstLists(bootstrapped: bootstrapped));
+  }
+
+  /// Store orders and service requests land on the first paint together.
+  Future<void> _prepareFirstLists({required bool bootstrapped}) async {
+    final requestsReady =
+        ref.read(openServiceRequestsProvider.notifier).hasLoaded;
+    final pending = <Future<void>>[];
+    if (!bootstrapped) pending.add(_loadAvailableOrders());
+    if (!requestsReady) pending.add(_reloadOpenServiceRequests());
+    if (pending.isNotEmpty) {
+      await Future.wait(pending);
+    }
+    if (mounted) setState(() => _firstListsReady = true);
   }
 
   @override
@@ -228,6 +232,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     if (state == AppLifecycleState.resumed && mounted) {
       _debug('app resumed: reload available orders');
       _loadAvailableOrders();
+      unawaited(_reloadOpenServiceRequests());
     }
   }
 
@@ -2521,7 +2526,8 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           !_acceptedOrderIds.contains(order.orderNumber);
     }).toList();
 
-    if (_isLoading && visibleOrders.isEmpty && openRequests.isEmpty) {
+    if (!_firstListsReady ||
+        (_isLoading && visibleOrders.isEmpty && openRequests.isEmpty)) {
       return const AvailableOrdersLoadingView();
     }
     if (visibleOrders.isEmpty && openRequests.isEmpty) {

@@ -19,16 +19,21 @@ class OpenServiceRequestsNotifier extends StateNotifier<List<ServiceRequestModel
   OpenServiceRequestsNotifier(this._repo) : super(const []);
 
   final ServiceRequestRepository _repo;
+  bool hasLoaded = false;
 
   Future<void> load({double? latitude, double? longitude}) async {
-    final result = await _repo.openForDrivers(
-      latitude: latitude,
-      longitude: longitude,
-    );
-    if (result['success'] == true) {
-      state = List<ServiceRequestModel>.from(
-        result['requests'] as List<ServiceRequestModel>? ?? const [],
+    try {
+      final result = await _repo.openForDrivers(
+        latitude: latitude,
+        longitude: longitude,
       );
+      if (result['success'] == true) {
+        state = List<ServiceRequestModel>.from(
+          result['requests'] as List<ServiceRequestModel>? ?? const [],
+        );
+      }
+    } finally {
+      hasLoaded = true;
     }
   }
 

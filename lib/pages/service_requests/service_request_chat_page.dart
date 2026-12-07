@@ -1223,15 +1223,18 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
       );
       return;
     }
-    Navigator.pop(
-      context,
-      _OfferSheetResult(
-        itemsAmount: items,
-        note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
-        driverLat: _driverLat,
-        driverLng: _driverLng,
-      ),
+    final note = _noteCtrl.text.trim();
+    final result = _OfferSheetResult(
+      itemsAmount: items,
+      note: note.isEmpty ? null : note,
+      driverLat: _driverLat,
+      driverLng: _driverLng,
     );
+    FocusManager.instance.primaryFocus?.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.pop(context, result);
+    });
   }
 
   @override
@@ -1859,6 +1862,18 @@ class _QuotePriceBlock extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          srTr(
+            'request_done_total_note',
+            'This total is only to get the request done. Anything the driver buys for you is not included.',
+          ),
+          style: const TextStyle(
+            fontSize: 11,
+            height: 1.3,
+            color: AppColors.muted,
           ),
         ),
       ],

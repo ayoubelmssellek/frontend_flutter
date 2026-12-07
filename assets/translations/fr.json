@@ -1023,6 +1023,7 @@
     "unknown": "Une erreur inconnue s'est produite, veuillez réessayer plus tard",
     "validation": "Erreur de validation des données, veuillez vérifier les entrées et réessayer",
     "server": "Erreur du serveur, veuillez réessayer plus tard",
+    "unauthorized_app": "Cette version n'atteint pas le serveur. Mettez l'application à jour, puis réessayez.",
     "phone_not_found": "Numéro de téléphone non trouvé",
     "otp_send_failed": "Échec de l'envoi du code de vérification"
   },
@@ -2657,6 +2658,7 @@
     "delivery_fee_added_amount": "Frais de livraison ajoutés : {amount}",
     "service_fee_added": "Frais de service (ajoutés)",
     "you_pay": "Vous payez",
+    "request_done_total_note": "Ce total couvre seulement la réalisation de la demande. Ce que le livreur achète pour vous n'est pas inclus.",
     "client_pays_label": "Le client paie",
     "row_delivery_fee": "Frais de livraison",
     "row_service_fee": "Frais de service",

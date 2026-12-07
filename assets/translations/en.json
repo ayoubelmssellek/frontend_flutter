@@ -188,6 +188,7 @@
     "unknown": "An unknown error occurred, please try again later",
     "validation": "Data validation error, please check inputs and try again",
     "server": "Server error, please try again later",
+    "unauthorized_app": "This app build cannot reach the server. Update the app and try again.",
     "phone_not_found": "Phone number not found",
     "otp_send_failed": "Failed to send verification code"
   },
@@ -2653,6 +2654,7 @@
     "delivery_fee_added_amount": "Delivery fee added: {amount}",
     "service_fee_added": "Service fee (added)",
     "you_pay": "You pay",
+    "request_done_total_note": "This total is only to get the request done. Anything the driver buys for you is not included.",
     "client_pays_label": "Client pays",
     "row_delivery_fee": "Delivery fee",
     "row_service_fee": "Service fee",

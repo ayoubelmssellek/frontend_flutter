@@ -127,47 +127,11 @@ class _AvailableOpenRequestsSectionState
 
   Future<double?> _askCounterPrice(ServiceRequestModel req) async {
     final seed = req.clientOfferAmount;
-    final ctrl = TextEditingController(
-      text: seed != null && seed > 0 ? _money(seed) : '',
-    );
-    final value = await showDialog<double>(
+    final initial = seed != null && seed > 0 ? _money(seed) : '';
+    return showDialog<double>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(srTr('offer_another_title', 'Your price')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: srTr('your_price', 'Your price'),
-            suffixText: srTr('currency_short', 'DH'),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(srTr('cancel', 'Cancel')),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              elevation: 0,
-            ),
-            onPressed: () {
-              final parsed = double.tryParse(
-                ctrl.text.trim().replaceAll(',', '.'),
-              );
-              if (parsed == null || parsed < 1) return;
-              Navigator.pop(ctx, parsed);
-            },
-            child: Text(srTr('offer_another_price', 'Offer another price')),
-          ),
-        ],
-      ),
+      builder: (ctx) => _CounterPriceDialog(initialText: initial),
     );
-    ctrl.dispose();
-    return value;
   }
 
   Future<void> _sendOffer(
@@ -412,6 +376,75 @@ class _AvailableOpenRequestsSectionState
           ),
         ),
         const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// Owns the price field so it is disposed only after the dialog unmounts.
+class _CounterPriceDialog extends StatefulWidget {
+  const _CounterPriceDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_CounterPriceDialog> createState() => _CounterPriceDialogState();
+}
+
+class _CounterPriceDialogState extends State<_CounterPriceDialog> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.initialText,
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final parsed = double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
+    if (parsed == null || parsed < 1) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.pop(context, parsed);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(srTr('offer_another_title', 'Your price')),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: srTr('your_price', 'Your price'),
+          suffixText: srTr('currency_short', 'DH'),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              Navigator.pop(context);
+            });
+          },
+          child: Text(srTr('cancel', 'Cancel')),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.onPrimary,
+            elevation: 0,
+          ),
+          onPressed: _submit,
+          child: Text(srTr('offer_another_price', 'Offer another price')),
+        ),
       ],
     );
   }

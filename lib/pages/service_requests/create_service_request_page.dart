@@ -369,30 +369,35 @@ class _CreateServiceRequestPageState
     });
 
     if (!mounted) return;
-    setState(() => _submitting = false);
 
     if (result['success'] == true && result['request'] is ServiceRequestModel) {
-      if (!mounted) return;
       final req = result['request'] as ServiceRequestModel;
-      // So the bottom Chats tab appears as soon as they leave the waiting page.
-      unawaited(ref.read(clientServiceRequestsProvider.notifier).upsert(req));
-      unawaited(ref.read(chatUnreadProvider.notifier).markServiceRequest(req.id));
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ServiceRequestWaitingPage(request: req),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result['error_key']?.toString() ??
-                srTr('create_failed', 'Could not create request'),
+      FocusManager.instance.primaryFocus?.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(ref.read(clientServiceRequestsProvider.notifier).upsert(req));
+        unawaited(
+          ref.read(chatUnreadProvider.notifier).markServiceRequest(req.id),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ServiceRequestWaitingPage(request: req),
           ),
-        ),
-      );
+        );
+      });
+      return;
     }
+
+    setState(() => _submitting = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result['error_key']?.toString() ??
+              srTr('create_failed', 'Could not create request'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1371,28 +1376,31 @@ class _ServiceRequestWaitingPageState
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             child: Column(
               children: [
-                const SizedBox(height: 12),
-                ScaleTransition(
-                  scale: Tween<double>(begin: 0.94, end: 1.06).animate(
-                    CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
-                  ),
-                  child: Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
+                if (_offers.isEmpty) ...[
+                  const SizedBox(height: 8),
+                  ScaleTransition(
+                    scale: Tween<double>(begin: 0.94, end: 1.06).animate(
+                      CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
                     ),
-                    child: Icon(
-                      cancelled
-                          ? Icons.cancel_outlined
-                          : Icons.delivery_dining_rounded,
-                      size: 48,
-                      color: AppColors.primary,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        cancelled
+                            ? Icons.cancel_outlined
+                            : Icons.delivery_dining_rounded,
+                        size: 32,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 22),
+                  const SizedBox(height: 12),
+                ] else
+                  const SizedBox(height: 4),
                 Text(
                   cancelled
                       ? srTr('request_cancelled', 'This request was cancelled')
@@ -1405,16 +1413,16 @@ class _ServiceRequestWaitingPageState
                               'choose_offer',
                               'Choose a driver',
                             )),
-                  style: const TextStyle(
-                    fontSize: 20,
+                  style: TextStyle(
+                    fontSize: _offers.isEmpty ? 20 : 17,
                     fontWeight: FontWeight.w800,
                     color: AppColors.ink,
                     height: 1.25,
                   ),
                   textAlign: TextAlign.center,
                 ),
-                if (!cancelled) ...[
-                  const SizedBox(height: 12),
+                if (!cancelled && _offers.isEmpty) ...[
+                  const SizedBox(height: 8),
                   Text(
                     _offers.isEmpty
                         ? srTr(
@@ -1433,10 +1441,15 @@ class _ServiceRequestWaitingPageState
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  padding: EdgeInsets.fromLTRB(
+                    14,
+                    _offers.isEmpty ? 12 : 8,
+                    14,
+                    _offers.isEmpty ? 12 : 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -1456,10 +1469,12 @@ class _ServiceRequestWaitingPageState
                       const SizedBox(height: 8),
                       Text(
                         _request.description,
+                        maxLines: _offers.isEmpty ? 4 : 2,
+                        overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.start,
                         textDirection: srTextDirection(context),
-                        style: const TextStyle(
-                          fontSize: 15,
+                        style: TextStyle(
+                          fontSize: _offers.isEmpty ? 15 : 13,
                           height: 1.35,
                           fontWeight: FontWeight.w600,
                           color: AppColors.ink,
@@ -1730,6 +1745,18 @@ class _DriverPriceCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            srTr(
+              'request_done_total_note',
+              'This total is only to get the request done. Anything the driver buys for you is not included.',
+            ),
+            style: const TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              color: AppColors.muted,
             ),
           ),
           if (note.isNotEmpty) ...[

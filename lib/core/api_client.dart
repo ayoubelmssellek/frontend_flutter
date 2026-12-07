@@ -29,6 +29,13 @@ class ApiClient {
     return _publicEndpoints.any((endpoint) => path.contains(endpoint));
   }
 
+  static bool _isAppKeyRejection(DioException e) {
+    final data = e.response?.data;
+    if (data is! Map) return false;
+    final error = data['error']?.toString().toLowerCase() ?? '';
+    return error.contains('unauthorized app');
+  }
+
   static bool _isRefreshCall(RequestOptions options) {
     return options.path.contains('/refresh') ||
         options.extra['skip_auth_refresh'] == true;
@@ -81,7 +88,8 @@ class ApiClient {
           if (status != 401 ||
               _isPublic(req.path) ||
               _isRefreshCall(req) ||
-              req.extra['auth_retry'] == true) {
+              req.extra['auth_retry'] == true ||
+              _isAppKeyRejection(e)) {
             return handler.next(e);
           }
 

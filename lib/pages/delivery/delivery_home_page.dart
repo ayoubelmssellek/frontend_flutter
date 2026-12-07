@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +9,6 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/pages/auth/login_page.dart';
-import 'package:food_app/pages/auth/token_expired_page.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
@@ -74,7 +75,7 @@ class DeliveryHomeState {
     bool? isLoading,
     bool? isLoggedIn,
     Map<String, dynamic>? userData,
-    String? errorMessage,
+    Object? errorMessage = _keepError,
     bool? hasTokenError,
     bool? hasSetInitialStatus,
     bool? hasBootstrappedOrders,
@@ -83,7 +84,9 @@ class DeliveryHomeState {
       isLoading: isLoading ?? this.isLoading,
       isLoggedIn: isLoggedIn ?? this.isLoggedIn,
       userData: userData ?? this.userData,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: identical(errorMessage, _keepError)
+          ? this.errorMessage
+          : errorMessage as String?,
       hasTokenError: hasTokenError ?? this.hasTokenError,
       hasSetInitialStatus: hasSetInitialStatus ?? this.hasSetInitialStatus,
       hasBootstrappedOrders:
@@ -92,8 +95,11 @@ class DeliveryHomeState {
   }
 }
 
+const Object _keepError = Object();
+
 class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
   final Ref ref;
+  bool _loadInFlight = false;
 
   DeliveryHomeStateNotifier(this.ref) : super(const DeliveryHomeState()) {
     ref.listen<bool>(authStateProvider, (previous, next) {
@@ -150,8 +156,13 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
   }
 
   Future<void> _loadUserData() async {
+    if (_loadInFlight) return;
+    _loadInFlight = true;
+    final keepVisibleProfile = state.userData != null;
     try {
-      state = state.copyWith(isLoading: true, hasTokenError: false);
+      if (!keepVisibleProfile) {
+        state = state.copyWith(isLoading: true, hasTokenError: false);
+      }
 
       // Bypass cached FutureProvider — stale failed /me after login caused false errors.
       ref.invalidate(currentUserProvider);
@@ -191,47 +202,72 @@ class DeliveryHomeStateNotifier extends StateNotifier<DeliveryHomeState> {
       } else {
         final errorKey = ErrorMapper.extractMessageKey(result) ?? '';
         final message = result['message']?.toString() ?? '';
-        if (_isAuthFailure(errorKey, message)) {
-          state = state.copyWith(
-            isLoading: false,
-            isLoggedIn: false,
-            errorMessage: null,
-            hasTokenError: true,
-          );
-        } else {
-          final display = errorKey.isNotEmpty
-              ? errorKey.tr()
-              : (message.isNotEmpty
-                  ? message
-                  : 'delivery_home_page.failed_to_load_user_data'.tr());
-          state = state.copyWith(
-            isLoading: false,
-            isLoggedIn: false,
-            errorMessage: display,
-            hasTokenError: false,
-          );
-        }
+        final display = errorKey.isNotEmpty
+            ? errorKey.tr()
+            : (message.isNotEmpty
+                ? message
+                : 'delivery_home_page.failed_to_load_user_data'.tr());
+        await _keepDashboardOrShowError(display);
       }
     } catch (e) {
-      if (ErrorHandlerService.isTokenError(e)) {
-        state = state.copyWith(
-          isLoading: false,
-          isLoggedIn: false,
-          errorMessage: null,
-          hasTokenError: true,
-        );
-      } else {
-        state = state.copyWith(
-          isLoading: false,
-          isLoggedIn: false,
-          errorMessage: ErrorHandlerService.getErrorMessage(e),
-          hasTokenError: false,
-        );
-      }
+      await _keepDashboardOrShowError(ErrorHandlerService.getErrorMessage(e));
+    } finally {
+      _loadInFlight = false;
+    }
+  }
+
+  /// A failed /me must not blank the screen and reload forever.
+  /// Keep the open dashboard, or the last saved profile, and stop.
+  Future<void> _keepDashboardOrShowError(String message) async {
+    if (state.userData != null) {
+      state = state.copyWith(
+        isLoading: false,
+        isLoggedIn: true,
+        hasTokenError: false,
+        errorMessage: null,
+      );
+      return;
+    }
+
+    final restored = await _restoreCachedProfile();
+    if (restored) return;
+
+    state = state.copyWith(
+      isLoading: false,
+      isLoggedIn: false,
+      errorMessage: message,
+      hasTokenError: false,
+    );
+  }
+
+  Future<bool> _restoreCachedProfile() async {
+    try {
+      const storage = FlutterSecureStorage();
+      final raw = await storage.read(key: 'userData');
+      if (raw == null || raw.isEmpty) return false;
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return false;
+      final map = Map<String, dynamic>.from(decoded);
+      final wrapped = map['data'] is Map
+          ? map
+          : <String, dynamic>{'success': true, 'data': map};
+      DeliveryOrdersBootstrap.applyDriverSessionFromProfile(ref, wrapped);
+      state = state.copyWith(
+        userData: wrapped,
+        isLoading: false,
+        isLoggedIn: true,
+        errorMessage: null,
+        hasTokenError: false,
+        hasSetInitialStatus: true,
+      );
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
   bool _isAuthFailure(String errorKey, String message) {
+    if (errorKey == 'error.unauthorized_app') return false;
     if (ErrorHandlerService.isTokenError(errorKey) ||
         ErrorHandlerService.isTokenError(message)) {
       return true;
@@ -611,38 +647,18 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   }
 
   Future<void> _recoverSessionQuietly() async {
+    if (_hasHandledTokenNavigation) return;
+    _hasHandledTokenNavigation = true;
     await TokenRefreshService.ensureFreshToken(force: true);
     if (!mounted) return;
-    _hasHandledTokenNavigation = false;
     ref.read(deliveryHomeStateProvider.notifier).clearError();
     await ref.read(deliveryHomeStateProvider.notifier).refreshProfile();
-  }
-
-  void _handleTokenErrors(DeliveryHomeState state, BuildContext context) {
-    if (_hasHandledTokenNavigation || !mounted) return;
-
-    if (state.hasTokenError) {
-      _hasHandledTokenNavigation = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          // ignore: discarded_futures
-          _recoverSessionQuietly();
-        }
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserProvider);
     final homeState = ref.watch(deliveryHomeStateProvider);
-
-    // Handle token errors first
-    _handleTokenErrors(homeState, context);
-
-    if (homeState.hasTokenError) {
-      return const Scaffold(body: SizedBox.shrink());
-    }
 
     // If we came from verification and still checking, show loading
     if (widget.fromNotApproved && _isCheckingStatus) {
