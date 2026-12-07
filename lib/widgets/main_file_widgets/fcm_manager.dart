@@ -18,6 +18,18 @@ final fcmManagerProvider = Provider<FCMManager>((ref) {
 
 void _fcmDebug(String message) {}
 
+/// A photo push must not show the stored file path.
+String chatNotificationBody(String body) {
+  final trimmed = body.trim();
+  if (trimmed.isEmpty) return body;
+  final looksLikeFile = RegExp(
+    r'(service_request_photos/|/storage/|\.(jpe?g|png|webp|gif|heic))(\?|$)',
+    caseSensitive: false,
+  ).hasMatch(trimmed);
+  if (!looksLikeFile) return body;
+  return 'صورة';
+}
+
 /// iOS FCM is useless until Apple returns an APNs token.
 /// The simulator never does; a real iPhone does after permission.
 Future<String?> resolveFcmToken() async {
@@ -115,8 +127,9 @@ class FCMManager {
 
         final String title =
             notification?.title ?? data['title']?.toString() ?? '';
-        final String body =
-            notification?.body ?? data['body']?.toString() ?? '';
+        final String body = chatNotificationBody(
+          notification?.body ?? data['body']?.toString() ?? '',
+        );
 
         if (title.trim().isEmpty && body.trim().isEmpty) {
           _fcmDebug(
@@ -296,7 +309,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
     // Data-only messages must carry real title/body inside the data map.
     final String title = data['title']?.toString().trim() ?? '';
-    final String body = data['body']?.toString().trim() ?? '';
+    final String body = chatNotificationBody(data['body']?.toString().trim() ?? '');
     _fcmDebug(
       'background resolved title="$title" body="$body" rawData=$data notificationTitle=${message.notification?.title} notificationBody=${message.notification?.body}',
     );

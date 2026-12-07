@@ -186,8 +186,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   String? _activeChatRoomId;
   StreamSubscription<List<ServiceRequestMessage>>? _messagesSub;
   StreamSubscription<String>? _requestSyncSub;
-  StreamSubscription<int>? _peerReadSub;
-  int _peerLastReadMsgId = 0;
   Timer? _requestSyncDebounce;
   bool _requestRefreshInFlight = false;
   bool _requestRefreshQueued = false;
@@ -212,16 +210,22 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     final peeked = ServiceRequestChatLocalStore.instance
         .peekMessages(widget.requestId);
     if (peeked != null && peeked.isNotEmpty) {
-      _messages = peeked;
+      _messages = [
+        for (final m in peeked)
+          if (_showMessage(m)) m,
+      ];
     }
 
     _messagesSub = _chat.messagesStream.listen((msgs) {
       if (!mounted) return;
-      final jump = _messages.isEmpty && msgs.isNotEmpty;
+      final painted = [
+        for (final m in msgs)
+          if (_showMessage(m)) m,
+      ];
+      final jump = _messages.isEmpty && painted.isNotEmpty;
       final prevLen = _messages.length;
-      setState(() => _messages = msgs);
-      unawaited(_chat.markReadUpToLatest());
-      final grew = msgs.length > prevLen;
+      setState(() => _messages = painted);
+      final grew = painted.length > prevLen;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scrollController.hasClients) return;
         // Never yank the user back down while they are reading history.
@@ -236,11 +240,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
           );
         }
       });
-    });
-
-    _peerReadSub = _chat.peerReadStream.listen((id) {
-      if (!mounted) return;
-      setState(() => _peerLastReadMsgId = id);
     });
 
     // Offer / delivered / confirm: refresh request chrome live (no reopen).
@@ -260,7 +259,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     _chat.start(
       widget.requestId,
       chatRoomId: _activeChatRoomId,
-      myRole: widget.isDriver ? 'driver' : 'client',
+      openedAt: DateTime.tryParse(_request?.createdAt ?? ''),
     );
     _refreshRequestInBackground();
   }
@@ -277,6 +276,14 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     if (req == null) return false;
     if (req.status != 'accepted') return false;
     return ChatInboxRules.serviceRequestChatOpen(req);
+  }
+
+  /// First frame uses the same rule as the controller: only this request.
+  bool _showMessage(ServiceRequestMessage m) {
+    return m.belongsInThread(
+      threadId: widget.requestId,
+      openedAt: DateTime.tryParse(_request?.createdAt ?? ''),
+    );
   }
 
   bool _isNegotiating(ServiceRequestModel? req) {
@@ -305,7 +312,15 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
           setState(() {
             _request = next;
             _composerEnabled = _canCompose(next);
+            _messages = [
+              for (final m in _messages)
+                if (_showMessage(m)) m,
+            ];
           });
+          final openedAt = DateTime.tryParse(next.createdAt ?? '');
+          if (openedAt != null) {
+            _chat.noteOpenedAt(openedAt);
+          }
           // Only re-attach when room actually changes. Comparing to
           // widget.initialRequest caused an infinite start loop because that
           // prop never updates after open.
@@ -317,7 +332,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
             _chat.start(
               widget.requestId,
               chatRoomId: room,
-              myRole: widget.isDriver ? 'driver' : 'client',
+              openedAt: DateTime.tryParse(next.createdAt ?? ''),
             );
           }
           // Keep chats list in sync when peer updates status.
@@ -436,6 +451,29 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
       );
       if (image == null || !mounted) return;
 
+      final caption = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => _PhotoCaptionPage(filePath: image.path),
+        ),
+      );
+      if (caption == null || !mounted) return;
+
+      if (_shouldBlockPriceInChat(_request?.status) &&
+          _containsPriceNegotiation(caption)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              srTr(
+                'price_only_via_offer',
+                'Use Send offer for the price. Chat is for task details only.',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+
       setState(() => _acting = true);
       final uploaded = await ref
           .read(serviceRequestRepositoryProvider)
@@ -461,6 +499,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
         path,
         senderRole: widget.isDriver ? 'driver' : 'client',
         type: 'image',
+        caption: caption,
       );
       if (mounted) setState(() => _acting = false);
     } catch (_) {
@@ -843,7 +882,6 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     _requestSyncDebounce?.cancel();
     _messagesSub?.cancel();
     _requestSyncSub?.cancel();
-    _peerReadSub?.cancel();
     _scrollController.removeListener(_onScrollPositionChanged);
     _textController.dispose();
     _scrollController.dispose();
@@ -963,69 +1001,27 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                         isDriver: widget.isDriver,
                         negotiating: _isNegotiating(req),
                       )
-                    : Builder(
-                        builder: (context) {
-                          var lastMineIndex = -1;
-                          for (var i = _messages.length - 1; i >= 0; i--) {
-                            final msg = _messages[i];
-                            final msgMine = widget.isDriver
-                                ? msg.senderRole == 'driver'
-                                : msg.senderRole == 'client';
-                            if (msgMine &&
-                                !msg.isPending &&
-                                !msg.isFailed &&
-                                msg.type != 'price_offer' &&
-                                msg.type != 'system') {
-                              lastMineIndex = i;
-                              break;
-                            }
-                          }
-                          // Instagram: hide Seen once they reply after your last msg.
-                          var peerRepliedAfter = false;
-                          if (lastMineIndex >= 0) {
-                            for (var i = lastMineIndex + 1;
-                                i < _messages.length;
-                                i++) {
-                              final msg = _messages[i];
-                              final msgMine = widget.isDriver
-                                  ? msg.senderRole == 'driver'
-                                  : msg.senderRole == 'client';
-                              if (!msgMine &&
-                                  msg.type != 'price_offer' &&
-                                  msg.type != 'system') {
-                                peerRepliedAfter = true;
-                                break;
-                              }
-                            }
-                          }
-                          return ListView.builder(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
-                            itemCount: _messages.length,
-                            itemBuilder: (context, index) {
-                              final m = _messages[index];
-                              final mine = widget.isDriver
-                                  ? m.senderRole == 'driver'
-                                  : m.senderRole == 'client';
-                              return _ChatBubble(
-                                message: m,
-                                isMine: mine,
-                                isDriver: widget.isDriver,
-                                bubbleMine: _bubbleMine,
-                                bubbleTheirs: _bubbleTheirs,
-                                showSeen: mine &&
-                                    index == lastMineIndex &&
-                                    !peerRepliedAfter &&
-                                    m.id > 0 &&
-                                    _peerLastReadMsgId >= m.id,
-                                onRetry: mine &&
-                                        (m.isFailed || m.isPending) &&
-                                        m.resolvedClientMsgId != null
-                                    ? () => _chat
-                                        .retryFailed(m.resolvedClientMsgId!)
-                                    : null,
-                              );
-                            },
+                    : ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final m = _messages[index];
+                          final mine = widget.isDriver
+                              ? m.senderRole == 'driver'
+                              : m.senderRole == 'client';
+                          return _ChatBubble(
+                            message: m,
+                            isMine: mine,
+                            isDriver: widget.isDriver,
+                            bubbleMine: _bubbleMine,
+                            bubbleTheirs: _bubbleTheirs,
+                            onRetry: mine &&
+                                    (m.isFailed || m.isPending) &&
+                                    m.resolvedClientMsgId != null
+                                ? () =>
+                                    _chat.retryFailed(m.resolvedClientMsgId!)
+                                : null,
                           );
                         },
                       ),
@@ -1210,7 +1206,7 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
 
   String _money(dynamic v) {
     final n = v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
-    return n.toStringAsFixed(n == n.roundToDouble() ? 0 : 2);
+    return srWholeAmount(n);
   }
 
   void _submit() {
@@ -1801,10 +1797,7 @@ String _quoteHeadline(ServiceRequestQuote quote, double? clientOfferAmount) {
 }
 
 String _chatMoney(double value) {
-  final text = value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(2);
-  return '$text ${srTr('currency_short', 'DH')}';
+  return '${srWholeAmount(value)} ${srTr('currency_short', 'DH')}';
 }
 
 class _QuotePriceBlock extends StatelessWidget {
@@ -2176,7 +2169,7 @@ class _AgreedPriceStrip extends StatelessWidget {
             srTr(
               'agreed',
               'Agreed {amount} DH',
-              namedArgs: {'amount': quote.total.toStringAsFixed(2)},
+              namedArgs: {'amount': srWholeAmount(quote.total)},
             ),
             textAlign: TextAlign.start,
             textDirection: srTextDirection(context),
@@ -2723,7 +2716,6 @@ class _ChatBubble extends StatelessWidget {
     required this.isDriver,
     required this.bubbleMine,
     required this.bubbleTheirs,
-    this.showSeen = false,
     this.onRetry,
   });
 
@@ -2732,7 +2724,6 @@ class _ChatBubble extends StatelessWidget {
   final bool isDriver;
   final Color bubbleMine;
   final Color bubbleTheirs;
-  final bool showSeen;
   final VoidCallback? onRetry;
 
   String _timeLabel() {
@@ -2782,7 +2773,9 @@ class _ChatBubble extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                total != null ? '$total DH' : message.body,
+                total != null
+                    ? '${srWholeAmountText('$total')} DH'
+                    : message.body,
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -2841,6 +2834,11 @@ class _ChatBubble extends StatelessWidget {
       );
     }
 
+    if ((message.type == 'text' || message.type == 'image') &&
+        message.body.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     final time = _timeLabel();
     final pending = message.isPending;
     final failed = message.isFailed;
@@ -2883,7 +2881,7 @@ class _ChatBubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    if (isImage)
+                    if (isImage) ...[
                       GestureDetector(
                         onTap: () {
                           final url = ImageHelper.getImageUrl(message.body);
@@ -2924,8 +2922,24 @@ class _ChatBubble extends StatelessWidget {
                             ),
                           ),
                         ),
-                      )
-                    else
+                      ),
+                      if (_imageCaption(message).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                        child: Text(
+                          _imageCaption(message),
+                          textAlign: TextAlign.start,
+                          textDirection: srTextDirection(context),
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 1.3,
+                            color: AppColors.ink.withValues(
+                              alpha: (pending || failed) ? 0.75 : 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else
                       Text(
                         message.body,
                         textAlign: TextAlign.start,
@@ -3003,20 +3017,119 @@ class _ChatBubble extends StatelessWidget {
                 ),
               ),
             ),
-            if (showSeen)
-              Padding(
-                padding: const EdgeInsets.only(top: 1, bottom: 4, right: 2),
-                child: Text(
-                  srTr('message_seen', 'Seen'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF667781),
-                  ),
-                ),
-              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+String _imageCaption(ServiceRequestMessage message) {
+  final raw = message.meta?['caption']?.toString().trim() ?? '';
+  if (raw.isEmpty || raw.toLowerCase() == 'null') return '';
+  return raw;
+}
+
+/// Preview before send. Pops the caption text to send, or null to close.
+class _PhotoCaptionPage extends StatefulWidget {
+  const _PhotoCaptionPage({required this.filePath});
+
+  final String filePath;
+
+  @override
+  State<_PhotoCaptionPage> createState() => _PhotoCaptionPageState();
+}
+
+class _PhotoCaptionPageState extends State<_PhotoCaptionPage> {
+  final _caption = TextEditingController();
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              child: Center(
+                child: Image.file(
+                  File(widget.filePath),
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+          Material(
+            color: const Color(0xFF1F2C34),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + bottom),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _caption,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 500,
+                      style: const TextStyle(color: Colors.white, fontSize: 16),
+                      textDirection: srTextDirection(context),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: srTr('photo_caption_hint', 'Add a caption'),
+                        hintStyle: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFF2A3942),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: const Color(0xFF075E54),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () =>
+                          Navigator.of(context).pop(_caption.text.trim()),
+                      child: const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          Icons.send_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

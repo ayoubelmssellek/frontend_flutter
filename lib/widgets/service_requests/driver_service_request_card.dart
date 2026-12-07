@@ -105,11 +105,7 @@ class DriverServiceRequestCard extends StatelessWidget {
     return '${srTr('request_label', 'Request')} $id';
   }
 
-  String _money(double value) {
-    return value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(2);
-  }
+  String _money(double value) => srWholeAmount(value);
 
   String get _ctaLabel {
     if (request.isOpen) {

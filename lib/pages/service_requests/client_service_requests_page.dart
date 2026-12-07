@@ -204,6 +204,7 @@ class _ClientServiceRequestsPageState
           peerAvatar: order.deliveryDriver?.avatar,
           orderLabel: '#${order.displayOrderId}',
           allowSend: ChatInboxRules.clientOrderInInbox(order),
+          openedAt: order.createdAt,
         ),
       ),
     ).then((_) => _load(silent: true));

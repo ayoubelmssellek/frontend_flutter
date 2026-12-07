@@ -1018,11 +1018,7 @@ class _ServiceRequestWaitingPageState
   StreamSubscription<RemoteMessage>? _fcmSub;
   Timer? _apiFallbackTimer;
 
-  String _moneyLabel(double value) {
-    return value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(2);
-  }
+  String _moneyLabel(double value) => srWholeAmount(value);
 
   @override
   void initState() {
@@ -1598,10 +1594,7 @@ class _ServiceRequestWaitingPageState
 }
 
 String _srMoney(double value) {
-  final text = value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(2);
-  return '$text ${srTr('currency_short', 'DH')}';
+  return '${srWholeAmount(value)} ${srTr('currency_short', 'DH')}';
 }
 
 class _DriverPriceCard extends StatelessWidget {
@@ -1627,6 +1620,7 @@ class _DriverPriceCard extends StatelessWidget {
         ? offer.driver!.name!.trim()
         : srTr('driver', 'Driver');
     final rating = offer.driver?.avgRating;
+    final deliveries = offer.driver?.deliveriesCount ?? 0;
     final note = offer.message?.trim() ?? '';
 
     return Container(
@@ -1668,17 +1662,24 @@ class _DriverPriceCard extends StatelessWidget {
                         color: AppColors.ink,
                       ),
                     ),
-                    if (rating != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        '★ ${rating.toStringAsFixed(1)}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.navy,
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (rating != null) '★ ${rating.toStringAsFixed(1)}',
+                        srTr(
+                          'driver_deliveries_count',
+                          '{count} deliveries',
+                          namedArgs: {'count': '$deliveries'},
                         ),
+                      ].join('  ·  '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.navy,
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

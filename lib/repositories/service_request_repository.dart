@@ -508,7 +508,9 @@ class ServiceRequestRepository {
     String body, {
     String? clientMsgId,
     String type = 'text',
+    String caption = '',
   }) async {
+    final note = caption.trim();
     Future<Map<String, dynamic>> post({required bool includeClientId}) {
       return _wrap(
         () => ApiClient.dio.post(
@@ -516,6 +518,7 @@ class ServiceRequestRepository {
           data: {
             'body': body,
             'type': type,
+            if (note.isNotEmpty) 'caption': note,
             if (includeClientId &&
                 clientMsgId != null &&
                 clientMsgId.isNotEmpty)

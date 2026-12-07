@@ -5,6 +5,15 @@ import 'package:flutter/material.dart';
 /// Service-request copy from `assets/translations/*.json` (`service_requests.*`).
 ///
 /// [fallback] is only used if the JSON key is missing.
+/// Service prices are whole dirhams. 34.18 is shown as 34.
+String srWholeAmount(num value) => value.round().toString();
+
+String srWholeAmountText(String raw) {
+  final n = double.tryParse(raw.trim().replaceAll(',', '.'));
+  if (n == null) return raw.trim();
+  return n.round().toString();
+}
+
 String srTr(
   String key,
   String fallback, {
@@ -70,7 +79,7 @@ String srDisplaySystemMessage(
     caseSensitive: false,
   ).firstMatch(t);
   if (accepted != null) {
-    final amount = accepted.group(1)!.trim();
+    final amount = srWholeAmountText(accepted.group(1)!.trim());
     return isDriver
         ? srTr(
             'sys_quote_accepted_driver',

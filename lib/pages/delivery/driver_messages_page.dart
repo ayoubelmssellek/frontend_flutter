@@ -222,6 +222,7 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
                                             ChatInboxRules.driverOrderInInbox(
                                           order,
                                         ),
+                                        openedAt: order.createdAt,
                                       ),
                                     ),
                                   ).then((_) => _refresh(silent: true));

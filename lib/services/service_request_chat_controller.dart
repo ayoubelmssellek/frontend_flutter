@@ -40,19 +40,22 @@ class ServiceRequestChatController {
 
   StreamSubscription<DatabaseEvent>? _sub;
   StreamSubscription<DatabaseEvent>? _metaSub;
-  StreamSubscription<DatabaseEvent>? _receiptSub;
   StreamSubscription<List<ConnectivityResult>>? _netSub;
   StreamSubscription<ChatOutboxDeliveredEvent>? _outboxDeliveredSub;
   final _controller = StreamController<List<ServiceRequestMessage>>.broadcast();
   final _requestSyncController = StreamController<String>.broadcast();
-  final _peerReadController = StreamController<int>.broadcast();
 
   final Map<String, ServiceRequestMessage> _byKey = {};
   Timer? _pollTimer;
   Timer? _retryTimer;
   int _requestId = 0;
   String? _chatRoomId;
-  String _myRole = 'client';
+  /// Messages older than the request are leftovers from a reused request number.
+  DateTime? _openedAt;
+  final Set<int> _serverMessageIds = {};
+  final Set<int> _liveMessageIds = {};
+  bool _historySynced = false;
+  DateTime? _historySyncedAt;
   bool _flushing = false;
   bool _flushAgain = false;
   int _tempSeq = -1;
@@ -60,14 +63,8 @@ class ServiceRequestChatController {
   bool _rtdbLive = false;
   String? _lastMetaFingerprint;
   int _startGen = 0;
-  int _peerLastReadMsgId = 0;
-  int _lastMarkedReadMsgId = 0;
 
   Stream<List<ServiceRequestMessage>> get messagesStream => _controller.stream;
-
-  /// Peer last-read message id (Instagram-style Seen). 0 = not seen yet.
-  Stream<int> get peerReadStream => _peerReadController.stream;
-  int get peerLastReadMsgId => _peerLastReadMsgId;
 
   /// Fires when offer/status likely changed — page should silently refresh request.
   Stream<String> get requestSyncStream => _requestSyncController.stream;
@@ -95,11 +92,11 @@ class ServiceRequestChatController {
     return 'l:${m.id}';
   }
 
-  void start(int requestId, {String? chatRoomId, String? myRole}) {
-    final room = chatRoomId?.trim();
-    if (myRole == 'driver' || myRole == 'client') {
-      _myRole = myRole!;
+  void start(int requestId, {String? chatRoomId, DateTime? openedAt}) {
+    if (openedAt != null) {
+      _openedAt = openedAt.toUtc();
     }
+    final room = chatRoomId?.trim();
     final sameRoom = (room == null || room.isEmpty)
         ? (_chatRoomId == null || _chatRoomId!.isEmpty)
         : room == _chatRoomId;
@@ -107,7 +104,6 @@ class ServiceRequestChatController {
         sameRoom &&
         _rtdbLive &&
         _sub != null) {
-      unawaited(markReadUpToLatest());
       return;
     }
 
@@ -115,51 +111,34 @@ class ServiceRequestChatController {
     if (room != null && room.isNotEmpty) {
       _chatRoomId = room;
     }
-    _peerLastReadMsgId = 0;
-    _lastMarkedReadMsgId = 0;
-    if (!_peerReadController.isClosed) {
-      _peerReadController.add(0);
-    }
     final gen = ++_startGen;
 
     final peeked = _store.peekMessages(requestId);
     if (peeked != null && peeked.isNotEmpty) {
+      final visible = [
+        for (final m in peeked)
+          if (_accept(m)) _bound(m),
+      ];
       _byKey
         ..clear()
-        ..addEntries(peeked.map((m) => MapEntry(_keyFor(m), m)));
+        ..addEntries(visible.map((m) => MapEntry(_keyFor(m), m)));
       _emit();
+      if (visible.length != peeked.length) {
+        unawaited(_store.saveMessages(requestId, currentMessages));
+      }
     }
 
     unawaited(_startAsync(requestId, chatRoomId: _chatRoomId, gen: gen));
   }
 
-  /// Publish that I have read up to the latest server message (while chat is open).
-  Future<void> markReadUpToLatest() async {
-    final msgs = currentMessages;
-    var maxId = 0;
-    for (final m in msgs) {
-      if (m.id > maxId) maxId = m.id;
-    }
-    if (maxId <= 0) return;
-    await markRead(maxId);
-  }
-
-  Future<void> markRead(int lastReadMsgId) async {
-    if (lastReadMsgId <= 0) return;
-    if (lastReadMsgId <= _lastMarkedReadMsgId) return;
-    final room = _chatRoomId?.trim() ?? '';
-    if (room.isEmpty) return;
-    if (FirebaseAuth.instance.currentUser == null) return;
-
-    _lastMarkedReadMsgId = lastReadMsgId;
-    try {
-      await _db.ref('service_request_chats/$room/receipts/$_myRole').set({
-        'last_read_msg_id': lastReadMsgId,
-        'last_read_at': DateTime.now().toUtc().toIso8601String(),
-      });
-    } catch (e) {
-      // Rules may not be deployed yet — keep Seen honest (hidden).
-      _lastMarkedReadMsgId = 0;
+  /// Drop saved rows from an older request that reused this number.
+  void noteOpenedAt(DateTime openedAt) {
+    _openedAt = openedAt.toUtc();
+    final before = _byKey.length;
+    _byKey.removeWhere((_, m) => !_accept(m));
+    if (_byKey.length != before) {
+      _emit();
+      unawaited(_persistCurrent());
     }
   }
 
@@ -174,19 +153,28 @@ class ServiceRequestChatController {
   }) async {
     final local = await _store.loadMessages(requestId);
     if (gen != _startGen) return;
+    var droppedOld = false;
     if (local.isNotEmpty) {
       for (final m in local) {
-        final k = _keyFor(m);
+        if (!_accept(m)) {
+          droppedOld = true;
+          continue;
+        }
+        final bound = _bound(m);
+        final k = _keyFor(bound);
         final existing = _byKey[k];
-        if (existing == null || m.isLocalOnly) {
-          if (m.localStatus == 'sending') {
-            _byKey[k] = m.copyWith(localStatus: 'pending');
+        if (existing == null || bound.isLocalOnly) {
+          if (bound.localStatus == 'sending') {
+            _byKey[k] = bound.copyWith(localStatus: 'pending');
           } else {
-            _byKey[k] = m;
+            _byKey[k] = bound;
           }
         }
       }
       _emit();
+    }
+    if (droppedOld) {
+      unawaited(_persistCurrent());
     }
 
     await _listenConnectivity();
@@ -231,7 +219,7 @@ class ServiceRequestChatController {
           final msg = ServiceRequestMessage.fromJson(
             Map<String, dynamic>.from(value),
           );
-          if (msg.id > 0) {
+          if (_takeRealtime(msg)) {
             // Skip request-chrome sync for history already loaded via API —
             // otherwise RTDB catch-up storms refresh → start loops.
             final alreadyKnown = _byKey.containsKey('s:${msg.id}');
@@ -249,17 +237,13 @@ class ServiceRequestChatController {
         _sub = null;
         unawaited(_metaSub?.cancel());
         _metaSub = null;
-        unawaited(_receiptSub?.cancel());
-        _receiptSub = null;
         _startPollingFallback(requestId);
       });
 
       await _attachRoomMeta(room);
-      await _attachPeerReceipt(room);
 
       _rtdbLive = true;
       _stopPolling();
-      unawaited(markReadUpToLatest());
       return true;
     } catch (e) {
       _rtdbLive = false;
@@ -280,23 +264,6 @@ class ServiceRequestChatController {
       if (fingerprint == _lastMetaFingerprint) return;
       _lastMetaFingerprint = fingerprint;
       _notifyRequestSync('meta:$status');
-    }, onError: (Object e) {});
-  }
-
-  Future<void> _attachPeerReceipt(String room) async {
-    await _receiptSub?.cancel();
-    final peerRole = _myRole == 'driver' ? 'client' : 'driver';
-    final path = 'service_request_chats/$room/receipts/$peerRole';
-    _receiptSub = _db.ref(path).onValue.listen((event) {
-      final value = event.snapshot.value;
-      if (value is! Map) return;
-      final map = Map<String, dynamic>.from(value);
-      final id = (map['last_read_msg_id'] as num?)?.toInt() ?? 0;
-      if (id <= _peerLastReadMsgId) return;
-      _peerLastReadMsgId = id;
-      if (!_peerReadController.isClosed) {
-        _peerReadController.add(id);
-      }
     }, onError: (Object e) {});
   }
 
@@ -472,6 +439,7 @@ class ServiceRequestChatController {
 
     var sawSyncType = false;
     for (final m in list) {
+      if (!_accept(m)) continue;
       final key = m.id > 0 ? 's:${m.id}' : _keyFor(m);
       final isNew = !_byKey.containsKey(key);
       _upsertServerMessage(m);
@@ -486,6 +454,7 @@ class ServiceRequestChatController {
         sawSyncType = true;
       }
     }
+    _applyAuthoritativeHistory(list);
     _reconcilePendingAgainstServer(list);
     _emit();
     await _persistCurrent();
@@ -494,9 +463,56 @@ class ServiceRequestChatController {
     }
   }
 
+  bool _accept(ServiceRequestMessage m) =>
+      m.belongsInThread(threadId: _requestId, openedAt: _openedAt);
+
+  ServiceRequestMessage _bound(ServiceRequestMessage m) =>
+      m.threadId == _requestId ? m : m.copyWith(threadId: _requestId);
+
+  /// Server history is the confirmed set. Pending sends stay. A confirmed row
+  /// the server does not have for this request is not shown.
+  void _applyAuthoritativeHistory(List<ServiceRequestMessage> server) {
+    final ids = <int>{
+      for (final m in server)
+        if (m.id > 0 && _accept(m)) m.id,
+    };
+    _serverMessageIds
+      ..clear()
+      ..addAll(ids);
+    _historySynced = true;
+    _historySyncedAt = DateTime.now().toUtc();
+    final fullHistory = server.length < 200;
+    final maxId = ids.isEmpty ? 0 : ids.reduce((a, b) => a > b ? a : b);
+    _byKey.removeWhere((_, m) {
+      if (!_accept(m)) return true;
+      if (m.id <= 0 || m.isPending || m.isFailed) return false;
+      if (_liveMessageIds.contains(m.id) || ids.contains(m.id)) return false;
+      if (!fullHistory && m.id > maxId) return false;
+      return true;
+    });
+  }
+
+  /// Realtime may replay every child already in the room. Only a row for this
+  /// request, or one that arrives after history was loaded, is kept.
+  bool _takeRealtime(ServiceRequestMessage msg) {
+    if (msg.id <= 0 || !_accept(msg)) return false;
+    if (!_historySynced) return true;
+    if (_serverMessageIds.contains(msg.id) || _liveMessageIds.contains(msg.id)) {
+      return true;
+    }
+    final at = DateTime.tryParse(msg.createdAt ?? '')?.toUtc();
+    final syncedAt = _historySyncedAt;
+    if (at == null || syncedAt == null) return false;
+    if (at.isBefore(syncedAt.subtract(const Duration(seconds: 5)))) {
+      return false;
+    }
+    _liveMessageIds.add(msg.id);
+    return true;
+  }
+
   void _upsertServerMessage(ServiceRequestMessage server) {
     final clientId = server.resolvedClientMsgId;
-    final withSent = server.copyWith(
+    final withSent = _bound(server).copyWith(
       localStatus: 'sent',
       clientMsgId: clientId,
       meta: {
@@ -532,18 +548,24 @@ class ServiceRequestChatController {
     String body, {
     required String senderRole,
     String type = 'text',
+    String caption = '',
   }) async {
     final clientMsgId = _uuid.v4();
     final tempId = _tempSeq--;
+    final note = caption.trim();
     final optimistic = ServiceRequestMessage(
       id: tempId,
       type: type,
       body: body,
       senderRole: senderRole,
       createdAt: DateTime.now().toIso8601String(),
+      threadId: requestId,
       localStatus: 'pending',
       clientMsgId: clientMsgId,
-      meta: {'client_msg_id': clientMsgId},
+      meta: {
+        'client_msg_id': clientMsgId,
+        if (note.isNotEmpty) 'caption': note,
+      },
     );
 
     _byKey[_keyFor(optimistic)] = optimistic;
@@ -554,6 +576,7 @@ class ServiceRequestChatController {
       body: body,
       senderRole: senderRole,
       type: type,
+      caption: note,
     );
     await _persistCurrent();
 
@@ -565,6 +588,7 @@ class ServiceRequestChatController {
         body: body,
         senderRole: senderRole,
         type: type,
+        caption: note,
         enqueuedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
@@ -582,6 +606,7 @@ class ServiceRequestChatController {
     final key = 'c:$clientMsgId';
     final existing = _byKey[key];
     if (existing == null) return;
+    final note = existing.meta?['caption']?.toString().trim() ?? '';
     _byKey[key] = existing.copyWith(localStatus: 'pending');
     _emit();
     await _store.enqueueOutbox(
@@ -590,6 +615,7 @@ class ServiceRequestChatController {
       body: existing.body,
       senderRole: existing.senderRole,
       type: existing.type,
+      caption: note,
     );
     await _persistCurrent();
     await _deliverOne(
@@ -599,6 +625,7 @@ class ServiceRequestChatController {
         body: existing.body,
         senderRole: existing.senderRole,
         type: existing.type,
+        caption: note,
         enqueuedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
@@ -673,8 +700,6 @@ class ServiceRequestChatController {
     _sub = null;
     await _metaSub?.cancel();
     _metaSub = null;
-    await _receiptSub?.cancel();
-    _receiptSub = null;
     await _netSub?.cancel();
     _netSub = null;
     await _outboxDeliveredSub?.cancel();
@@ -691,6 +716,5 @@ class ServiceRequestChatController {
     _byKey.clear();
     await _controller.close();
     await _requestSyncController.close();
-    await _peerReadController.close();
   }
 }

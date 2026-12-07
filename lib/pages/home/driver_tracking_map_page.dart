@@ -915,10 +915,14 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
                   'Destination not provided',
                 ));
 
+    final mq = MediaQuery.of(context);
+    final safeBottom = mq.viewPadding.bottom > mq.padding.bottom
+        ? mq.viewPadding.bottom
+        : mq.padding.bottom;
     return Positioned(
       left: 12,
       right: 12,
-      bottom: 14,
+      bottom: 12 + safeBottom,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
         decoration: BoxDecoration(

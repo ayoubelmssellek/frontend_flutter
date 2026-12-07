@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/error_mapper.dart';
@@ -288,54 +288,65 @@ class _DriverRatingSheetBodyState extends State<_DriverRatingSheetBody> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(5, (index) {
-                        return GestureDetector(
-                          onTap: _submitting
-                              ? null
-                              : () => setState(() => _rating = index + 1),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Icon(
-                              index < _rating
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                              color: index < _rating
-                                  ? const Color(0xFFE5A00D)
-                                  : AppColors.mutedSoft,
-                              size: 40,
-                            ),
+                    // Stars stay left-to-right in Arabic. A normal Row flips,
+                    // so "excellent" was sitting on the left and "poor" on the right.
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(5, (index) {
+                              return GestureDetector(
+                                onTap: _submitting
+                                    ? null
+                                    : () => setState(() => _rating = index + 1),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: Icon(
+                                    index < _rating
+                                        ? Icons.star_rounded
+                                        : Icons.star_border_rounded,
+                                    color: index < _rating
+                                        ? const Color(0xFFE5A00D)
+                                        : AppColors.mutedSoft,
+                                    size: 40,
+                                  ),
+                                ),
+                              );
+                            }),
                           ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'rating.poor'.tr(),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'rating.poor'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              Text(
+                                'rating.excellent'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        Text(
-                          'rating.excellent'.tr(),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'rating.comment_optional'.tr(),
                   style: const TextStyle(
@@ -366,7 +377,9 @@ class _DriverRatingSheetBodyState extends State<_DriverRatingSheetBody> {
                 ),
               ),
               const SizedBox(height: 20),
-              Row(
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
@@ -414,6 +427,7 @@ class _DriverRatingSheetBodyState extends State<_DriverRatingSheetBody> {
                     ),
                   ),
                 ],
+              ),
               ),
               const SizedBox(height: 12),
             ],

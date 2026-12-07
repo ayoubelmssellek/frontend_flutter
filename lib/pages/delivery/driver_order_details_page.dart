@@ -1519,6 +1519,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                   ),
                                   allowSend:
                                       ChatInboxRules.driverOrderInInbox(order),
+                                  openedAt: order.createdAt,
                                 ),
                               ),
                             );

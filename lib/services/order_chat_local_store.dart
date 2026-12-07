@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:food_app/core/chat_inbox_rules.dart';
+import 'package:food_app/services/chat_store_scope.dart';
 import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/models/order_model.dart';
 import 'package:food_app/models/service_request_model.dart';
@@ -13,11 +14,11 @@ class OrderChatLocalStore {
   OrderChatLocalStore._();
   static final OrderChatLocalStore instance = OrderChatLocalStore._();
 
-  static const _outboxKey = 'order_chat.outbox.v1';
-  static const _clientListKey = 'order_chat.client_list.v2';
-  static const _driverMineKey = 'order_chat.driver_mine.v2';
-  static const _clientInboxKey = 'order_chat.client_inbox.v1';
-  static const _driverInboxKey = 'order_chat.driver_inbox.v1';
+  String get _outboxKey => 'order_chat.outbox.v1.$chatStoreScope';
+  String get _clientListKey => 'order_chat.client_list.v2.$chatStoreScope';
+  String get _driverMineKey => 'order_chat.driver_mine.v2.$chatStoreScope';
+  String get _clientInboxKey => 'order_chat.client_inbox.v1.$chatStoreScope';
+  String get _driverInboxKey => 'order_chat.driver_inbox.v1.$chatStoreScope';
 
   final Map<int, List<ServiceRequestMessage>> _memMessages = {};
   List<Map<String, dynamic>>? _memClientList;
@@ -25,7 +26,8 @@ class OrderChatLocalStore {
   List<Map<String, dynamic>>? _memClientInbox;
   List<Map<String, dynamic>>? _memDriverInbox;
 
-  String _messagesKey(int orderId) => 'order_chat.msgs.v1.$orderId';
+  String _messagesKey(int orderId) =>
+      'order_chat.msgs.v1.$chatStoreScope.$orderId';
 
   /// Sync peek for instant first paint (WhatsApp-style).
   List<ServiceRequestMessage>? peekMessages(int orderId) {

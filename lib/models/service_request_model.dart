@@ -72,6 +72,9 @@ class ServiceRequestMessage {
   final bool wasRedacted;
   final String? createdAt;
 
+  /// Service request or order this row belongs to. Missing on older saved rows.
+  final int? threadId;
+
   /// WhatsApp-style local delivery state for outbound messages.
   /// `sent` = confirmed by server (or inbound/system).
   final String localStatus; // pending | sending | sent | failed
@@ -88,6 +91,7 @@ class ServiceRequestMessage {
     this.meta,
     this.wasRedacted = false,
     this.createdAt,
+    this.threadId,
     this.localStatus = 'sent',
     this.clientMsgId,
   });
@@ -96,6 +100,40 @@ class ServiceRequestMessage {
       localStatus == 'pending' || localStatus == 'sending';
   bool get isFailed => localStatus == 'failed';
   bool get isLocalOnly => id < 0 || isPending || isFailed;
+
+  /// A row the chat can show. Unknown or empty children never become a bubble.
+  bool get isWellFormedChatRow {
+    const types = {
+      'text',
+      'image',
+      'system',
+      'status',
+      'price_offer',
+      'quote_accepted',
+      'quote_denied',
+    };
+    if (!types.contains(type)) return false;
+    const roles = {'client', 'driver', 'system'};
+    if (!roles.contains(senderRole)) return false;
+    if ((type == 'text' || type == 'image') && body.trim().isEmpty) return false;
+    return true;
+  }
+
+  /// True when this row is part of [threadId]. A reused request number, another
+  /// order, or a realtime child from an older room does not pass.
+  bool belongsInThread({required int threadId, DateTime? openedAt}) {
+    if (!isWellFormedChatRow) return false;
+    final bound = this.threadId;
+    if (bound != null && bound > 0 && bound != threadId) return false;
+    if (openedAt != null) {
+      final at = DateTime.tryParse(createdAt ?? '')?.toUtc();
+      if (at != null &&
+          at.isBefore(openedAt.toUtc().subtract(const Duration(minutes: 2)))) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   String? get resolvedClientMsgId {
     if (clientMsgId != null && clientMsgId!.isNotEmpty) return clientMsgId;
@@ -113,6 +151,7 @@ class ServiceRequestMessage {
     Map<String, dynamic>? meta,
     bool? wasRedacted,
     String? createdAt,
+    int? threadId,
     String? localStatus,
     String? clientMsgId,
   }) {
@@ -125,6 +164,7 @@ class ServiceRequestMessage {
       meta: meta ?? this.meta,
       wasRedacted: wasRedacted ?? this.wasRedacted,
       createdAt: createdAt ?? this.createdAt,
+      threadId: threadId ?? this.threadId,
       localStatus: localStatus ?? this.localStatus,
       clientMsgId: clientMsgId ?? this.clientMsgId,
     );
@@ -142,6 +182,12 @@ class ServiceRequestMessage {
             meta?['client_msg_id'])
         ?.toString();
 
+    final threadRaw = json['thread_id'] ??
+        json['service_request_id'] ??
+        json['serviceRequestId'] ??
+        json['order_id'] ??
+        json['orderId'];
+
     return ServiceRequestMessage(
       id: int.tryParse('${json['id']}') ?? 0,
       type: (json['type'] ?? 'text').toString(),
@@ -154,6 +200,7 @@ class ServiceRequestMessage {
       meta: meta,
       wasRedacted: json['was_redacted'] == true || json['wasRedacted'] == true,
       createdAt: (json['created_at'] ?? json['createdAt'])?.toString(),
+      threadId: int.tryParse('${threadRaw ?? ''}'),
       localStatus: (json['local_status'] ?? json['localStatus'] ?? 'sent')
           .toString(),
       clientMsgId: clientMsgId,
@@ -170,6 +217,7 @@ class ServiceRequestMessage {
       'meta': meta,
       'was_redacted': wasRedacted,
       'created_at': createdAt,
+      'thread_id': threadId,
       'local_status': localStatus,
       'client_msg_id': clientMsgId,
     };
@@ -181,6 +229,8 @@ class ServiceRequestParty {
   final String? name;
   final double? avgRating;
   final String? avatar;
+  /// Finished store orders plus finished service requests.
+  final int deliveriesCount;
   /// Visible to the driver only after the quote is accepted.
   final String? phone;
 
@@ -189,6 +239,7 @@ class ServiceRequestParty {
     this.name,
     this.avgRating,
     this.avatar,
+    this.deliveriesCount = 0,
     this.phone,
   });
 
@@ -201,6 +252,7 @@ class ServiceRequestParty {
       name: json['name']?.toString(),
       avgRating: _toDouble(json['avg_rating']),
       avatar: json['avatar']?.toString(),
+      deliveriesCount: int.tryParse('${json['deliveries_count'] ?? 0}') ?? 0,
       phone: json['phone']?.toString(),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/models/service_request_model.dart';
+import 'package:food_app/services/chat_store_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Durable local chat store + outbound queue (WhatsApp offline-first pattern).
@@ -12,15 +13,16 @@ class ServiceRequestChatLocalStore {
   static final ServiceRequestChatLocalStore instance =
       ServiceRequestChatLocalStore._();
 
-  static const _outboxKey = 'sr_chat.outbox.v1';
-  static const _clientListKey = 'sr_chat.client_list.v2';
-  static const _driverMineKey = 'sr_chat.driver_mine.v2';
+  String get _outboxKey => 'sr_chat.outbox.v1.$chatStoreScope';
+  String get _clientListKey => 'sr_chat.client_list.v2.$chatStoreScope';
+  String get _driverMineKey => 'sr_chat.driver_mine.v2.$chatStoreScope';
 
   final Map<int, List<ServiceRequestMessage>> _memMessages = {};
   List<Map<String, dynamic>>? _memClientList;
   List<Map<String, dynamic>>? _memDriverMine;
 
-  String _messagesKey(int requestId) => 'sr_chat.msgs.v1.$requestId';
+  String _messagesKey(int requestId) =>
+      'sr_chat.msgs.v1.$chatStoreScope.$requestId';
 
   /// Sync peek for instant first paint (WhatsApp-style).
   List<ServiceRequestMessage>? peekMessages(int requestId) {
@@ -223,6 +225,7 @@ class ServiceRequestChatLocalStore {
     required String body,
     required String senderRole,
     String type = 'text',
+    String caption = '',
   }) async {
     final list = List<ServiceRequestChatOutboxEntry>.from(await loadOutbox());
     if (list.any((e) => e.clientMsgId == clientMsgId)) return;
@@ -233,6 +236,7 @@ class ServiceRequestChatLocalStore {
         body: body,
         senderRole: senderRole,
         type: type,
+        caption: caption.trim(),
         enqueuedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
@@ -254,6 +258,7 @@ class ServiceRequestChatOutboxEntry {
     required this.senderRole,
     required this.enqueuedAtMs,
     this.type = 'text',
+    this.caption = '',
   });
 
   final int requestId;
@@ -261,6 +266,7 @@ class ServiceRequestChatOutboxEntry {
   final String body;
   final String senderRole;
   final String type;
+  final String caption;
   final int enqueuedAtMs;
 
   factory ServiceRequestChatOutboxEntry.fromJson(Map<String, dynamic> json) {
@@ -270,6 +276,7 @@ class ServiceRequestChatOutboxEntry {
       body: (json['body'] ?? '').toString(),
       senderRole: (json['sender_role'] ?? 'client').toString(),
       type: (json['type'] ?? 'text').toString(),
+      caption: (json['caption'] ?? '').toString(),
       enqueuedAtMs: int.tryParse('${json['enqueued_at_ms']}') ?? 0,
     );
   }
@@ -280,6 +287,7 @@ class ServiceRequestChatOutboxEntry {
         'body': body,
         'sender_role': senderRole,
         'type': type,
+        if (caption.trim().isNotEmpty) 'caption': caption.trim(),
         'enqueued_at_ms': enqueuedAtMs,
       };
 }

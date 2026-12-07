@@ -61,11 +61,7 @@ class _AvailableOpenRequestsSectionState
     );
   }
 
-  String _money(double value) {
-    return value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(2);
-  }
+  String _money(double value) => srWholeAmount(value);
 
   int? _driverId() {
     final cached = ref.read(currentDeliveryManIdProvider);

@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
@@ -530,6 +530,10 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                               ),
                               const SizedBox(height: 14),
 
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Column(
+                                  children: [
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: List.generate(5, (index) {
@@ -582,6 +586,9 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
+                                  ],
+                                ),
+                              ),
                                   ],
                                 ),
                               ),
@@ -639,7 +646,9 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
 
                         const SizedBox(height: 24),
 
-                        Row(
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Row(
                           children: [
                             Expanded(child: _buildCancelButton(context)),
                             const SizedBox(width: 12),
@@ -652,6 +661,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                               ),
                             ),
                           ],
+                        ),
                         ),
 
                         const SizedBox(height: 16),
