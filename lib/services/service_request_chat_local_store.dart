@@ -13,16 +13,15 @@ class ServiceRequestChatLocalStore {
   static final ServiceRequestChatLocalStore instance =
       ServiceRequestChatLocalStore._();
 
-  String get _outboxKey => 'sr_chat.outbox.v1.$chatStoreScope';
-  String get _clientListKey => 'sr_chat.client_list.v2.$chatStoreScope';
-  String get _driverMineKey => 'sr_chat.driver_mine.v2.$chatStoreScope';
+  static const _outboxKey = 'sr_chat.outbox.v1';
+  static const _clientListKey = 'sr_chat.client_list.v2';
+  static const _driverMineKey = 'sr_chat.driver_mine.v2';
 
   final Map<int, List<ServiceRequestMessage>> _memMessages = {};
   List<Map<String, dynamic>>? _memClientList;
   List<Map<String, dynamic>>? _memDriverMine;
 
-  String _messagesKey(int requestId) =>
-      'sr_chat.msgs.v1.$chatStoreScope.$requestId';
+  String _messagesKey(int requestId) => 'sr_chat.msgs.v1.$requestId';
 
   /// Sync peek for instant first paint (WhatsApp-style).
   List<ServiceRequestMessage>? peekMessages(int requestId) {

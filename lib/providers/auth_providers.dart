@@ -172,96 +172,44 @@ final deliveryDriverRegisterProvider =
     });
  // deleteAccountProvider
 
-/// ✅ Business Types Provider (SWR: memory snapshot first → no skeleton)
+Map<String, dynamic> _typesFromList(List<dynamic> types) {
+  return {
+    'success': true,
+    'message_key': 'auth.success.business_types_fetched',
+    'data': types,
+    'from_cache': true,
+  };
+}
+
+/// Saved types paint immediately. Redis still refreshes them in the background.
 final businessTypesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   ref.keepAlive();
   final repo = ref.read(businessRepositoryProvider);
 
-  if (HomeBffCoordinator.deferSideFetches) {
-    final epoch = HomeSnapCache.businessTypesEpoch;
-    for (var i = 0; i < 60; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      if (HomeSnapCache.businessTypesEpoch != epoch) {
-        return {
-          'success': true,
-          'message_key': 'auth.success.business_types_fetched',
-          'data': HomeSnapCache.businessTypesMemory ?? const <dynamic>[],
-          'from_cache': true,
-        };
-      }
-      if (!HomeBffCoordinator.deferSideFetches) break;
-    }
-  } else {
-    final mem = HomeSnapCache.businessTypesMemory;
-    if (mem != null && mem.isNotEmpty && HomeSnapCache.businessTypesEpoch > 0) {
-      if (!HomeSnapCache.suppressBackgroundRefresh) {
-        unawaited(_refreshBusinessTypesSnapshot(ref));
-      }
-      return {
-        'success': true,
-        'message_key': 'auth.success.business_types_fetched',
-        'data': mem,
-        'from_cache': true,
-      };
+  List<dynamic>? saved = HomeSnapCache.businessTypesMemory;
+  if (saved == null || saved.isEmpty) {
+    final disk = await HomeSnapCache.readJson(HomeSnapCache.businessTypesKey);
+    if (disk is List && disk.isNotEmpty) {
+      saved = disk;
+      HomeSnapCache.businessTypesMemory = disk;
     }
   }
 
-  if (!HomeBffCoordinator.deferSideFetches) {
-    final memAfter = HomeSnapCache.businessTypesMemory;
-    if (memAfter != null &&
-        memAfter.isNotEmpty &&
-        HomeSnapCache.businessTypesEpoch > 0) {
-      return {
-        'success': true,
-        'message_key': 'auth.success.business_types_fetched',
-        'data': memAfter,
-        'from_cache': true,
-      };
-    }
-  }
-
-  final cached = await HomeSnapCache.readJson(HomeSnapCache.businessTypesKey);
-  if (cached is List &&
-      cached.isNotEmpty &&
-      HomeSnapCache.businessTypesEpoch > 0) {
-    HomeSnapCache.businessTypesMemory = cached;
+  if (saved != null && saved.isNotEmpty) {
     if (!HomeSnapCache.suppressBackgroundRefresh &&
         !HomeBffCoordinator.deferSideFetches) {
       unawaited(_refreshBusinessTypesSnapshot(ref));
     }
-    return {
-      'success': true,
-      'message_key': 'auth.success.business_types_fetched',
-      'data': cached,
-      'from_cache': true,
-    };
+    return _typesFromList(saved);
   }
 
-  // During /home prime: wait for hydrate — never publish empty "deferred" data
-  // (that used to stick forever and hide/skeleton the types grid).
+  // First install only: wait for /home to fill the list before a second request.
   if (HomeBffCoordinator.deferSideFetches) {
-    for (var i = 0; i < 60; i++) {
+    for (var i = 0; i < 40; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final memWait = HomeSnapCache.businessTypesMemory;
-      if (HomeSnapCache.businessTypesEpoch > 0 &&
-          memWait != null &&
-          memWait.isNotEmpty) {
-        return {
-          'success': true,
-          'message_key': 'auth.success.business_types_fetched',
-          'data': memWait,
-          'from_cache': true,
-        };
-      }
-      final disk = await HomeSnapCache.readJson(HomeSnapCache.businessTypesKey);
-      if (disk is List && disk.isNotEmpty && HomeSnapCache.businessTypesEpoch > 0) {
-        HomeSnapCache.businessTypesMemory = disk;
-        return {
-          'success': true,
-          'message_key': 'auth.success.business_types_fetched',
-          'data': disk,
-          'from_cache': true,
-        };
+      if (memWait != null && memWait.isNotEmpty) {
+        return _typesFromList(memWait);
       }
       if (!HomeBffCoordinator.deferSideFetches) break;
     }
@@ -304,7 +252,12 @@ Future<void> _refreshBusinessTypesSnapshot(Ref ref) async {
 
 Future<void> refreshBusinessTypesInBackground(WidgetRef ref) async {
   try {
-    await _fetchAndStoreBusinessTypes(ref.read(businessRepositoryProvider));
+    final fresh = await _fetchAndStoreBusinessTypes(
+      ref.read(businessRepositoryProvider),
+    );
+    if (fresh == null) return;
+    final current = ref.read(businessTypesProvider).valueOrNull;
+    if (_sameJsonList(current?['data'], fresh['data'])) return;
     ref.invalidate(businessTypesProvider);
     await ref.read(businessTypesProvider.future);
   } catch (_) {}

@@ -5,6 +5,7 @@ import 'package:food_app/pages/legal/age_restricted_info_page.dart';
 import 'package:food_app/providers/age_verification_provider.dart';
 import 'package:food_app/services/age_verification_store.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 
 String _ageTr(String key, String fallback) {
   try {
@@ -63,7 +64,7 @@ class _AgeConfirmSheetState extends State<_AgeConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final bottom = systemNavInset(context);
 
     return Container(
       decoration: const BoxDecoration(

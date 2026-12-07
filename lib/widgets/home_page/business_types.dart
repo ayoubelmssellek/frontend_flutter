@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/services/home_snap_cache.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
@@ -145,6 +146,7 @@ class BusinessTypesSection extends ConsumerWidget {
                             height: 76,
                             fit: BoxFit.cover,
                             placeholder: 'default',
+                            calmPlaceholder: true,
                           )
                         else
                           Center(

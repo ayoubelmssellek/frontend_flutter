@@ -10,6 +10,7 @@ import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/services/order_chat_controller.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 
 /// WhatsApp-style order chat (client ↔ driver). No offer/price UI.
@@ -259,6 +260,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
                       color: Colors.white,
                       child: SafeArea(
                         top: false,
+                        minimum: EdgeInsets.only(bottom: systemNavInset(context)),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                           child: Text(
@@ -301,6 +303,7 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
+      minimum: EdgeInsets.only(bottom: systemNavInset(context)),
       child: Container(
         color: const Color(0xFFF0F2F5),
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),

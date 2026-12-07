@@ -21,6 +21,7 @@ import 'package:food_app/services/service_request_chat_controller.dart';
 import 'package:food_app/services/service_request_chat_local_store.dart';
 import 'package:food_app/services/tracking/service_request_tracking_ids.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/theme/app_dialogs.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/phone_call.dart';
@@ -981,15 +982,8 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
                 currentDriverId: widget.isDriver
                     ? ref.watch(currentDeliveryManIdProvider)
                     : null,
-              ),
-            if (req?.acceptedQuote != null &&
-                (req!.isAccepted || req.isDelivered || req.isCompleted))
-              _AgreedPriceStrip(
-                quote: req.acceptedQuote!,
-                request: req,
-                isDriver: widget.isDriver,
-                currentDriverId: widget.isDriver
-                    ? ref.watch(currentDeliveryManIdProvider)
+                quote: (req.isAccepted || req.isDelivered || req.isCompleted)
+                    ? req.acceptedQuote
                     : null,
               ),
             // Bubbles stay WhatsApp-style (mine on right) even in Arabic UI.
@@ -1412,15 +1406,28 @@ class _OfferField extends StatelessWidget {
   }
 }
 
-class _RequestContextBanner extends StatelessWidget {
+class _RequestContextBanner extends StatefulWidget {
   const _RequestContextBanner({
     required this.request,
     required this.isDriver,
     this.currentDriverId,
+    this.quote,
   });
   final ServiceRequestModel request;
   final bool isDriver;
   final int? currentDriverId;
+  final ServiceRequestQuote? quote;
+
+  @override
+  State<_RequestContextBanner> createState() => _RequestContextBannerState();
+}
+
+class _RequestContextBannerState extends State<_RequestContextBanner> {
+  bool _open = false;
+
+  ServiceRequestModel get request => widget.request;
+  bool get isDriver => widget.isDriver;
+  int? get currentDriverId => widget.currentDriverId;
 
   bool get _locationRevealed =>
       request.isAccepted || request.isDelivered || request.isCompleted;
@@ -1443,35 +1450,6 @@ class _RequestContextBanner extends StatelessWidget {
     return null;
   }
 
-  String get _locationSummary {
-    if (!_locationRevealed) {
-      final from = request.pickupAddressApprox?.trim();
-      final to = request.addressApprox?.trim();
-      if (from != null &&
-          from.isNotEmpty &&
-          to != null &&
-          to.isNotEmpty) {
-        return '$from → $to';
-      }
-      if (to != null && to.isNotEmpty) return to;
-      if (from != null && from.isNotEmpty) return from;
-      return request.description;
-    }
-    final from = _pickupFull ?? request.pickupAddressApprox?.trim();
-    final to = _dropoffFull ?? request.addressApprox?.trim();
-    if (from != null &&
-        from.isNotEmpty &&
-        to != null &&
-        to.isNotEmpty) {
-      return '$from → $to';
-    }
-    if (to != null && to.isNotEmpty) return to;
-    if (_hasDropoffCoords) {
-      return srTr('delivery_pin_tap', 'Delivery pin — tap for map');
-    }
-    return srTr('no_street_address', 'No street address on this request');
-  }
-
   void _openDropoffMap(BuildContext context) {
     openServiceRequestDeliveryMap(
       context: context,
@@ -1491,7 +1469,6 @@ class _RequestContextBanner extends StatelessWidget {
 
   Widget _addressBlock({
     required BuildContext context,
-    required BuildContext sheetContext,
     required String title,
     required String? approx,
     required String? full,
@@ -1592,10 +1569,7 @@ class _RequestContextBanner extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () {
-                Navigator.pop(sheetContext);
-                onOpenMap();
-              },
+              onPressed: onOpenMap,
               icon: const Icon(Icons.map_outlined, size: 18),
               label: Text(srTr('open_in_app_map', 'Open in-app map')),
             ),
@@ -1605,93 +1579,219 @@ class _RequestContextBanner extends StatelessWidget {
     );
   }
 
+  List<Widget> _driverContactRows(BuildContext context) {
+    if (!isDriver || !_locationRevealed) return const [];
+    final rows = <Widget>[];
+    final contactPhone = request.driverContactPhone?.trim();
+    if (contactPhone != null && contactPhone.isNotEmpty) {
+      rows.add(const SizedBox(height: 8));
+      rows.add(
+        _PhoneCallRow(
+          phone: contactPhone,
+          name: request.driverContactLabel,
+          callLabel: request.isGift
+              ? srTr('call_recipient', 'Call recipient')
+              : srTr('call_customer', 'Call customer'),
+        ),
+      );
+    }
+    if (request.isGift) {
+      final senderPhone = request.client?.phone?.trim();
+      final recipient = request.recipientPhone?.trim();
+      if (senderPhone != null &&
+          senderPhone.isNotEmpty &&
+          senderPhone != recipient) {
+        rows.add(const SizedBox(height: 4));
+        rows.add(
+          _PhoneCallRow(
+            phone: senderPhone,
+            name: request.client?.name,
+            callLabel: srTr('call_sender', 'Call sender'),
+          ),
+        );
+      }
+    }
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasPickup = request.hasPickupLocation ||
         (request.pickupAddressApprox?.trim().isNotEmpty == true) ||
         (request.pickupAddressFull?.trim().isNotEmpty == true);
+    final quote = widget.quote;
+    final showPrice = quote != null && _locationRevealed;
+    final hint = showPrice
+        ? srTr(
+            'details_open_hint',
+            'Tap to see the price, places, and tracking',
+          )
+        : srTr('details_open_hint_early', 'Tap to see this request');
 
-    return Material(
-      color: const Color(0xFFF0EBE3),
-      child: InkWell(
-        onTap: () {
-          showModalBottomSheet<void>(
-            context: context,
-            backgroundColor: Colors.white,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            builder: (sheetContext) => Directionality(
-              textDirection: srTextDirection(context),
-              child: SafeArea(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+      child: Material(
+        color: Colors.white,
+        elevation: 2,
+        shadowColor: const Color(0x33075E54),
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => setState(() => _open = !_open),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(
-                      srTr('request_details', 'Request details'),
-                      textAlign: TextAlign.start,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE7F5E8),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.place_outlined,
+                          color: Color(0xFF075E54),
+                          size: 20,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ServiceRequestShoppingDetails(request: request),
-                    if (hasPickup) ...[
-                      const SizedBox(height: 14),
-                      _addressBlock(
-                        context: context,
-                        sheetContext: sheetContext,
-                        title: srTr('from_location', 'From'),
-                        approx: request.pickupAddressApprox,
-                        full: _pickupFull,
-                        building: request.pickupBuildingName,
-                        floor: request.pickupFloor,
-                        notes: request.pickupLocationNotes,
-                        hasCoords: _hasPickupCoords,
-                        onOpenMap: () => _openPickupMap(context),
-                        icon: Icons.trip_origin,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              srTr('request_details', 'Request details'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.start,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              hint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.start,
+                              textDirection: srTextDirection(context),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF075E54),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (showPrice) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE7F5E8),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${srWholeAmount(quote.total)} ${srTr('currency_short', 'DH')}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF075E54),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 6),
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF075E54),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 14),
-                    _addressBlock(
-                      context: context,
-                      sheetContext: sheetContext,
-                      title: srTr('to_location', 'To'),
-                      approx: request.addressApprox,
-                      full: _dropoffFull,
-                      building: request.buildingName,
-                      floor: request.floor,
-                      notes: null,
-                      hasCoords: _hasDropoffCoords,
-                      onOpenMap: () => _openDropoffMap(context),
-                      icon: Icons.place_outlined,
-                    ),
-                    Builder(
-                      builder: (_) {
-                        final gift = GiftDeliveryInfo.fromPayload(
-                          isGift: request.isGift,
-                          recipientName: request.recipientName,
-                          recipientPhone: request.recipientPhone,
-                          locationNotes: request.locationNotes,
-                          senderName: request.client?.name,
-                          recipientAddress:
-                              request.addressFull ?? request.addressApprox,
-                        );
-                        if (!gift.isGift) return const SizedBox.shrink();
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: GiftDeliveryBanner(
-                            info: gift,
+                  ),
+                ),
+              ),
+              if (_open)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Divider(height: 8),
+                      if (showPrice) ...[
+                        Text(
+                          srTr(
+                            'agreed',
+                            'Agreed {amount} DH',
+                            namedArgs: {
+                              'amount': srWholeAmount(quote.total),
+                            },
                           ),
-                        );
-                      },
-                    ),
-                    if (_locationRevealed) ...[
+                          textAlign: TextAlign.start,
+                          textDirection: srTextDirection(context),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF075E54),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      ServiceRequestShoppingDetails(request: request),
+                      if (hasPickup) ...[
+                        const SizedBox(height: 12),
+                        _addressBlock(
+                          context: context,
+                          title: srTr('from_location', 'From'),
+                          approx: request.pickupAddressApprox,
+                          full: _pickupFull,
+                          building: request.pickupBuildingName,
+                          floor: request.pickupFloor,
+                          notes: request.pickupLocationNotes,
+                          hasCoords: _hasPickupCoords,
+                          onOpenMap: () => _openPickupMap(context),
+                          icon: Icons.trip_origin,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      _addressBlock(
+                        context: context,
+                        title: srTr('to_location', 'To'),
+                        approx: request.addressApprox,
+                        full: _dropoffFull,
+                        building: request.buildingName,
+                        floor: request.floor,
+                        notes: null,
+                        hasCoords: _hasDropoffCoords,
+                        onOpenMap: () => _openDropoffMap(context),
+                        icon: Icons.place_outlined,
+                      ),
                       Builder(
                         builder: (_) {
                           final gift = GiftDeliveryInfo.fromPayload(
@@ -1699,83 +1799,64 @@ class _RequestContextBanner extends StatelessWidget {
                             recipientName: request.recipientName,
                             recipientPhone: request.recipientPhone,
                             locationNotes: request.locationNotes,
+                            senderName: request.client?.name,
+                            recipientAddress:
+                                request.addressFull ?? request.addressApprox,
                           );
-                          final notes = gift.addressNotes?.trim();
-                          if (notes == null || notes.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
+                          if (!gift.isGift) return const SizedBox.shrink();
                           return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              srTr(
-                                'notes',
-                                'Notes: {text}',
-                                namedArgs: {'text': notes},
-                              ),
-                              textAlign: TextAlign.start,
-                              textDirection: srTextDirection(context),
-                            ),
+                            padding: const EdgeInsets.only(top: 12),
+                            child: GiftDeliveryBanner(info: gift),
                           );
                         },
                       ),
-                    ],
-                    if (_locationRevealed &&
-                        _hasDropoffCoords &&
-                        !isDriver) ...[
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                          ),
-                          onPressed: () {
-                            Navigator.pop(sheetContext);
-                            _openDropoffMap(context);
+                      if (_locationRevealed)
+                        Builder(
+                          builder: (_) {
+                            final gift = GiftDeliveryInfo.fromPayload(
+                              isGift: request.isGift,
+                              recipientName: request.recipientName,
+                              recipientPhone: request.recipientPhone,
+                              locationNotes: request.locationNotes,
+                            );
+                            final notes = gift.addressNotes?.trim();
+                            if (notes == null || notes.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                srTr(
+                                  'notes',
+                                  'Notes: {text}',
+                                  namedArgs: {'text': notes},
+                                ),
+                                textAlign: TextAlign.start,
+                                textDirection: srTextDirection(context),
+                              ),
+                            );
                           },
-                          icon: const Icon(Icons.map_outlined),
-                          label: Text(srTr('track_driver', 'Track driver')),
                         ),
-                      ),
+                      if (_locationRevealed &&
+                          _hasDropoffCoords &&
+                          !isDriver) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF075E54),
+                            ),
+                            onPressed: () => _openDropoffMap(context),
+                            icon: const Icon(Icons.navigation_outlined),
+                            label: Text(srTr('track_driver', 'Track driver')),
+                          ),
+                        ),
+                      ],
+                      ..._driverContactRows(context),
                     ],
-                  ],
-                    ),
                   ),
                 ),
-              ),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Icon(
-                _locationRevealed ? Icons.place : Icons.info_outline,
-                size: 16,
-                color: _locationRevealed ? AppColors.primary : AppColors.muted,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _locationSummary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.start,
-                  textDirection: srTextDirection(context),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: _locationRevealed ? AppColors.ink : AppColors.body,
-                    fontWeight:
-                        _locationRevealed ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.keyboard_arrow_down,
-                size: 18,
-                color: AppColors.muted,
-              ),
             ],
           ),
         ),
@@ -2116,173 +2197,6 @@ class _NegotiationBottomBar extends StatelessWidget {
   }
 }
 
-class _AgreedPriceStrip extends StatelessWidget {
-  const _AgreedPriceStrip({
-    required this.quote,
-    required this.request,
-    required this.isDriver,
-    this.currentDriverId,
-  });
-  final ServiceRequestQuote quote;
-  final ServiceRequestModel request;
-  final bool isDriver;
-  final int? currentDriverId;
-
-  void _openDropoffMap(BuildContext context) {
-    openServiceRequestDeliveryMap(
-      context: context,
-      request: request,
-      isDriver: isDriver,
-      currentDriverId: currentDriverId,
-    );
-  }
-
-  void _openPickupMap(BuildContext context) {
-    openServiceRequestPickupMap(
-      context: context,
-      request: request,
-      currentDriverId: currentDriverId,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final toAddress = request.addressFull?.trim();
-    final fromAddress = request.pickupAddressFull?.trim();
-    final hasTo = toAddress != null && toAddress.isNotEmpty;
-    final hasFrom = fromAddress != null && fromAddress.isNotEmpty;
-    final hasDropoffCoords =
-        request.latitude != null && request.longitude != null;
-    final hasPickupCoords =
-        request.pickupLatitude != null && request.pickupLongitude != null;
-    final mapLink = isDriver
-        ? srTr('open_to_map_arrow', 'Open To on map →')
-        : srTr('track_driver_arrow', 'Track driver →');
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFE7F5E8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            srTr(
-              'agreed',
-              'Agreed {amount} DH',
-              namedArgs: {'amount': srWholeAmount(quote.total)},
-            ),
-            textAlign: TextAlign.start,
-            textDirection: srTextDirection(context),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.success,
-            ),
-          ),
-          if (hasFrom) ...[
-            const SizedBox(height: 2),
-            Text(
-              '${srTr('from_location', 'From')}: $fromAddress',
-              textAlign: TextAlign.start,
-              textDirection: srTextDirection(context),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.ink,
-              ),
-            ),
-          ],
-          if (hasTo) ...[
-            const SizedBox(height: 2),
-            Text(
-              '${srTr('to_location', 'To')}: $toAddress',
-              textAlign: TextAlign.start,
-              textDirection: srTextDirection(context),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.ink,
-              ),
-            ),
-          ],
-          if (isDriver && hasPickupCoords) ...[
-            const SizedBox(height: 2),
-            GestureDetector(
-              onTap: () => _openPickupMap(context),
-              child: Text(
-                srTr('open_from_map_arrow', 'Open From on map →'),
-                textAlign: TextAlign.start,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ],
-          if (hasDropoffCoords) ...[
-            const SizedBox(height: 2),
-            GestureDetector(
-              onTap: () => _openDropoffMap(context),
-              child: Text(
-                mapLink,
-                textAlign: TextAlign.start,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ],
-          if (isDriver) ..._driverContactRows(context),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _driverContactRows(BuildContext context) {
-    final rows = <Widget>[];
-
-    // Someone else → recipient; for me → client.
-    final contactPhone = request.driverContactPhone?.trim();
-    if (contactPhone != null && contactPhone.isNotEmpty) {
-      final label = request.isGift
-          ? srTr('call_recipient', 'Call recipient')
-          : srTr('call_customer', 'Call customer');
-      final name = request.driverContactLabel;
-      rows.add(const SizedBox(height: 6));
-      rows.add(
-        _PhoneCallRow(
-          phone: contactPhone,
-          name: name,
-          callLabel: label,
-        ),
-      );
-    }
-
-    // Gift: also allow calling the sender (client) when available.
-    if (request.isGift) {
-      final senderPhone = request.client?.phone?.trim();
-      final recipient = request.recipientPhone?.trim();
-      if (senderPhone != null &&
-          senderPhone.isNotEmpty &&
-          senderPhone != recipient) {
-        rows.add(const SizedBox(height: 4));
-        rows.add(
-          _PhoneCallRow(
-            phone: senderPhone,
-            name: request.client?.name,
-            callLabel: srTr('call_sender', 'Call sender'),
-          ),
-        );
-      }
-    }
-
-    return rows;
-  }
-}
-
 class _PhoneCallRow extends StatelessWidget {
   const _PhoneCallRow({
     required this.phone,
@@ -2392,7 +2306,7 @@ class _AwaitingClientConfirmBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom =
-        includeBottomSafePad ? MediaQuery.of(context).padding.bottom : 0.0;
+        includeBottomSafePad ? systemNavInset(context) : 0.0;
     return Material(
       color: const Color(0xFFFFF8E8),
       elevation: 6,
@@ -2454,7 +2368,7 @@ class _CompletionActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom =
-        includeBottomSafePad ? MediaQuery.of(context).padding.bottom : 0.0;
+        includeBottomSafePad ? systemNavInset(context) : 0.0;
     final label = isClientConfirm
         ? srTr('confirm', 'Confirm')
         : srTr('done', 'Done');
@@ -2636,7 +2550,7 @@ class _ComposerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).padding.bottom;
+    final bottom = systemNavInset(context);
     return Container(
       color: const Color(0xFFF0F0F0),
       padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottom),
@@ -2924,21 +2838,21 @@ class _ChatBubble extends StatelessWidget {
                         ),
                       ),
                       if (_imageCaption(message).isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-                        child: Text(
-                          _imageCaption(message),
-                          textAlign: TextAlign.start,
-                          textDirection: srTextDirection(context),
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.3,
-                            color: AppColors.ink.withValues(
-                              alpha: (pending || failed) ? 0.75 : 1,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                          child: Text(
+                            _imageCaption(message),
+                            textAlign: TextAlign.start,
+                            textDirection: srTextDirection(context),
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.3,
+                              color: AppColors.ink.withValues(
+                                alpha: (pending || failed) ? 0.75 : 1,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ] else
                       Text(
                         message.body,
@@ -3022,15 +2936,12 @@ class _ChatBubble extends StatelessWidget {
       ),
     );
   }
+
+  String _imageCaption(ServiceRequestMessage message) {
+    return message.meta?['caption']?.toString().trim() ?? '';
+  }
 }
 
-String _imageCaption(ServiceRequestMessage message) {
-  final raw = message.meta?['caption']?.toString().trim() ?? '';
-  if (raw.isEmpty || raw.toLowerCase() == 'null') return '';
-  return raw;
-}
-
-/// Preview before send. Pops the caption text to send, or null to close.
 class _PhotoCaptionPage extends StatefulWidget {
   const _PhotoCaptionPage({required this.filePath});
 
@@ -3041,29 +2952,27 @@ class _PhotoCaptionPage extends StatefulWidget {
 }
 
 class _PhotoCaptionPageState extends State<_PhotoCaptionPage> {
-  final _caption = TextEditingController();
+  final _controller = TextEditingController();
 
   @override
   void dispose() {
-    _caption.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       backgroundColor: Colors.black,
-      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        elevation: 0,
+        title: Text(srTr('photo_caption_hint', 'Add a caption')),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: InteractiveViewer(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
               child: Center(
                 child: Image.file(
                   File(widget.filePath),
@@ -3071,65 +2980,43 @@ class _PhotoCaptionPageState extends State<_PhotoCaptionPage> {
                 ),
               ),
             ),
-          ),
-          Material(
-            color: const Color(0xFF1F2C34),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + bottom),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: _caption,
-                      minLines: 1,
-                      maxLines: 4,
+                      controller: _controller,
                       maxLength: 500,
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                      textDirection: srTextDirection(context),
+                      style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         counterText: '',
                         hintText: srTr('photo_caption_hint', 'Add a caption'),
-                        hintStyle: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.55),
-                        ),
+                        hintStyle: const TextStyle(color: Colors.white70),
                         filled: true,
-                        fillColor: const Color(0xFF2A3942),
+                        fillColor: const Color(0xFF1F2C34),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Material(
-                    color: const Color(0xFF075E54),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () =>
-                          Navigator.of(context).pop(_caption.text.trim()),
-                      child: const SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF075E54),
+                      foregroundColor: Colors.white,
                     ),
+                    onPressed: () =>
+                        Navigator.pop(context, _controller.text.trim()),
+                    icon: const Icon(Icons.send_rounded),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

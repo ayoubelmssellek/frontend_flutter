@@ -23,6 +23,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:http/http.dart' as http;
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:food_app/providers/age_verification_provider.dart';
 import 'package:food_app/providers/cart/cart_complementary_provider.dart';
@@ -2047,7 +2048,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             final displayedFinalPrice = finalPrice * effectiveQty;
             final displayedBasePrice = basePrice * effectiveQty;
             return Container(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + systemNavInset(context),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

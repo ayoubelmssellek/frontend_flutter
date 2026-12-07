@@ -41,6 +41,7 @@ class CustomNetworkImage extends StatelessWidget {
   final BoxFit fit;
   final BorderRadius? borderRadius;
   final String placeholder;
+  final bool calmPlaceholder;
   final Widget Function(BuildContext, Object?, StackTrace?)? errorBuilder;
 
   const CustomNetworkImage({
@@ -51,6 +52,7 @@ class CustomNetworkImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.borderRadius,
     this.placeholder = 'default',
+    this.calmPlaceholder = false,
     this.errorBuilder,
   });
 
@@ -72,7 +74,9 @@ class CustomNetworkImage extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      fadeInDuration: const Duration(milliseconds: 300), // ✅ Smooth fade in on first load
+      fadeInDuration: calmPlaceholder
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       fadeOutDuration: Duration.zero,
       placeholderFadeInDuration: Duration.zero,
       imageBuilder: (context, imageProvider) => Container(
@@ -86,7 +90,12 @@ class CustomNetworkImage extends StatelessWidget {
         ),
       ),
       // ✅ Show shimmer animation while downloading for first time
-      placeholder: (context, url) => _buildShimmerLoading(),
+      placeholder: (context, url) => calmPlaceholder
+          ? ColoredBox(
+              color: Colors.white,
+              child: SizedBox(width: width, height: height),
+            )
+          : _buildShimmerLoading(),
       errorWidget: (context, url, error) {
         if (errorBuilder != null) {
           return errorBuilder!(context, error, null);

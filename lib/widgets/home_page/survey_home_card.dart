@@ -5,6 +5,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/models/survey_model.dart';
 import 'package:food_app/providers/survey_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -311,7 +312,7 @@ class _SurveyAnswerSheetState extends ConsumerState<_SurveyAnswerSheet> {
   @override
   Widget build(BuildContext context) {
     context.locale;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final bottom = sheetBottomInset(context);
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(

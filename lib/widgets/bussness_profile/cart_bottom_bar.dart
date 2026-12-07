@@ -6,6 +6,7 @@ import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/providers/cart/cart_complementary_provider.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 
 class CartBottomBar extends ConsumerWidget {
@@ -33,6 +34,7 @@ class CartBottomBar extends ConsumerWidget {
       ),
       child: SafeArea(
         top: false,
+        minimum: EdgeInsets.only(bottom: systemNavInset(context)),
         child: ElevatedButton(
           onPressed: () => openCartCheckoutOrWeighableRequest(context, ref),
           style: ElevatedButton.styleFrom(

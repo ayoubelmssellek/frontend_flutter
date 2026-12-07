@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 
 class StoreSuggestionBottomSheet extends StatefulWidget {
   final Function(String) onSuggestStore;
@@ -129,7 +130,7 @@ RegExp(r'''on\w+\s*=\s*["'][^"']*["']''', caseSensitive: false),      // HTML ev
       ),
       child: SingleChildScrollView(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          bottom: sheetBottomInset(context) + 20,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

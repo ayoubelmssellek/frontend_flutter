@@ -2810,6 +2810,8 @@
     "sender_location": "Sender location",
     "price_offer": "Price offer",
     "request_details": "Request details",
+    "details_open_hint": "Tap to see the price, places, and tracking",
+    "details_open_hint_early": "Tap to see this request",
     "area_approx": "Area (approx)",
     "full_address_locked": "Full address unlocks after the client accepts your price offer.",
     "street_missing": "Street text missing — open the in-app map.",

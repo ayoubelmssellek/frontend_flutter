@@ -2803,6 +2803,8 @@
     "sender_location": "Adresse de l'expediteur",
     "price_offer": "Offre de prix",
     "request_details": "Details de la demande",
+    "details_open_hint": "Appuyez pour le prix, les lieux et le suivi",
+    "details_open_hint_early": "Appuyez pour voir cette demande",
     "area_approx": "Zone (approx.)",
     "full_address_locked": "L'adresse complete s'affiche apres acceptation de l'offre.",
     "street_missing": "Pas de texte d'adresse — ouvrez la carte de l'app.",

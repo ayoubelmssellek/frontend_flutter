@@ -309,7 +309,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
     // Data-only messages must carry real title/body inside the data map.
     final String title = data['title']?.toString().trim() ?? '';
-    final String body = chatNotificationBody(data['body']?.toString().trim() ?? '');
+    final String body = data['body']?.toString().trim() ?? '';
     _fcmDebug(
       'background resolved title="$title" body="$body" rawData=$data notificationTitle=${message.notification?.title} notificationBody=${message.notification?.body}',
     );

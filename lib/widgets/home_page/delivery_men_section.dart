@@ -7,6 +7,7 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/widgets/home_page/image_viewer_dialog.dart';
 import 'delivery_man_card.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 
 
 String _tr(String key, String fallback) {
@@ -69,6 +70,7 @@ class _DeliveryMenSectionState extends ConsumerState<DeliveryMenSection> {
   Widget _buildDriverDetailsSheet(DeliveryDriver driver, WidgetRef sheetRef) {
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
+      padding: EdgeInsets.only(bottom: systemNavInset(context)),
       decoration: const BoxDecoration(
         color: white,
         borderRadius: BorderRadius.only(

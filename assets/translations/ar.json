@@ -2814,6 +2814,8 @@
     "sender_location": "موقع المرسل",
     "price_offer": "عرض السعر",
     "request_details": "تفاصيل الطلب",
+    "details_open_hint": "اضغط لرؤية السعر والمكان والتتبع",
+    "details_open_hint_early": "اضغط لرؤية تفاصيل هذا الطلب",
     "area_approx": "المنطقة (تقريبي)",
     "full_address_locked": "يُفتح العنوان الكامل بعد قبول العميل لعرض السعر.",
     "street_missing": "لا يوجد نص للعنوان — افتح خريطة التطبيق.",

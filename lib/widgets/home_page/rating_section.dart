@@ -7,6 +7,7 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/rating_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/widgets/home_page/api_section_width_reveal.dart';
 
 
@@ -664,7 +665,7 @@ class _RatingSectionState extends ConsumerState<RatingSection> {
                         ),
                         ),
 
-                        const SizedBox(height: 16),
+                        SizedBox(height: 16 + systemNavInset(context)),
                       ],
                     ),
                   ),

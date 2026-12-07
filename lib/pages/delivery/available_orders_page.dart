@@ -17,6 +17,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
+import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
@@ -1261,6 +1262,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
+      padding: EdgeInsets.only(bottom: systemNavInset(context)),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),

@@ -7,6 +7,7 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/rating_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/theme/system_inset.dart';
 
 /// Same rating UX as the home order card — stars + optional comment.
 class DriverRatingBottomSheet {
@@ -429,7 +430,7 @@ class _DriverRatingSheetBodyState extends State<_DriverRatingSheetBody> {
                 ],
               ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12 + systemNavInset(context)),
             ],
           ),
         ),

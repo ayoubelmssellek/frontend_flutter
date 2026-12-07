@@ -4,6 +4,7 @@ import 'package:food_app/theme/app_radii.dart';
 import 'package:food_app/theme/app_shadows.dart';
 import 'package:food_app/theme/app_spacing.dart';
 import 'package:food_app/theme/app_text_styles.dart';
+import 'package:food_app/theme/system_inset.dart';
 
 /// One shared popup style for the whole app.
 class AppDialog extends StatelessWidget {
@@ -485,6 +486,7 @@ class AppBottomSheet extends StatelessWidget {
         ),
         child: SafeArea(
           top: false,
+          minimum: EdgeInsets.only(bottom: systemNavInset(context)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
