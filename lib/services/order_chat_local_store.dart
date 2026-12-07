@@ -330,6 +330,8 @@ class OrderChatLocalStore {
     required String clientMsgId,
     required String body,
     required String senderRole,
+    String type = 'text',
+    String caption = '',
   }) async {
     final list = List<OrderChatOutboxEntry>.from(await loadOutbox());
     if (list.any((e) => e.clientMsgId == clientMsgId)) return;
@@ -339,6 +341,8 @@ class OrderChatLocalStore {
         clientMsgId: clientMsgId,
         body: body,
         senderRole: senderRole,
+        type: type,
+        caption: caption.trim(),
         enqueuedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
@@ -359,12 +363,16 @@ class OrderChatOutboxEntry {
     required this.body,
     required this.senderRole,
     required this.enqueuedAtMs,
+    this.type = 'text',
+    this.caption = '',
   });
 
   final int orderId;
   final String clientMsgId;
   final String body;
   final String senderRole;
+  final String type;
+  final String caption;
   final int enqueuedAtMs;
 
   factory OrderChatOutboxEntry.fromJson(Map<String, dynamic> json) {
@@ -373,6 +381,8 @@ class OrderChatOutboxEntry {
       clientMsgId: (json['client_msg_id'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
       senderRole: (json['sender_role'] ?? 'client').toString(),
+      type: (json['type'] ?? 'text').toString(),
+      caption: (json['caption'] ?? '').toString(),
       enqueuedAtMs: int.tryParse('${json['enqueued_at_ms']}') ?? 0,
     );
   }
@@ -382,6 +392,8 @@ class OrderChatOutboxEntry {
         'client_msg_id': clientMsgId,
         'body': body,
         'sender_role': senderRole,
+        'type': type,
+        'caption': caption,
         'enqueued_at_ms': enqueuedAtMs,
       };
 }

@@ -73,10 +73,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   void _debug(String message) {}
 
   void _startApiFallback() {
-    if (_apiFallbackTimer != null) return;
-    _debug('orders refresh timer start');
-    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (!mounted) {
+    if (_apiFallbackTimer != null || _rtdbLive) return;
+    _debug('API fallback START (Firebase down)');
+    _apiFallbackTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted || _rtdbLive) {
         _stopApiFallback();
         return;
       }
@@ -94,7 +94,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   }
 
   void _markRtdbLive() {
+    if (_rtdbLive) return;
     _rtdbLive = true;
+    _stopApiFallback();
   }
 
   Map<String, dynamic> _parseFcmJsonMap(dynamic value) {
@@ -211,7 +213,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     _debug('init bootstrapped=$bootstrapped');
     _setupFirebaseMessaging();
     _setupRealtimeOrderEvents();
-    _startApiFallback();
     unawaited(_prepareFirstLists(bootstrapped: bootstrapped));
   }
 
@@ -451,16 +452,11 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         'RTDB $stream key=${event.snapshot.key} orderId=$orderId status=$status action=$action updatedAt=$updatedAt data=$data',
       );
 
-      final alreadyShown = orderId != null &&
-          ref.read(availableOrdersProvider).any((order) => order.id == orderId);
-      if (_isOldRealtimeEvent(updatedAt) &&
-          (stream != 'onChildChanged' || alreadyShown)) {
-        if (alreadyShown || action != 'add_order') {
-          _debug(
-            'RTDB ignored stale event orderId=$orderId updatedAt=$updatedAt listenerStartedAt=$_orderEventsListenStartedAtMs',
-          );
-          return;
-        }
+      if (_isOldRealtimeEvent(updatedAt)) {
+        _debug(
+          'RTDB ignored stale event orderId=$orderId updatedAt=$updatedAt listenerStartedAt=$_orderEventsListenStartedAtMs',
+        );
+        return;
       }
 
       if (orderId == null) {
@@ -474,31 +470,11 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
           action == 'remove_available_order') {
         _debug('RTDB remove orderId=$orderId status=$status action=$action');
         _handleOrderAcceptedByOtherDriver(orderId);
-        return;
+      } else {
+        _debug(
+          'RTDB ignored event orderId=$orderId status=$status action=$action',
+        );
       }
-
-      if (action == 'add_order' || status == 'pending') {
-        final assigned = int.tryParse(
-              data['assignedDriverId']?.toString() ?? '',
-            ) ??
-            int.tryParse(data['assigned_driver_id']?.toString() ?? '');
-        if (assigned != null &&
-            assigned > 0 &&
-            _currentUserId != null &&
-            assigned != _currentUserId) {
-          _debug(
-            'RTDB add ignored for other driver orderId=$orderId assigned=$assigned current=$_currentUserId',
-          );
-          return;
-        }
-        _debug('RTDB add orderId=$orderId — reload available orders');
-        unawaited(_loadAvailableOrders());
-        return;
-      }
-
-      _debug(
-        'RTDB ignored event orderId=$orderId status=$status action=$action',
-      );
     } catch (e) {
       _debug('RTDB handler exception=$e');
     }

@@ -1,17 +1,21 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/chat_unread_provider.dart';
+import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/order_chat_controller.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
+import 'package:image_picker/image_picker.dart';
 
 /// WhatsApp-style order chat (client ↔ driver). No offer/price UI.
 class OrderChatPage extends StatefulWidget {
@@ -53,6 +57,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   List<ServiceRequestMessage> _messages = const [];
   bool _stickToBottom = true;
+  bool _uploadingPhoto = false;
   StreamSubscription<List<ServiceRequestMessage>>? _messagesSub;
 
   String get _myRole => widget.isDriver ? 'driver' : 'client';
@@ -134,6 +139,96 @@ class _OrderChatPageState extends State<OrderChatPage> {
     _textController.clear();
     _stickToBottom = true;
     await _chat.send(widget.orderId, text, senderRole: _myRole);
+  }
+
+  Future<void> _attachPhoto() async {
+    if (!widget.allowSend || _uploadingPhoto) return;
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(srTr('photo_camera', 'Camera')),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(_pickAndSendPhoto(ImageSource.camera));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(srTr('photo_gallery', 'Gallery')),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(_pickAndSendPhoto(ImageSource.gallery));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndSendPhoto(ImageSource source) async {
+    if (!widget.allowSend || _uploadingPhoto) return;
+    try {
+      final picker = ImagePicker();
+      final image = await picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 82,
+      );
+      if (image == null || !mounted) return;
+
+      final caption = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => _OrderPhotoCaptionPage(filePath: image.path),
+        ),
+      );
+      if (caption == null || !mounted) return;
+
+      setState(() => _uploadingPhoto = true);
+      final uploaded = await ProviderScope.containerOf(context)
+          .read(serviceRequestRepositoryProvider)
+          .uploadPhoto(File(image.path));
+      if (!mounted) return;
+
+      final path = uploaded['path']?.toString();
+      if (uploaded['success'] != true || path == null || path.isEmpty) {
+        setState(() => _uploadingPhoto = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(srTr('photo_upload_failed', 'Could not upload photo')),
+          ),
+        );
+        return;
+      }
+
+      _stickToBottom = true;
+      await _chat.send(
+        widget.orderId,
+        path,
+        senderRole: _myRole,
+        type: 'image',
+        caption: caption,
+      );
+      if (mounted) setState(() => _uploadingPhoto = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _uploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(srTr('photo_upload_failed', 'Could not upload photo')),
+        ),
+      );
+    }
   }
 
   @override
@@ -254,6 +349,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
                       controller: _textController,
                       focusNode: _focusNode,
                       onSend: _send,
+                      onAttach: _attachPhoto,
+                      attachEnabled: !_uploadingPhoto,
                       hint: _tr('order_chat.hint', 'Type a message'),
                     )
                   : Material(
@@ -291,13 +388,17 @@ class _Composer extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.onSend,
+    required this.onAttach,
     required this.hint,
+    this.attachEnabled = true,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSend;
+  final VoidCallback onAttach;
   final String hint;
+  final bool attachEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -308,7 +409,27 @@ class _Composer extends StatelessWidget {
         color: const Color(0xFFF0F2F5),
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: attachEnabled ? onAttach : null,
+                child: SizedBox(
+                  width: 40,
+                  height: 44,
+                  child: Icon(
+                    Icons.attach_file_rounded,
+                    color: attachEnabled
+                        ? const Color(0xFF54656F)
+                        : AppColors.mutedSoft,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ),
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -420,6 +541,8 @@ class _OrderBubble extends StatelessWidget {
     final pending = message.isPending;
     final failed = message.isFailed;
     final maxBubble = MediaQuery.of(context).size.width * 0.78;
+    final isImage = message.type == 'image';
+    final caption = message.meta?['caption']?.toString().trim() ?? '';
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
@@ -434,7 +557,9 @@ class _OrderBubble extends StatelessWidget {
               onTap: onRetry,
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 2),
-                padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                padding: isImage
+                    ? const EdgeInsets.fromLTRB(4, 4, 4, 4)
+                    : const EdgeInsets.fromLTRB(10, 6, 10, 4),
                 decoration: BoxDecoration(
                   color: isMine ? bubbleMine : bubbleTheirs,
                   borderRadius: BorderRadius.only(
@@ -448,16 +573,75 @@ class _OrderBubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      message.body,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.3,
-                        color: AppColors.ink.withValues(
-                          alpha: (pending || failed) ? 0.75 : 1,
+                    if (isImage) ...[
+                      GestureDetector(
+                        onTap: () {
+                          final url = ImageHelper.getImageUrl(message.body);
+                          if (url.isEmpty) return;
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => Scaffold(
+                                backgroundColor: Colors.black,
+                                appBar: AppBar(
+                                  backgroundColor: Colors.black,
+                                  foregroundColor: Colors.white,
+                                ),
+                                body: Center(
+                                  child: InteractiveViewer(
+                                    child: Image.network(
+                                      url,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            ImageHelper.getImageUrl(message.body),
+                            width: maxBubble - 8,
+                            height: 220,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: maxBubble - 8,
+                              height: 120,
+                              alignment: Alignment.center,
+                              color: Colors.black12,
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (caption.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+                          child: Text(
+                            caption,
+                            textAlign: TextAlign.start,
+                            textDirection: srTextDirection(context),
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.3,
+                              color: AppColors.ink.withValues(
+                                alpha: (pending || failed) ? 0.75 : 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ] else
+                      Text(
+                        message.body,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.3,
+                          color: AppColors.ink.withValues(
+                            alpha: (pending || failed) ? 0.75 : 1,
+                          ),
+                        ),
+                      ),
                     if (message.wasRedacted)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
@@ -509,6 +693,86 @@ class _OrderBubble extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderPhotoCaptionPage extends StatefulWidget {
+  const _OrderPhotoCaptionPage({required this.filePath});
+
+  final String filePath;
+
+  @override
+  State<_OrderPhotoCaptionPage> createState() => _OrderPhotoCaptionPageState();
+}
+
+class _OrderPhotoCaptionPageState extends State<_OrderPhotoCaptionPage> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(srTr('photo_caption_hint', 'Add a caption')),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: Image.file(
+                  File(widget.filePath),
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      maxLength: 500,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: srTr('photo_caption_hint', 'Add a caption'),
+                        hintStyle: const TextStyle(color: Colors.white70),
+                        filled: true,
+                        fillColor: const Color(0xFF1F2C34),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF075E54),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () =>
+                        Navigator.pop(context, _controller.text.trim()),
+                    icon: const Icon(Icons.send_rounded),
+                  ),
+                ],
               ),
             ),
           ],

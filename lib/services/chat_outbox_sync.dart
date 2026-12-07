@@ -205,6 +205,8 @@ class ChatOutboxSync {
         entry.orderId,
         entry.body,
         clientMsgId: entry.clientMsgId,
+        type: entry.type,
+        caption: entry.caption,
       );
 
       ServiceRequestMessage? server;

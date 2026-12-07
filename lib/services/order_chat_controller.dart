@@ -502,19 +502,25 @@ class OrderChatController {
     int orderId,
     String body, {
     required String senderRole,
+    String type = 'text',
+    String caption = '',
   }) async {
     final clientMsgId = _uuid.v4();
     final tempId = _tempSeq--;
+    final note = caption.trim();
     final optimistic = ServiceRequestMessage(
       id: tempId,
-      type: 'text',
+      type: type,
       body: body,
       senderRole: senderRole,
       createdAt: DateTime.now().toIso8601String(),
       threadId: orderId,
       localStatus: 'pending',
       clientMsgId: clientMsgId,
-      meta: {'client_msg_id': clientMsgId},
+      meta: {
+        'client_msg_id': clientMsgId,
+        if (note.isNotEmpty) 'caption': note,
+      },
     );
 
     _byKey[_keyFor(optimistic)] = optimistic;
@@ -524,6 +530,8 @@ class OrderChatController {
       clientMsgId: clientMsgId,
       body: body,
       senderRole: senderRole,
+      type: type,
+      caption: note,
     );
     await _persistCurrent();
 
@@ -534,6 +542,8 @@ class OrderChatController {
         clientMsgId: clientMsgId,
         body: body,
         senderRole: senderRole,
+        type: type,
+        caption: note,
         enqueuedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );
@@ -551,6 +561,7 @@ class OrderChatController {
     final key = 'c:$clientMsgId';
     final existing = _byKey[key];
     if (existing == null) return;
+    final note = existing.meta?['caption']?.toString().trim() ?? '';
     _byKey[key] = existing.copyWith(localStatus: 'pending');
     _emit();
     await _store.enqueueOutbox(
@@ -558,6 +569,8 @@ class OrderChatController {
       clientMsgId: clientMsgId,
       body: existing.body,
       senderRole: existing.senderRole,
+      type: existing.type,
+      caption: note,
     );
     await _persistCurrent();
     await _deliverOne(
@@ -566,6 +579,8 @@ class OrderChatController {
         clientMsgId: clientMsgId,
         body: existing.body,
         senderRole: existing.senderRole,
+        type: existing.type,
+        caption: note,
         enqueuedAtMs: DateTime.now().millisecondsSinceEpoch,
       ),
     );

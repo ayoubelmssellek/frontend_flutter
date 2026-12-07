@@ -461,7 +461,10 @@ class OrderRepository {
     int orderId,
     String body, {
     String? clientMsgId,
+    String type = 'text',
+    String caption = '',
   }) async {
+    final note = caption.trim();
     Future<Map<String, dynamic>> post({required bool includeClientId}) async {
       try {
         await ApiClient.setAuthHeader();
@@ -469,6 +472,8 @@ class OrderRepository {
           '/orders/$orderId/messages',
           data: {
             'body': body,
+            'type': type,
+            if (note.isNotEmpty) 'caption': note,
             if (includeClientId &&
                 clientMsgId != null &&
                 clientMsgId.isNotEmpty)
