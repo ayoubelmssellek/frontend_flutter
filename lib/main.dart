@@ -397,23 +397,66 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   }
 }
 
-/// Shown only while cold-start auth resolves the correct role home.
-class _AppStartSplash extends StatelessWidget {
+/// Same picture as the native splash, then a small pulse.
+/// First frame is scale 1 so the handoff does not jump.
+class _AppStartSplash extends StatefulWidget {
   const _AppStartSplash();
 
   @override
+  State<_AppStartSplash> createState() => _AppStartSplashState();
+}
+
+class _AppStartSplashState extends State<_AppStartSplash>
+    with SingleTickerProviderStateMixin {
+  static const _splashYellow = Color(0xFFCFC000);
+
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _scale = Tween<double>(begin: 1.0, end: 1.08).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    _controller.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: AppColors.cream,
+    return Scaffold(
+      backgroundColor: _splashYellow,
       body: Center(
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: AppColors.primary,
-          ),
-        ),
+        child: _SplashLogo(scale: _scale),
+      ),
+    );
+  }
+}
+
+class _SplashLogo extends StatelessWidget {
+  const _SplashLogo({required this.scale});
+
+  final Animation<double> scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: scale,
+      child: Image.asset(
+        'assets/images/splash_img.png',
+        width: 200,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
       ),
     );
   }

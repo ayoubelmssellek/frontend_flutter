@@ -127,11 +127,16 @@ class _LoginPageState extends ConsumerState<LoginPage>
       // Clear old data
       await _clearOldUserData();
 
-      // Do not attach FCM until role is known — avoids overwriting the
-      // dedicated driver-app token when a driver/admin logs into the client.
+      // Do not attach FCM while migration can still reject a driver — that
+      // would overwrite the dedicated driver-app token. In-app driver mode
+      // sends it with login so this account gets the token in the same call.
       final creds = <String, String>{
         'number_phone': phone,
         'password': password,
+        if (!DriverAppMigrationConfig.isEnabled &&
+            fcmToken != null &&
+            fcmToken.length >= 20)
+          'fcm_token': fcmToken,
       };
 
       final result = await ref.read(loginProvider(creds).future);
@@ -211,13 +216,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       }
 
       if (!DriverAppMigrationConfig.shouldSkipClientFcmRegistration(role)) {
-        if (fcmToken != null && fcmToken.length >= 20) {
-          // ignore: unawaited_futures
-          ref.read(updateFcmTokenProvider(fcmToken).future);
-        } else {
-          // ignore: unawaited_futures
-          _sendFcmTokenFallback();
-        }
+        await _saveFcmTokenForLoggedInUser(fcmToken);
       }
 
       ref.invalidate(currentUserProvider);
@@ -245,12 +244,16 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
-  /// Used only when login could not include fcm_token (rare).
-  Future<void> _sendFcmTokenFallback() async {
+  /// Always POST /update-fcm-token for this login. The provider caches by
+  /// token string, so a second account on the same phone would skip the save.
+  Future<void> _saveFcmTokenForLoggedInUser(String? fcmToken) async {
     try {
-      final fcmToken = await resolveFcmToken();
-      if (fcmToken == null || fcmToken.length < 20) return;
-      await ref.read(updateFcmTokenProvider(fcmToken).future);
+      var token = fcmToken;
+      if (token == null || token.length < 20) {
+        token = await resolveFcmToken();
+      }
+      if (token == null || token.length < 20) return;
+      await ref.read(authRepositoryProvider).updateFcmToken(token);
     } catch (_) {}
   }
 
@@ -300,8 +303,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   }
 
   Future<void> _sendFcmTokenForUser(Map<String, dynamic> userData) async {
-    // Kept for any leftover call sites; login now sends fcm_token in /login.
-    await _sendFcmTokenFallback();
+    await _saveFcmTokenForLoggedInUser(_fcmToken);
   }
 
   @override

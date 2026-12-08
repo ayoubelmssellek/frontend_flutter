@@ -7,6 +7,24 @@ class DeliveryProfileHeader extends StatelessWidget {
 
   const DeliveryProfileHeader({super.key, required this.userData});
 
+  String _roleLabel(String roleName) {
+    const driverRoles = {
+      'delivery',
+      'delivery_driver',
+      'delivery_man',
+      'delivery_admin',
+      'admin_delivery_driver',
+      'driver_admin',
+    };
+    const fallback = 'delivery_profile_header.role_delivery_driver';
+    final normalized = roleName.toLowerCase().trim();
+    final key = driverRoles.contains(normalized)
+        ? fallback
+        : 'delivery_profile_header.role_$normalized';
+    final text = key.tr();
+    return text == key ? fallback.tr() : text;
+  }
+
   String _getDefaultAvatar(String name) {
     final encodedName = Uri.encodeComponent(name);
     return 'https://ui-avatars.com/api/?name=$encodedName&background=FF5722&color=fff&size=200';
@@ -18,16 +36,14 @@ class DeliveryProfileHeader extends StatelessWidget {
     final deliveryDriver = user['delivery_driver'] ?? {};
 
     final userName = user['name'] ?? 'delivery_profile_header.driver'.tr();
-    final roleName = user['role_name'] ?? 'delivery_driver';
+    final roleName = (user['role_name'] ?? 'delivery_driver').toString();
 
     final avatarPath = deliveryDriver['avatar'];
     final avatarUrl = avatarPath != null
         ? ImageHelper.getImageUrl(avatarPath)
         : _getDefaultAvatar(userName);
 
-    // Traduction du rôle
-    final roleKey = 'delivery_profile_header.role_$roleName';
-    final roleText = roleKey.tr();
+    final roleText = _roleLabel(roleName);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
