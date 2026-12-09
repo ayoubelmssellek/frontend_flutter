@@ -45,9 +45,6 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
 
   // Reduce platform-view crashes on some Android devices by forcing
   // hybrid composition for Google Maps.
