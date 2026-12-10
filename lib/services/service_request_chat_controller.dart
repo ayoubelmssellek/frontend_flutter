@@ -63,6 +63,7 @@ class ServiceRequestChatController {
   int _tempSeq = -1;
   /// True while Firebase RTDB is the live channel (no API polling).
   bool _rtdbLive = false;
+  bool _rtdbAuthRetried = false;
   String? _lastMetaFingerprint;
   int _startGen = 0;
 
@@ -108,6 +109,7 @@ class ServiceRequestChatController {
         _sub != null) {
       return;
     }
+    _rtdbAuthRetried = false;
 
     _requestId = requestId;
     if (room != null && room.isNotEmpty) {
@@ -252,12 +254,7 @@ class ServiceRequestChatController {
           }
         }
       }, onError: (Object e) {
-        _rtdbLive = false;
-        unawaited(_sub?.cancel());
-        _sub = null;
-        unawaited(_metaSub?.cancel());
-        _metaSub = null;
-        _startPollingFallback(requestId);
+        unawaited(_onRtdbLost(requestId));
       });
 
       await _attachRoomMeta(room);
@@ -269,6 +266,28 @@ class ServiceRequestChatController {
       _rtdbLive = false;
       return false;
     }
+  }
+
+  /// A denied listener means this phone is still Firebase-signed-in as
+  /// someone else. Sign in as this account once, then listen again.
+  /// If that still fails, load the thread now instead of waiting out the poll.
+  Future<void> _onRtdbLost(int requestId) async {
+    _rtdbLive = false;
+    await _sub?.cancel();
+    _sub = null;
+    await _metaSub?.cancel();
+    _metaSub = null;
+    if (!_rtdbAuthRetried) {
+      _rtdbAuthRetried = true;
+      FirebaseAuthService.forgetAlignedUser();
+      final live = await _attachRtdb(requestId, chatRoomId: _chatRoomId);
+      if (live) {
+        _stopPolling();
+        return;
+      }
+    }
+    await _loadFromApi(requestId);
+    _startPollingFallback(requestId);
   }
 
   Future<void> _attachRoomMeta(String room) async {

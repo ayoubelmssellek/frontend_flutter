@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/core/api_client.dart';
+import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/ai_chat/ai_shopping_chat_page.dart';
@@ -50,6 +51,15 @@ class AuthRepository {
       }
 
       await storage.write(key: 'isLogged', value: 'true');
+    } catch (_) {}
+  }
+
+  /// The phone may still be signed into Firebase as the previous account.
+  /// Chat rules only allow the two members, so this account must replace that user.
+  Future<void> _alignFirebaseToThisAccount() async {
+    try {
+      FirebaseAuthService.forgetAlignedUser();
+      await FirebaseAuthService.ensureSignedInForAppUser();
     } catch (_) {}
   }
 
@@ -114,6 +124,7 @@ class AuthRepository {
       await SecureStorage.setToken(token);
       await ApiClient.setAuthHeader();
       await _persistUserSnapshot(user: user);
+      await _alignFirebaseToThisAccount();
 
       return {
         'success': true,
@@ -177,6 +188,7 @@ class AuthRepository {
                 ? Map<String, dynamic>.from(data['data'])
                 : null);
       await _persistUserSnapshot(user: user, fallbackRole: 'client');
+      await _alignFirebaseToThisAccount();
 
       return {
         'success': true,
@@ -255,6 +267,7 @@ class AuthRepository {
             ? Map<String, dynamic>.from(data['user'])
             : null;
         await _persistUserSnapshot(user: user, fallbackRole: 'delivery_driver');
+        await _alignFirebaseToThisAccount();
 
         return {
           'success': true,
@@ -358,6 +371,9 @@ class AuthRepository {
     await SecureStorage.deleteToken();
     await _clearUserSnapshot();
     ApiClient.clearAuthHeader();
+    try {
+      await FirebaseAuthService.signOut();
+    } catch (_) {}
     // AI shopping chat is cached on-device — wipe it so the next session
     // (or another account) never sees the previous conversation.
     try {

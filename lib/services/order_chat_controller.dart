@@ -58,6 +58,7 @@ class OrderChatController {
   int _tempSeq = -1;
   /// True while Firebase RTDB is the live channel (no API polling).
   bool _rtdbLive = false;
+  bool _rtdbAuthRetried = false;
   String? _lastMetaFingerprint;
 
   Stream<List<ServiceRequestMessage>> get messagesStream => _controller.stream;
@@ -89,6 +90,7 @@ class OrderChatController {
   }
 
   void start(int orderId, {String? chatRoomId, DateTime? openedAt}) {
+    _rtdbAuthRetried = false;
     if (openedAt != null) {
       _openedAt = openedAt.toUtc();
     }
@@ -205,12 +207,7 @@ class OrderChatController {
           }
         }
       }, onError: (Object e) {
-        _rtdbLive = false;
-        unawaited(_sub?.cancel());
-        _sub = null;
-        unawaited(_metaSub?.cancel());
-        _metaSub = null;
-        _startPollingFallback(orderId);
+        unawaited(_onRtdbLost(orderId));
       });
 
       await _attachRoomMeta(room);
@@ -222,6 +219,25 @@ class OrderChatController {
       _rtdbLive = false;
       return false;
     }
+  }
+
+  Future<void> _onRtdbLost(int orderId) async {
+    _rtdbLive = false;
+    await _sub?.cancel();
+    _sub = null;
+    await _metaSub?.cancel();
+    _metaSub = null;
+    if (!_rtdbAuthRetried) {
+      _rtdbAuthRetried = true;
+      FirebaseAuthService.forgetAlignedUser();
+      final live = await _attachRtdb(orderId, chatRoomId: _chatRoomId);
+      if (live) {
+        _stopPolling();
+        return;
+      }
+    }
+    await _loadFromApi(orderId);
+    _startPollingFallback(orderId);
   }
 
   Future<void> _attachRoomMeta(String room) async {

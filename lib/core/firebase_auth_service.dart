@@ -171,15 +171,33 @@ class FirebaseAuthService {
     } catch (_) {}
   }
 
-  /// RTDB / chat auth for logged-in app users (JWT).
-  /// Never uses anonymous — works for Firebase OTP and Bird/Maileroo (custom token).
-  static Future<bool> ensureSignedInForAppUser() async {
-    try {
-      final current = _auth.currentUser;
-      if (current != null && !current.isAnonymous) {
-        return true;
-      }
+  static String? _alignedUid;
+  static Future<bool>? _ensuring;
 
+  /// Drop the remembered Firebase user so the next chat open checks again.
+  static void forgetAlignedUser() {
+    _alignedUid = null;
+  }
+
+  /// RTDB / chat auth for logged-in app users (JWT).
+  /// Never uses anonymous. Signs in with the custom token for this account.
+  /// A leftover Firebase user from the other account is signed out first.
+  static Future<bool> ensureSignedInForAppUser() {
+    final current = _auth.currentUser;
+    if (current != null &&
+        !current.isAnonymous &&
+        _alignedUid != null &&
+        current.uid == _alignedUid) {
+      return Future<bool>.value(true);
+    }
+    final run = _ensuring ??= _signInAsAppUser();
+    return run.whenComplete(() {
+      if (identical(_ensuring, run)) _ensuring = null;
+    });
+  }
+
+  static Future<bool> _signInAsAppUser() async {
+    try {
       await ApiClient.setAuthHeader();
       final res = await ApiClient.dio.post('/firebase/custom-token');
       final data = res.data;
@@ -191,13 +209,24 @@ class FirebaseAuthService {
       final expectedUid = inner['firebase_uid']?.toString().trim() ?? '';
       if (token.isEmpty || expectedUid.isEmpty) return false;
 
-      if (current != null && current.isAnonymous) {
+      final current = _auth.currentUser;
+      if (current != null &&
+          !current.isAnonymous &&
+          current.uid == expectedUid) {
+        _alignedUid = expectedUid;
+        return true;
+      }
+
+      if (current != null) {
         await _auth.signOut();
       }
 
       await _auth.signInWithCustomToken(token);
-      return _auth.currentUser?.uid == expectedUid;
+      final ok = _auth.currentUser?.uid == expectedUid;
+      _alignedUid = ok ? expectedUid : null;
+      return ok;
     } catch (_) {
+      _alignedUid = null;
       return false;
     }
   }
@@ -357,9 +386,13 @@ class FirebaseAuthService {
     return _isCodeSent && _verificationId.isNotEmpty;
   }
   
-  // Sign out
+  // Sign out of Firebase and forget which account this process aligned.
   static Future<void> signOut() async {
-    await _auth.signOut();
+    _alignedUid = null;
+    _ensuring = null;
+    try {
+      await _auth.signOut();
+    } catch (_) {}
     await _clearState();
   }
 
