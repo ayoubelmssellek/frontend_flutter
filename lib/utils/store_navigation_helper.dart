@@ -113,6 +113,39 @@ Future<void> openStoreProfileById({
   bool openOffers = false,
   String? initialProductId,
   String? initialPackId,
+}) {
+  return _openStoreProfile(
+    context: context,
+    storeId: storeId,
+    readRepo: () => ref.read(authRepositoryProvider),
+    openPacksSection: openPacksSection,
+    openOffers: openOffers,
+    initialProductId: initialProductId,
+    initialPackId: initialPackId,
+  );
+}
+
+/// Notification taps have a navigator context, not a [WidgetRef].
+Future<void> openStoreProfileFromContext({
+  required BuildContext context,
+  required int storeId,
+}) {
+  final container = ProviderScope.containerOf(context);
+  return _openStoreProfile(
+    context: context,
+    storeId: storeId,
+    readRepo: () => container.read(authRepositoryProvider),
+  );
+}
+
+Future<void> _openStoreProfile({
+  required BuildContext context,
+  required int storeId,
+  required dynamic Function() readRepo,
+  bool openPacksSection = false,
+  bool openOffers = false,
+  String? initialProductId,
+  String? initialPackId,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   var loadingShown = false;

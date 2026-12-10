@@ -5,13 +5,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/config/role_home_router.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
-import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/pages/home/ClientOrdersPage.dart';
+import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/notifications/notifications_page.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/welcome/driver_download_dialog.dart';
+import 'package:food_app/utils/store_navigation_helper.dart';
 
 class NotificationNavigationService {
   NotificationNavigationService._();
@@ -22,16 +24,16 @@ class NotificationNavigationService {
     required Map<String, dynamic> data,
     Future<bool> Function(BuildContext context)? maintenanceGuard,
   }) {
-    final screen = data['screen']?.toString().trim().toLowerCase();
-
-    if (screen == null || screen.isEmpty) {
-      return;
-    }
-
+    var attempt = 0;
     Future<void> navigate() async {
       final navigator = navigatorKey.currentState;
       final context = navigatorKey.currentContext;
       if (navigator == null || context == null || !context.mounted) {
+        if (attempt < 12) {
+          attempt++;
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          return navigate();
+        }
         return;
       }
 
@@ -40,8 +42,16 @@ class NotificationNavigationService {
       }
       if (!context.mounted) return;
 
-      final payloadSaysDriver = data['role']?.toString() == 'driver';
+      final screen = _screenFor(data);
+      final type = data['type']?.toString().trim().toLowerCase() ?? '';
+      final storeId = _positiveInt(data, const ['store_id']);
+      final payloadSaysDriver = data['role']?.toString() == 'driver' ||
+          type == 'new_order' ||
+          screen == 'delivery' ||
+          screen == 'available_orders' ||
+          screen == 'service_requests_open';
       final treatAsDriver = await _shouldTreatAsDriver(payloadSaysDriver);
+      if (!context.mounted) return;
 
       if (payloadSaysDriver &&
           DriverAppMigrationConfig.isEnabled &&
@@ -50,11 +60,18 @@ class NotificationNavigationService {
         return;
       }
 
+      if (storeId != null &&
+          (screen == 'notifications' ||
+              screen == 'notification' ||
+              type == 'scheduled_notification')) {
+        await openStoreProfileFromContext(context: context, storeId: storeId);
+        return;
+      }
+
       switch (screen) {
         case 'home':
         case 'client_home':
         case 'main':
-        case 'available_orders':
           final targetPage = await _homeForRole(
             treatAsDriver: treatAsDriver,
             deliveryInitialTab: 0,
@@ -63,6 +80,12 @@ class NotificationNavigationService {
             MaterialPageRoute(builder: (_) => targetPage),
             (route) => false,
           );
+          break;
+        case 'delivery':
+        case 'available_orders':
+        case 'service_requests':
+        case 'service_requests_open':
+          await _openDriverTab(navigator, 0);
           break;
         case 'notifications':
         case 'notification':
@@ -73,14 +96,7 @@ class NotificationNavigationService {
         case 'profile':
         case 'account':
           if (treatAsDriver) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: true,
-              deliveryInitialTab: 3,
-            );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
-            );
+            await _openDriverTab(navigator, 3);
           } else {
             navigator.push(
               MaterialPageRoute(builder: (_) => const ProfilePage()),
@@ -91,41 +107,29 @@ class NotificationNavigationService {
         case 'driver_messages':
         case 'chat_inbox':
           if (treatAsDriver) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: true,
-              deliveryInitialTab: 1,
-            );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
-            );
+            await _openDriverTab(navigator, 1);
           } else {
             navigator.push(
-              MaterialPageRoute(builder: (_) => const NotificationsPage()),
+              MaterialPageRoute(
+                builder: (_) => const ClientServiceRequestsPage(),
+              ),
             );
           }
           break;
         case 'my_orders':
         case 'orders':
           if (treatAsDriver) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: true,
-              deliveryInitialTab: 2,
-            );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
-            );
+            await _openDriverTab(navigator, 2);
           } else {
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const ClientHomePage()),
-              (route) => false,
+            navigator.push(
+              MaterialPageRoute(builder: (_) => const ClientOrdersPage()),
             );
           }
           break;
         case 'service_request':
         case 'service_request_chat':
-          final id = int.tryParse('${data['id'] ?? ''}');
+        case 'service_request_offers':
+          final id = _positiveInt(data, const ['id']);
           if (id != null) {
             navigator.push(
               MaterialPageRoute(
@@ -136,32 +140,7 @@ class NotificationNavigationService {
               ),
             );
           } else if (treatAsDriver) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: true,
-              deliveryInitialTab: 0,
-            );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
-            );
-          } else {
-            navigator.push(
-              MaterialPageRoute(
-                builder: (_) => const ClientServiceRequestsPage(),
-              ),
-            );
-          }
-          break;
-        case 'service_requests':
-          if (treatAsDriver) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: true,
-              deliveryInitialTab: 0,
-            );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
-            );
+            await _openDriverTab(navigator, 0);
           } else {
             navigator.push(
               MaterialPageRoute(
@@ -172,37 +151,44 @@ class NotificationNavigationService {
           break;
         case 'order_details':
         case 'order_accepted':
-          final orderId = int.tryParse('${data['id'] ?? ''}');
-          if (orderId != null) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: treatAsDriver,
-              deliveryInitialTab: treatAsDriver ? 2 : 0,
+          final orderId = _positiveInt(data, const ['id']);
+          if (treatAsDriver) {
+            await _openDriverTab(navigator, 2);
+          } else if (orderId != null) {
+            final label = data['order_id']?.toString().trim();
+            navigator.push(
+              MaterialPageRoute(
+                builder: (_) => DriverTrackingMapPage(
+                  orderId: orderId,
+                  orderLabel: (label == null || label.isEmpty)
+                      ? '#$orderId'
+                      : '#$label',
+                ),
+              ),
             );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
-            );
-            unawaited(
-              _openOrderChat(navigator, orderId, isDriver: treatAsDriver),
+          } else {
+            navigator.push(
+              MaterialPageRoute(builder: (_) => const ClientOrdersPage()),
             );
           }
           break;
         case 'order_chat':
-          final orderId = int.tryParse('${data['id'] ?? ''}');
+          final orderId = _positiveInt(data, const ['id']);
           if (orderId != null) {
             unawaited(
               _openOrderChat(navigator, orderId, isDriver: treatAsDriver),
             );
           } else if (treatAsDriver) {
-            final targetPage = await _homeForRole(
-              treatAsDriver: true,
-              deliveryInitialTab: 2,
-            );
-            navigator.pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => targetPage),
-              (route) => false,
+            await _openDriverTab(navigator, 1);
+          } else {
+            navigator.push(
+              MaterialPageRoute(
+                builder: (_) => const ClientServiceRequestsPage(),
+              ),
             );
           }
+          break;
+        default:
           break;
       }
     }
@@ -210,6 +196,83 @@ class NotificationNavigationService {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navigate();
     });
+  }
+
+  static String? _screenFor(Map<String, dynamic> data) {
+    final screen = data['screen']?.toString().trim().toLowerCase() ?? '';
+    final type = data['type']?.toString().trim().toLowerCase() ?? '';
+    const known = {
+      'home',
+      'client_home',
+      'main',
+      'available_orders',
+      'delivery',
+      'notifications',
+      'notification',
+      'profile',
+      'account',
+      'messages',
+      'driver_messages',
+      'chat_inbox',
+      'my_orders',
+      'orders',
+      'service_request',
+      'service_request_chat',
+      'service_request_offers',
+      'service_requests',
+      'service_requests_open',
+      'order_details',
+      'order_accepted',
+      'order_chat',
+    };
+    if (known.contains(screen)) return screen;
+    switch (type) {
+      case 'new_order':
+        return 'delivery';
+      case 'order_chat_message':
+        return 'order_chat';
+      case 'order_accepted':
+        return 'order_accepted';
+      case 'new_service_request':
+      case 'service_request_offer_superseded':
+        return 'service_requests_open';
+      case 'service_request_chat_message':
+      case 'service_request_offer':
+      case 'service_request_claimed':
+      case 'service_request_quoted':
+      case 'service_request_quote_accepted':
+      case 'service_request_quote_denied':
+      case 'service_request_delivered':
+      case 'service_request_completed':
+      case 'service_request_not_received':
+      case 'service_request_cancelled':
+        return 'service_request_chat';
+      case 'driver_account_status':
+        return 'home';
+      case 'scheduled_notification':
+        return 'notifications';
+      default:
+        return null;
+    }
+  }
+
+  static int? _positiveInt(Map<String, dynamic> data, List<String> keys) {
+    for (final key in keys) {
+      final value = int.tryParse('${data[key] ?? ''}');
+      if (value != null && value > 0) return value;
+    }
+    return null;
+  }
+
+  static Future<void> _openDriverTab(NavigatorState navigator, int tab) async {
+    final targetPage = await _homeForRole(
+      treatAsDriver: true,
+      deliveryInitialTab: tab,
+    );
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => targetPage),
+      (route) => false,
+    );
   }
 
   static Future<void> _openOrderChat(

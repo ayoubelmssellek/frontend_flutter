@@ -224,12 +224,7 @@ class NotificationService {
 
       final int notificationId = DateTime.now().millisecondsSinceEpoch
           .remainder(100000);
-      final String payloadJson = json.encode({
-        'orderId': orderId,
-        'timestamp': DateTime.now().toIso8601String(),
-        'imageUrl': imageUrl,
-        ...?data,
-      });
+      final String payloadJson = _routingPayload(orderId, data);
 
       try {
         await _notificationsPlugin.show(
