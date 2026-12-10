@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:food_app/config/firebase_database_config.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/models/service_request_model.dart';
@@ -39,6 +40,7 @@ class ServiceRequestChatController {
   final _uuid = const Uuid();
 
   StreamSubscription<DatabaseEvent>? _sub;
+  StreamSubscription<RemoteMessage>? _chatPushSub;
   StreamSubscription<DatabaseEvent>? _metaSub;
   StreamSubscription<List<ConnectivityResult>>? _netSub;
   StreamSubscription<ChatOutboxDeliveredEvent>? _outboxDeliveredSub;
@@ -129,6 +131,24 @@ class ServiceRequestChatController {
     }
 
     unawaited(_startAsync(requestId, chatRoomId: _chatRoomId, gen: gen));
+    _listenChatPush();
+  }
+
+  /// The push is already on the phone. Paint this thread from the API at the
+  /// same moment instead of waiting for the Firebase child event.
+  void _listenChatPush() {
+    _chatPushSub ??= FirebaseMessaging.onMessage.listen((message) {
+      if (_requestId <= 0) return;
+      final data = message.data;
+      final type = (data['type'] ?? '').toString();
+      final screen = (data['screen'] ?? '').toString();
+      final isChat = type == 'service_request_chat_message' ||
+          screen == 'service_request_chat';
+      if (!isChat) return;
+      final id = int.tryParse('${data['id'] ?? ''}') ?? 0;
+      if (id != _requestId) return;
+      unawaited(_loadFromApi(_requestId));
+    });
   }
 
   /// Drop saved rows from an older request that reused this number.
@@ -500,6 +520,13 @@ class ServiceRequestChatController {
     if (_serverMessageIds.contains(msg.id) || _liveMessageIds.contains(msg.id)) {
       return true;
     }
+    final maxKnown = _serverMessageIds.isEmpty
+        ? 0
+        : _serverMessageIds.reduce((a, b) => a > b ? a : b);
+    if (msg.id > maxKnown) {
+      _liveMessageIds.add(msg.id);
+      return true;
+    }
     final at = DateTime.tryParse(msg.createdAt ?? '')?.toUtc();
     final syncedAt = _historySyncedAt;
     if (at == null || syncedAt == null) return false;
@@ -704,6 +731,8 @@ class ServiceRequestChatController {
     _netSub = null;
     await _outboxDeliveredSub?.cancel();
     _outboxDeliveredSub = null;
+    await _chatPushSub?.cancel();
+    _chatPushSub = null;
     _pollTimer?.cancel();
     _pollTimer = null;
     _retryTimer?.cancel();
