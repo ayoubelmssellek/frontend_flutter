@@ -376,8 +376,10 @@ CheckoutFeeSnapshot resolveCheckoutFees({
     final distanceComponent =
         (data['distance_component'] as num?)?.toDouble() ?? 0.0;
 
-    final usedMinimum = source == 'dashboard_fallback' ||
-        (base != null && distanceComponent + 0.001 < base);
+    final usedZone = source == 'zone';
+    final usedMinimum = !usedZone &&
+        (source == 'dashboard_fallback' ||
+            (base != null && distanceComponent + 0.001 < base));
     final distanceLabel = formatDeliveryDistance(km);
 
     final snap = CheckoutFeeSnapshot(
@@ -395,12 +397,14 @@ CheckoutFeeSnapshot resolveCheckoutFees({
               (data['variable_collect_fee'] as num?)?.toDouble() ??
               collectBase,
       feeSource: source,
-      deliveryHintKey: usedMinimum
-          ? 'price_breakdown.delivery_minimum'
-          : (distanceLabel.isEmpty
-              ? ''
-              : 'price_breakdown.delivery_by_distance'),
-      deliveryHintArgs: usedMinimum || distanceLabel.isEmpty
+      deliveryHintKey: usedZone
+          ? ''
+          : (usedMinimum
+              ? 'price_breakdown.delivery_minimum'
+              : (distanceLabel.isEmpty
+                  ? ''
+                  : 'price_breakdown.delivery_by_distance')),
+      deliveryHintArgs: usedZone || usedMinimum || distanceLabel.isEmpty
           ? null
           : {'distance': distanceLabel},
     );
