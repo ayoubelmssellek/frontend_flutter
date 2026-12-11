@@ -6,6 +6,7 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/notification_item.dart';
 import 'package:food_app/providers/notifications_providers.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 import 'package:food_app/theme/app_colors.dart';
 
@@ -22,6 +23,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   @override
   void initState() {
     super.initState();
+    ActiveRoute.enter(ActiveRoute.notifications);
     _scrollController.addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -32,6 +34,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   @override
   void dispose() {
+    ActiveRoute.leave(ActiveRoute.notifications);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();

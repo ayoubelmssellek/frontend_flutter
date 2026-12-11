@@ -10,6 +10,7 @@ import 'package:food_app/pages/restaurant_profile/uniqque_market_department_page
 import 'package:food_app/pages/restaurant_profile/uniqque_market_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/uniqque_market_providers.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/market_style.dart';
 
@@ -172,7 +173,7 @@ Future<void> _openStoreProfile({
   });
 
   try {
-    final repo = ref.read(authRepositoryProvider);
+    final repo = readRepo();
     final result = await repo.getBusinessById(storeId);
 
     loadingTimer.cancel();
@@ -184,13 +185,34 @@ Future<void> _openStoreProfile({
       final shop = Shop.fromJson(result['data'] as Map<String, dynamic>);
       if (!context.mounted) return;
       if (isUniqqueMarketStore(shop)) {
+        final routeId = ActiveRoute.store(storeId: shop.id);
+        if (!ActiveRoute.tryOpen(routeId)) return;
+        if (!context.mounted) {
+          ActiveRoute.cancelOpen(routeId);
+          return;
+        }
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => UniqqueMarketPage(shop: shop)),
+          MaterialPageRoute(
+            settings: RouteSettings(name: routeId),
+            builder: (_) => UniqqueMarketPage(shop: shop),
+          ),
         );
+        return;
+      }
+      final routeId = ActiveRoute.store(
+        storeId: shop.id,
+        productId: initialProductId,
+        packId: initialPackId,
+        offers: openOffers,
+      );
+      if (!ActiveRoute.tryOpen(routeId)) return;
+      if (!context.mounted) {
+        ActiveRoute.cancelOpen(routeId);
         return;
       }
       await Navigator.of(context).push(
         MaterialPageRoute(
+          settings: RouteSettings(name: routeId),
           builder: (_) => RestaurantProfile(
             shop: shop,
             business: null,

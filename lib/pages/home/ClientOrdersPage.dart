@@ -7,6 +7,7 @@ import 'package:food_app/models/client_order_model.dart';
 import 'package:food_app/core/image_helper.dart'; // ADDED: Import ImageHelper
 import 'package:food_app/widgets/home_page/client_order_details_page.dart';
 import 'package:food_app/widgets/home_page/order_helpers.dart' as order_home;
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/theme/app_colors.dart';
 
 class ClientOrdersPage extends ConsumerStatefulWidget {
@@ -36,6 +37,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
   @override
   void initState() {
     super.initState();
+    ActiveRoute.enter(ActiveRoute.clientOrders);
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadOrders();
@@ -44,6 +46,7 @@ class _ClientOrdersPageState extends ConsumerState<ClientOrdersPage> {
 
   @override
   void dispose() {
+    ActiveRoute.leave(ActiveRoute.clientOrders);
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();

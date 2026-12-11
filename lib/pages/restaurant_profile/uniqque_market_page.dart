@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/shop_model.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/pages/restaurant_profile/uniqque_market_department_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/uniqque_market_providers.dart';
@@ -43,9 +44,16 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
 }
 
 class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
+  String? _routeId;
+
   @override
   void initState() {
     super.initState();
+    final shopId = widget.shop?.id ?? 0;
+    if (shopId > 0) {
+      _routeId = ActiveRoute.store(storeId: shopId);
+      ActiveRoute.enter(_routeId!);
+    }
     // Always re-fetch store card on open (dashboard edits must not stay stuck).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -65,6 +73,13 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
       if (!mounted || id <= 0) return;
       ref.invalidate(marketShopByIdProvider(id));
     });
+  }
+
+  @override
+  void dispose() {
+    final routeId = _routeId;
+    if (routeId != null) ActiveRoute.leave(routeId);
+    super.dispose();
   }
 
   Future<void> _shareStore(Shop shop) async {

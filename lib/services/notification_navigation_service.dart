@@ -13,6 +13,7 @@ import 'package:food_app/pages/orders/order_chat_page.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/welcome/driver_download_dialog.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
 class NotificationNavigationService {
@@ -89,8 +90,10 @@ class NotificationNavigationService {
           break;
         case 'notifications':
         case 'notification':
-          navigator.push(
-            MaterialPageRoute(builder: (_) => const NotificationsPage()),
+          _pushUnique(
+            navigator,
+            ActiveRoute.notifications,
+            const NotificationsPage(),
           );
           break;
         case 'profile':
@@ -98,9 +101,7 @@ class NotificationNavigationService {
           if (treatAsDriver) {
             await _openDriverTab(navigator, 3);
           } else {
-            navigator.push(
-              MaterialPageRoute(builder: (_) => const ProfilePage()),
-            );
+            _pushUnique(navigator, ActiveRoute.profile, const ProfilePage());
           }
           break;
         case 'messages':
@@ -109,10 +110,10 @@ class NotificationNavigationService {
           if (treatAsDriver) {
             await _openDriverTab(navigator, 1);
           } else {
-            navigator.push(
-              MaterialPageRoute(
-                builder: (_) => const ClientServiceRequestsPage(),
-              ),
+            _pushUnique(
+              navigator,
+              ActiveRoute.clientChats,
+              const ClientServiceRequestsPage(),
             );
           }
           break;
@@ -121,8 +122,10 @@ class NotificationNavigationService {
           if (treatAsDriver) {
             await _openDriverTab(navigator, 2);
           } else {
-            navigator.push(
-              MaterialPageRoute(builder: (_) => const ClientOrdersPage()),
+            _pushUnique(
+              navigator,
+              ActiveRoute.clientOrders,
+              const ClientOrdersPage(),
             );
           }
           break;
@@ -131,21 +134,21 @@ class NotificationNavigationService {
         case 'service_request_offers':
           final id = _positiveInt(data, const ['id']);
           if (id != null) {
-            navigator.push(
-              MaterialPageRoute(
-                builder: (_) => ServiceRequestChatPage(
-                  requestId: id,
-                  isDriver: treatAsDriver,
-                ),
+            _pushUnique(
+              navigator,
+              ActiveRoute.serviceRequestChat(id),
+              ServiceRequestChatPage(
+                requestId: id,
+                isDriver: treatAsDriver,
               ),
             );
           } else if (treatAsDriver) {
             await _openDriverTab(navigator, 0);
           } else {
-            navigator.push(
-              MaterialPageRoute(
-                builder: (_) => const ClientServiceRequestsPage(),
-              ),
+            _pushUnique(
+              navigator,
+              ActiveRoute.clientChats,
+              const ClientServiceRequestsPage(),
             );
           }
           break;
@@ -156,19 +159,21 @@ class NotificationNavigationService {
             await _openDriverTab(navigator, 2);
           } else if (orderId != null) {
             final label = data['order_id']?.toString().trim();
-            navigator.push(
-              MaterialPageRoute(
-                builder: (_) => DriverTrackingMapPage(
-                  orderId: orderId,
-                  orderLabel: (label == null || label.isEmpty)
-                      ? '#$orderId'
-                      : '#$label',
-                ),
+            _pushUnique(
+              navigator,
+              ActiveRoute.orderTracking(orderId),
+              DriverTrackingMapPage(
+                orderId: orderId,
+                orderLabel: (label == null || label.isEmpty)
+                    ? '#$orderId'
+                    : '#$label',
               ),
             );
           } else {
-            navigator.push(
-              MaterialPageRoute(builder: (_) => const ClientOrdersPage()),
+            _pushUnique(
+              navigator,
+              ActiveRoute.clientOrders,
+              const ClientOrdersPage(),
             );
           }
           break;
@@ -181,10 +186,10 @@ class NotificationNavigationService {
           } else if (treatAsDriver) {
             await _openDriverTab(navigator, 1);
           } else {
-            navigator.push(
-              MaterialPageRoute(
-                builder: (_) => const ClientServiceRequestsPage(),
-              ),
+            _pushUnique(
+              navigator,
+              ActiveRoute.clientChats,
+              const ClientServiceRequestsPage(),
             );
           }
           break;
@@ -275,17 +280,27 @@ class NotificationNavigationService {
     );
   }
 
+  static void _pushUnique(NavigatorState navigator, String routeId, Widget page) {
+    if (!ActiveRoute.tryOpen(routeId)) return;
+    navigator.push(
+      MaterialPageRoute(
+        settings: RouteSettings(name: routeId),
+        builder: (_) => page,
+      ),
+    );
+  }
+
   static Future<void> _openOrderChat(
     NavigatorState navigator,
     int orderId, {
     required bool isDriver,
   }) async {
-    navigator.push(
-      MaterialPageRoute(
-        builder: (_) => OrderChatPage(
-          orderId: orderId,
-          isDriver: isDriver,
-        ),
+    _pushUnique(
+      navigator,
+      ActiveRoute.orderChat(orderId),
+      OrderChatPage(
+        orderId: orderId,
+        isDriver: isDriver,
       ),
     );
   }

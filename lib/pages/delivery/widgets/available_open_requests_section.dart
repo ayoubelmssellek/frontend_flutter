@@ -260,6 +260,48 @@ class _AvailableOpenRequestsSectionState
                   ),
                 ),
                 const SizedBox(height: 12),
+                if ((req.pickupAddressApprox ?? req.pickupAddressFull ?? '')
+                    .trim()
+                    .isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${srTr('from_location', 'From')}: ${(req.pickupAddressApprox ?? req.pickupAddressFull ?? '').trim()}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                if ((req.addressApprox ?? req.addressFull ?? '').trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${srTr('to_location', 'To')}: ${(req.addressApprox ?? req.addressFull ?? '').trim()}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                if ((req.deliveryFee ?? 0) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      srTr(
+                        'delivery_fee_line',
+                        'Delivery {amount} DH',
+                        namedArgs: {'amount': _money(req.deliveryFee!)},
+                      ),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
                 Builder(
                   builder: (_) {
                     final gift = GiftDeliveryInfo.fromPayload(

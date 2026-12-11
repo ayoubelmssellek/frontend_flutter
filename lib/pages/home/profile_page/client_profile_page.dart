@@ -17,6 +17,7 @@ import 'package:food_app/pages/service_requests/client_service_requests_page.dar
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -323,11 +324,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    ActiveRoute.enter(ActiveRoute.profile);
     _hasHandledTokenNavigation = false;
   }
 
   @override
   void dispose() {
+    ActiveRoute.leave(ActiveRoute.profile);
     _hasHandledTokenNavigation = false;
     super.dispose();
   }

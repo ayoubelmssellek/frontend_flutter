@@ -10,6 +10,7 @@ import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/order_chat_controller.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -71,9 +72,13 @@ class _OrderChatPageState extends State<OrderChatPage> {
     }
   }
 
+  late final String _routeId;
+
   @override
   void initState() {
     super.initState();
+    _routeId = ActiveRoute.orderChat(widget.orderId);
+    ActiveRoute.enter(_routeId);
     _chat = OrderChatController();
     _scrollController.addListener(_onScrollPositionChanged);
 
@@ -233,6 +238,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   @override
   void dispose() {
+    ActiveRoute.leave(_routeId);
     _messagesSub?.cancel();
     _scrollController.removeListener(_onScrollPositionChanged);
     unawaited(_chat.dispose());

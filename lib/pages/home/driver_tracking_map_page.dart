@@ -17,6 +17,7 @@ import '../../providers/tracking_provider.dart';
 import '../../utils/map_marker_assets.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
+import 'package:food_app/services/active_route.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -140,9 +141,13 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
     PatternItem.gap(14),
   ];
 
+  late final String _routeId;
+
   @override
   void initState() {
     super.initState();
+    _routeId = ActiveRoute.orderTracking(widget.orderId);
+    ActiveRoute.enter(_routeId);
     FeatureFlagsService.instance.addListener(_onFlagsChanged);
     if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientTrackDriver)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -172,6 +177,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
   @override
   void dispose() {
+    ActiveRoute.leave(_routeId);
     FeatureFlagsService.instance.removeListener(_onFlagsChanged);
     super.dispose();
   }

@@ -9,6 +9,7 @@ import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
@@ -45,11 +46,18 @@ class _ClientServiceRequestsPageState
   @override
   void initState() {
     super.initState();
+    ActiveRoute.enter(ActiveRoute.clientChats);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // User opened Chats — clear the bottom-nav red dot.
       ref.read(chatUnreadProvider.notifier).clearAll();
       _load(silent: true);
     });
+  }
+
+  @override
+  void dispose() {
+    ActiveRoute.leave(ActiveRoute.clientChats);
+    super.dispose();
   }
 
   Future<void> _load({bool silent = false}) async {

@@ -29,6 +29,7 @@ import 'package:food_app/providers/age_verification_provider.dart';
 import 'package:food_app/providers/cart/cart_complementary_provider.dart';
 import 'package:food_app/widgets/age_gate_dialog.dart';
 import 'package:food_app/utils/market_style.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/analytics_service.dart';
 
 class RestaurantProfile extends ConsumerStatefulWidget {
@@ -101,9 +102,17 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   late Animation<double> _headerOpacityAnimation;
   late Animation<Offset> _headerSlideAnimation;
 
+  String get _routeId => ActiveRoute.store(
+        storeId: widget.shop.id,
+        productId: widget.initialProductId,
+        packId: widget.initialPackId,
+        offers: widget.initialOpenOffers,
+      );
+
   @override
   void initState() {
     super.initState();
+    ActiveRoute.enter(_routeId);
     _activeSection = widget.initialSection == 1 ? 1 : 0;
 
     // Main content fade animation
@@ -744,6 +753,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   @override
   void dispose() {
+    ActiveRoute.leave(_routeId);
     _animationController.dispose();
     _scrollController.dispose();
     _categoryChipsController.dispose();

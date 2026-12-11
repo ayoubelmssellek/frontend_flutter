@@ -17,6 +17,7 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/service_request_chat_controller.dart';
 import 'package:food_app/services/service_request_chat_local_store.dart';
 import 'package:food_app/services/tracking/service_request_tracking_ids.dart';
@@ -192,9 +193,13 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   bool _requestRefreshQueued = false;
   bool _driverLiveTrackingKicked = false;
 
+  late final String _routeId;
+
   @override
   void initState() {
     super.initState();
+    _routeId = ActiveRoute.serviceRequestChat(widget.requestId);
+    ActiveRoute.enter(_routeId);
     _chat = ServiceRequestChatController();
     _request = widget.initialRequest;
     _composerEnabled = _canCompose(_request);
@@ -880,6 +885,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
 
   @override
   void dispose() {
+    ActiveRoute.leave(_routeId);
     _requestSyncDebounce?.cancel();
     _messagesSub?.cancel();
     _requestSyncSub?.cancel();

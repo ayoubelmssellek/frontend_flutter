@@ -8,6 +8,7 @@ import 'package:shimmer/shimmer.dart';
 
 import 'package:food_app/config/feature_flags_defaults.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/feature_flags_service.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
@@ -44,9 +45,13 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
   String? _errorMessage;
   bool _routeSubscribed = false;
 
+  late final String _routeId;
+
   @override
   void initState() {
     super.initState();
+    _routeId = ActiveRoute.reel(widget.initialReelId);
+    ActiveRoute.enter(_routeId);
     FeatureFlagsService.instance.addListener(_onFlagsChanged);
     if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientReels)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -99,6 +104,7 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
 
   @override
   void dispose() {
+    ActiveRoute.leave(_routeId);
     reelRouteObserver.unsubscribe(this);
     ReelSession.instance.stopPlayback();
     FeatureFlagsService.instance.removeListener(_onFlagsChanged);

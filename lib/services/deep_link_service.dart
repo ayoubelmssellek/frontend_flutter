@@ -9,6 +9,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/reel_system/pages/reel_feed_page.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/analytics_service.dart';
 
 /// Handles HTTPS App/Universal links from:
@@ -256,9 +257,12 @@ class DeepLinkService {
   void _openReel(int? reelId) {
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
+    final routeId = ActiveRoute.reel(reelId);
+    if (!ActiveRoute.tryOpen(routeId)) return;
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: RouteSettings(name: routeId),
         builder: (_) => ReelFeedPage(initialReelId: reelId),
       ),
     );
@@ -269,6 +273,9 @@ class DeepLinkService {
     if (context == null || !context.mounted) return;
     final promoCode = code.trim().toUpperCase();
     if (promoCode.isEmpty) return;
+    final routeId = 'promo:$promoCode';
+    if (!ActiveRoute.tryOpen(routeId)) return;
+    ActiveRoute.enter(routeId);
 
     showDialog<void>(
       context: context,
@@ -333,6 +340,6 @@ class DeepLinkService {
           ],
         );
       },
-    );
+    ).whenComplete(() => ActiveRoute.leave(routeId));
   }
 }

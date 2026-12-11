@@ -191,7 +191,12 @@ class DriverServiceRequestCard extends StatelessWidget {
     final quote = _quoteHint;
     final distance = _distanceHint;
     final clientName = request.client?.name?.trim();
-    final address = (request.addressApprox ?? request.addressFull)?.trim();
+    final fromAddress =
+        (request.pickupAddressApprox ?? request.pickupAddressFull ?? '')
+            .trim();
+    final toAddress =
+        (request.addressApprox ?? request.addressFull ?? '').trim();
+    final delivery = request.deliveryFee;
 
     return Material(
       color: Colors.transparent,
@@ -326,6 +331,41 @@ class DriverServiceRequestCard extends StatelessWidget {
                   ),
                 ],
 
+                if (fromAddress.isNotEmpty || toAddress.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  if (fromAddress.isNotEmpty)
+                    _RouteLine(
+                      label: srTr('from_location', 'From'),
+                      value: fromAddress,
+                      compact: compact,
+                    ),
+                  if (fromAddress.isNotEmpty && toAddress.isNotEmpty)
+                    const SizedBox(height: 4),
+                  if (toAddress.isNotEmpty)
+                    _RouteLine(
+                      label: srTr('to_location', 'To'),
+                      value: toAddress,
+                      compact: compact,
+                    ),
+                ],
+                if (delivery != null && delivery > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    srTr(
+                      'delivery_fee_line',
+                      'Delivery {amount} DH',
+                      namedArgs: {
+                        'amount': _money(delivery),
+                      },
+                    ),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ],
+
                 if (_preview.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -404,33 +444,6 @@ class DriverServiceRequestCard extends StatelessWidget {
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                  if (address != null &&
-                      address.isNotEmpty &&
-                      request.isOpen) ...[
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.place_outlined,
-                          size: 14,
-                          color: AppColors.muted,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            address,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.muted,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ],
@@ -547,6 +560,50 @@ class DriverServiceRequestCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _RouteLine extends StatelessWidget {
+  const _RouteLine({
+    required this.label,
+    required this.value,
+    required this.compact,
+  });
+
+  final String label;
+  final String value;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 42,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            maxLines: compact ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

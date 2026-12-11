@@ -809,7 +809,16 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
 
   // ✅ FIXED: Get display text for businesses
   String _getBusinessesText(Order order) {
-    final businesses = _getUniqueBusinesses(order);
+    final businesses = _getUniqueBusinesses(order)
+        .map((name) => name.trim())
+        .where(
+          (name) =>
+              name.isNotEmpty &&
+              name != 'Unknown Store' &&
+              name != 'N/A' &&
+              name != 'Stores',
+        )
+        .toList();
 
     if (businesses.isEmpty) {
       return _trSafe(
@@ -817,9 +826,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
         fallback: 'Stores',
       );
     }
-    if (businesses.length == 1) return businesses.first;
-
-    return '${businesses.length} ${_trSafe('available_orders_page.stores', fallback: 'Stores')}';
+    return businesses.join(' · ');
   }
 
   Future<bool> _checkOrderStatus(int orderId) async {
@@ -2898,7 +2905,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                           const SizedBox(height: 4),
                           Text(
                             pickup.isNotEmpty ? pickup : '—',
-                            maxLines: 1,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 16,
