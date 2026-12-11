@@ -148,6 +148,22 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           ),
           const SizedBox(height: 10),
 
+          if (widget.feesLoading)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                _tr(
+                  widget.deliveryHintKey ?? 'price_breakdown.delivery_updating',
+                  'جاري تحديث رسوم التوصيل…',
+                ),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+            ),
+
           _buildFeeRowWithInfo(
             context: context,
             label: _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
@@ -163,6 +179,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
             label: _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
             amount: widget.serviceFee,
             icon: Icons.support_agent_outlined,
+            trailingLoading: widget.feesLoading,
             onInfoTap: () => _showServiceFeeInfo(context),
           ),
 
@@ -173,6 +190,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
               label: _tr('price_breakdown.collect_fee', 'رسوم الشراء'),
               amount: widget.collectFee,
               icon: Icons.shopping_bag_outlined,
+              trailingLoading: widget.feesLoading,
               onInfoTap: () => _showCollectFeeInfo(context),
             ),
           ],
@@ -325,21 +343,28 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  tween: Tween<double>(begin: _previousTotal, end: total),
-                  builder: (context, animatedValue, child) {
-                    return Text(
-                      '${animatedValue.mad} ${'common.currency'.tr()}',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: secondaryRed,
-                      ),
-                    );
-                  },
-                ),
+                if (widget.feesLoading)
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  )
+                else
+                  TweenAnimationBuilder<double>(
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    tween: Tween<double>(begin: _previousTotal, end: total),
+                    builder: (context, animatedValue, child) {
+                      return Text(
+                        '${animatedValue.mad} ${'common.currency'.tr()}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: secondaryRed,
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
           ),
@@ -484,22 +509,21 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
             ],
           ),
         ),
-        if (trailingLoading) ...[
+        if (trailingLoading)
           const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
+          )
+        else
+          Text(
+            '${amount.mad} ${'common.currency'.tr()}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: black,
+            ),
           ),
-          const SizedBox(width: 8),
-        ],
-        Text(
-          '${amount.mad} ${'common.currency'.tr()}',
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: black,
-          ),
-        ),
       ],
     );
   }

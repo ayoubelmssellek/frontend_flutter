@@ -90,17 +90,26 @@ class _AvailableOpenRequestsSectionState
 
   Future<bool> _confirmAcceptPrice(ServiceRequestModel req) async {
     final price = req.clientOfferAmount;
-    final amount = price == null ? '' : _money(price);
+    final hasPrice = price != null && price > 0;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(srTr('confirm_accept_title', 'Accept this price')),
+        title: Text(
+          hasPrice
+              ? srTr('confirm_accept_title', 'Accept this price')
+              : srTr('confirm_accept_request_title', 'Accept this request'),
+        ),
         content: Text(
-          srTr(
-            'confirm_accept_price_message',
-            'Accept {amount} DH? The client will see your offer and choose a driver.',
-            namedArgs: {'amount': amount},
-          ),
+          hasPrice
+              ? srTr(
+                  'confirm_accept_price_message',
+                  'Accept {amount} DH? The client will see your offer and choose a driver.',
+                  namedArgs: {'amount': _money(price)},
+                )
+              : srTr(
+                  'confirm_accept_request_message',
+                  'Accept this request? The client will see your offer and choose a driver.',
+                ),
         ),
         actions: [
           TextButton(
@@ -210,11 +219,6 @@ class _AvailableOpenRequestsSectionState
   }
 
   Future<void> _acceptClientPrice(ServiceRequestModel req) async {
-    final price = req.clientOfferAmount;
-    if (price == null || price <= 0) {
-      await _changePrice(req);
-      return;
-    }
     final ok = await _confirmAcceptPrice(req);
     if (!ok || !mounted) return;
     await _sendOffer(req, acceptClient: true);

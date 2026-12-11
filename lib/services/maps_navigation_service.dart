@@ -64,7 +64,10 @@ class MapsNavigationService {
         '?address=${Uri.encodeComponent(address)}'
         '&key=${GoogleMapsConfig.apiKey}',
       );
-      final response = await http.get(url).timeout(const Duration(seconds: 10));
+      final response = await http.get(
+        url,
+        headers: GoogleMapsConfig.httpHeaders,
+      ).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         if (data['status'] == 'OK') {

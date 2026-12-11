@@ -25,7 +25,7 @@
           <!-- ✅ ADD THIS: Google Maps API Key -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyDHTlEekWqNUpRNhevLfLNAqlQJ6JxUrW4"/>
+            android:value="AIzaSyAhBDUODiZpXM4yjpM698qm5z9ZOnbafgQ"/>
 
         <!-- Meta App Events -->
         <meta-data

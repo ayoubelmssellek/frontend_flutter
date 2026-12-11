@@ -176,7 +176,7 @@
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>GMSApiKey</key>
-		<string>AIzaSyDHTlEekWqNUpRNhevLfLNAqlQJ6JxUrW4</string>
+		<string>AIzaSyDb3blkhumM7CzDNv3Zha6quAuy12cSzg0</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 		<string>For delivery drivers, Uniqque uses background location only during active deliveries to share live progress with the customer and keep the route updated when the app is minimized.</string>
 		<key>NSLocationAlwaysUsageDescription</key>

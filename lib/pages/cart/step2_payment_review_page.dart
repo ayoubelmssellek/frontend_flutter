@@ -77,6 +77,9 @@ class _Step2PaymentReviewPageState
     super.initState();
     _promoInputValue = widget.promoCode?.trim().toUpperCase() ?? '';
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Ask again when this page opens. A zone turned off on the dashboard
+      // must not stay as the last quote. The last price stays while it loads.
+      ref.invalidate(fees.deliveryFeeQuoteProvider);
       FeatureFlagsService.instance.refreshInBackground(force: true);
       if (FeatureFlagsService.instance.isOn(_chooseDriverFlag)) {
         ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();

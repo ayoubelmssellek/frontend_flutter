@@ -44,7 +44,24 @@ import GoogleMaps
       }
     }
     GeneratedPluginRegistrant.register(with: self)
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    if let controller = window?.rootViewController as? FlutterViewController {
+      let channel = FlutterMethodChannel(
+        name: "com.oramadev.uniqque/maps_key",
+        binaryMessenger: controller.binaryMessenger
+      )
+      channel.setMethodCallHandler { call, result in
+        if call.method != "identity" {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let key = (Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String)?
+          .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let bundle = Bundle.main.bundleIdentifier ?? ""
+        result(["key": key, "bundle": bundle])
+      }
+    }
+    return launched
   }
   
   // الحصول على FCM token كل مرة يتجدد

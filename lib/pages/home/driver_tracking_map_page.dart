@@ -1503,7 +1503,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         '&key=${GoogleMapsConfig.apiKey}',
       );
 
-      final response = await http.get(url).timeout(const Duration(seconds: 8));
+      final response = await http.get(
+        url,
+        headers: GoogleMapsConfig.httpHeaders,
+      ).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return null;
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -1548,7 +1551,10 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
         '&key=${GoogleMapsConfig.apiKey}',
       );
 
-      final response = await http.get(url).timeout(const Duration(seconds: 10));
+      final response = await http.get(
+        url,
+        headers: GoogleMapsConfig.httpHeaders,
+      ).timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) return;
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;

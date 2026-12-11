@@ -65,10 +65,10 @@ void main() async {
     ),
   );
   await dotenv.load(fileName: ".env");
+  await GoogleMapsConfig.load();
 
-  // 2. Validate Google Maps is configured
   if (!GoogleMapsConfig.isConfigured) {
-    throw Exception('❌ Google Maps API key not configured!');
+    throw Exception('Google Maps API key not configured');
   }
 
   // 3. Initialize Service Areas

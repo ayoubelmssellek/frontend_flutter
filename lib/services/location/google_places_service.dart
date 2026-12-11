@@ -21,7 +21,7 @@ class GooglePlacesService {
         '$_placesBaseUrl/autocomplete/json?input=$query&key=${GoogleMapsConfig.apiKey}&language=ar',
       );
 
-      final response = await http.get(url);
+      final response = await http.get(url, headers: GoogleMapsConfig.httpHeaders);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -45,7 +45,7 @@ class GooglePlacesService {
         '$_placesBaseUrl/details/json?place_id=$placeId&key=${GoogleMapsConfig.apiKey}&language=ar',
       );
 
-      final response = await http.get(url);
+      final response = await http.get(url, headers: GoogleMapsConfig.httpHeaders);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -98,7 +98,7 @@ class GooglePlacesService {
         '$_geocodingBaseUrl/json?latlng=$lat,$lng&key=${GoogleMapsConfig.apiKey}&language=ar',
       );
 
-      final response = await http.get(url);
+      final response = await http.get(url, headers: GoogleMapsConfig.httpHeaders);
       // ✅ Add this to see exact API response
 
       if (response.statusCode == 200) {
