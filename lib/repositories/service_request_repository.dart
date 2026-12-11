@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/models/service_request_model.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class ServiceRequestRepository {
   Future<Map<String, dynamic>> _wrap(Future<Response> Function() call) async {
@@ -336,12 +337,14 @@ class ServiceRequestRepository {
       }
     } catch (_) {}
 
-    final items = double.parse(itemsAmount.toStringAsFixed(2));
-    final total = double.parse((items + delivery + service).toStringAsFixed(2));
+    final items = wholeDirham(itemsAmount).toDouble();
+    final deliveryWhole = wholeDirham(delivery).toDouble();
+    final serviceWhole = wholeDirham(service).toDouble();
+    final total = (items + deliveryWhole + serviceWhole).toDouble();
     return {
       'items_amount': items,
-      'delivery_fee': delivery,
-      'service_fee': service,
+      'delivery_fee': deliveryWhole,
+      'service_fee': serviceWhole,
       'total': total,
       'distance_km': 0,
       'fee_source': 'dashboard_fallback',

@@ -18,6 +18,7 @@ import 'driver_service_request_history_list.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class MyOrdersPage extends ConsumerStatefulWidget {
   const MyOrdersPage({super.key});
@@ -894,7 +895,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${order.totalPrice.toStringAsFixed(2)} MAD',
+                        '${order.totalPrice.mad} MAD',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -996,7 +997,7 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${item.price.toStringAsFixed(2)} MAD',
+                          '${item.price.mad} MAD',
                           style: const TextStyle(
                             fontSize: 11,
                             color: Colors.grey,

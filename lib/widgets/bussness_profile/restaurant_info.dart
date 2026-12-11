@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class RestaurantInfo extends StatefulWidget {
   final Shop shop;
@@ -281,7 +282,7 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
       subtitle = '${value.toStringAsFixed(0)}% ${'common.discount'.tr()}';
     } else if (type == 'fixed') {
       subtitle =
-          '${value.toStringAsFixed(2)} ${'common.currency'.tr()} ${'common.discount'.tr()}';
+          '${value.mad} ${'common.currency'.tr()} ${'common.discount'.tr()}';
     } else {
       subtitle = type.isNotEmpty ? type : 'common.special_offer'.tr();
     }

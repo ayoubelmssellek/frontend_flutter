@@ -31,6 +31,7 @@ import 'package:food_app/widgets/age_gate_dialog.dart';
 import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/analytics_service.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
@@ -1545,7 +1546,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
           '${offerValue.toStringAsFixed(0)}% ${_tr('common.discount', 'discount')}';
     } else if (offerType == 'fixed') {
       subtitle =
-          '${offerValue.toStringAsFixed(2)} ${_tr('common.currency', 'DH')} ${_tr('common.discount', 'discount')}';
+          '${offerValue.mad} ${_tr('common.currency', 'DH')} ${_tr('common.discount', 'discount')}';
     } else {
       subtitle = offerType.isNotEmpty
           ? offerType
@@ -1900,7 +1901,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
+                            '${displayedFinalPrice.mad} ${_tr('common.currency', 'DH')}',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -1909,7 +1910,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                           ),
                           if (hasOffer)
                             Text(
-                              '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
+                              '${displayedBasePrice.mad} ${_tr('common.currency', 'DH')}',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.grey.shade600,
@@ -2163,7 +2164,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   Row(
                     children: [
                       Text(
-                        '${displayedFinalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
+                        '${displayedFinalPrice.mad} ${_tr('common.currency', 'DH')}',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
@@ -2173,7 +2174,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                       const SizedBox(width: 8),
                       if (hasOffer)
                         Text(
-                          '${displayedBasePrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
+                          '${displayedBasePrice.mad} ${_tr('common.currency', 'DH')}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: Colors.grey,
@@ -2286,7 +2287,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${finalPrice.toStringAsFixed(2)} ${_tr('common.currency', 'DH')}',
+                                  '${finalPrice.mad} ${_tr('common.currency', 'DH')}',
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w900,

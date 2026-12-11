@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 String _tr(String key, String fallback) {
   try {
@@ -270,7 +271,7 @@ class _Step3OrderConfirmationPageState
                         oldTotal > totalAmount)
                       _buildSummaryRow(
                         _tr('price_breakdown.old_total', 'السعر قبل الخصم'),
-                        '${oldTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '${oldTotal.mad} ${'common.currency'.tr()}',
                       ),
                     _buildSummaryRow(
                       _tr('order_confirmation.items_count', 'عدد المنتجات'),
@@ -284,27 +285,27 @@ class _Step3OrderConfirmationPageState
                                 'Subtotal before discounts',
                               )
                             : _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
-                        '${subtotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '${subtotal.mad} ${'common.currency'.tr()}',
                       ),
                     if (deliveryFee != null && deliveryFee > 0)
                       _buildSummaryRow(
                         _tr('price_breakdown.delivery_fee', 'رسوم التوصيل'),
-                        '${deliveryFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '${deliveryFee.mad} ${'common.currency'.tr()}',
                       ),
                     if (serviceFee != null)
                       _buildSummaryRow(
                         _tr('price_breakdown.service_fee', 'رسوم الخدمة'),
-                        '${serviceFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '${serviceFee.mad} ${'common.currency'.tr()}',
                       ),
                     if (collectFee != null && collectFee > 0.009)
                       _buildSummaryRow(
                         _tr('price_breakdown.collect_fee', 'رسوم الشراء'),
-                        '${collectFee.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '${collectFee.mad} ${'common.currency'.tr()}',
                       ),
                     if (discountAmount > 0)
                       _buildSummaryRow(
                         _tr('price_breakdown.discount', 'Discount'),
-                        '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '-${discountAmount.mad} ${'common.currency'.tr()}',
                       ),
                     if (discountPercent != null && discountPercent > 0)
                       _buildSummaryRow(
@@ -335,7 +336,7 @@ class _Step3OrderConfirmationPageState
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          '${totalAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                          '${totalAmount.mad} ${'common.currency'.tr()}',
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,

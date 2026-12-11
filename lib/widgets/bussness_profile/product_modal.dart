@@ -14,6 +14,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/favorites/favorite_heart_button.dart';
 import 'package:food_app/services/analytics_service.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class ProductModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> product;
@@ -233,9 +234,9 @@ class _ProductModalState extends ConsumerState<ProductModal>
     if (offerType == 'percent' && offerValue > 0) {
       label = '-${offerValue.toStringAsFixed(0)}%';
     } else if (offerType == 'fixed' && offerValue > 0) {
-      label = '-${offerValue.toStringAsFixed(2)} ${'common.currency'.tr()}';
+      label = '-${offerValue.mad} ${'common.currency'.tr()}';
     } else if (discountAmount > 0) {
-      label = '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+      label = '-${discountAmount.mad} ${'common.currency'.tr()}';
     } else if (basePrice > 0 && finalPrice < basePrice) {
       final computedPercent = ((basePrice - finalPrice) / basePrice) * 100;
       label = '-${computedPercent.toStringAsFixed(0)}%';
@@ -305,7 +306,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
       discountLabel = '-${offerValue.toStringAsFixed(0)}%';
     } else if (discountAmount > 0) {
       discountLabel =
-          '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+          '-${discountAmount.mad} ${'common.currency'.tr()}';
     } else {
       discountLabel = 'common.offers'.tr();
     }
@@ -348,7 +349,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 ),
                 if (basePrice > finalPrice)
                   Text(
-                    '${'common.original'.tr()}: ${basePrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                    '${'common.original'.tr()}: ${basePrice.mad} ${'common.currency'.tr()}',
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.8),
                       fontSize: 12,
@@ -974,7 +975,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                 Text(
                   tr(
                     'product_modal.price_dh',
-                    namedArgs: {'price': basePrice.toStringAsFixed(2)},
+                    namedArgs: {'price': basePrice.mad},
                   ),
                   style: const TextStyle(
                     fontSize: 20,
@@ -1246,7 +1247,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                               tr(
                                 'product_modal.extra_price',
                                 namedArgs: {
-                                  'price': extraPrice.toStringAsFixed(2),
+                                  'price': extraPrice.mad,
                                 },
                               ),
                               style: TextStyle(
@@ -1513,7 +1514,7 @@ class _ProductModalState extends ConsumerState<ProductModal>
                                             'action': buttonText,
                                             'quantity': _quantity.toString(),
                                             'total': _getTotalPrice()
-                                                .toStringAsFixed(2),
+                                                .mad,
                                           },
                                         )),
                               style: const TextStyle(

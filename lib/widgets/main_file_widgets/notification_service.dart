@@ -134,6 +134,28 @@ class NotificationService {
     }
   }
 
+  /// Local tap payload: only the fields that open a page. No message text or tokens.
+  String _routingPayload(String orderId, Map<String, dynamic>? data) {
+    const keys = ['type', 'screen', 'role', 'id', 'order_id', 'store_id'];
+    final payload = <String, String>{};
+    final source = data ?? const <String, dynamic>{};
+    for (final key in keys) {
+      final value = source[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) payload[key] = value;
+    }
+    final label = orderId.trim();
+    if (!payload.containsKey('id')) {
+      final parsed = int.tryParse(label);
+      if (parsed != null && parsed > 0) payload['id'] = '$parsed';
+    }
+    if (!payload.containsKey('order_id') &&
+        label.isNotEmpty &&
+        label != 'unknown') {
+      payload['order_id'] = label;
+    }
+    return json.encode(payload);
+  }
+
   // Show notification with SYSTEM DEFAULT sound
   Future<void> showNotification({
     required String title,

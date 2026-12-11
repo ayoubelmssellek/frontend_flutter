@@ -1,6 +1,7 @@
 // models/order_model.dart
 import 'package:flutter/foundation.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 enum OrderStatus { pending, accepted, delivered, cancelled }
 
@@ -335,7 +336,7 @@ class Order {
       'client_name': clientName,
       'number_phone': clientPhone,
       'status': _orderStatusToString(status),
-      'total_price': totalPrice.toStringAsFixed(2),
+      'total_price': totalPrice.mad,
       'address': address,
       'location_name': locationName,
       'floor': floor,
@@ -960,16 +961,16 @@ class OrderItem {
       'business_latitude': businessLatitude,
       'business_longitude': businessLongitude,
       'quantity': quantity,
-      'base_unit_price': baseUnitPrice.toStringAsFixed(2),
-      'final_unit_price': finalUnitPrice.toStringAsFixed(2),
-      'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
-      'unit_price': unitPrice.toStringAsFixed(2),
-      'price': price.toStringAsFixed(2),
+      'base_unit_price': baseUnitPrice.mad,
+      'final_unit_price': finalUnitPrice.mad,
+      'line_discount_amount': lineDiscountAmount.mad,
+      'unit_price': unitPrice.mad,
+      'price': price.mad,
       'is_variable_price': isVariablePrice,
       'unit': unit,
       if (budgetAmount != null) 'budget_amount': budgetAmount,
       'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
-      'total_price': totalPrice.toStringAsFixed(2),
+      'total_price': totalPrice.mad,
     };
   }
 
@@ -1087,11 +1088,11 @@ class OrderExtra {
       'product_name': productName,
       'product_image': productImage,
       'quantity': quantity,
-      'base_unit_price': baseUnitPrice.toStringAsFixed(2),
-      'final_unit_price': finalUnitPrice.toStringAsFixed(2),
-      'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
-      'unit_price': unitPrice.toStringAsFixed(2),
-      'price': price.toStringAsFixed(2),
+      'base_unit_price': baseUnitPrice.mad,
+      'final_unit_price': finalUnitPrice.mad,
+      'line_discount_amount': lineDiscountAmount.mad,
+      'unit_price': unitPrice.mad,
+      'price': price.mad,
     };
   }
 

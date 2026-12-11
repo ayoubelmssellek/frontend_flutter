@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 String _tr(String key, String fallback, {Map<String, String>? namedArgs}) {
   try {
@@ -80,16 +81,12 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
   }
 
   double get _resolvedTotal {
-    if (widget.totalOverride != null) {
-      return widget.totalOverride!;
-    }
-
-    final computed = widget.subtotal +
-        widget.deliveryFee +
-        widget.serviceFee +
-        widget.collectFee -
-        widget.discountAmount;
-    return computed < 0 ? 0 : computed;
+    final computed = wholeDirham(widget.subtotal) +
+        wholeDirham(widget.deliveryFee) +
+        wholeDirham(widget.serviceFee) +
+        wholeDirham(widget.collectFee) -
+        wholeDirham(widget.discountAmount);
+    return (computed < 0 ? 0 : computed).toDouble();
   }
 
   @override
@@ -98,7 +95,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
     final totalLabel = _tr('price_breakdown.total', 'المجموع الكلي');
     final hasAppliedPromo = widget.appliedPromoCode != null &&
         widget.appliedPromoCode!.trim().isNotEmpty;
-    final showCollect = widget.collectFee > 0.009;
+    final showCollect = wholeDirham(widget.collectFee) > 0;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -220,7 +217,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                             border: Border.all(color: Colors.green.shade200),
                           ),
                           child: Text(
-                            '${_tr('price_breakdown.you_save', 'You save')}: ${widget.discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                            '${_tr('price_breakdown.you_save', 'You save')}: ${widget.discountAmount.mad} ${'common.currency'.tr()}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -334,7 +331,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                   tween: Tween<double>(begin: _previousTotal, end: total),
                   builder: (context, animatedValue, child) {
                     return Text(
-                      '${animatedValue.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      '${animatedValue.mad} ${'common.currency'.tr()}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -416,7 +413,7 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
           )
         else
           Text(
-            '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
+            '${amount.mad} ${'common.currency'.tr()}',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
@@ -487,21 +484,22 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
             ],
           ),
         ),
-        if (trailingLoading)
+        if (trailingLoading) ...[
           const SizedBox(
-            width: 16,
-            height: 16,
+            width: 14,
+            height: 14,
             child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        else
-          Text(
-            '${amount.toStringAsFixed(2)} ${'common.currency'.tr()}',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: black,
-            ),
           ),
+          const SizedBox(width: 8),
+        ],
+        Text(
+          '${amount.mad} ${'common.currency'.tr()}',
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: black,
+          ),
+        ),
       ],
     );
   }

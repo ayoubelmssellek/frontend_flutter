@@ -12,6 +12,7 @@ import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class ProductCard extends ConsumerWidget {
   final Map<String, dynamic> product;
@@ -282,7 +283,7 @@ class ProductCard extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  '${sellingPrice.toStringAsFixed(2)} DH',
+                                  '${sellingPrice.mad} DH',
                                   style: AppTextStyles.cairo(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 16,
@@ -291,7 +292,7 @@ class ProductCard extends ConsumerWidget {
                                 ),
                                 if (hasOffer)
                                   Text(
-                                    '${basePrice.toStringAsFixed(2)} DH',
+                                    '${basePrice.mad} DH',
                                     style: AppTextStyles.cairo(
                                       fontSize: 12,
                                       color: Colors.grey.shade600,

@@ -37,6 +37,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_list_shell.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_states.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 
 class AvailableOrdersPage extends ConsumerStatefulWidget {
@@ -123,6 +124,94 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     return const <dynamic>[];
   }
 
+  List<dynamic> _itemsForLiveCard(Map<String, dynamic> data) {
+    final items = _parseFcmJsonList(data['items']);
+    if (_itemsIncludeStoreName(items)) return items;
+
+    final stores = _parseBusinessStores(data['business_names']);
+    if (stores.isEmpty) return items;
+    return [
+      for (final store in stores)
+        {
+          'business_name': store['name'],
+          'business_latitude': store['latitude'],
+          'business_longitude': store['longitude'],
+          'source_type': 'store_label',
+          'quantity': 1,
+        },
+    ];
+  }
+
+  bool _itemsIncludeStoreName(List<dynamic> items) {
+    for (final item in items) {
+      if (item is! Map) continue;
+      final name = (item['business_name'] ?? '').toString().trim();
+      if (name.isNotEmpty &&
+          name != 'Unknown Store' &&
+          name != 'N/A' &&
+          name != 'Stores') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  List<Map<String, dynamic>> _parseBusinessStores(dynamic raw) {
+    final stores = <Map<String, dynamic>>[];
+    final seen = <String>{};
+
+    void addStore(String name, {dynamic latitude, dynamic longitude}) {
+      final text = name.trim();
+      if (text.isEmpty ||
+          text == 'Unknown Store' ||
+          text == 'N/A' ||
+          text == 'Stores' ||
+          seen.contains(text)) {
+        return;
+      }
+      seen.add(text);
+      stores.add({
+        'name': text,
+        'latitude': latitude,
+        'longitude': longitude,
+      });
+    }
+
+    void addValue(dynamic value) {
+      if (value is Map) {
+        addStore(
+          (value['name'] ?? value['business_name'] ?? '').toString(),
+          latitude: value['latitude'] ?? value['business_latitude'],
+          longitude: value['longitude'] ?? value['business_longitude'],
+        );
+        return;
+      }
+      addStore(value?.toString() ?? '');
+    }
+
+    if (raw is List) {
+      for (final value in raw) {
+        addValue(value);
+      }
+      return stores;
+    }
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty) return stores;
+    try {
+      final decoded = json.decode(text);
+      if (decoded is List) {
+        for (final value in decoded) {
+          addValue(value);
+        }
+        return stores;
+      }
+    } catch (_) {}
+    for (final part in text.split('·')) {
+      addStore(part);
+    }
+    return stores;
+  }
+
   Map<String, dynamic> _buildNotificationOrderJson(
     Map<String, dynamic> data, {
     required int databaseOrderId,
@@ -165,7 +254,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               'total_price': data['total_price'],
               'promo_code': data['promo_code'],
             },
-      'items': _parseFcmJsonList(data['items']),
+      'items': _itemsForLiveCard(data),
       'item_count': data['item_count'],
       'notes': data['notes'],
     };
@@ -1289,7 +1378,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '${order.totalPrice.toStringAsFixed(2)} MAD',
+                        '${order.totalPrice.mad} MAD',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: AppColors.primary, // Same color for all
@@ -1489,21 +1578,21 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                               'order_details_page.subtotal',
                               fallback: 'Subtotal',
                             ),
-                      '${order.subtotalPrice.toStringAsFixed(2)} MAD',
+                      '${order.subtotalPrice.mad} MAD',
                     ),
                     _buildPriceRow(
                       _trSafe(
                         'order_details_page.delivery_fee',
                         fallback: 'Delivery Fee',
                       ),
-                      '${order.deliveryFee.toStringAsFixed(2)} MAD',
+                      '${order.deliveryFee.mad} MAD',
                     ),
                     _buildPriceRow(
                       _trSafe(
                         'order_details_page.service_fee',
                         fallback: 'Service Fee',
                       ),
-                      '${order.serviceFee.toStringAsFixed(2)} MAD',
+                      '${order.serviceFee.mad} MAD',
                     ),
                     if (order.collectFee > 0.009)
                       _buildPriceRow(
@@ -1511,7 +1600,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                           'order_details_page.collect_fee',
                           fallback: 'Collect Fee',
                         ),
-                        '${order.collectFee.toStringAsFixed(2)} MAD',
+                        '${order.collectFee.mad} MAD',
                       ),
                     if (order.discountAmount > 0)
                       _buildPriceRow(
@@ -1519,7 +1608,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                           'order_details_page.discount',
                           fallback: 'Discount',
                         ),
-                        '-${order.discountAmount.toStringAsFixed(2)} MAD',
+                        '-${order.discountAmount.mad} MAD',
                         valueColor: Colors.green,
                       ),
                     if ((order.promoCode ?? '').trim().isNotEmpty)
@@ -1543,7 +1632,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     const Divider(),
                     _buildPriceRow(
                       _trSafe('order_details_page.total', fallback: 'Total'),
-                      '${order.totalPrice.toStringAsFixed(2)} MAD',
+                      '${order.totalPrice.mad} MAD',
                       bold: true,
                       valueColor: AppColors.primary,
                     ),
@@ -1837,7 +1926,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     ),
                   ),
                   Text(
-                    '${subtotal.toStringAsFixed(2)} MAD',
+                    '${subtotal.mad} MAD',
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.primary,
@@ -1879,6 +1968,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     }
 
     for (final item in order.itemsList) {
+      if (item.sourceType == 'store_label') continue;
       if (!item.isPackItem) {
         standalone.add(item);
         continue;
@@ -2107,7 +2197,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                                 ),
                               ),
                             Text(
-                              '${item.unitPrice.toStringAsFixed(2)} MAD',
+                              '${item.unitPrice.mad} MAD',
                               style: TextStyle(
                                 color: Colors.grey.shade700,
                                 fontSize: 13,
@@ -2115,7 +2205,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                             ),
                             if (hasUnitDiscount)
                               Text(
-                                '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                                '${item.baseUnitPrice.mad} MAD',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: Colors.grey.shade500,
@@ -2170,7 +2260,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                 Flexible(
                   fit: FlexFit.loose,
                   child: Text(
-                    '${item.price.toStringAsFixed(2)} MAD',
+                    '${item.price.mad} MAD',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -2228,7 +2318,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '-${item.lineDiscountAmount.toStringAsFixed(2)} MAD',
+                    '-${item.lineDiscountAmount.mad} MAD',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -2380,7 +2470,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                                     runSpacing: 2,
                                     children: [
                                       Text(
-                                        '+${extra.price.toStringAsFixed(2)} MAD',
+                                        '+${extra.price.mad} MAD',
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: Colors.green.shade700,
@@ -2390,7 +2480,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                                       ),
                                       if (hasDiscount)
                                         Text(
-                                          '+${baseTotal.toStringAsFixed(2)} MAD',
+                                          '+${baseTotal.mad} MAD',
                                           style: TextStyle(
                                             fontSize: 10,
                                             color: Colors.grey.shade500,
@@ -2438,7 +2528,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                   ),
                 ),
                 Text(
-                  '+${_calculateExtrasTotal(item.extras!).toStringAsFixed(2)} MAD',
+                  '+${_calculateExtrasTotal(item.extras!).mad} MAD',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -2476,7 +2566,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     ),
                   ),
                   Text(
-                    '${item.subtotal.toStringAsFixed(2)} MAD',
+                    '${item.subtotal.mad} MAD',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -2772,7 +2862,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   ) {
     final int itemCount =
         order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
-    final payout = order.deliveryFee > 0 ? order.deliveryFee : order.totalPrice;
+    final payout = order.deliveryFee > 0
+        ? order.deliveryFee + order.serviceFee
+        : order.totalPrice;
     final pickup = _getBusinessesText(order);
     final deliveryPrimary = _resolveDeliveryPrimaryLabel(order);
     final deliverySecondary = _resolveDeliverySecondaryLine(order);
@@ -3021,7 +3113,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${payout.toStringAsFixed(2)} MAD',
+                          '${payout.mad} MAD',
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -3042,7 +3134,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          '${order.totalPrice.toStringAsFixed(2)} MAD',
+                          '${order.totalPrice.mad} MAD',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

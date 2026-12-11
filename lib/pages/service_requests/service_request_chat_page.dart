@@ -297,6 +297,12 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
     return req.isClaimed || req.isQuoted;
   }
 
+  /// The "price agreed" empty line is only true after accept.
+  bool _priceAgreed(ServiceRequestModel? req) {
+    if (req == null) return false;
+    return req.isAccepted || req.isDelivered || req.isCompleted;
+  }
+
   Future<void> _refreshRequestInBackground() async {
     if (_requestRefreshInFlight) {
       _requestRefreshQueued = true;
@@ -997,10 +1003,12 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
               child: Directionality(
                 textDirection: TextDirection.ltr,
                 child: _messages.isEmpty
-                    ? _EmptyChatHint(
-                        isDriver: widget.isDriver,
-                        negotiating: _isNegotiating(req),
-                      )
+                    ? (_isNegotiating(req) || _priceAgreed(req)
+                        ? _EmptyChatHint(
+                            isDriver: widget.isDriver,
+                            negotiating: _isNegotiating(req),
+                          )
+                        : const SizedBox.shrink())
                     : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
@@ -1204,9 +1212,11 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
     });
   }
 
-  String _money(dynamic v) {
-    final n = v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
-    return srWholeAmount(n);
+  String _money(dynamic v) => srWholeAmount(_feeNum(v));
+
+  double _feeNum(dynamic v) {
+    if (v is num) return v.toDouble();
+    return double.tryParse('$v') ?? 0;
   }
 
   void _submit() {
@@ -1296,11 +1306,8 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
                               ),
                               _FeeRow(
                                 label: srTr('delivery_fee_short', 'Delivery'),
-                                value: '${_money(b['delivery_fee'])} DH',
-                              ),
-                              _FeeRow(
-                                label: srTr('service_fee_short', 'Service'),
-                                value: '${_money(b['service_fee'])} DH',
+                                value:
+                                    '${_money(_feeNum(b['delivery_fee']) + _feeNum(b['service_fee']))} DH',
                               ),
                               const Divider(height: 16),
                               _FeeRow(
@@ -1907,13 +1914,8 @@ class _QuotePriceBlock extends StatelessWidget {
         ),
         _row(
           srTr('row_delivery_fee', 'Delivery fee'),
-          _chatMoney(quote.deliveryFee),
+          _chatMoney(quote.deliveryFee + quote.serviceFee),
         ),
-        if (quote.serviceFee > 0)
-          _row(
-            srTr('row_service_fee', 'Service fee'),
-            _chatMoney(quote.serviceFee),
-          ),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

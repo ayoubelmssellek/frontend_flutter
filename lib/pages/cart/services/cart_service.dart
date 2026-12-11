@@ -1,6 +1,7 @@
 // lib/pages/cart/services/cart_service.dart
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 import 'package:food_app/core/cart_storage.dart';
 import 'package:food_app/services/analytics_service.dart';
 
@@ -160,8 +161,8 @@ int get totalItems {
               '0.0',
         ) ??
         0.0;
-    final quantity = item['quantity'] ?? 1;
-    total += price * quantity;
+    final quantity = _readQuantity(item['quantity'], fallback: 1);
+    total += wholeDirham(price) * quantity;
 
     // Extras prices
     final selectedExtras = item['selected_extras'] as List<dynamic>?;
@@ -187,8 +188,8 @@ int get totalItems {
             ? double.tryParse(extraMap['final_price']?.toString() ?? '0.0') ??
                 0.0
             : double.tryParse(extraMap['price']?.toString() ?? '0.0') ?? 0.0;
-        final extraQuantity = extra['quantity'] ?? 1;
-        total += extraPrice * extraQuantity;
+        final extraQuantity = _readQuantity(extra['quantity'], fallback: 1);
+        total += wholeDirham(extraPrice) * extraQuantity;
       }
     }
 

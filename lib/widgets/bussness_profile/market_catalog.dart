@@ -13,6 +13,7 @@ import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/age_gate_dialog.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 String _mTr(String key, String fallback) {
   try {
@@ -537,7 +538,7 @@ class MarketProductTile extends ConsumerWidget {
     final price = double.tryParse(product['price']?.toString() ?? '') ?? 0;
     final value = finalP > 0 ? finalP : price;
     final currency = _mTr('common.currency', 'DH');
-    return '${value.toStringAsFixed(2)} $currency';
+    return '${value.mad} $currency';
   }
 }
 

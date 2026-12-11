@@ -47,6 +47,8 @@ class _CreateServiceRequestPageState
 
   bool _submitting = false;
   bool _feeLoading = false;
+  bool _customPrice = false;
+  static const List<int> _pricePresets = [5, 10, 15];
   double? _deliveryFee;
   double? _serviceFee;
   int _feeToken = 0;
@@ -67,6 +69,42 @@ class _CreateServiceRequestPageState
     final cleaned = raw.trim().replaceAll(',', '.');
     if (cleaned.isEmpty) return null;
     return double.tryParse(cleaned);
+  }
+
+  int? get _selectedPreset {
+    if (_customPrice) return null;
+    final price = _parseOfferPrice(_priceCtrl.text);
+    if (price == null || price != price.roundToDouble()) return null;
+    final whole = price.round();
+    return _pricePresets.contains(whole) ? whole : null;
+  }
+
+  void _selectPreset(int amount) {
+    if (_selectedPreset == amount) {
+      setState(() => _customPrice = false);
+      _priceCtrl.clear();
+      return;
+    }
+    setState(() => _customPrice = false);
+    if (_priceCtrl.text != '$amount') {
+      _priceCtrl.text = '$amount';
+    }
+  }
+
+  void _selectCustomPrice() {
+    if (_customPrice) {
+      setState(() => _customPrice = false);
+      _priceCtrl.clear();
+      return;
+    }
+    final current = _parseOfferPrice(_priceCtrl.text);
+    final isPreset = current != null &&
+        current == current.roundToDouble() &&
+        _pricePresets.contains(current.round());
+    setState(() {
+      _customPrice = true;
+      if (isPreset) _priceCtrl.clear();
+    });
   }
 
   @override
@@ -361,18 +399,6 @@ class _CreateServiceRequestPageState
     }
 
     final price = _parseOfferPrice(_priceCtrl.text);
-    if (price == null || price < 1) {
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            srTr('your_price_required', 'Enter the price you will pay'),
-          ),
-        ),
-      );
-      return;
-    }
 
     final description = _descriptionCtrl.text.trim();
     if (description.length < 10) {
@@ -393,7 +419,7 @@ class _CreateServiceRequestPageState
 
     final result = await repo.create({
       'description': description,
-      'client_offer_amount': price,
+      if (price != null && price >= 1) 'client_offer_amount': price,
       'latitude': to.latitude,
       'longitude': to.longitude,
       'address_full': toAddressFull,
@@ -608,41 +634,67 @@ class _CreateServiceRequestPageState
                 ),
               ],
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _priceCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              Text(
+                srTr('your_price', 'Price for this service'),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
                 ),
-                textAlign: TextAlign.start,
-                textDirection: srTextDirection(context),
-                decoration: InputDecoration(
-                  labelText: srTr(
-                    'your_price',
-                    'Price for this service',
-                  ),
-                  hintText: srTr(
-                    'your_price_hint',
-                    'The price you will pay for this service',
-                  ),
-                  helperText: srTr(
-                    'your_price_helper',
-                    'Drivers can accept this price or offer another. You choose one.',
-                  ),
-                  suffixText: srTr('currency_short', 'DH'),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-                validator: (v) {
-                  final price = _parseOfferPrice(v ?? '');
-                  if (price == null || price < 1) {
-                    return srTr(
-                      'your_price_required',
-                      'Enter the price you will pay',
-                    );
-                  }
-                  return null;
-                },
               ),
+              const SizedBox(height: 4),
+              Text(
+                srTr(
+                  'price_accept_faster',
+                  'Choose 5, 10, or 15 DH so your request is accepted faster.',
+                ),
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final amount in _pricePresets)
+                    _PriceChoice(
+                      label:
+                          '$amount ${srTr('currency_short', 'DH')}',
+                      selected: _selectedPreset == amount,
+                      onTap: () => _selectPreset(amount),
+                    ),
+                  _PriceChoice(
+                    label: srTr('price_custom', 'Custom'),
+                    selected: _customPrice,
+                    onTap: _selectCustomPrice,
+                  ),
+                ],
+              ),
+              if (_customPrice) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textAlign: TextAlign.start,
+                  textDirection: srTextDirection(context),
+                  decoration: InputDecoration(
+                    labelText: srTr('price_custom', 'Custom'),
+                    hintText: srTr(
+                      'your_price_hint',
+                      'The price you will pay for this service',
+                    ),
+                    suffixText: srTr('currency_short', 'DH'),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                   controller: _descriptionCtrl,
@@ -794,6 +846,47 @@ class _CreateServiceRequestPageState
   }
 }
 
+class _PriceChoice extends StatelessWidget {
+  const _PriceChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : Colors.white,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.hairline,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: selected ? AppColors.onPrimary : AppColors.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TripFeeBox extends StatelessWidget {
   const _TripFeeBox({
     required this.loading,
@@ -812,6 +905,7 @@ class _TripFeeBox extends StatelessWidget {
     final delivery = deliveryFee ?? 0;
     final service = serviceFee ?? 0;
     final offer = servicePrice ?? 0;
+    final shownDelivery = delivery + service;
     final total = offer + delivery + service;
 
     return Container(
@@ -843,24 +937,13 @@ class _TripFeeBox extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${srWholeAmount(delivery)} ${srTr('currency_short', 'DH')}',
+                  '${srWholeAmount(shownDelivery)} ${srTr('currency_short', 'DH')}',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppColors.ink,
                   ),
                 ),
-                if (service > 0) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    '${srTr('row_service_fee', 'Service fee')} ${srWholeAmount(service)} ${srTr('currency_short', 'DH')}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ],
                 if (offer >= 1) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -1639,7 +1722,9 @@ class _ServiceRequestWaitingPageState
                             color: AppColors.ink,
                           ),
                         ),
-                        if ((_request.deliveryFee ?? 0) > 0) ...[
+                        if (((_request.deliveryFee ?? 0) +
+                                (_request.serviceFee ?? 0)) >
+                            0) ...[
                           const SizedBox(height: 8),
                           Text(
                             srTr('row_delivery_fee', 'Delivery fee'),
@@ -1651,29 +1736,9 @@ class _ServiceRequestWaitingPageState
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${_moneyLabel(_request.deliveryFee!)} ${srTr('currency_short', 'DH')}',
+                            '${_moneyLabel((_request.deliveryFee ?? 0) + (_request.serviceFee ?? 0))} ${srTr('currency_short', 'DH')}',
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                        ],
-                        if ((_request.serviceFee ?? 0) > 0) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            srTr('row_service_fee', 'Service fee'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_moneyLabel(_request.serviceFee!)} ${srTr('currency_short', 'DH')}',
-                            style: const TextStyle(
-                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                               color: AppColors.ink,
                             ),
@@ -1902,13 +1967,8 @@ class _DriverPriceCard extends StatelessWidget {
           ),
           _priceRow(
             srTr('row_delivery_fee', 'Delivery fee'),
-            _srMoney(offer.deliveryFee),
+            _srMoney(offer.deliveryFee + offer.serviceFee),
           ),
-          if (offer.serviceFee > 0)
-            _priceRow(
-              srTr('row_service_fee', 'Service fee'),
-              _srMoney(offer.serviceFee),
-            ),
           const SizedBox(height: 8),
           Container(
             width: double.infinity,

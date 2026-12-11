@@ -13,6 +13,7 @@ import 'package:food_app/config/feature_flags_defaults.dart';
 import 'package:food_app/services/feature_flags_service.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 /// AI shopping assistant: the user chats (Darija / French / Arabic),
 /// the AI searches real products and assembles a cart proposal in-chat.
@@ -685,7 +686,7 @@ class _AiShoppingChatPageState extends ConsumerState<AiShoppingChatPage> {
                           fontSize: 13, color: Colors.black54)),
                   const SizedBox(width: 10),
                   Text(
-                    '${(_itemPrice(item) * _itemQty(item)).toStringAsFixed(2)} MAD',
+                    '${(_itemPrice(item) * _itemQty(item)).mad} MAD',
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w700),
                   ),
@@ -699,7 +700,7 @@ class _AiShoppingChatPageState extends ConsumerState<AiShoppingChatPage> {
             children: [
               const Text('Total',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-              Text('${total.toStringAsFixed(2)} MAD',
+              Text('${total.mad} MAD',
                   style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 15,

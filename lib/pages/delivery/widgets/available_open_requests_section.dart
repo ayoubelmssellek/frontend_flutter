@@ -10,6 +10,7 @@ import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/pages/service_requests/service_request_trip_map_page.dart';
 import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 
@@ -286,14 +287,52 @@ class _AvailableOpenRequestsSectionState
                       ),
                     ),
                   ),
-                if ((req.deliveryFee ?? 0) > 0)
+                if (req.hasPickupLocation || req.hasDropoffLocation)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => openServiceRequestTripMap(ctx, req),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: Text(srTr('see_on_map', 'Map')),
+                    ),
+                  ),
+                if (((req.clientOfferAmount ?? 0) +
+                        (req.deliveryFee ?? 0) +
+                        (req.serviceFee ?? 0)) >
+                    0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      srTr(
+                        'driver_you_take',
+                        'You take {amount} DH',
+                        namedArgs: {
+                          'amount': _money(
+                            (req.clientOfferAmount ?? 0) +
+                                (req.deliveryFee ?? 0) +
+                                (req.serviceFee ?? 0),
+                          ),
+                        },
+                      ),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                if (((req.deliveryFee ?? 0) + (req.serviceFee ?? 0)) > 0)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       srTr(
                         'delivery_fee_line',
                         'Delivery {amount} DH',
-                        namedArgs: {'amount': _money(req.deliveryFee!)},
+                        namedArgs: {
+                          'amount': _money(
+                            (req.deliveryFee ?? 0) + (req.serviceFee ?? 0),
+                          ),
+                        },
                       ),
                       style: const TextStyle(
                         fontSize: 14,

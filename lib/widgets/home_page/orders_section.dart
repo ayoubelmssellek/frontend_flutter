@@ -15,6 +15,7 @@ import 'order_theme.dart';
 import 'order_helpers.dart';
 import 'order_card.dart';
 import 'client_order_details_page.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 /// Active grocery orders + active service requests on the client home.
 class OrdersSection extends ConsumerStatefulWidget {
@@ -271,7 +272,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                                       ),
                                     ] else ...[
                                       Text(
-                                        '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                                        '${item.unitPrice.mad} ${orderTr('currency.dh', 'DH')}',
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
@@ -280,7 +281,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                                       ),
                                       if (hasUnitDiscount)
                                         Text(
-                                          '${item.baseUnitPrice.toStringAsFixed(2)}',
+                                          '${item.baseUnitPrice.mad}',
                                           style: const TextStyle(
                                             fontSize: 11,
                                             color: greyText,
@@ -295,7 +296,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Text(
-                                      '${orderTr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                                      '${orderTr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.mad} ${orderTr('currency.dh', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
@@ -317,7 +318,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
                             ),
                           if (!item.isVariablePrice) const SizedBox(width: 10),
                           Text(
-                            '${item.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                            '${item.subtotal.mad} ${orderTr('currency.dh', 'DH')}',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -386,7 +387,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
             ),
           ),
           Text(
-            '+${extra.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+            '+${extra.subtotal.mad} ${orderTr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -397,7 +398,7 @@ class _OrdersSectionState extends ConsumerState<OrdersSection> {
             Padding(
               padding: const EdgeInsets.only(left: 5),
               child: Text(
-                '+${baseTotal.toStringAsFixed(2)}',
+                '+${baseTotal.mad}',
                 style: const TextStyle(
                   fontSize: 10,
                   color: greyText,

@@ -93,6 +93,36 @@ class _Step2PaymentReviewPageState
     super.dispose();
   }
 
+  Map<String, dynamic>? _checkoutUser(
+    AsyncValue<Map<String, dynamic>> userAsync,
+  ) {
+    Map<String, dynamic>? from(Map<String, dynamic>? raw) {
+      if (raw == null || raw['success'] != true || raw['data'] is! Map) {
+        return null;
+      }
+      return Map<String, dynamic>.from(raw['data'] as Map);
+    }
+
+    final live = from(userAsync.value);
+    if (live != null) return live;
+    return from(ref.read(clientHomeStateProvider).userData);
+  }
+
+  void _rememberExactFees(fees.CheckoutFeeSnapshot snap) {
+    final current = _lastExactFees;
+    final same = current != null &&
+        current.deliveryFee == snap.deliveryFee &&
+        current.serviceFee == snap.serviceFee &&
+        current.collectFee == snap.collectFee &&
+        current.distanceKm == snap.distanceKm;
+    _lastExactFees = snap;
+    if (same) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(fees.lastExactCheckoutFeesProvider.notifier).state = snap;
+    });
+  }
+
   bool _isValidRecipientPhone(String raw) {
     final digits = raw.replaceAll(RegExp(r'\D'), '');
     return digits.length >= 9 && digits.length <= 15;
@@ -140,10 +170,10 @@ class _Step2PaymentReviewPageState
       numberOfShops: numberOfShops,
       variableShopCount: variableShopIds.length,
       variableItemCounts: variableItemCounts,
-      previous: _lastExactFees,
+      previous: _lastExactFees ?? ref.read(fees.lastExactCheckoutFeesProvider),
     );
     if (feeSnap.isExact && !feeSnap.isLoading) {
-      _lastExactFees = feeSnap;
+      _rememberExactFees(feeSnap);
     }
     final double baseDeliveryFee = feeSnap.deliveryFee;
     final double baseServiceFee = feeSnap.serviceFee;
@@ -167,25 +197,19 @@ class _Step2PaymentReviewPageState
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(
           children: [
-            // 1️⃣ User Info
-            userAsync.when(
-              data: (userData) {
-                final isLoggedIn = userData['success'] == true;
-                if (!isLoggedIn) return const SizedBox.shrink();
-                return UserInfoWidget(
-                  userData: userData['data'],
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
-                  ),
-                  // Gift: only recipient address — hide sender address picker.
-                  showAddressSection:
-                      _deliverTo != _CheckoutDeliverTo.someoneElse,
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (_, __) => const SizedBox.shrink(),
-            ),
+            // 1️⃣ User Info — paint the profile already on home. A slow /me
+            // must not hide the name and phone.
+            if (_checkoutUser(userAsync) case final checkoutUser?)
+              UserInfoWidget(
+                userData: checkoutUser,
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 6,
+                ),
+                // Gift: only recipient address — hide sender address picker.
+                showAddressSection:
+                    _deliverTo != _CheckoutDeliverTo.someoneElse,
+              ),
             const SizedBox(height: 12),
 
             _PromoCodeSection(

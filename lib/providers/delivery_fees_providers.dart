@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/repositories/delivery_fees_repository.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 /// Repository Provider
 final deliveryFeesRepositoryProvider = Provider(
@@ -79,6 +80,11 @@ class DeliveryFeeQuoteArgs {
       );
 }
 
+/// Last exact checkout quote. Survives leaving the review page so a new
+/// kilometer request does not flash a different price while it loads.
+final lastExactCheckoutFeesProvider =
+    StateProvider<CheckoutFeeSnapshot?>((ref) => null);
+
 /// Live quote from backend (same formula as order create).
 final deliveryFeeQuoteProvider =
     FutureProvider.family<Map<String, dynamic>, DeliveryFeeQuoteArgs>((
@@ -137,7 +143,7 @@ double computeDeliveryFee({
   final distanceOrBase = math.max(baseMin, distanceComponent);
   final extra =
       numberOfShops > 1 ? (numberOfShops - 1) * additionalShop : 0.0;
-  return double.parse((distanceOrBase + extra).toStringAsFixed(2));
+  return wholeDirham(distanceOrBase + extra).toDouble();
 }
 
 /// Helper to get delivery fee with fallback defaults (no distance → base min).
@@ -279,9 +285,7 @@ CheckoutFeeSnapshot resolveCheckoutFees({
         feesData?['variable_collect_per_item_fee'] != null ||
         feesData?['variable_collect_max_fee'] != null;
     if (!hasE && legacyCollectRate > 0) {
-      return double.parse(
-        (counts.length * legacyCollectRate).toStringAsFixed(2),
-      );
+      return wholeDirham(counts.length * legacyCollectRate).toDouble();
     }
     var total = 0.0;
     for (final n in counts.values) {
@@ -291,7 +295,7 @@ CheckoutFeeSnapshot resolveCheckoutFees({
       if (collectMax > 0) fee = math.min(fee, collectMax);
       total += math.max(0.0, fee);
     }
-    return double.parse(total.toStringAsFixed(2));
+    return wholeDirham(total).toDouble();
   }
 
   final dashboardCollect = numberOfShops < 1 ? 0.0 : estimateCollect();
@@ -355,16 +359,15 @@ CheckoutFeeSnapshot resolveCheckoutFees({
   final result = quoteAsync.whenOrNull(data: (r) => r);
   if (result != null && result['success'] == true && result['data'] is Map) {
     final data = Map<String, dynamic>.from(result['data'] as Map);
-    final delivery = double.parse(
-      ((data['delivery_fee'] as num?)?.toDouble() ?? dashboardDelivery)
-          .toStringAsFixed(2),
-    );
-    final service =
-        (data['service_fee'] as num?)?.toDouble() ?? dashboardService;
-    final collect = double.parse(
-      ((data['collect_fee'] as num?)?.toDouble() ?? dashboardCollect)
-          .toStringAsFixed(2),
-    );
+    final delivery = wholeDirham(
+      (data['delivery_fee'] as num?)?.toDouble() ?? dashboardDelivery,
+    ).toDouble();
+    final service = wholeDirham(
+      (data['service_fee'] as num?)?.toDouble() ?? dashboardService,
+    ).toDouble();
+    final collect = wholeDirham(
+      (data['collect_fee'] as num?)?.toDouble() ?? dashboardCollect,
+    ).toDouble();
     final km = (data['distance_km'] as num?)?.toDouble();
     final base =
         (data['base_delivery_fee'] as num?)?.toDouble() ?? baseFromConfig;
@@ -438,7 +441,8 @@ double getServiceFee(AsyncValue<Map<String, dynamic>> feesAsync) {
     data: (result) {
       final data = _extractFeesData(result);
       if (data != null) {
-        return (data['service_fee'] ?? 1.0).toDouble();
+        return wholeDirham((data['service_fee'] as num?)?.toDouble() ?? 1.0)
+            .toDouble();
       }
       return 1.0;
     },

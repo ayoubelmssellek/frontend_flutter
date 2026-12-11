@@ -18,6 +18,7 @@ import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final Order order;
@@ -379,7 +380,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                 ),
                               ),
                             Text(
-                              '${item.unitPrice.toStringAsFixed(2)} MAD',
+                              '${item.unitPrice.mad} MAD',
                               style: TextStyle(
                                 color: Colors.grey.shade700,
                                 fontSize: 13,
@@ -387,7 +388,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             ),
                             if (hasUnitDiscount)
                               Text(
-                                '${item.baseUnitPrice.toStringAsFixed(2)} MAD',
+                                '${item.baseUnitPrice.mad} MAD',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: Colors.grey.shade500,
@@ -435,7 +436,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 Flexible(
                   fit: FlexFit.loose,
                   child: Text(
-                    '${item.price.toStringAsFixed(2)} MAD',
+                    '${item.price.mad} MAD',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -486,7 +487,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '-${item.lineDiscountAmount.toStringAsFixed(2)} MAD',
+                    '-${item.lineDiscountAmount.mad} MAD',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -626,7 +627,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                     runSpacing: 2,
                                     children: [
                                       Text(
-                                        '+${extra.price.toStringAsFixed(2)} MAD',
+                                        '+${extra.price.mad} MAD',
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: Colors.green.shade700,
@@ -636,7 +637,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                       ),
                                       if (hasDiscount)
                                         Text(
-                                          '+${baseTotal.toStringAsFixed(2)} MAD',
+                                          '+${baseTotal.mad} MAD',
                                           style: TextStyle(
                                             fontSize: 10,
                                             color: Colors.grey.shade500,
@@ -679,7 +680,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                   ),
                 ),
                 Text(
-                  '+${_calculateExtrasTotal(item.extras!).toStringAsFixed(2)} MAD',
+                  '+${_calculateExtrasTotal(item.extras!).mad} MAD',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -710,7 +711,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     ),
                   ),
                   Text(
-                    '${item.subtotal.toStringAsFixed(2)} MAD',
+                    '${item.subtotal.mad} MAD',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -828,7 +829,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     ),
                   ),
                   Text(
-                    '${subtotal.toStringAsFixed(2)} MAD',
+                    '${subtotal.mad} MAD',
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.primary,
@@ -1037,7 +1038,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
                 _buildInfoRow(
                   'order_details_page.total_amount'.tr(),
-                  '${order.totalPrice.toStringAsFixed(2)} MAD',
+                  '${order.totalPrice.mad} MAD',
                 ),
                 _buildInfoRow(
                   'order_details_page.status'.tr(),
@@ -1357,7 +1358,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                       .tr()
                                 : 'order_details_page.subtotal'.tr(),
                           ),
-                          Text('${order.subtotalPrice.toStringAsFixed(2)} MAD'),
+                          Text('${order.subtotalPrice.mad} MAD'),
                         ],
                       ),
                     ),
@@ -1369,7 +1370,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('order_details_page.delivery_fee'.tr()),
-                          Text('${order.deliveryFee.toStringAsFixed(2)} MAD'),
+                          Text('${order.deliveryFee.mad} MAD'),
                         ],
                       ),
                     ),
@@ -1381,7 +1382,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('order_details_page.service_fee'.tr()),
-                          Text('${order.serviceFee.toStringAsFixed(2)} MAD'),
+                          Text('${order.serviceFee.mad} MAD'),
                         ],
                       ),
                     ),
@@ -1394,7 +1395,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('order_details_page.collect_fee'.tr()),
-                            Text('${order.collectFee.toStringAsFixed(2)} MAD'),
+                            Text('${order.collectFee.mad} MAD'),
                           ],
                         ),
                       ),
@@ -1411,7 +1412,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               style: const TextStyle(color: Colors.green),
                             ),
                             Text(
-                              '-${order.discountAmount.toStringAsFixed(2)} MAD',
+                              '-${order.discountAmount.mad} MAD',
                               style: const TextStyle(color: Colors.green),
                             ),
                           ],
@@ -1473,7 +1474,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             ),
                           ),
                           Text(
-                            '${order.totalPrice.toStringAsFixed(2)} MAD',
+                            '${order.totalPrice.mad} MAD',
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
@@ -1746,7 +1747,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               ),
               const Spacer(),
               Text(
-                '${order.totalPrice.toStringAsFixed(2)} MAD',
+                '${order.totalPrice.mad} MAD',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,

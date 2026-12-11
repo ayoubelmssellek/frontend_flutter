@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/services/analytics_service.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 const Color _bg = greyBg;
 const Color _text = AppColors.ink;
@@ -1007,7 +1008,7 @@ class _ProductRow extends StatelessWidget {
                 children: [
                   if (hasOffer && basePrice > price)
                     Text(
-                      basePrice.toStringAsFixed(2),
+                      basePrice.mad,
                       style: const TextStyle(
                         color: _muted,
                         fontSize: 11,
@@ -1015,7 +1016,7 @@ class _ProductRow extends StatelessWidget {
                       ),
                     ),
                   Text(
-                    price > 0 ? price.toStringAsFixed(2) : '-',
+                    price > 0 ? price.mad : '-',
                     style: const TextStyle(
                       color: _brandDark,
                       fontWeight: FontWeight.w800,

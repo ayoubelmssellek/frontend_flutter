@@ -8,6 +8,7 @@ import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/system_inset.dart';
 import 'package:food_app/theme/app_text_styles.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class CartBottomBar extends ConsumerWidget {
   final Map<String, dynamic> shop;
@@ -51,7 +52,7 @@ class CartBottomBar extends ConsumerWidget {
           child: Text(
             tr('cart_bottom_bar.view_cart', namedArgs: {
               'count': totalItems.toString(),
-              'total': cartTotal.toStringAsFixed(2),
+              'total': cartTotal.mad,
             }),
             style: AppTextStyles.button,
           ),

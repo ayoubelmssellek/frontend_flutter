@@ -150,10 +150,34 @@ class _UniqqueMarketDepartmentPageState
     return {_filterCategory: items};
   }
 
+  /// Image of the category tile the client opened. The first circle uses this,
+  /// not the first product photo.
+  String? _clickedCategoryImage() {
+    final hubs = ref
+        .watch(marketCatalogHubProvider(widget.shop.id.toString()))
+        .asData
+        ?.value;
+    if (hubs == null) return null;
+    final target = widget.departmentName.trim().toLowerCase();
+    for (final hub in hubs) {
+      final name = (hub['name']?.toString() ?? '').trim().toLowerCase();
+      if (name != target) continue;
+      final image = (hub['image']?.toString() ?? '').trim();
+      if (image.isNotEmpty) return image;
+    }
+    return null;
+  }
+
   String? _imageForCategory(
     String key,
-    List<Map<String, dynamic>> departmentProducts,
-  ) {
+    List<Map<String, dynamic>> departmentProducts, {
+    String? clickedCategoryImage,
+  }) {
+    if (key == _allKey &&
+        clickedCategoryImage != null &&
+        clickedCategoryImage.isNotEmpty) {
+      return clickedCategoryImage;
+    }
     final list = key == _allKey
         ? departmentProducts
         : departmentProducts.where((p) => leafKeyOfProduct(p) == key);
@@ -314,6 +338,7 @@ class _UniqqueMarketDepartmentPageState
     final keep = fullGrouped.keys.toSet();
     _sectionKeys.removeWhere((k, _) => !keep.contains(k));
     final circleKeys = _circleKeysFor(leaves);
+    final clickedCategoryImage = _clickedCategoryImage();
 
     return Scaffold(
       backgroundColor: AppColors.pageBg,
@@ -385,8 +410,11 @@ class _UniqqueMarketDepartmentPageState
                     keys: circleKeys,
                     selected: _chipSelected,
                     labelFor: _labelFor,
-                    imageFor: (key) =>
-                        _imageForCategory(key, departmentProducts),
+                    imageFor: (key) => _imageForCategory(
+                      key,
+                      departmentProducts,
+                      clickedCategoryImage: clickedCategoryImage,
+                    ),
                     chipKeys: _chipKeys,
                     controller: _chipsController,
                     onSelected: _onCategoryTapped,

@@ -65,7 +65,7 @@ import 'package:food_app/theme/app_colors.dart';
 //                 const Icon(Icons.shopping_bag_outlined, size: 18, color: Color(0xFFFFFFFF)), // white
 //                 const SizedBox(width: 6),
 //                 Text(
-//                   '${_tr('order_processing.place_order', 'Place Order')} - ${total.toStringAsFixed(2)} MAD',
+//                   '${_tr('order_processing.place_order', 'Place Order')} - ${total.mad} MAD',
 //                   style: const TextStyle(
 //                     fontSize: 14, 
 //                     fontWeight: FontWeight.w700,

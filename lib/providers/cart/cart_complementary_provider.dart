@@ -19,7 +19,11 @@ final cartComplementarySuggestionsProvider = AsyncNotifierProvider<
 class CartComplementarySuggestionsNotifier
     extends AsyncNotifier<List<CartSuggestion>> {
   @override
-  Future<List<CartSuggestion>> build() => _fetch();
+  Future<List<CartSuggestion>> build() {
+    // Keep the list from the add-to-cart prefetch until checkout opens.
+    ref.keepAlive();
+    return _fetch();
+  }
 
   /// Reload without flashing a spinner when we already have rows.
   Future<void> reload() async {

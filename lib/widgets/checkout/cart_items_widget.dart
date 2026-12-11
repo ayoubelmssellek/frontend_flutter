@@ -11,6 +11,7 @@ import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 
 class CartItemsWidget extends ConsumerWidget {
@@ -279,7 +280,7 @@ class CartItemsWidget extends ConsumerWidget {
                   ],
                 ),
                 child: Text(
-                  '${total.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                  '${total.mad} ${'common.currency'.tr()}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -454,7 +455,7 @@ class CartItemsWidget extends ConsumerWidget {
                             Text(
                               variablePrice
                                   ? budgetAmountLabel(totalPrice)
-                                  : '${totalPrice.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                                  : '${totalPrice.mad} ${'common.currency'.tr()}',
                               style: TextStyle(
                                 color: variablePrice
                                     ? AppColors.primary
@@ -467,7 +468,7 @@ class CartItemsWidget extends ConsumerWidget {
                                 hasOffer &&
                                 originalPrice > basePrice)
                               Text(
-                                '${(originalPrice * quantity).toStringAsFixed(2)} ${'common.currency'.tr()}',
+                                '${(originalPrice * quantity).mad} ${'common.currency'.tr()}',
                                 style: const TextStyle(
                                   color: greyText,
                                   fontWeight: FontWeight.w500,
@@ -539,9 +540,9 @@ class CartItemsWidget extends ConsumerWidget {
     if (offerType == 'percent' && offerValue > 0) {
       discountLabel = '-${offerValue.toStringAsFixed(0)}%';
     } else if (offerType == 'fixed' && offerValue > 0) {
-      discountLabel = '-${offerValue.toStringAsFixed(2)} ${'common.currency'.tr()}';
+      discountLabel = '-${offerValue.mad} ${'common.currency'.tr()}';
     } else if (discountAmount > 0) {
-      discountLabel = '-${discountAmount.toStringAsFixed(2)} ${'common.currency'.tr()}';
+      discountLabel = '-${discountAmount.mad} ${'common.currency'.tr()}';
     } else if (basePrice > 0 && finalPrice < basePrice) {
       final computedPercent = ((basePrice - finalPrice) / basePrice) * 100;
       discountLabel = '-${computedPercent.toStringAsFixed(0)}%';
@@ -766,7 +767,7 @@ class CartItemsWidget extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  '+${extrasTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                  '+${extrasTotal.mad} ${'common.currency'.tr()}',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -861,7 +862,7 @@ class CartItemsWidget extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '+${extraTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                      '+${extraTotal.mad} ${'common.currency'.tr()}',
                       style: TextStyle(
                         fontSize: 11,
                         color: primaryYellow,
@@ -870,7 +871,7 @@ class CartItemsWidget extends ConsumerWidget {
                     ),
                     if (extraHasOffer && extraOriginalTotal > extraTotal)
                       Text(
-                        '+${extraOriginalTotal.toStringAsFixed(2)} ${'common.currency'.tr()}',
+                        '+${extraOriginalTotal.mad} ${'common.currency'.tr()}',
                         style: TextStyle(
                           fontSize: 10,
                           color: greyText,

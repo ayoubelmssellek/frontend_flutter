@@ -14,6 +14,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
   final ClientOrder order;
@@ -972,7 +973,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     ),
                   ),
                   Text(
-                    '${subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                    '${subtotal.mad} ${orderTr('currency.dh', 'DH')}',
                     style: const TextStyle(
                       fontSize: 14,
                       color: secondaryRed,
@@ -1210,7 +1211,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                               budgetAmount:
                                                   item.resolvedBudgetAmount,
                                             )
-                                          : '${item.unitPrice.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                                          : '${item.unitPrice.mad} ${orderTr('currency.dh', 'DH')}',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
@@ -1219,7 +1220,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                     ),
                                     if (hasUnitDiscount && !item.isVariablePrice)
                                       Text(
-                                        '${item.baseUnitPrice.toStringAsFixed(2)}',
+                                        '${item.baseUnitPrice.mad}',
                                         style: const TextStyle(
                                           fontSize: 11,
                                           color: Color(0xFF757575),
@@ -1233,7 +1234,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Text(
-                                      '${orderTr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
+                                      '${orderTr('order.offer_applied', 'Offer applied')} • -${item.lineDiscountAmount.mad} ${orderTr('currency.dh', 'DH')} (${itemDiscountPercent > 0 ? '-$itemDiscountPercent%' : '-0%'})',
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
@@ -1255,7 +1256,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                             const SizedBox(width: 10),
                           ],
                           Text(
-                            '${item.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}',
+                            '${item.subtotal.mad} ${orderTr('currency.dh', 'DH')}',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -1341,7 +1342,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               runSpacing: 2,
               children: [
                 Text(
-                  '+${extra.subtotal.toStringAsFixed(2)} ${orderTr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
+                  '+${extra.subtotal.mad} ${orderTr('currency.dh', 'DH')}${extraDiscountPercent > 0 ? ' (-$extraDiscountPercent%)' : ''}',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -1350,7 +1351,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 ),
                 if (hasDiscount)
                   Text(
-                    '+${baseTotal.toStringAsFixed(2)}',
+                    '+${baseTotal.mad}',
                     style: const TextStyle(
                       fontSize: 10,
                       color: Color(0xFF757575),
@@ -1386,30 +1387,30 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                     'Subtotal before discounts',
                   )
                 : orderTr('order.subtotal', 'Subtotal'),
-            '${subtotal.toStringAsFixed(2)} $currency',
+            '${subtotal.mad} $currency',
           ),
           const SizedBox(height: 10),
           _buildSummaryRow(
             orderTr('order.delivery_fee', 'Delivery Fee'),
-            '${_currentOrder.deliveryFee.toStringAsFixed(2)} $currency',
+            '${_currentOrder.deliveryFee.mad} $currency',
           ),
           const SizedBox(height: 10),
           _buildSummaryRow(
             orderTr('order.service_fee', 'Service Fee'),
-            '${_currentOrder.serviceFee.toStringAsFixed(2)} $currency',
+            '${_currentOrder.serviceFee.mad} $currency',
           ),
           if (_currentOrder.collectFee > 0.009) ...[
             const SizedBox(height: 10),
             _buildSummaryRow(
               orderTr('order.collect_fee', 'Collect Fee'),
-              '${_currentOrder.collectFee.toStringAsFixed(2)} $currency',
+              '${_currentOrder.collectFee.mad} $currency',
             ),
           ],
           if (_currentOrder.discountAmount > 0) ...[
             const SizedBox(height: 10),
             _buildSummaryRow(
               orderTr('order.discount', 'Discount'),
-              '-${_currentOrder.discountAmount.toStringAsFixed(2)} $currency',
+              '-${_currentOrder.discountAmount.mad} $currency',
               valueColor: Colors.green.shade700,
             ),
           ],
@@ -1426,7 +1427,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           const SizedBox(height: 12),
           _buildSummaryRow(
             orderTr('order.total', 'Total'),
-            '${_currentOrder.totalPrice.toStringAsFixed(2)} $currency',
+            '${_currentOrder.totalPrice.mad} $currency',
             isTotal: true,
           ),
         ],

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/utils/whole_dirham.dart';
 
 String _parseShopAvatar(dynamic value) {
   if (value == null) return '';
@@ -470,7 +471,7 @@ class ClientOrder {
     'delivery_driver': deliveryDriver?.toJson(),
     'status': _statusToString(status),
     'accepted_date': acceptedDate?.toIso8601String(),
-    'total_price': totalPrice.toStringAsFixed(2),
+    'total_price': totalPrice.mad,
     'address': address,
     'location_name': locationName,
     'floor': floor,
@@ -876,11 +877,11 @@ class ClientOrderItem {
     'business_name': businessName,
     'shop_avatar': businessLogo,
     'quantity': quantity,
-    'base_unit_price': baseUnitPrice.toStringAsFixed(2),
-    'final_unit_price': finalUnitPrice.toStringAsFixed(2),
-    'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
-    'unit_price': unitPrice.toStringAsFixed(2),
-    'price': price.toStringAsFixed(2),
+    'base_unit_price': baseUnitPrice.mad,
+    'final_unit_price': finalUnitPrice.mad,
+    'line_discount_amount': lineDiscountAmount.mad,
+    'unit_price': unitPrice.mad,
+    'price': price.mad,
     'extras': extras?.map((key, value) => MapEntry(key, value.toJson())),
     'source_type': sourceType,
     'pack_id': packId,
@@ -1022,11 +1023,11 @@ class ClientOrderExtra {
     'product_name': productName,
     'product_image': productImage,
     'quantity': quantity,
-    'base_unit_price': baseUnitPrice.toStringAsFixed(2),
-    'final_unit_price': finalUnitPrice.toStringAsFixed(2),
-    'line_discount_amount': lineDiscountAmount.toStringAsFixed(2),
-    'unit_price': unitPrice.toStringAsFixed(2),
-    'price': price.toStringAsFixed(2),
+    'base_unit_price': baseUnitPrice.mad,
+    'final_unit_price': finalUnitPrice.mad,
+    'line_discount_amount': lineDiscountAmount.mad,
+    'unit_price': unitPrice.mad,
+    'price': price.mad,
   };
 
   // Calculate extra subtotal

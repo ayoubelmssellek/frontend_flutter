@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/pages/service_requests/service_request_trip_map_page.dart';
 import 'package:food_app/theme/app_colors.dart';
 
 /// Driver-facing service request card — aligned with client active-card logic
@@ -197,6 +198,11 @@ class DriverServiceRequestCard extends StatelessWidget {
     final toAddress =
         (request.addressApprox ?? request.addressFull ?? '').trim();
     final delivery = request.deliveryFee;
+    final tripPay = (delivery ?? 0) + (request.serviceFee ?? 0);
+    final servicePart = (myOfferAmount != null && myOfferAmount! > 0)
+        ? myOfferAmount!
+        : (request.clientOfferAmount ?? 0);
+    final take = servicePart + tripPay;
 
     return Material(
       color: Colors.transparent,
@@ -293,6 +299,23 @@ class DriverServiceRequestCard extends StatelessWidget {
                   ),
                 ],
 
+                if (take > 0) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    srTr(
+                      'driver_you_take',
+                      'You take {amount} DH',
+                      namedArgs: {
+                        'amount': _money(take),
+                      },
+                    ),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
                 if (request.isOpen &&
                     request.clientOfferAmount != null &&
                     request.clientOfferAmount! > 0) ...[
@@ -333,29 +356,21 @@ class DriverServiceRequestCard extends StatelessWidget {
 
                 if (fromAddress.isNotEmpty || toAddress.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  if (fromAddress.isNotEmpty)
-                    _RouteLine(
-                      label: srTr('from_location', 'From'),
-                      value: fromAddress,
-                      compact: compact,
-                    ),
-                  if (fromAddress.isNotEmpty && toAddress.isNotEmpty)
-                    const SizedBox(height: 4),
-                  if (toAddress.isNotEmpty)
-                    _RouteLine(
-                      label: srTr('to_location', 'To'),
-                      value: toAddress,
-                      compact: compact,
-                    ),
+                  _TripRouteBlock(
+                    request: request,
+                    fromAddress: fromAddress,
+                    toAddress: toAddress,
+                    compact: compact,
+                  ),
                 ],
-                if (delivery != null && delivery > 0) ...[
+                if (tripPay > 0) ...[
                   const SizedBox(height: 8),
                   Text(
                     srTr(
                       'delivery_fee_line',
                       'Delivery {amount} DH',
                       namedArgs: {
-                        'amount': _money(delivery),
+                        'amount': _money(tripPay),
                       },
                     ),
                     style: const TextStyle(
@@ -368,16 +383,21 @@ class DriverServiceRequestCard extends StatelessWidget {
 
                 if (_preview.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text(
-                    _preview,
-                    maxLines: compact ? 1 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                  ),
+                  request.hasShoppingItems
+                      ? Text(
+                          _preview,
+                          maxLines: compact ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink,
+                          ),
+                        )
+                      : _ExpandableClientMessage(
+                          text: _preview,
+                          collapsedLines: compact ? 1 : 2,
+                        ),
                 ],
 
                 if (!compact) ...[
@@ -558,6 +578,151 @@ class DriverServiceRequestCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpandableClientMessage extends StatefulWidget {
+  const _ExpandableClientMessage({
+    required this.text,
+    required this.collapsedLines,
+  });
+
+  final String text;
+  final int collapsedLines;
+
+  @override
+  State<_ExpandableClientMessage> createState() =>
+      _ExpandableClientMessageState();
+}
+
+class _ExpandableClientMessageState extends State<_ExpandableClientMessage> {
+  bool _expanded = false;
+
+  static const _style = TextStyle(
+    fontSize: 13,
+    height: 1.35,
+    fontWeight: FontWeight.w600,
+    color: AppColors.ink,
+  );
+
+  bool _overflows(double maxWidth, TextDirection direction) {
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: _style),
+      maxLines: widget.collapsedLines,
+      textDirection: direction,
+    )..layout(maxWidth: maxWidth);
+    return painter.didExceedMaxLines;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canExpand = _overflows(constraints.maxWidth, direction);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.text,
+              maxLines: _expanded ? null : widget.collapsedLines,
+              overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: _style,
+            ),
+            if (canExpand)
+              GestureDetector(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _expanded
+                        ? srTr('show_less', 'Show less')
+                        : srTr('read_more', 'Read more'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TripRouteBlock extends StatelessWidget {
+  const _TripRouteBlock({
+    required this.request,
+    required this.fromAddress,
+    required this.toAddress,
+    required this.compact,
+  });
+
+  final ServiceRequestModel request;
+  final String fromAddress;
+  final String toAddress;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final canMap = request.hasPickupLocation || request.hasDropoffLocation;
+    final lines = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (fromAddress.isNotEmpty)
+          _RouteLine(
+            label: srTr('from_location', 'From'),
+            value: fromAddress,
+            compact: compact,
+          ),
+        if (fromAddress.isNotEmpty && toAddress.isNotEmpty)
+          const SizedBox(height: 4),
+        if (toAddress.isNotEmpty)
+          _RouteLine(
+            label: srTr('to_location', 'To'),
+            value: toAddress,
+            compact: compact,
+          ),
+      ],
+    );
+
+    if (!canMap) return lines;
+
+    return InkWell(
+      onTap: () => openServiceRequestTripMap(context, request),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: lines),
+            const SizedBox(width: 8),
+            Column(
+              children: [
+                const Icon(
+                  Icons.map_outlined,
+                  size: 22,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  srTr('see_on_map', 'Map'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
