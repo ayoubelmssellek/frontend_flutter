@@ -15,6 +15,7 @@ import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_cancel_page.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/providers/location_provider.dart';
 import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
@@ -1430,14 +1431,12 @@ class _ServiceRequestWaitingPageState
     _active = false;
     _stopApiFallback();
     if (!mounted) return;
-    Navigator.pushReplacement(
+    AppRouter.replaceTop(
       context,
-      MaterialPageRoute(
-        builder: (_) => ServiceRequestChatPage(
-          requestId: next.id,
-          isDriver: false,
-          initialRequest: next,
-        ),
+      ServiceRequestChatPage(
+        requestId: next.id,
+        isDriver: false,
+        initialRequest: next,
       ),
     );
   }
@@ -1704,8 +1703,8 @@ class _ServiceRequestWaitingPageState
                         const SizedBox(height: 10),
                         Text(
                           srTr(
-                            'service_price_line',
-                            'Price for this service',
+                            'faster_accept_amount',
+                            'Added for a faster accept',
                           ),
                           style: const TextStyle(
                             fontSize: 12,
@@ -1946,8 +1945,8 @@ class _DriverPriceCard extends StatelessWidget {
           Text(
             acceptedYourPrice
                 ? srTr(
-                    'accepted_price_line',
-                    'This driver accepted your price',
+                    'accepted_faster_amount_line',
+                    'This driver accepted the amount you added',
                   )
                 : srTr(
                     'offered_price_line',
@@ -1962,7 +1961,9 @@ class _DriverPriceCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _priceRow(
-            srTr('service_price_line', 'Price for this service'),
+            acceptedYourPrice
+                ? srTr('faster_accept_amount', 'Added for a faster accept')
+                : srTr('driver_price_line', "Driver's price"),
             _srMoney(offer.itemsAmount),
           ),
           _priceRow(

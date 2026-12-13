@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/widgets/tracking/tracking_stop_listener.dart';
+
+/// go_router owns the shell. A new home replaces the stack. A notification
+/// page is pushed on top. Button taps that already use Navigator stay there.
+class AppRouter {
+  AppRouter._();
+
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+
+  static GoRouter? _router;
+
+  static GoRouter get router {
+    final current = _router;
+    if (current == null) {
+      throw StateError('AppRouter.create was not called');
+    }
+    return current;
+  }
+
+  static void create({
+    required Widget boot,
+    required List<NavigatorObserver> observers,
+  }) {
+    if (_router != null) return;
+    _router = GoRouter(
+      navigatorKey: navigatorKey,
+      initialLocation: '/boot',
+      overridePlatformDefaultLocation: true,
+      observers: observers,
+      onException: (_, _, _) {},
+      routes: [
+        GoRoute(
+          path: '/boot',
+          builder: (_, _) => boot,
+        ),
+        GoRoute(
+          path: '/home',
+          builder: (_, state) {
+            final extra = state.extra;
+            if (extra is _HomePage) {
+              return TrackingStopListener(
+                key: ValueKey<Object>(extra.token),
+                child: extra.page,
+              );
+            }
+            return const TrackingStopListener(child: ClientHomePage());
+          },
+        ),
+        GoRoute(
+          path: '/open',
+          builder: (_, state) {
+            final page = state.extra;
+            if (page is Widget) return page;
+            return const Scaffold(backgroundColor: Color(0xFFF5F0E6));
+          },
+        ),
+      ],
+    );
+  }
+
+  static void goHome(Widget page) {
+    router.go('/home', extra: _HomePage(page));
+  }
+
+  static void pushPage(Widget page) {
+    router.push('/open', extra: page);
+  }
+
+  /// Replaces the page the user is looking at. A go_router page stays on the
+  /// router. A normal button page stays on the navigator.
+  static void replaceTop(BuildContext context, Widget page) {
+    final name = ModalRoute.of(context)?.settings.name;
+    if (name == '/open') {
+      router.pushReplacement<void>('/open', extra: page);
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+}
+
+class _HomePage {
+  _HomePage(this.page);
+
+  final Widget page;
+  final Object token = Object();
+}

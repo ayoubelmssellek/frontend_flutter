@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_header.dart';
 import 'package:food_app/pages/delivery/delivery_profile_widgets/delivery_profile_sections.dart';
 import 'package:food_app/providers/delivery_providers.dart';
@@ -72,13 +73,7 @@ class DeliveryProfileContent extends StatelessWidget {
 
                           if (context.mounted) {
                             Navigator.pop(context);
-                            Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const LoginPage(),
-                              ),
-                              (route) => false,
-                            );
+                            AppRouter.goHome(const LoginPage());
                           }
                         } catch (e) {
                           if (context.mounted) {

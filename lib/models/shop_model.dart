@@ -151,6 +151,10 @@ class Shop {
 
   // Create from cart item data
   factory Shop.fromCartItem(Map<String, dynamic> cartItem) {
+    final openingTime = _storedClock(cartItem['opening_time']);
+    final closingTime = _storedClock(cartItem['closing_time']);
+    final isAvailable = _storedFlag(cartItem['is_available']);
+    final isActive = _storedFlag(cartItem['is_active']);
     return Shop(
       id: int.tryParse(cartItem['business_owner_id']?.toString() ?? '0') ?? 0,
       name: cartItem['restaurantName']?.toString() ?? 'Restaurant',
@@ -158,15 +162,17 @@ class Shop {
       coverImage: cartItem['shop_cover']?.toString(),
       rating: double.tryParse(cartItem['shop_rating']?.toString() ?? '0.0') ?? 0.0,
       businessType: cartItem['business_type']?.toString() ?? 'store',
-      isOpen: true,
+      isOpen: isActive == 1 &&
+          isAvailable == 1 &&
+          _isBusinessOpen(openingTime, closingTime, DateTime.now()),
       description: cartItem['shop_description']?.toString(),
       location: cartItem['shop_location']?.toString(),
       categories: [],
-      openingTime: cartItem['opening_time']?.toString() ?? 'unknown',
-      closingTime: cartItem['closing_time']?.toString() ?? 'unknown',
+      openingTime: openingTime,
+      closingTime: closingTime,
       phone: cartItem['shop_phone']?.toString(),
-      isActive: 1,
-      isAvailable: cartItem['is_available'] as int? ?? 1, // ✅ Get from cart
+      isActive: isActive,
+      isAvailable: isAvailable,
       hasActiveOffers: cartItem['has_active_offers'] is bool
           ? cartItem['has_active_offers']
           : (cartItem['has_active_offers']?.toString() == '1' ||
@@ -236,4 +242,20 @@ class Shop {
 
   @override
   int get hashCode => id.hashCode;
+}
+
+String? _storedClock(dynamic raw) {
+  final text = raw?.toString().trim() ?? '';
+  if (!text.contains(':')) return null;
+  return text;
+}
+
+int _storedFlag(dynamic raw, {int fallback = 1}) {
+  if (raw == null) return fallback;
+  if (raw is bool) return raw ? 1 : 0;
+  if (raw is num) return raw.toInt();
+  final text = raw.toString().trim().toLowerCase();
+  if (text == '1' || text == 'true') return 1;
+  if (text == '0' || text == 'false') return 0;
+  return int.tryParse(text) ?? fallback;
 }

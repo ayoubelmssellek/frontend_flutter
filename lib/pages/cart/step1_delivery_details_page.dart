@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/cart/step2_payment_review_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/delivery_fees_providers.dart';
@@ -169,10 +170,7 @@ class _Step1DeliveryDetailsPageState
             const SizedBox(height: 32),
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ClientHomePage()),
-                );
+                AppRouter.goHome(const ClientHomePage());
               },
               icon: const Icon(Icons.store, size: 20),
               label: Text(_tr('cart.browse_menu', 'تصفح القائمة')),

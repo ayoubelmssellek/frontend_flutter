@@ -12,6 +12,7 @@ import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/delivery/not_approved_page.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_app/core/secure_storage.dart';
@@ -439,11 +440,7 @@ class _DeliveryDriverRegisterPageState
 
   // ✅ Copy from verify page
   void _navigateToDeliveryHome() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const DeliveryHomePage()),
-      (route) => false,
-    );
+    AppRouter.goHome(const DeliveryHomePage());
   }
 
   // ✅ Copy from verify page
@@ -460,15 +457,12 @@ class _DeliveryDriverRegisterPageState
         return;
       }
 
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => NotApprovedPage(
-            status: status,
-            user: userData,
-            fromVerifyPage: true,
-          ),
+      AppRouter.goHome(
+        NotApprovedPage(
+          status: status,
+          user: userData,
+          fromVerifyPage: true,
         ),
-        (route) => false,
       );
     });
   }

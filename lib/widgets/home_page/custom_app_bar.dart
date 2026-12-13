@@ -154,6 +154,9 @@ class _LocationAppBarState extends ConsumerState<LocationAppBar>
     final locationMaxWidth = (screenWidth / 2) - 16;
 
     return SafeArea(
+      // extendBody puts the floating bar height into body padding.
+      // A bottom SafeArea here opens a yellow gap above the category tiles.
+      bottom: false,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(

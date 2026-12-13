@@ -6,6 +6,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 
@@ -151,11 +152,7 @@ for (final pattern in maliciousPatterns) {
       await Future.delayed(const Duration(milliseconds: 500));
       
       if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-          (route) => false,
-        );
+        AppRouter.goHome(const LoginPage());
       }
       
     } on DioException catch (e) {

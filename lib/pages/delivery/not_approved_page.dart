@@ -9,6 +9,7 @@ import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import '../../providers/auth_providers.dart';
+import 'package:food_app/router/app_router.dart';
 import 'delivery_home_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart'; // Add this import
 
@@ -109,12 +110,7 @@ Future<void> _navigateToDeliveryHome() async {
         await ref.read(deliveryHomeStateProvider.notifier).refreshProfile();
 
         if (mounted) {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (_) => const DeliveryHomePage(fromNotApproved: true),
-            ),
-            (route) => false,
-          );
+          AppRouter.goHome(const DeliveryHomePage(fromNotApproved: true));
         }
       } else {
         if (mounted) {

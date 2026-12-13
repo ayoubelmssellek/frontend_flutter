@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:food_app/pages/cart/cart_checkout_nav.dart';
+import 'package:food_app/pages/cart/services/cart_service.dart';
 import 'package:food_app/pages/home/search_page.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 
@@ -524,34 +525,7 @@ class _DishSheet extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    GestureDetector(
-                      onTap: onAddToCart,
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        height: 36,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF7A1A),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 16),
-                            const SizedBox(width: 6),
-                            Text(
-                              addable.length > 1
-                                  ? 'reels.add_all'.tr()
-                                  : 'reels.add_to_cart'.tr(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _ReelAddButton(reel: reel, onAddToCart: onAddToCart),
                     const SizedBox(width: 10),
                     Text(
                       '$price DH',
@@ -645,6 +619,64 @@ class _SideAction extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReelAddButton extends ConsumerWidget {
+  const _ReelAddButton({required this.reel, required this.onAddToCart});
+
+  final MealReel reel;
+  final VoidCallback onAddToCart;
+
+  bool _inCart(CartService cart, ReelLinkedItem item) {
+    final shopId = reel.restaurantId.toString();
+    if (item.isPack) {
+      return cart.getPackQuantity('${item.id}', shopId) > 0;
+    }
+    return cart.isProductInCart('${item.id}', shopId);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cart = ref.watch(cartServiceProvider);
+    final open = reel.isStoreOpen;
+    final addable = reel.items.where((item) => item.canAddToCart).toList();
+    final allInCart =
+        addable.isNotEmpty && addable.every((item) => _inCart(cart, item));
+    final label = !open
+        ? 'common.closed_now'.tr()
+        : allInCart
+            ? 'reels.in_cart'.tr()
+            : addable.length > 1
+                ? 'reels.add_all'.tr()
+                : 'reels.add_to_cart'.tr();
+
+    return GestureDetector(
+      onTap: onAddToCart,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: open ? const Color(0xFFFF7A1A) : const Color(0xFF8A8A8A),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 16),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
           ],
         ),
       ),

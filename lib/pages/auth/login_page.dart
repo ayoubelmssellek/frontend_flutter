@@ -12,6 +12,7 @@ import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/pages/auth/forgot_password_page.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/config/role_home_router.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/welcome/driver_download_dialog.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -284,11 +285,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     if (role == 'client' ||
         (DriverAppMigrationConfig.allowsInAppDriver &&
             DriverAppMigrationConfig.isDriverSideRole(role))) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => RoleHomeRouter.homeForRole(role)),
-        (route) => false,
-      );
+      AppRouter.goHome(RoleHomeRouter.homeForRole(role));
       return;
     }
 

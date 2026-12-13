@@ -9,6 +9,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/reel_system/pages/reel_feed_page.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 import 'package:food_app/widgets/main_file_widgets/app_initialization_service.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/analytics_service.dart';
 
@@ -227,8 +228,10 @@ class DeepLinkService {
           packId: packId,
         );
 
+        final current = navigatorKey.currentContext;
+        if (current == null || !current.mounted) return;
         await openStoreProfileById(
-          context: context,
+          context: current,
           ref: ref,
           storeId: storeId,
           openPacksSection: isPackLink,
@@ -260,12 +263,7 @@ class DeepLinkService {
     final routeId = ActiveRoute.reel(reelId);
     if (!ActiveRoute.tryOpen(routeId)) return;
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: RouteSettings(name: routeId),
-        builder: (_) => ReelFeedPage(initialReelId: reelId),
-      ),
-    );
+    AppRouter.pushPage(ReelFeedPage(initialReelId: reelId));
   }
 
   void _openPromo(String code) {
@@ -277,8 +275,13 @@ class DeepLinkService {
     if (!ActiveRoute.tryOpen(routeId)) return;
     ActiveRoute.enter(routeId);
 
+    final current = navigatorKey.currentContext;
+    if (current == null || !current.mounted) {
+      ActiveRoute.leave(routeId);
+      return;
+    }
     showDialog<void>(
-      context: context,
+      context: current,
       barrierDismissible: true,
       builder: (dialogContext) {
         return AlertDialog(

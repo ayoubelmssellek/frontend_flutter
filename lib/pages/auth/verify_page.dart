@@ -18,7 +18,7 @@ import 'package:food_app/core/api_client.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/config/role_home_router.dart';
-import 'package:food_app/pages/delivery/delivery_home_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/delivery/not_approved_page.dart';
 import 'package:food_app/pages/welcome/driver_download_dialog.dart';
 import 'package:food_app/pages/auth/reset_password_page.dart';
@@ -1184,11 +1184,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
     if (role == 'client' ||
         (DriverAppMigrationConfig.allowsInAppDriver &&
             DriverAppMigrationConfig.isDriverSideRole(role))) {
-        Navigator.pushAndRemoveUntil(
-          context,
-        MaterialPageRoute(builder: (_) => RoleHomeRouter.homeForRole(role)),
-          (route) => false,
-        );
+        AppRouter.goHome(RoleHomeRouter.homeForRole(role));
       return;
     }
 
@@ -1203,13 +1199,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
   void _navigateToDeliveryHome() {
     if (!mounted) return;
     if (DriverAppMigrationConfig.allowsInAppDriver) {
-    Navigator.pushAndRemoveUntil(
-      context,
-        MaterialPageRoute(
-          builder: (_) => RoleHomeRouter.homeForRole('delivery_driver'),
-        ),
-      (route) => false,
-    );
+    AppRouter.goHome(RoleHomeRouter.homeForRole('delivery_driver'));
     } else {
       showDriverDownloadDialog(context);
     }
@@ -1218,17 +1208,13 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
   void _navigateToNotApprovedPage(Map<String, dynamic> userData) {
     if (!mounted) return;
     if (DriverAppMigrationConfig.allowsInAppDriver) {
-      Navigator.pushAndRemoveUntil(
-        context,
-      MaterialPageRoute(
-        builder: (_) => NotApprovedPage(
-            status: userData['status']?.toString() ?? 'pending',
+      AppRouter.goHome(
+        NotApprovedPage(
+          status: userData['status']?.toString() ?? 'pending',
           user: userData,
           fromVerifyPage: true,
         ),
-      ),
-      (route) => false,
-    );
+      );
       return;
     }
     _navigateToDeliveryHome();

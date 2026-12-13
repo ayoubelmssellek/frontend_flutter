@@ -340,7 +340,6 @@ class CartItemsWidget extends ConsumerWidget {
     final String productName =
         item['product_name']?.toString() ?? 'common.unknown_product'.tr();
     final double totalPrice = (item['totalPrice'] as num?)?.toDouble() ?? 0.0;
-    final String productId = item['id']?.toString() ?? '';
     final bool isPack =
       item['pack_id'] != null ||
       item['item_type']?.toString().toLowerCase() == 'pack';
@@ -360,18 +359,7 @@ class CartItemsWidget extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: isPack
-            ? () {
-                _navigateToRestaurantProfile(context, ref, shop);
-              }
-            : () {
-                _navigateToRestaurantProfileWithProduct(
-                  context,
-                  ref,
-                  shop,
-                  productId,
-                );
-              },
+        onTap: () => _openCartLine(context, ref, shop, item, isPack),
         borderRadius: BorderRadius.circular(12),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -390,18 +378,8 @@ class CartItemsWidget extends ConsumerWidget {
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: isPack
-                          ? () {
-                              _navigateToRestaurantProfile(context, ref, shop);
-                            }
-                          : () {
-                              _navigateToRestaurantProfileWithProduct(
-                                context,
-                                ref,
-                                shop,
-                                productId,
-                              );
-                            },
+                      onTap: () =>
+                          _openCartLine(context, ref, shop, item, isPack),
                       borderRadius: BorderRadius.circular(10),
                       child: _buildProductImage(productImage, productName),
                     ),
@@ -415,22 +393,13 @@ class CartItemsWidget extends ConsumerWidget {
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: isPack
-                                ? () {
-                                    _navigateToRestaurantProfile(
-                                      context,
-                                      ref,
-                                      shop,
-                                    );
-                                  }
-                                : () {
-                                    _navigateToRestaurantProfileWithProduct(
-                                      context,
-                                      ref,
-                                      shop,
-                                      productId,
-                                    );
-                                  },
+                            onTap: () => _openCartLine(
+                              context,
+                              ref,
+                              shop,
+                              item,
+                              isPack,
+                            ),
                             borderRadius: BorderRadius.circular(4),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -888,31 +857,89 @@ class CartItemsWidget extends ConsumerWidget {
     );
   }
 
-  void _navigateToRestaurantProfile(
-    BuildContext context,
-    WidgetRef ref,
-    Shop shop,
-  ) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => RestaurantProfile(shop: shop, business: null),
-      ),
-    );
+  Future<Shop> _liveShop(WidgetRef ref, Shop fallback) async {
+    if (fallback.id <= 0) return fallback;
+    final result =
+        await ref.read(authRepositoryProvider).getBusinessById(fallback.id);
+    final data = result['data'];
+    if (result['success'] == true && data is Map) {
+      return Shop.fromJson(Map<String, dynamic>.from(data));
+    }
+    return fallback;
   }
 
-  void _navigateToRestaurantProfileWithProduct(
+  void _openCartLine(
     BuildContext context,
     WidgetRef ref,
     Shop shop,
-    String productId,
+    Map<String, dynamic> item,
+    bool isPack,
   ) {
+    if (isPack) {
+      final packId = (item['pack_id'] ?? item['id'])?.toString() ?? '';
+      _navigateToRestaurantProfile(
+        context,
+        ref,
+        shop,
+        packId: packId.isEmpty ? null : packId,
+      );
+      return;
+    }
+    _navigateToRestaurantProfileWithProduct(context, ref, shop, item);
+  }
+
+  Future<void> _navigateToRestaurantProfile(
+    BuildContext context,
+    WidgetRef ref,
+    Shop shop, {
+    String? packId,
+  }) async {
+    final live = await _liveShop(ref, shop);
+    if (!context.mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => RestaurantProfile(
-          shop: shop,
-          initialProductId: productId,
+          shop: live,
+          business: null,
+          initialPackId: packId,
+          initialSection: packId == null ? null : 1,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _navigateToRestaurantProfileWithProduct(
+    BuildContext context,
+    WidgetRef ref,
+    Shop shop,
+    Map<String, dynamic> item,
+  ) async {
+    final live = await _liveShop(ref, shop);
+    if (!context.mounted) return;
+    final name = item['product_name']?.toString() ?? item['name']?.toString() ?? '';
+    final image = item['image']?.toString() ?? '';
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RestaurantProfile(
+          shop: live,
+          initialProductId: item['id']?.toString(),
+          initialProduct: {
+            'id': item['id'],
+            'product_name': name,
+            'name': name,
+            'image': image,
+            'product_image': image,
+            'price': item['price'],
+            'final_price': item['final_price'] ?? item['price'],
+            'base_price': item['base_price'] ?? item['price'],
+            'has_offer': item['has_offer'] ?? false,
+            'discount_amount': item['discount_amount'] ?? 0,
+            'category_name': item['category_name'],
+            'is_variable_price': item['is_variable_price'] ?? false,
+            'unit': item['unit'],
+          },
           business: null,
         ),
       ),

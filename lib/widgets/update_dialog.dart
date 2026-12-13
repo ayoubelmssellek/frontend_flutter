@@ -36,6 +36,7 @@ class UpdateDialog extends StatelessWidget {
     required bool isForceUpdate,
     required String releaseNotes,
   }) {
+    if (!context.mounted) return;
     showDialog(
       context: context,
       barrierDismissible: !isForceUpdate,
@@ -164,6 +165,7 @@ class MaintenanceDialog extends StatelessWidget {
   const MaintenanceDialog({super.key, required this.message});
 
   static void show(BuildContext context, {required String message}) {
+    if (!context.mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,

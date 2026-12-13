@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/config/role_home_router.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -48,10 +49,7 @@ class _TokenExpiredPageState extends ConsumerState<TokenExpiredPage> {
     ref.read(authStateProvider.notifier).state = true;
     final home = await RoleHomeRouter.homeFromSecureStorage();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => home),
-      (route) => false,
-    );
+    AppRouter.goHome(home);
   }
 
   @override

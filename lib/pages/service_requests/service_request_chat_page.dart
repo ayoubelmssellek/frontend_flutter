@@ -13,6 +13,7 @@ import 'package:food_app/pages/home/driver_tracking_map_page.dart';
 import 'package:food_app/pages/service_requests/driver_request_history_page.dart';
 import 'package:food_app/pages/service_requests/service_request_cancel_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/service_request_providers.dart';
@@ -869,14 +870,12 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
       tooltip: srTr('view_all_requests', 'View all requests'),
       onPressed: () {
         // Replace current chat so switches never stack (one Back → chats list).
-        Navigator.pushReplacement(
+        AppRouter.replaceTop(
           context,
-          MaterialPageRoute(
-            builder: (_) => DriverRequestHistoryPage(
-              driverName: peerName,
-              requests: siblings,
-              currentRequestId: widget.requestId,
-            ),
+          DriverRequestHistoryPage(
+            driverName: peerName,
+            requests: siblings,
+            currentRequestId: widget.requestId,
           ),
         );
       },

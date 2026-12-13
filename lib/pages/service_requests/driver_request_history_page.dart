@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/theme/app_colors.dart';
 
@@ -72,14 +73,12 @@ class _DriverRequestHistoryPageState extends State<DriverRequestHistoryPage> {
     }
     // Always replace this page so switching chats does not stack
     // (Chats list → one chat; one Back returns to the list).
-    Navigator.pushReplacement(
+    AppRouter.replaceTop(
       context,
-      MaterialPageRoute(
-        builder: (_) => ServiceRequestChatPage(
-          requestId: req.id,
-          isDriver: false,
-          initialRequest: req,
-        ),
+      ServiceRequestChatPage(
+        requestId: req.id,
+        isDriver: false,
+        initialRequest: req,
       ),
     );
   }

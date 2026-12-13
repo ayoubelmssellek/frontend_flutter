@@ -171,7 +171,12 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   void _onFlagsChanged() {
     if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientTrackDriver) &&
         mounted) {
-      Navigator.maybePop(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final route = ModalRoute.of(context);
+        if (route != null && !route.isCurrent) return;
+        Navigator.maybePop(context);
+      });
     }
   }
 

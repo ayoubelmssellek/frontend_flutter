@@ -177,9 +177,16 @@ class FCMManager {
     } else {
       FirebaseMessaging.instance.getInitialMessage().then((
         RemoteMessage? message,
-      ) {
+      ) async {
         if (message == null) return;
         try {
+          final data = Map<String, dynamic>.from(message.data);
+          if (!await NotificationNavigationService.claimProcessLaunch(
+            'fcm',
+            NotificationNavigationService.fcmLaunchStamp(data),
+          )) {
+            return;
+          }
           _handleNotificationOpen(message);
         } catch (e, stackTrace) {
           _fcmDebug('initialMessage exception=$e stack=$stackTrace');

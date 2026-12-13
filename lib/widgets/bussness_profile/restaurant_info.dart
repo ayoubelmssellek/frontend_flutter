@@ -550,7 +550,7 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
 
   // Helper method to format time (remove seconds if present)
   String? _formatTime(String? time) {
-    if (time == null) return null;
+    if (time == null || !time.contains(':')) return null;
     
     // If time includes seconds (e.g., "08:00:00"), remove them
     if (time.length > 5) {

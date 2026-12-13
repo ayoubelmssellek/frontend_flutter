@@ -26,6 +26,7 @@ import 'package:food_app/widgets/main_file_widgets/app_initialization_service.da
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/widgets/main_file_widgets/notification_service.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/services/deep_link_service.dart';
 import 'package:food_app/services/notification_navigation_service.dart';
 import 'package:food_app/widgets/main_file_widgets/fcm_manager.dart';
@@ -99,9 +100,13 @@ void main() async {
     final opened = await FirebaseMessaging.instance.getInitialMessage();
     final openedData = opened?.data;
     if (openedData != null && openedData.isNotEmpty) {
-      NotificationNavigationService.rememberLaunchData(
-        Map<String, dynamic>.from(openedData),
-      );
+      final data = Map<String, dynamic>.from(openedData);
+      if (await NotificationNavigationService.claimProcessLaunch(
+        'fcm',
+        NotificationNavigationService.fcmLaunchStamp(data),
+      )) {
+        NotificationNavigationService.rememberLaunchData(data);
+      }
     }
   } catch (e) {}
 
@@ -130,7 +135,6 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
-  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   AppInitializationResult? _appInitResult;
   bool _notificationsEnabled = false;
   String _permissionStatus = 'Checking...';
@@ -139,6 +143,10 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    AppRouter.create(
+      boot: const TrackingStopListener(child: _AppStartSplash()),
+      observers: [AppAnalytics.observer, reelRouteObserver],
+    );
     WidgetsBinding.instance.addObserver(this);
     _initializeApp();
   }
@@ -180,33 +188,20 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       // Route user as fast as possible; background tasks run after first page.
       final result = await AppInitializationService(
         ref,
-      ).initializeApp(navKey: _navigatorKey);
+      ).initializeApp(navKey: AppRouter.navigatorKey);
 
       if (!mounted) return;
       setState(() => _appInitResult = result);
 
-      // Always replace the bootstrap splash with the resolved role home.
-      // Do not paint ClientHomePage first — drivers were flashing it for ~1s.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final nav = _navigatorKey.currentState;
-          if (nav != null) {
-            nav.pushAndRemoveUntil(
-              MaterialPageRoute(
-                builder: (_) => TrackingStopListener(child: result.initialPage),
-              ),
-              (route) => false,
-            );
-          }
-        }
-        NotificationNavigationService.markHomeReady();
-      });
+      // go_router replaces the splash with the role home.
+      AppRouter.goHome(result.initialPage);
+      NotificationNavigationService.markHomeReady();
 
       if (DriverAppMigrationConfig.promptAfterStart && mounted) {
         DriverAppMigrationConfig.promptAfterStart = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final ctx = _navigatorKey.currentContext;
-          if (ctx != null) showDriverDownloadDialog(ctx);
+          final ctx = AppRouter.navigatorKey.currentContext;
+          if (ctx != null && ctx.mounted) showDriverDownloadDialog(ctx);
         });
       }
 
@@ -222,6 +217,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           isLoading: false,
         );
       });
+      AppRouter.goHome(const ClientHomePage());
       NotificationNavigationService.markHomeReady();
     }
   }
@@ -258,16 +254,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       }
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_navigatorKey.currentContext != null) {
+        if (AppRouter.navigatorKey.currentContext != null) {
           AppInitializationService.checkForUpdatesAfterNavigation(
-            _navigatorKey.currentContext!,
+            AppRouter.navigatorKey.currentContext!,
             ref,
           );
         }
       });
 
       // Deep links: handles Instagram story links and other in-app navigation
-      _deepLinkService = DeepLinkService(ref: ref, navigatorKey: _navigatorKey);
+      _deepLinkService = DeepLinkService(ref: ref, navigatorKey: AppRouter.navigatorKey);
       await _deepLinkService!.init();
 
       // Meta App Events + iOS ATT (after UI is up so the tracking dialog can show)
@@ -284,7 +280,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       if (decoded is! Map) return;
 
       NotificationNavigationService.navigateFromData(
-        navigatorKey: _navigatorKey,
+        navigatorKey: AppRouter.navigatorKey,
         data: Map<String, dynamic>.from(decoded),
         maintenanceGuard: (context) =>
             AppInitializationService.blockIfMaintenanceMode(
@@ -362,18 +358,15 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: _navigatorKey,
-      navigatorObservers: [AppAnalytics.observer, reelRouteObserver],
+    return MaterialApp.router(
+      routerConfig: AppRouter.router,
       title: 'Uniqque',
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
         final isArabic = context.locale.languageCode.toLowerCase().startsWith(
           'ar',
         );
-        final mq = MediaQuery.of(context);
-        final nav = systemNavInset(context);
-        final page = Directionality(
+        return Directionality(
           textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
           child: DefaultTextStyle(
             style: AppTextStyles.cairo(
@@ -381,17 +374,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
               fontWeight: FontWeight.w400,
               color: AppColors.body,
             ),
-            child: child ?? const SizedBox.shrink(),
-          ),
-        );
-        return Padding(
-          padding: EdgeInsets.only(bottom: nav),
-          child: MediaQuery(
-            data: mq.copyWith(
-              padding: mq.padding.copyWith(bottom: 0),
-              viewPadding: mq.viewPadding.copyWith(bottom: 0),
-            ),
-            child: page,
+            child: _StableNavInset(child: child ?? const SizedBox.shrink()),
           ),
         );
       },
@@ -399,8 +382,6 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
-      // Neutral splash until auth/role resolves, then navigator replaces it.
-      home: const TrackingStopListener(child: _AppStartSplash()),
     );
   }
 }
@@ -446,6 +427,61 @@ class _AppStartSplashState extends State<_AppStartSplash>
       backgroundColor: _splashYellow,
       body: Center(
         child: _SplashLogo(scale: _scale),
+      ),
+    );
+  }
+}
+
+/// Keeps the system-bar gap without rebuilding the navigator in the same
+/// frame as a route push. A rebuild then hits Navigator's locked assert.
+class _StableNavInset extends StatefulWidget {
+  const _StableNavInset({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StableNavInset> createState() => _StableNavInsetState();
+}
+
+class _StableNavInsetState extends State<_StableNavInset> {
+  MediaQueryData? _media;
+  double _bottom = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextMedia = MediaQuery.of(context);
+    final nextBottom = systemNavInset(context);
+    if (_media == null) {
+      _media = nextMedia;
+      _bottom = nextBottom;
+      return;
+    }
+    if (_media == nextMedia && _bottom == nextBottom) return;
+    final capturedMedia = nextMedia;
+    final capturedBottom = nextBottom;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_media == capturedMedia && _bottom == capturedBottom) return;
+      setState(() {
+        _media = capturedMedia;
+        _bottom = capturedBottom;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = _media;
+    if (media == null) return widget.child;
+    return Padding(
+      padding: EdgeInsets.only(bottom: _bottom),
+      child: MediaQuery(
+        data: media.copyWith(
+          padding: media.padding.copyWith(bottom: 0),
+          viewPadding: media.viewPadding.copyWith(bottom: 0),
+        ),
+        child: widget.child,
       ),
     );
   }

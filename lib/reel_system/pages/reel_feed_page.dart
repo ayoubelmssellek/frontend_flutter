@@ -98,7 +98,12 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
   void _onFlagsChanged() {
     if (!FeatureFlagsService.instance.isOn(FeatureFlagKeys.clientReels) &&
         mounted) {
-      Navigator.maybePop(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final route = ModalRoute.of(context);
+        if (route != null && !route.isCurrent) return;
+        Navigator.maybePop(context);
+      });
     }
   }
 
@@ -520,6 +525,13 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
       return;
     }
 
+    if (!reel.isStoreOpen) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('api.store_closed_cannot_order'.tr())),
+      );
+      return;
+    }
+
     final linked = reel.items.where((item) => item.canAddToCart).toList();
     if (linked.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -536,8 +548,37 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
 
     try {
       final cart = ref.read(cartServiceProvider);
+      await cart.ensureInitialized();
+      final shopId = reel.restaurantId.toString();
+      final fresh = <ReelLinkedItem>[];
+      final already = <ReelLinkedItem>[];
       for (final item in linked) {
+        final inCart = item.isPack
+            ? cart.getPackQuantity('${item.id}', shopId) > 0
+            : cart.isProductInCart('${item.id}', shopId);
+        if (inCart) {
+          already.add(item);
+        } else {
+          fresh.add(item);
+        }
+      }
+      for (final item in fresh) {
         final image = _productImagePath(item.image);
+        final store = <String, dynamic>{
+          'business_owner_id': reel.restaurantId,
+          'restaurantName': reel.restaurantName,
+          'shop_avatar': reel.restaurantLogo,
+          'shop_cover': reel.shopCover,
+          'shop_location': reel.shopLocation,
+          'shop_phone': reel.shopPhone,
+          'business_type': reel.businessType,
+          'opening_time': reel.openingTime,
+          'closing_time': reel.closingTime,
+          'is_available': reel.isAvailable,
+          'is_active': reel.isActive,
+          'shop_rating': reel.mealRating,
+          'analytics_source': 'reel',
+        };
         if (item.isPack) {
           await cart.addPackItem({
             'id': item.id,
@@ -549,10 +590,7 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
             'final_price': item.finalPrice ?? item.price,
             'image': image,
             'pack_image': image,
-            'business_owner_id': reel.restaurantId,
-            'restaurantName': reel.restaurantName,
-            'shop_avatar': reel.restaurantLogo,
-            'analytics_source': 'reel',
+            ...store,
           });
         } else {
           await cart.addItem({
@@ -566,17 +604,16 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
             'discount_amount': item.discountAmount,
             'image': image,
             'product_image': image,
-            'business_owner_id': reel.restaurantId,
-            'restaurantName': reel.restaurantName,
-            'shop_avatar': reel.restaurantLogo,
-            'analytics_source': 'reel',
+            'is_variable_price': item.isVariablePrice,
+            'unit': item.unit,
+            ...store,
           });
         }
       }
-      if (!mounted) return;
-      final message = linked.length == 1
-          ? 'reels.added_to_cart'.tr(namedArgs: {'name': linked.first.name})
-          : 'reels.added_many'.tr(namedArgs: {'count': '${linked.length}'});
+      if (!mounted || already.isEmpty) return;
+      final message = already.length == 1
+          ? 'reels.already_in_cart'.tr(namedArgs: {'name': already.first.name})
+          : 'reels.already_many'.tr(namedArgs: {'count': '${already.length}'});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );

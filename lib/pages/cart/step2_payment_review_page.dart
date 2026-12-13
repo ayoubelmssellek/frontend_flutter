@@ -9,6 +9,7 @@ import 'package:food_app/models/delivery_driver_model.dart';
 import 'package:food_app/models/location_model.dart';
 import 'package:food_app/models/saved_address_model.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/providers/order_providers.dart';
@@ -77,9 +78,6 @@ class _Step2PaymentReviewPageState
     super.initState();
     _promoInputValue = widget.promoCode?.trim().toUpperCase() ?? '';
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Ask again when this page opens. A zone turned off on the dashboard
-      // must not stay as the last quote. The last price stays while it loads.
-      ref.invalidate(fees.deliveryFeeQuoteProvider);
       FeatureFlagsService.instance.refreshInBackground(force: true);
       if (FeatureFlagsService.instance.isOn(_chooseDriverFlag)) {
         ref.read(deliveryDriversProvider.notifier).refreshDeliveryDrivers();
@@ -152,6 +150,12 @@ class _Step2PaymentReviewPageState
         ? (_recipientLocation ?? selectedLocation)
         : selectedLocation;
 
+    // The quote is kept until one of these changes. Opening this page again
+    // does not ask. A normal product quantity in a shop already in the cart
+    // does not ask.
+    // Asks again when: the drop-off pin moves (my address, a saved address,
+    // the map, or the other person's address), a shop joins or leaves the
+    // cart, or a budget item is added, removed, or its quantity changes.
     AsyncValue<Map<String, dynamic>>? quoteAsync;
     if (deliveryLocation != null && shopIds.isNotEmpty) {
       quoteAsync = ref.watch(
@@ -386,10 +390,7 @@ class _Step2PaymentReviewPageState
             const SizedBox(height: 32),
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ClientHomePage()),
-                );
+                AppRouter.goHome(const ClientHomePage());
               },
               icon: const Icon(Icons.store, size: 20),
               label: Text(_tr('cart.browse_menu', 'تصفح القائمة')),

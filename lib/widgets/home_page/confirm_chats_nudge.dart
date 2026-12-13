@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 
 /// Compact coach tip above the bottom nav, arrow aimed at the Chats tab
 /// (Instagram / Uber-style nudge — small, dismissible by opening Chats).
@@ -32,7 +33,11 @@ class ConfirmChatsNudge extends StatelessWidget {
     // BottomNavigationBar mirrors items in RTL — map to screen X from the left.
     final visualFromLeft =
         isRtl ? (n - 1 - chatsTabIndex) : chatsTabIndex;
-    final caretCenterX = width * (visualFromLeft + 0.5) / n;
+    final caretCenterX = ClientFloatingNavBar.tabCenterX(
+      width: width,
+      indexFromLeft: visualFromLeft,
+      count: n,
+    );
 
     return Material(
       color: Colors.transparent,

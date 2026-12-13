@@ -1,12 +1,23 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:food_app/config/role_home_router.dart';
+import 'package:food_app/core/chat_inbox_rules.dart';
 import 'package:food_app/core/image_helper.dart';
+import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/pages/cart/cart_checkout_nav.dart';
+import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
+import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/providers/chat_unread_provider.dart';
 import 'package:food_app/providers/favorites_provider.dart';
+import 'package:food_app/providers/order_providers.dart';
+import 'package:food_app/providers/service_request_providers.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/services/favorites_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 
 String _favTr(String key, String fallback) {
   try {
@@ -59,6 +70,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
 
     return Scaffold(
       backgroundColor: AppColors.cream,
+      extendBody: true,
       appBar: AppBar(
         backgroundColor: AppColors.appBar,
         foregroundColor: AppColors.onAppBar,
@@ -104,6 +116,109 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                 ),
               ],
             ),
+      bottomNavigationBar: _buildBottomNavigationBar(),
+    );
+  }
+
+  bool get _hasActiveChats {
+    if (!ref.watch(authStateProvider)) return false;
+    final orders =
+        ref.watch(activeClientOrdersProvider).valueOrNull ?? const [];
+    if (orders.any(ChatInboxRules.clientOrderInInbox)) return true;
+    final reqs = ref.watch(clientServiceRequestsProvider);
+    return reqs.any(ChatInboxRules.serviceRequestInInbox);
+  }
+
+  String _navLabel(String key, String fallback) {
+    final nested = 'home_page.$key';
+    try {
+      final t = nested.tr();
+      if (t.isNotEmpty && t != nested && !t.startsWith('home_page.')) {
+        return t;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  Widget _buildBottomNavigationBar() {
+    context.locale;
+    final showChats = _hasActiveChats;
+    final hasChatUnread = ref.watch(chatUnreadProvider).isNotEmpty;
+    final awaitingConfirm = ref
+        .watch(clientServiceRequestsProvider)
+        .any((request) => request.isDelivered);
+    // Favorites sits after Home, and after Chats when that tab is showing.
+    final favoritesIndex = showChats ? 2 : 1;
+    final items = <ClientNavDestination>[
+      ClientNavDestination(
+        icon: Icons.home_rounded,
+        label: _navLabel('home', 'Home'),
+      ),
+      if (showChats)
+        ClientNavDestination(
+          icon: Icons.chat_bubble_rounded,
+          label: _navLabel('chats', 'Chats'),
+          showDot: hasChatUnread || awaitingConfirm,
+        ),
+      ClientNavDestination(
+        icon: Icons.favorite_rounded,
+        label: _navLabel('favorites', 'Favorites'),
+      ),
+      ClientNavDestination(
+        icon: Icons.shopping_cart_rounded,
+        label: _navLabel('cart', 'Cart'),
+      ),
+      ClientNavDestination(
+        icon: Icons.person_rounded,
+        label: _navLabel('you', 'You'),
+      ),
+    ];
+
+    return ClientFloatingNavBar(
+      items: items,
+      currentIndex: favoritesIndex.clamp(0, items.length - 1),
+      onTap: (visualIndex) {
+        final logical = showChats
+            ? visualIndex
+            : (visualIndex == 0 ? 0 : visualIndex + 1);
+        switch (logical) {
+          case 0:
+            final navigator = Navigator.of(context);
+            if (navigator.canPop()) {
+              navigator.popUntil((route) => route.isFirst);
+              break;
+            }
+            AppRouter.goHome(RoleHomeRouter.homeForRole('client'));
+            break;
+          case 1:
+            final loggedIn = ref.read(authStateProvider);
+            if (!loggedIn) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+              );
+              return;
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ClientServiceRequestsPage(),
+              ),
+            );
+            break;
+          case 2:
+            break;
+          case 3:
+            openCartCheckoutOrWeighableRequest(context, ref);
+            break;
+          case 4:
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfilePage()),
+            );
+            break;
+        }
+      },
     );
   }
 
@@ -151,7 +266,12 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+        padding: const EdgeInsets.fromLTRB(
+          14,
+          12,
+          14,
+          24 + ClientFloatingNavBar.contentClearance,
+        ),
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {

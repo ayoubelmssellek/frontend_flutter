@@ -299,7 +299,8 @@ class LocationPermissionHandler {
   }) async {
     _permissionOverlayDepth++;
     try {
-      return await showDialog<T>(
+      if (!context.mounted) return null;
+      return showDialog<T>(
         context: context,
         barrierDismissible: barrierDismissible,
         useRootNavigator: true,
@@ -684,51 +685,98 @@ class LocationPermissionHandler {
 
     _manualSettingsDialogVisible = true;
     try {
+      final title = forBackground
+          ? _tr(
+              'location_permission.feature_needs_background',
+              'Background location needed',
+            )
+          : _tr(
+              'location_permission.feature_needs_location',
+              'Location needed for this feature',
+            );
+      final message = forBackground
+          ? _tr(
+              'location_permission.background_feature_message',
+              'Live delivery tracking needs location set to Always in Settings, so it keeps working while you deliver.',
+            )
+          : _tr(
+              'location_permission.feature_message',
+              'This feature needs location access. You can turn it on in Settings if you want to continue.',
+            );
       final result = await _showPermissionOverlay<bool>(
         context,
         builder: (dialogContext) => AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: Text(
-            forBackground
-                ? _tr(
-                    'location_permission.feature_needs_background',
-                    'Background location needed',
-                  )
-                : _tr(
-                    'location_permission.feature_needs_location',
-                    'Location needed for this feature',
-                  ),
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: Text(
-            forBackground
-                ? _tr(
-                    'location_permission.background_feature_message',
-                    'Live delivery tracking needs location set to “Always” in Settings to work while you deliver.',
-                  )
-                : _tr(
-                    'location_permission.feature_message',
-                    'This feature needs location access. You can enable it in Settings if you want to continue.',
-                  ),
-            style: const TextStyle(fontSize: 15, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => _popDialog(dialogContext, false),
-              child: Text(_tr('common.cancel', 'Not now')),
-            ),
-            TextButton(
-              onPressed: () => _popDialog(dialogContext, true),
-              child: Text(
-                _tr('location_permission.open_app_settings', 'Open Settings'),
+          title: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4D6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.location_on_rounded,
+                  color: Color(0xFF8A6A00),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                message,
+                textAlign: TextAlign.start,
+                style: const TextStyle(
+                  fontSize: 15,
+                  height: 1.45,
+                  color: Color(0xFF3A3A3A),
+                ),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () => _popDialog(dialogContext, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFC63232),
+                  foregroundColor: white,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  _tr('location_permission.open_app_settings', 'Open Settings'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _popDialog(dialogContext, false),
+                child: Text(
+                  _tr('location_permission.decline', 'Not now'),
+                  style: const TextStyle(
+                    color: Color(0xFF5C5C5C),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
       return result ?? false;

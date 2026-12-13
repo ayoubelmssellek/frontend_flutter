@@ -88,6 +88,19 @@ class _AvailableOpenRequestsSectionState
     return null;
   }
 
+  /// True when this driver already has a pending bid at the price Accept would send.
+  bool _acceptAlreadySent(ServiceRequestModel req) {
+    final driverId = _driverId();
+    if (driverId == null) return false;
+    final price = req.clientOfferAmount;
+    final target = (price != null && price > 0) ? price : 0.0;
+    for (final quote in req.pendingQuotes) {
+      if (quote.driverId != driverId || !quote.isPending) continue;
+      if ((quote.itemsAmount - target).abs() < 0.01) return true;
+    }
+    return false;
+  }
+
   Future<bool> _confirmAcceptPrice(ServiceRequestModel req) async {
     final price = req.clientOfferAmount;
     final hasPrice = price != null && price > 0;
@@ -160,16 +173,20 @@ class _AvailableOpenRequestsSectionState
       );
       if (!mounted) return;
       if (result['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              srTr(
-                'offer_sent',
-                'Offer sent. The client will choose a driver.',
+        final raw = result['raw'];
+        final alreadySent = raw is Map && raw['already_sent'] == true;
+        if (!alreadySent) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                srTr(
+                  'offer_sent',
+                  'Offer sent. The client will choose a driver.',
+                ),
               ),
             ),
-          ),
-        );
+          );
+        }
         await _load();
         return;
       }
@@ -441,6 +458,7 @@ class _AvailableOpenRequestsSectionState
             request: req,
             busy: _claiming.contains(req.id),
             myOfferAmount: _myOffer(req),
+            acceptAlreadySent: _acceptAlreadySent(req),
             onTap: () => _showDetails(req),
             onPrimaryAction: () => _acceptClientPrice(req),
             onChangePrice: () => _changePrice(req),

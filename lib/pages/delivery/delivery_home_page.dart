@@ -23,6 +23,7 @@ import '../../services/delivery/delivery_orders_bootstrap.dart';
 import 'available_orders_page.dart';
 import 'my_orders_page.dart';
 import 'delivery_profile_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'not_approved_page.dart';
 import 'package:food_app/pages/delivery/driver_messages_page.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -446,12 +447,10 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         ];
         if (unapprovedStatuses.contains(newStatus)) {
           if (mounted) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(
-                builder: (_) => NotApprovedPage(
-                  status: newStatus ?? 'unknown',
-                  user: userData,
-                ),
+            AppRouter.goHome(
+              NotApprovedPage(
+                status: newStatus ?? 'unknown',
+                user: userData,
               ),
             );
             return;

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/config/firebase_database_config.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/core/image_helper.dart';
@@ -592,13 +593,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
     _openedAcceptedServiceChatIds.add(id);
     ref.read(openServiceRequestsProvider.notifier).removeById(id);
     unawaited(ref.read(driverServiceRequestsProvider.notifier).load());
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        settings: RouteSettings(name: 'service_request_chat_$id'),
-        builder: (_) => ServiceRequestChatPage(
-          requestId: id,
-          isDriver: true,
-        ),
+    AppRouter.pushPage(
+      ServiceRequestChatPage(
+        requestId: id,
+        isDriver: true,
       ),
     );
   }

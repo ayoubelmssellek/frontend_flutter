@@ -9,6 +9,7 @@ class ActiveRoute {
   static String? _opening;
 
   static String serviceRequestChat(int id) => 'service_request_chat:$id';
+  static String serviceRequestOffers(int id) => 'service_request_offers:$id';
   static String orderChat(int id) => 'order_chat:$id';
   static String orderTracking(int id) => 'order_tracking:$id';
   static String orderDetails(int id) => 'order_details:$id';

@@ -86,6 +86,8 @@ final lastExactCheckoutFeesProvider =
     StateProvider<CheckoutFeeSnapshot?>((ref) => null);
 
 /// Live quote from backend (same formula as order create).
+/// Kept for the app session. A new request runs only when the drop-off,
+/// the shop list, or the budget-item counts change.
 final deliveryFeeQuoteProvider =
     FutureProvider.family<Map<String, dynamic>, DeliveryFeeQuoteArgs>((
       ref,

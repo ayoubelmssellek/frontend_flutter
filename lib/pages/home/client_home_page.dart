@@ -36,6 +36,7 @@ import 'package:food_app/services/home_bff_coordinator.dart';
 import 'package:food_app/services/home_feed_hydrator.dart';
 import 'package:food_app/services/home_snap_cache.dart';
 import 'package:food_app/widgets/home_page/business_types.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 import 'package:food_app/widgets/home_page/confirm_chats_nudge.dart';
 import 'package:food_app/widgets/home_page/api_section_width_reveal.dart';
 import 'package:food_app/widgets/home_page/market_quick_access_section.dart';
@@ -951,54 +952,6 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     return (_currentIndex - 1).clamp(0, 3);
   }
 
-  BottomNavigationBarItem _navItem({
-    required int logicalIndex,
-    required int visualSelected,
-    required bool showChats,
-    required IconData icon,
-    required String label,
-    bool showRedDot = false,
-  }) {
-    final visualIndex = showChats
-        ? logicalIndex
-        : (logicalIndex == 0 ? 0 : logicalIndex - 1);
-    final selected = visualSelected == visualIndex;
-    return BottomNavigationBarItem(
-      icon: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? secondaryRed.withOpacity(0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: selected ? secondaryRed : greyText,
-            ),
-            if (showRedDot)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: white, width: 1.5),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      label: label,
-    );
-  }
-
   String _navLabel(String key, String fallback) {
     // Prefer nested/flat home_page.* keys.
     final nested = 'home_page.$key';
@@ -1113,6 +1066,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     if (!_hasInternet) {
       return Scaffold(
         backgroundColor: greyBg,
+        extendBody: true,
         body: _buildNoInternetWidget(),
         bottomNavigationBar: _buildBottomNavBar(),
       );
@@ -1121,6 +1075,7 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     return Scaffold(
       key: ValueKey(context.locale),
       backgroundColor: greyBg,
+      extendBody: true,
       body: Stack(
         children: [
           RefreshIndicator(
@@ -1210,7 +1165,9 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
                               flagKey: FeatureFlagKeys.clientReels,
                               child: const ReelsHomeSection(),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(
+                              height: ClientFloatingNavBar.contentClearance,
+                            ),
                           ] else ...[
                             const SizedBox(height: 100),
                             Center(
@@ -1387,41 +1344,26 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
     final hasChatUnread = ref.watch(chatUnreadProvider).isNotEmpty;
     final awaitingConfirm = _hasAwaitingConfirmRequest;
     final visualSelected = _visualBottomIndex(showChats);
-    final items = <BottomNavigationBarItem>[
-      _navItem(
-        logicalIndex: 0,
-        visualSelected: visualSelected,
-        showChats: showChats,
+    final items = <ClientNavDestination>[
+      ClientNavDestination(
         icon: Icons.home_rounded,
         label: _navLabel('home', 'Home'),
       ),
       if (showChats)
-        _navItem(
-          logicalIndex: 1,
-          visualSelected: visualSelected,
-          showChats: showChats,
+        ClientNavDestination(
           icon: Icons.chat_bubble_rounded,
           label: _navLabel('chats', 'Chats'),
-          showRedDot: hasChatUnread || awaitingConfirm,
+          showDot: hasChatUnread || awaitingConfirm,
         ),
-      _navItem(
-        logicalIndex: 2,
-        visualSelected: visualSelected,
-        showChats: showChats,
+      ClientNavDestination(
         icon: Icons.favorite_rounded,
         label: _navLabel('favorites', 'Favorites'),
       ),
-      _navItem(
-        logicalIndex: 3,
-        visualSelected: visualSelected,
-        showChats: showChats,
+      ClientNavDestination(
         icon: Icons.shopping_cart_rounded,
         label: _navLabel('cart', 'Cart'),
       ),
-      _navItem(
-        logicalIndex: 4,
-        visualSelected: visualSelected,
-        showChats: showChats,
+      ClientNavDestination(
         icon: Icons.person_rounded,
         label: _navLabel('you', 'You'),
       ),
@@ -1450,34 +1392,10 @@ class _ClientHomePageState extends ConsumerState<ClientHomePage> {
             tabCount: items.length,
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: white,
-            boxShadow: [
-              BoxShadow(
-                color: black.withOpacity(0.08),
-                blurRadius: 20,
-                offset: const Offset(0, -2),
-              ),
-            ],
-          ),
-          child: BottomNavigationBar(
-            currentIndex: visualSelected.clamp(0, items.length - 1),
-            onTap: (index) => _handleTabNavigation(index),
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: white,
-            selectedItemColor: secondaryRed,
-            unselectedItemColor: greyText,
-            selectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w400,
-              fontSize: 12,
-            ),
-            items: items,
-          ),
+        ClientFloatingNavBar(
+          items: items,
+          currentIndex: visualSelected.clamp(0, items.length - 1),
+          onTap: _handleTabNavigation,
         ),
       ],
     );

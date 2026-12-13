@@ -8,6 +8,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/api_client.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/pages/home/favorites_page.dart';
@@ -21,6 +22,7 @@ import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_dialogs.dart';
 
@@ -359,6 +361,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     return Scaffold(
       backgroundColor: greyBg,
+      extendBody: true,
       appBar: AppChrome.bar(
         title: Text(_tr("profile_page.profile", "Profile")),
       ),
@@ -392,77 +395,40 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     return fallback;
   }
 
-  BottomNavigationBarItem _navItem({
-    required bool selected,
-    required IconData icon,
-    required String label,
-  }) {
-    return BottomNavigationBarItem(
-      icon: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? secondaryRed.withOpacity(0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          icon,
-          size: 22,
-          color: selected ? secondaryRed : greyText,
-        ),
-      ),
-      label: label,
-    );
-  }
-
   Widget _buildBottomNavigationBar() {
     // Rebuild labels when app language changes.
     context.locale;
     final showChats = _hasActiveChats;
     // You is always the last tab.
     final youIndex = showChats ? 4 : 3;
-    final items = <BottomNavigationBarItem>[
-      _navItem(
-        selected: false,
+    final items = <ClientNavDestination>[
+      ClientNavDestination(
         icon: Icons.home_rounded,
         label: _navLabel('home', 'Home'),
       ),
       if (showChats)
-        _navItem(
-          selected: false,
+        ClientNavDestination(
           icon: Icons.chat_bubble_rounded,
           label: _navLabel('chats', 'Chats'),
         ),
-      _navItem(
-        selected: false,
+      ClientNavDestination(
         icon: Icons.favorite_rounded,
         label: _navLabel('favorites', 'Favorites'),
       ),
-      _navItem(
-        selected: false,
+      ClientNavDestination(
         icon: Icons.shopping_cart_rounded,
         label: _navLabel('cart', 'Cart'),
       ),
-      _navItem(
-        selected: true,
+      ClientNavDestination(
         icon: Icons.person_rounded,
         label: _navLabel('you', 'You'),
       ),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: white,
-        boxShadow: [
-          BoxShadow(
-            color: black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: youIndex.clamp(0, items.length - 1),
-        onTap: (visualIndex) {
+    return ClientFloatingNavBar(
+      items: items,
+      currentIndex: youIndex.clamp(0, items.length - 1),
+      onTap: (visualIndex) {
           final int logical;
           if (showChats) {
             logical = visualIndex;
@@ -472,10 +438,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
           switch (logical) {
             case 0:
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const ClientHomePage()),
-              );
+              // Profile sits on top of home. go(/home) is already the current
+              // location, so it leaves this page in place. Pop back to home.
+              final navigator = Navigator.of(context);
+              if (navigator.canPop()) {
+                navigator.popUntil((route) => route.isFirst);
+                break;
+              }
+              AppRouter.goHome(const ClientHomePage());
               break;
             case 1:
               final loggedIn = ref.read(authStateProvider);
@@ -515,20 +485,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               break;
           }
         },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: white,
-        selectedItemColor: secondaryRed,
-        unselectedItemColor: greyText,
-        selectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 12,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w400,
-          fontSize: 12,
-        ),
-        items: items,
-      ),
     );
   }
 
@@ -542,6 +498,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       // Show guest profile immediately for token not provided errors
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(
+          bottom: ClientFloatingNavBar.contentClearance,
+        ),
         child: const GuestProfile(),
       );
     }
@@ -553,6 +512,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     } else if (profileState.isLoggedIn && profileState.userData != null) {
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(
+          bottom: ClientFloatingNavBar.contentClearance,
+        ),
         child: ClientProfile(
           onLogout: () => _logout(context, ref),
           onRefresh: () =>
@@ -563,6 +525,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       // ✅ Regular guest mode (not from error)
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(
+          bottom: ClientFloatingNavBar.contentClearance,
+        ),
         child: const GuestProfile(),
       );
     }
@@ -783,6 +748,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       // Automatically show guest profile for token not provided
       return SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(
+          bottom: ClientFloatingNavBar.contentClearance,
+        ),
         child: const GuestProfile(),
       );
     }
@@ -966,11 +934,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         }
       },
       onSuccess: () {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-          (route) => false,
-        );
+        AppRouter.goHome(const LoginPage());
       },
     );
   }

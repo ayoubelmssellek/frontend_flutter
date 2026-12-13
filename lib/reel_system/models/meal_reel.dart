@@ -1,3 +1,5 @@
+import 'package:food_app/models/shop_model.dart';
+
 class MealReel {
   final int id;
   final String videoUrl;
@@ -24,6 +26,26 @@ class MealReel {
   final bool isLiked;
   final DateTime? createdAt;
   final List<ReelLinkedItem> items;
+  final String? openingTime;
+  final String? closingTime;
+  final int? isAvailable;
+  final int? isActive;
+  final String shopCover;
+  final String shopLocation;
+  final String shopPhone;
+  final String businessType;
+
+  /// Same open rule as the store page: hours, plus an explicit off switch.
+  /// A missing availability flag stays open.
+  bool get isStoreOpen => Shop.fromCartItem({
+        'business_owner_id': restaurantId,
+        'restaurantName': restaurantName,
+        'opening_time': openingTime,
+        'closing_time': closingTime,
+        'is_available': isAvailable,
+        'is_active': isActive,
+        'business_type': businessType,
+      }).isOpen;
 
   const MealReel({
     required this.id,
@@ -51,6 +73,14 @@ class MealReel {
     required this.isLiked,
     this.createdAt,
     this.items = const [],
+    this.openingTime,
+    this.closingTime,
+    this.isAvailable,
+    this.isActive,
+    this.shopCover = '',
+    this.shopLocation = '',
+    this.shopPhone = '',
+    this.businessType = 'store',
   });
 
   factory MealReel.fromJson(Map<String, dynamic> json) {
@@ -80,6 +110,14 @@ class MealReel {
       isLiked: json['is_liked'] == true,
       createdAt: DateTime.tryParse((json['created_at'] as String?) ?? ''),
       items: ReelLinkedItem.listFrom(json['items'], json),
+      openingTime: _clock(json['opening_time']),
+      closingTime: _clock(json['closing_time']),
+      isAvailable: _flag(json['is_available']),
+      isActive: _flag(json['is_active']),
+      shopCover: (json['shop_cover'] as String?) ?? '',
+      shopLocation: (json['shop_location'] as String?) ?? '',
+      shopPhone: (json['shop_phone'] as String?) ?? '',
+      businessType: (json['business_type'] as String?) ?? 'store',
     );
   }
 
@@ -116,8 +154,32 @@ class MealReel {
       isLiked: isLiked ?? this.isLiked,
       createdAt: createdAt,
       items: items,
+      openingTime: openingTime,
+      closingTime: closingTime,
+      isAvailable: isAvailable,
+      isActive: isActive,
+      shopCover: shopCover,
+      shopLocation: shopLocation,
+      shopPhone: shopPhone,
+      businessType: businessType,
     );
   }
+}
+
+String? _clock(dynamic raw) {
+  final text = raw?.toString().trim() ?? '';
+  if (!text.contains(':')) return null;
+  return text;
+}
+
+int? _flag(dynamic raw) {
+  if (raw == null) return null;
+  if (raw is bool) return raw ? 1 : 0;
+  if (raw is num) return raw.toInt();
+  final text = raw.toString().trim().toLowerCase();
+  if (text == '1' || text == 'true') return 1;
+  if (text == '0' || text == 'false') return 0;
+  return int.tryParse(text);
 }
 
 class ReelLinkedItem {

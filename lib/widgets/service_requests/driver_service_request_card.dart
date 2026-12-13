@@ -14,6 +14,7 @@ class DriverServiceRequestCard extends StatelessWidget {
     this.onPrimaryAction,
     this.onChangePrice,
     this.myOfferAmount,
+    this.acceptAlreadySent = false,
     this.busy = false,
     this.compact = false,
   });
@@ -29,6 +30,9 @@ class DriverServiceRequestCard extends StatelessWidget {
 
   /// This driver's current pending fare, when they already offered.
   final double? myOfferAmount;
+
+  /// Accept would repeat the pending bid the client already has.
+  final bool acceptAlreadySent;
   final bool busy;
 
   /// Tighter layout for message inbox rows.
@@ -108,7 +112,17 @@ class DriverServiceRequestCard extends StatelessWidget {
 
   String _money(double value) => srWholeAmount(value);
 
+  bool get _acceptLocked => request.isOpen && acceptAlreadySent;
+
+  VoidCallback? get _primaryPressed {
+    if (busy || _acceptLocked) return null;
+    return onPrimaryAction ?? onTap;
+  }
+
   String get _ctaLabel {
+    if (_acceptLocked) {
+      return srTr('offer_already_sent', 'Accepted');
+    }
     if (request.isOpen) {
       final price = request.clientOfferAmount;
       if (price != null && price > 0) {
@@ -487,9 +501,7 @@ class DriverServiceRequestCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            onPressed: busy
-                                ? null
-                                : (onPrimaryAction ?? onTap),
+                            onPressed: _primaryPressed,
                             child: busy
                                 ? const SizedBox(
                                     width: 18,
@@ -554,9 +566,7 @@ class DriverServiceRequestCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: busy
-                        ? null
-                        : (onPrimaryAction ?? onTap),
+                    onPressed: _primaryPressed,
                     child: busy
                         ? const SizedBox(
                             width: 18,

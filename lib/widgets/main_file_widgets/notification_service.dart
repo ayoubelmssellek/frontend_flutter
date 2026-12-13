@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
+import 'package:food_app/services/notification_navigation_service.dart';
 import 'package:food_app/services/tracking/tracking_foreground_service.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
@@ -19,7 +20,7 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 });
 
 class NotificationService {
-  static const String _channelId = 'orders_channel';
+  static const String _channelId = 'orders_alert';
   static const String _channelName = 'Order Notifications';
   static const String _channelDescription = 'Channel for order notifications';
   static const String _appName = 'Uniqque';
@@ -83,7 +84,13 @@ class NotificationService {
       final launch = await _notificationsPlugin.getNotificationAppLaunchDetails();
       final launchResponse = launch?.notificationResponse;
       if (launch?.didNotificationLaunchApp == true && launchResponse != null) {
-        _dispatchTap(launchResponse);
+        final payload = launchResponse.payload ?? '';
+        if (await NotificationNavigationService.claimProcessLaunch(
+          'local',
+          payload,
+        )) {
+          _dispatchTap(launchResponse);
+        }
       }
 
       // Create simple notification channel with SYSTEM DEFAULT sound
@@ -130,10 +137,11 @@ class NotificationService {
         _channelId,
         _channelName,
         description: _channelDescription,
-        importance: Importance.high,
+        importance: Importance.max,
         playSound: true,
         // DON'T set sound parameter - this will use SYSTEM DEFAULT
         enableVibration: true,
+        showBadge: true,
       );
 
       await _notificationsPlugin
@@ -219,8 +227,11 @@ class NotificationService {
             channelDescription: _channelDescription,
             icon: 'ic_notification',
             largeIcon: largeIcon,
-            importance: Importance.high,
-            priority: Priority.high,
+            importance: Importance.max,
+            priority: Priority.max,
+            visibility: NotificationVisibility.public,
+            category: AndroidNotificationCategory.status,
+            ticker: normalizedTitle,
             showWhen: true,
             styleInformation: styleInformation,
             playSound: playSound,
@@ -282,8 +293,11 @@ class NotificationService {
               _channelName,
               channelDescription: _channelDescription,
               icon: 'ic_notification',
-              importance: Importance.high,
-              priority: Priority.high,
+              importance: Importance.max,
+              priority: Priority.max,
+              visibility: NotificationVisibility.public,
+              category: AndroidNotificationCategory.status,
+              ticker: 'Uniqque',
               showWhen: true,
               playSound: true,
               enableVibration: true,

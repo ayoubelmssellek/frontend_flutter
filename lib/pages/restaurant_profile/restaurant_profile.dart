@@ -36,6 +36,8 @@ import 'package:food_app/utils/whole_dirham.dart';
 class RestaurantProfile extends ConsumerStatefulWidget {
   final Shop shop;
   final String? initialProductId;
+  /// Cart snapshot used when this product is not in the loaded menu list.
+  final Map<String, dynamic>? initialProduct;
   final int? initialSection;
   final String? initialPackId;
   final bool initialOpenOffers;
@@ -45,6 +47,7 @@ class RestaurantProfile extends ConsumerStatefulWidget {
     super.key,
     required this.shop,
     this.initialProductId,
+    this.initialProduct,
     this.initialSection,
     this.initialPackId,
     this.initialOpenOffers = false,
@@ -506,17 +509,35 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     _openMarketCategoryBrowse('All', openSearch: true);
   }
 
-  Future<void> _openProductModal(String productId) async {
-    Map<String, dynamic>? product;
+  Map<String, dynamic>? _productById(String productId) {
+    Map<String, dynamic>? match(Map<String, dynamic> map) {
+      if (map['id']?.toString() == productId) return map;
+      return null;
+    }
+
     for (final p in _products) {
       if (p is! Map) continue;
       final map = Map<String, dynamic>.from(p);
-      final id = map['id']?.toString();
-      if (id == productId) {
-        product = map;
-        break;
+      final found = match(map);
+      if (found != null) return found;
+      final children = map['child_products'];
+      if (children is! List) continue;
+      for (final child in children) {
+        if (child is! Map) continue;
+        final childMap = Map<String, dynamic>.from(child);
+        if (childMap['id']?.toString() != productId) continue;
+        childMap['product_name'] ??= childMap['name'];
+        return childMap;
       }
     }
+    return null;
+  }
+
+  Future<void> _openProductModal(String productId) async {
+    final product = _productById(productId) ??
+        (widget.initialProduct == null
+            ? null
+            : Map<String, dynamic>.from(widget.initialProduct!));
 
     if (product == null || !mounted) return;
 
@@ -532,7 +553,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) =>
-          ProductModal(product: product!, shop: widget.shop),
+          ProductModal(product: product, shop: widget.shop),
     );
   }
 
@@ -823,11 +844,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted || _hasHandledInitialDeepLink) return;
-                _hasHandledInitialDeepLink = true;
 
                 if (widget.initialProductId != null &&
                     widget.initialProductId!.isNotEmpty &&
                     !_hasOpenedInitialModal) {
+                  _hasHandledInitialDeepLink = true;
                   _hasOpenedInitialModal = true;
                   _openProductModal(widget.initialProductId!);
                   return;
@@ -835,6 +856,7 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
                 if (widget.initialOpenOffers &&
                     !_hasAppliedInitialOffersFilter) {
+                  _hasHandledInitialDeepLink = true;
                   _hasAppliedInitialOffersFilter = true;
                   if (_offerProductCount(products) > 0 || _storeHasOffers) {
                     setState(() => _selectedCategory = _offersFilterKey);
@@ -842,28 +864,30 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   return;
                 }
 
-                // Pack deep link only — skip entirely when this is a product link.
-                final packsLoaded = packsAsync.hasValue;
-                if (widget.initialPackId != null &&
-                    widget.initialPackId!.isNotEmpty &&
-                    !_hasOpenedInitialPackModal &&
-                    packsLoaded) {
+                final packId = widget.initialPackId;
+                if (packId != null &&
+                    packId.isNotEmpty &&
+                    !_hasOpenedInitialPackModal) {
+                  if (!packsAsync.hasValue && !packsAsync.hasError) return;
+                  _hasHandledInitialDeepLink = true;
                   Map<String, dynamic>? targetPack;
                   for (final p in packs) {
                     if (p is! Map) continue;
                     final map = Map<String, dynamic>.from(p);
                     final id = (map['id'] ?? map['pack_id'])?.toString();
-                    if (id == widget.initialPackId) {
+                    if (id == packId) {
                       targetPack = map;
                       break;
                     }
                   }
-
                   if (targetPack != null) {
                     _hasOpenedInitialPackModal = true;
                     _showPackDetails(targetPack);
                   }
+                  return;
                 }
+
+                _hasHandledInitialDeepLink = true;
               });
 
               return FadeTransition(
@@ -1205,7 +1229,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
     final hasPacks = packs.isNotEmpty;
 
     // Reset active section if packs are no longer available.
-    if (_activeSection == 1 && !hasPacks) {
+    // Keep the packs tab while a cart or deep-link pack is still loading.
+    final waitingForInitialPack = widget.initialPackId != null &&
+        widget.initialPackId!.isNotEmpty &&
+        !_hasHandledInitialDeepLink;
+    if (_activeSection == 1 && !hasPacks && !waitingForInitialPack) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _activeSection = 0);
       });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DriverAccessDeniedPage extends StatelessWidget {
@@ -19,11 +20,7 @@ class DriverAccessDeniedPage extends StatelessWidget {
     await prefs.remove('current_user');
 
     if (!context.mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-      (route) => false,
-    );
+    AppRouter.goHome(const LoginPage());
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
 
@@ -44,10 +45,7 @@ class _LanguagePageState extends State<LanguagePage> {
 
         if (!mounted) return;
 
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const ClientHomePage()),
-        );
+        AppRouter.goHome(const ClientHomePage());
       } else {
         setState(() {
           _isLoading = false;
@@ -74,10 +72,7 @@ class _LanguagePageState extends State<LanguagePage> {
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const ClientHomePage()),
-      );
+      AppRouter.goHome(const ClientHomePage());
     } catch (e) {
       // يمكنك إضافة معالجة للأخطاء إذا أردت
       if (mounted) {

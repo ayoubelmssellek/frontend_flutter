@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io' show pid;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/config/role_home_router.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
@@ -12,9 +15,13 @@ import 'package:food_app/widgets/home_page/client_order_details_page.dart';
 import 'package:food_app/widgets/home_page/order_helpers.dart';
 import 'package:food_app/pages/notifications/notifications_page.dart';
 import 'package:food_app/pages/orders/order_chat_page.dart';
+import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
+import 'package:food_app/pages/service_requests/create_service_request_page.dart';
 import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
+import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/pages/welcome/driver_download_dialog.dart';
+import 'package:food_app/router/app_router.dart';
 import 'package:food_app/services/active_route.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
@@ -24,6 +31,24 @@ class NotificationNavigationService {
   static bool _homeReady = false;
   static void Function()? _afterHome;
   static Map<String, dynamic>? _launchData;
+  static String? _lastTapKey;
+  static DateTime? _lastTapAt;
+
+  /// Android keeps the notification that started this process. Hot restart
+  /// runs Dart again inside that same process, so the launch is claimed once.
+  static Future<bool> claimProcessLaunch(String slot, String payload) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'uniqque_launch_$slot';
+    final stamp = '$pid|$payload';
+    if (prefs.getString(key) == stamp) return false;
+    await prefs.setString(key, stamp);
+    return true;
+  }
+
+  static String fcmLaunchStamp(Map<String, dynamic> data) {
+    final keys = data.keys.map((key) => key.toString()).toList()..sort();
+    return keys.map((key) => '$key=${data[key]}').join('&');
+  }
 
   /// Read once, as soon as Firebase is up. A later read on Android is empty.
   static void rememberLaunchData(Map<String, dynamic> data) {
@@ -54,13 +79,14 @@ class NotificationNavigationService {
     Future<bool> Function(BuildContext context)? maintenanceGuard,
   }) {
     void start() {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_sameTap(data)) return;
+      unawaited(
         _go(
           navigatorKey: navigatorKey,
           data: data,
           maintenanceGuard: maintenanceGuard,
-        );
-      });
+        ),
+      );
     }
 
     if (!_homeReady) {
@@ -70,7 +96,30 @@ class NotificationNavigationService {
     start();
   }
 
-  static void _go({
+  /// System tray and the in-app banner both report one tap. The second
+  /// push lands inside the first and locks the navigator.
+  static bool _sameTap(Map<String, dynamic> data) {
+    final key = [
+      data['type'],
+      data['screen'],
+      data['id'],
+      data['order_id'],
+      data['store_id'],
+      data['service_request_id'],
+      data['request_id'],
+    ].map((value) => '${value ?? ''}').join('|');
+    final now = DateTime.now();
+    if (_lastTapKey == key &&
+        _lastTapAt != null &&
+        now.difference(_lastTapAt!) < const Duration(seconds: 2)) {
+      return true;
+    }
+    _lastTapKey = key;
+    _lastTapAt = now;
+    return false;
+  }
+
+  static Future<void> _go({
     required GlobalKey<NavigatorState> navigatorKey,
     required Map<String, dynamic> data,
     Future<bool> Function(BuildContext context)? maintenanceGuard,
@@ -107,6 +156,7 @@ class NotificationNavigationService {
       if (payloadSaysDriver &&
           DriverAppMigrationConfig.isEnabled &&
           !DriverAppMigrationConfig.allowsInAppDriver) {
+        if (!context.mounted) return;
         await showDriverDownloadDialog(context);
         return;
       }
@@ -115,6 +165,7 @@ class NotificationNavigationService {
           (screen == 'notifications' ||
               screen == 'notification' ||
               type == 'scheduled_notification')) {
+        if (!context.mounted) return;
         await openStoreProfileFromContext(context: context, storeId: storeId);
         return;
       }
@@ -127,10 +178,8 @@ class NotificationNavigationService {
             treatAsDriver: treatAsDriver,
             deliveryInitialTab: 0,
           );
-          navigator.pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => targetPage),
-            (route) => false,
-          );
+          if (!navigator.mounted) return;
+          AppRouter.goHome(targetPage);
           break;
         case 'delivery':
         case 'available_orders':
@@ -140,7 +189,7 @@ class NotificationNavigationService {
           break;
         case 'notifications':
         case 'notification':
-          _pushUnique(
+          await _pushUnique(
             navigator,
             ActiveRoute.notifications,
             const NotificationsPage(),
@@ -151,7 +200,7 @@ class NotificationNavigationService {
           if (treatAsDriver) {
             await _openDriverTab(navigator, 3);
           } else {
-            _pushUnique(navigator, ActiveRoute.profile, const ProfilePage());
+            await _pushUnique(navigator, ActiveRoute.profile, const ProfilePage());
           }
           break;
         case 'messages':
@@ -160,7 +209,7 @@ class NotificationNavigationService {
           if (treatAsDriver) {
             await _openDriverTab(navigator, 1);
           } else {
-            _pushUnique(
+            await _pushUnique(
               navigator,
               ActiveRoute.clientChats,
               const ClientServiceRequestsPage(),
@@ -172,7 +221,7 @@ class NotificationNavigationService {
           if (treatAsDriver) {
             await _openDriverTab(navigator, 2);
           } else {
-            _pushUnique(
+            await _pushUnique(
               navigator,
               ActiveRoute.clientOrders,
               const ClientOrdersPage(),
@@ -181,10 +230,9 @@ class NotificationNavigationService {
           break;
         case 'service_request':
         case 'service_request_chat':
-        case 'service_request_offers':
           final id = _recordId(data);
           if (id != null) {
-            _pushUnique(
+            await _pushUnique(
               navigator,
               ActiveRoute.serviceRequestChat(id),
               ServiceRequestChatPage(
@@ -195,7 +243,32 @@ class NotificationNavigationService {
           } else if (treatAsDriver) {
             await _openDriverTab(navigator, 0);
           } else {
-            _pushUnique(
+            await _pushUnique(
+              navigator,
+              ActiveRoute.clientChats,
+              const ClientServiceRequestsPage(),
+            );
+          }
+          break;
+        case 'service_request_offers':
+          final offerId = _recordId(data);
+          if (treatAsDriver) {
+            if (offerId != null) {
+              await _pushUnique(
+                navigator,
+                ActiveRoute.serviceRequestChat(offerId),
+                ServiceRequestChatPage(
+                  requestId: offerId,
+                  isDriver: true,
+                ),
+              );
+            } else {
+              await _openDriverTab(navigator, 0);
+            }
+          } else if (offerId != null) {
+            await _openClientDriverSearch(context, offerId);
+          } else {
+            await _pushUnique(
               navigator,
               ActiveRoute.clientChats,
               const ClientServiceRequestsPage(),
@@ -215,7 +288,7 @@ class NotificationNavigationService {
                   (display != null && display > 0) ? display : orderId,
               status: OrderStatus.accepted,
             );
-            _pushUnique(
+            await _pushUnique(
               navigator,
               ActiveRoute.orderDetails(orderId),
               _OpenedOrderDetails(
@@ -224,7 +297,7 @@ class NotificationNavigationService {
               ),
             );
           } else {
-            _pushUnique(
+            await _pushUnique(
               navigator,
               ActiveRoute.clientOrders,
               const ClientOrdersPage(),
@@ -234,13 +307,11 @@ class NotificationNavigationService {
         case 'order_chat':
           final orderId = _recordId(data);
           if (orderId != null) {
-            unawaited(
-              _openOrderChat(navigator, orderId, isDriver: treatAsDriver),
-            );
+            await _openOrderChat(navigator, orderId, isDriver: treatAsDriver);
           } else if (treatAsDriver) {
             await _openDriverTab(navigator, 1);
           } else {
-            _pushUnique(
+            await _pushUnique(
               navigator,
               ActiveRoute.clientChats,
               const ClientServiceRequestsPage(),
@@ -248,7 +319,7 @@ class NotificationNavigationService {
           }
           break;
         default:
-          _pushUnique(
+          await _pushUnique(
             navigator,
             ActiveRoute.notifications,
             const NotificationsPage(),
@@ -257,12 +328,21 @@ class NotificationNavigationService {
       }
     }
 
-    unawaited(navigate());
+    return navigate();
   }
 
   static String? _screenFor(Map<String, dynamic> data) {
     final screen = data['screen']?.toString().trim().toLowerCase() ?? '';
     final type = data['type']?.toString().trim().toLowerCase() ?? '';
+    final role = data['role']?.toString().trim().toLowerCase() ?? '';
+    // The request stays open until the client picks the driver. Accepting
+    // the client's price and sending another price both land on that page.
+    if (role != 'driver' &&
+        (type == 'service_request_offer' ||
+            type == 'service_request_claimed' ||
+            type == 'service_request_quoted')) {
+      return 'service_request_offers';
+    }
     const known = {
       'home',
       'client_home',
@@ -298,8 +378,9 @@ class NotificationNavigationService {
       case 'new_service_request':
       case 'service_request_offer_superseded':
         return 'service_requests_open';
-      case 'service_request_chat_message':
       case 'service_request_offer':
+        return 'service_request_offers';
+      case 'service_request_chat_message':
       case 'service_request_claimed':
       case 'service_request_quoted':
       case 'service_request_quote_accepted':
@@ -338,19 +419,52 @@ class NotificationNavigationService {
       treatAsDriver: true,
       deliveryInitialTab: tab,
     );
-    navigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => targetPage),
-      (route) => false,
-    );
+    if (!navigator.mounted) return;
+    AppRouter.goHome(targetPage);
   }
 
-  static void _pushUnique(NavigatorState navigator, String routeId, Widget page) {
+  static Future<void> _pushUnique(
+    NavigatorState navigator,
+    String routeId,
+    Widget page,
+  ) async {
     if (!ActiveRoute.tryOpen(routeId)) return;
-    navigator.push(
-      MaterialPageRoute(
-        settings: RouteSettings(name: routeId),
-        builder: (_) => page,
-      ),
+    if (!navigator.mounted) {
+      ActiveRoute.cancelOpen(routeId);
+      return;
+    }
+    AppRouter.pushPage(page);
+  }
+
+  static Future<void> _openClientDriverSearch(
+    BuildContext context,
+    int id,
+  ) async {
+    final routeId = ActiveRoute.serviceRequestOffers(id);
+    if (!ActiveRoute.tryOpen(routeId)) return;
+
+    var request = ServiceRequestModel(
+      id: id,
+      publicId: '',
+      description: '',
+      status: 'open',
+    );
+    try {
+      final shown = await ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(serviceRequestRepositoryProvider).show(id);
+      if (shown['request'] is ServiceRequestModel) {
+        request = shown['request'] as ServiceRequestModel;
+      }
+    } catch (_) {}
+
+    if (!context.mounted) {
+      ActiveRoute.cancelOpen(routeId);
+      return;
+    }
+    AppRouter.pushPage(
+      _OpenedDriverSearch(routeId: routeId, request: request),
     );
   }
 
@@ -359,7 +473,7 @@ class NotificationNavigationService {
     int orderId, {
     required bool isDriver,
   }) async {
-    _pushUnique(
+    await _pushUnique(
       navigator,
       ActiveRoute.orderChat(orderId),
       OrderChatPage(
@@ -429,5 +543,38 @@ class _OpenedOrderDetailsState extends State<_OpenedOrderDetails> {
       buildOrderItem: (ClientOrderItem item, bool showStoreName) =>
           const SizedBox.shrink(),
     );
+  }
+}
+
+/// A driver price opens the search page, and Back leaves it once.
+class _OpenedDriverSearch extends StatefulWidget {
+  const _OpenedDriverSearch({
+    required this.routeId,
+    required this.request,
+  });
+
+  final String routeId;
+  final ServiceRequestModel request;
+
+  @override
+  State<_OpenedDriverSearch> createState() => _OpenedDriverSearchState();
+}
+
+class _OpenedDriverSearchState extends State<_OpenedDriverSearch> {
+  @override
+  void initState() {
+    super.initState();
+    ActiveRoute.enter(widget.routeId);
+  }
+
+  @override
+  void dispose() {
+    ActiveRoute.leave(widget.routeId);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ServiceRequestWaitingPage(request: widget.request);
   }
 }
