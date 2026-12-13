@@ -165,21 +165,27 @@ class FCMManager {
       }
     });
 
-    // Handle when app is opened from terminated state via notification
-    FirebaseMessaging.instance.getInitialMessage().then((
-      RemoteMessage? message,
-    ) {
-      if (message != null) {
+    // The launch message is read once in main(). A second read is empty.
+    final launchData = NotificationNavigationService.takeLaunchData();
+    if (launchData != null) {
+      try {
+        _fcmDebug('initialMessage data=$launchData');
+        _handleNotificationData(launchData);
+      } catch (e, stackTrace) {
+        _fcmDebug('initialMessage exception=$e stack=$stackTrace');
+      }
+    } else {
+      FirebaseMessaging.instance.getInitialMessage().then((
+        RemoteMessage? message,
+      ) {
+        if (message == null) return;
         try {
-          _fcmDebug(
-            'initialMessage id=${message.messageId} data=${message.data}',
-          );
           _handleNotificationOpen(message);
         } catch (e, stackTrace) {
           _fcmDebug('initialMessage exception=$e stack=$stackTrace');
         }
-      }
-    });
+      });
+    }
   }
 
   void _handleNotificationOpen(RemoteMessage message) {
@@ -191,9 +197,19 @@ class FCMManager {
       return;
     }
 
+    _handleNotificationData(Map<String, dynamic>.from(message.data));
+  }
+
+  void _handleNotificationData(Map<String, dynamic> data) {
+    final navigatorKey = AppInitializationService.navigatorKey;
+    if (navigatorKey == null) {
+      _fcmDebug('notification open ignored navigatorKey=null data=$data');
+      return;
+    }
+
     NotificationNavigationService.navigateFromData(
       navigatorKey: navigatorKey,
-      data: Map<String, dynamic>.from(message.data),
+      data: data,
       maintenanceGuard: (context) =>
           AppInitializationService.blockIfMaintenanceMode(
             context,

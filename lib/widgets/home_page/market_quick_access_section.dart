@@ -58,6 +58,7 @@ class MarketQuickAccessSection extends ConsumerWidget {
                             ref: ref,
                             hubName: items[i].hubName,
                             storeId: items[i].storeId,
+                            categoryImage: items[i].imageUrl,
                           ),
                         ),
                       ),

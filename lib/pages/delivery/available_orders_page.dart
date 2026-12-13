@@ -365,15 +365,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
       _debug('page FCM onMessageOpenedApp data=${message.data}');
       _handleFcmOrderMessage(message);
     });
-
-    FirebaseMessaging.instance.getInitialMessage().then((
-      RemoteMessage? message,
-    ) {
-      if (message != null) {
-        _debug('page FCM initialMessage data=${message.data}');
-        _handleFcmOrderMessage(message);
-      }
-    });
   }
 
   void _setupRealtimeOrderEvents() {

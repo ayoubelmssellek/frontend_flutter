@@ -38,12 +38,15 @@ class UniqqueMarketDepartmentPage extends ConsumerStatefulWidget {
     required this.shop,
     required this.departmentName,
     this.products = const [],
+    this.categoryImage,
   });
 
   final Shop shop;
   final String departmentName;
   /// When empty, products are loaded for [departmentName] on open.
   final List<Map<String, dynamic>> products;
+  /// Image of the tile the client tapped. The first circle uses this.
+  final String? categoryImage;
 
   @override
   ConsumerState<UniqqueMarketDepartmentPage> createState() =>
@@ -153,6 +156,8 @@ class _UniqqueMarketDepartmentPageState
   /// Image of the category tile the client opened. The first circle uses this,
   /// not the first product photo.
   String? _clickedCategoryImage() {
+    final passed = (widget.categoryImage ?? '').trim();
+    if (passed.isNotEmpty) return passed;
     final hubs = ref
         .watch(marketCatalogHubProvider(widget.shop.id.toString()))
         .asData

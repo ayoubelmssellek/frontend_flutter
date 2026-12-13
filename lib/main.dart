@@ -96,6 +96,13 @@ void main() async {
   try {
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    final opened = await FirebaseMessaging.instance.getInitialMessage();
+    final openedData = opened?.data;
+    if (openedData != null && openedData.isNotEmpty) {
+      NotificationNavigationService.rememberLaunchData(
+        Map<String, dynamic>.from(openedData),
+      );
+    }
   } catch (e) {}
 
   // 8. Initialize API Client
@@ -181,15 +188,18 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       // Always replace the bootstrap splash with the resolved role home.
       // Do not paint ClientHomePage first — drivers were flashing it for ~1s.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final nav = _navigatorKey.currentState;
-        if (nav == null) return;
-        nav.pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (_) => TrackingStopListener(child: result.initialPage),
-          ),
-          (route) => false,
-        );
+        if (mounted) {
+          final nav = _navigatorKey.currentState;
+          if (nav != null) {
+            nav.pushAndRemoveUntil(
+              MaterialPageRoute(
+                builder: (_) => TrackingStopListener(child: result.initialPage),
+              ),
+              (route) => false,
+            );
+          }
+        }
+        NotificationNavigationService.markHomeReady();
       });
 
       if (DriverAppMigrationConfig.promptAfterStart && mounted) {
@@ -212,6 +222,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           isLoading: false,
         );
       });
+      NotificationNavigationService.markHomeReady();
     }
   }
 

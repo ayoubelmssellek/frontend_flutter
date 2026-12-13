@@ -20,6 +20,7 @@ Future<void> openMarketQuickAccessDepartment({
   required WidgetRef ref,
   required String hubName,
   int? storeId,
+  String? categoryImage,
 }) async {
   final name = hubName.trim();
   if (name.isEmpty) return;
@@ -97,6 +98,7 @@ Future<void> openMarketQuickAccessDepartment({
           shop: marketShop,
           departmentName: name,
           products: const [],
+          categoryImage: categoryImage,
         ),
       ),
     );

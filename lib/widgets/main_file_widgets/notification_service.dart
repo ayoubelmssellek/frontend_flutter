@@ -28,6 +28,9 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   static bool _isInitialized = false;
+  static bool _launchDetailsChecked = false;
+  static String? _recentTapPayload;
+  static DateTime? _recentTapAt;
 
   void _debug(String message) {}
 
@@ -77,6 +80,12 @@ class NotificationService {
         onDidReceiveNotificationResponse: _onDidReceiveNotificationResponse,
       );
 
+      final launch = await _notificationsPlugin.getNotificationAppLaunchDetails();
+      final launchResponse = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && launchResponse != null) {
+        _dispatchTap(launchResponse);
+      }
+
       // Create simple notification channel with SYSTEM DEFAULT sound
       await _createNotificationChannel();
 
@@ -94,16 +103,19 @@ class NotificationService {
         handled,
       ) {
         if (handled) return;
-
-        // Handle notification tap here
-        _handleNotificationTap(response);
-
-        // Call the external callback if set
-        if (_onNotificationTapped != null) {
-          _onNotificationTapped!(response);
-        }
+        _dispatchTap(response);
       }),
     );
+  }
+
+  static String? _handledPayload;
+
+  static void _dispatchTap(NotificationResponse response) {
+    final payload = response.payload ?? '';
+    if (payload.isNotEmpty && payload == _handledPayload) return;
+    if (payload.isNotEmpty) _handledPayload = payload;
+    _handleNotificationTap(response);
+    _onNotificationTapped?.call(response);
   }
 
   static void _handleNotificationTap(NotificationResponse response) {
