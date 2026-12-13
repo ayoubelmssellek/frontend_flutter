@@ -513,34 +513,72 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
   }
 
   Future<void> _addToCart(MealReel reel) async {
-    if (reel.mealId <= 0 || reel.restaurantId <= 0) {
+    if (reel.restaurantId <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('reels.product_not_linked'.tr())),
+        SnackBar(content: Text('reels.store_not_linked'.tr())),
+      );
+      return;
+    }
+
+    final linked = reel.items.where((item) => item.canAddToCart).toList();
+    if (linked.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            reel.items.any((item) => item.isVariablePrice)
+                ? 'reels.price_in_store'.tr()
+                : 'reels.product_not_linked'.tr(),
+          ),
+        ),
       );
       return;
     }
 
     try {
       final cart = ref.read(cartServiceProvider);
-      final productImage = _productImagePath(reel.productImage);
-      await cart.addItem({
-        'id': reel.mealId,
-        'product_name': reel.mealName,
-        'name': reel.mealName,
-        'price': reel.mealPrice,
-        'image': productImage,
-        'product_image': productImage,
-        'business_owner_id': reel.restaurantId,
-        'restaurantName': reel.restaurantName,
-        'shop_avatar': reel.restaurantLogo,
-      });
+      for (final item in linked) {
+        final image = _productImagePath(item.image);
+        if (item.isPack) {
+          await cart.addPackItem({
+            'id': item.id,
+            'pack_id': item.id,
+            'pack_name': item.name,
+            'name': item.name,
+            'pack_price': item.price,
+            'price': item.price,
+            'final_price': item.finalPrice ?? item.price,
+            'image': image,
+            'pack_image': image,
+            'business_owner_id': reel.restaurantId,
+            'restaurantName': reel.restaurantName,
+            'shop_avatar': reel.restaurantLogo,
+            'analytics_source': 'reel',
+          });
+        } else {
+          await cart.addItem({
+            'id': item.id,
+            'product_name': item.name,
+            'name': item.name,
+            'price': item.price,
+            'final_price': item.finalPrice ?? item.price,
+            'base_price': item.basePrice ?? item.price,
+            'has_offer': item.hasOffer,
+            'discount_amount': item.discountAmount,
+            'image': image,
+            'product_image': image,
+            'business_owner_id': reel.restaurantId,
+            'restaurantName': reel.restaurantName,
+            'shop_avatar': reel.restaurantLogo,
+            'analytics_source': 'reel',
+          });
+        }
+      }
       if (!mounted) return;
+      final message = linked.length == 1
+          ? 'reels.added_to_cart'.tr(namedArgs: {'name': linked.first.name})
+          : 'reels.added_many'.tr(namedArgs: {'count': '${linked.length}'});
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'reels.added_to_cart'.tr(namedArgs: {'name': reel.mealName}),
-          ),
-        ),
+        SnackBar(content: Text(message)),
       );
     } catch (_) {
       if (!mounted) return;

@@ -348,11 +348,15 @@ class _DishSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final addable = reel.items.where((item) => item.canAddToCart).toList();
+    final shownPrice = addable.length > 1
+        ? addable.fold<double>(0, (sum, item) => sum + (item.price ?? 0))
+        : reel.mealPrice;
     final price = NumberFormat.currency(
       name: 'MAD',
       symbol: '',
-      decimalDigits: reel.mealPrice == reel.mealPrice.roundToDouble() ? 0 : 2,
-    ).format(reel.mealPrice).trim();
+      decimalDigits: shownPrice == shownPrice.roundToDouble() ? 0 : 2,
+    ).format(shownPrice).trim();
     final rating = reel.mealRating > 0 ? reel.mealRating.toStringAsFixed(1) : null;
     final reviews = reel.reviewCount > 0 ? ' (${reel.reviewCount})' : '';
     final distance = reel.distanceLabel.trim();
@@ -402,6 +406,23 @@ class _DishSheet extends StatelessWidget {
                               color: Color(0xF2FFFFFF),
                               fontSize: 13.5,
                               height: 1.2,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                            ),
+                          ),
+                        ],
+                        if (reel.items.length > 1) ...[
+                          const SizedBox(height: 6),
+                          _ReelLinkedList(items: reel.items),
+                        ],
+                        if (reel.createdAt != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            DateFormat.yMMMd(context.locale.languageCode)
+                                .format(reel.createdAt!.toLocal()),
+                            style: const TextStyle(
+                              color: Color(0xE6FFFFFF),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
                             ),
                           ),
@@ -518,7 +539,9 @@ class _DishSheet extends StatelessWidget {
                             const Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 16),
                             const SizedBox(width: 6),
                             Text(
-                              'reels.add_to_cart'.tr(),
+                              addable.length > 1
+                                  ? 'reels.add_all'.tr()
+                                  : 'reels.add_to_cart'.tr(),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -697,5 +720,70 @@ class _PlainIconButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _ReelLinkedList extends StatefulWidget {
+  const _ReelLinkedList({required this.items});
+
+  final List<ReelLinkedItem> items;
+
+  @override
+  State<_ReelLinkedList> createState() => _ReelLinkedListState();
+}
+
+class _ReelLinkedListState extends State<_ReelLinkedList> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final extra = widget.items.length - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () => setState(() => _open = !_open),
+          behavior: HitTestBehavior.opaque,
+          child: Text(
+            _open
+                ? 'reels.hide_items'.tr()
+                : 'reels.show_items'.tr(namedArgs: {'count': '$extra'}),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              decoration: TextDecoration.underline,
+              decorationColor: Colors.white,
+              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+            ),
+          ),
+        ),
+        if (_open)
+          for (final item in widget.items)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                _line(item),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  String _line(ReelLinkedItem item) {
+    final label = item.isPack ? '${'reels.pack'.tr()}: ${item.name}' : item.name;
+    if (item.isVariablePrice) {
+      return '$label · ${'reels.price_in_store'.tr()}';
+    }
+    final amount = item.price?.round() ?? 0;
+    return '$label · $amount DH';
   }
 }

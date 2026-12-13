@@ -9,6 +9,7 @@ import '../repositories/tracking_repository.dart';
 import 'delivery_providers.dart';
 import '../services/delivery/driver_client_tracking_pause_state.dart';
 import '../services/delivery/driver_live_tracking_preferences.dart';
+import '../services/delivery/driver_ops_reporter.dart';
 import '../services/location/location_permission_handler.dart';
 
 import '../services/tracking/active_tracking_session_store.dart';
@@ -82,7 +83,12 @@ class TrackingController extends StateNotifier<Set<int>> {
       ) {
         if (status == ServiceStatus.disabled &&
             (state.isNotEmpty || _activeOrderId != null)) {
-          unawaited(pauseTrackingTemporarily(clearRemote: true));
+          unawaited(
+            pauseTrackingTemporarily(
+              clearRemote: true,
+              privacyReason: 'gps_off',
+            ),
+          );
         } else if (status == ServiceStatus.enabled &&
             _ref.read(deliveryManStatusProvider) == DeliveryManStatus.online) {
           unawaited(resumeActiveSession());
@@ -119,6 +125,7 @@ class TrackingController extends StateNotifier<Set<int>> {
       await _pushPositionToFirebase(orderId, driverId);
       state = {orderId};
       _startNotificationStopWatcher();
+      _noteClientCanSeeLocation();
       return true;
     }
 
@@ -138,6 +145,13 @@ class TrackingController extends StateNotifier<Set<int>> {
         lng: initial.longitude,
       );
       _markSent(orderId, initial.latitude, initial.longitude, now);
+      unawaited(
+        DriverOpsReporter.maybeArrived(
+          trackingKey: orderId,
+          lat: initial.latitude,
+          lng: initial.longitude,
+        ),
+      );
     } on TrackingPermissionDeniedException catch (_) {
       _writeDeniedOrders.add(orderId);
       _activeOrderId = null;
@@ -163,6 +177,7 @@ class TrackingController extends StateNotifier<Set<int>> {
 
     state = {orderId};
     _startNotificationStopWatcher();
+    _noteClientCanSeeLocation();
     return true;
   }
 
@@ -328,6 +343,13 @@ class TrackingController extends StateNotifier<Set<int>> {
         lng: pos.longitude,
       );
       _markSent(orderId, pos.latitude, pos.longitude, now);
+      unawaited(
+        DriverOpsReporter.maybeArrived(
+          trackingKey: orderId,
+          lat: pos.latitude,
+          lng: pos.longitude,
+        ),
+      );
     } on TrackingPermissionDeniedException catch (_) {
       _writeDeniedOrders.add(orderId);
       unawaited(pauseTrackingTemporarily(clearRemote: false));
@@ -346,6 +368,13 @@ class TrackingController extends StateNotifier<Set<int>> {
         lng: pos.longitude,
       );
       _markSent(orderId, pos.latitude, pos.longitude, now);
+      unawaited(
+        DriverOpsReporter.maybeArrived(
+          trackingKey: orderId,
+          lat: pos.latitude,
+          lng: pos.longitude,
+        ),
+      );
       if (!_positionController.isClosed) {
         _positionController.add(pos);
       }
@@ -499,6 +528,13 @@ class TrackingController extends StateNotifier<Set<int>> {
     if (clearRemote) {
       int? stoppedOrderId;
       if (stoppedByDriver && activeOrderId != null && activeDriverId != null) {
+        unawaited(
+          DriverOpsReporter.hide(
+            reason: 'notification',
+            trackingKey: activeOrderId,
+          ),
+        );
+        _ref.read(driverHidesLocationProvider.notifier).state = true;
         final orderId = activeOrderId;
         try {
           final last = lastPoints[orderId];
@@ -544,7 +580,10 @@ class TrackingController extends StateNotifier<Set<int>> {
     await ActiveTrackingSessionStore.clear();
   }
 
-  Future<void> pauseTrackingTemporarily({bool clearRemote = false}) async {
+  Future<void> pauseTrackingTemporarily({
+    bool clearRemote = false,
+    String? privacyReason,
+  }) async {
     var activeOrderId = _activeOrderId;
     if (activeOrderId == null) {
       final session = await ActiveTrackingSessionStore.load();
@@ -555,6 +594,15 @@ class TrackingController extends StateNotifier<Set<int>> {
       ...state,
       if (activeOrderId != null) activeOrderId,
     };
+
+    if (clearRemote && privacyReason != null && privacyReason.isNotEmpty) {
+      unawaited(
+        DriverOpsReporter.hide(
+          reason: privacyReason,
+          trackingKey: activeOrderId,
+        ),
+      );
+    }
 
     if (clearRemote) {
       for (final orderId in remoteOrderIds) {
@@ -609,6 +657,11 @@ class TrackingController extends StateNotifier<Set<int>> {
         } catch (_) {}
       }
     }
+  }
+
+  void _noteClientCanSeeLocation() {
+    _ref.read(driverHidesLocationProvider.notifier).state = false;
+    unawaited(DriverOpsReporter.showAgain());
   }
 
   bool _shouldSendUpdate(int orderId, Position pos, DateTime now) {

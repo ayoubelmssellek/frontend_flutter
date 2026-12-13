@@ -17,6 +17,8 @@ import '../../providers/tracking_provider.dart';
 import 'package:food_app/services/chat_outbox_sync.dart';
 import 'package:food_app/services/delivery/delivery_driver_id_resolver.dart';
 import '../../services/delivery/driver_client_tracking_flow.dart';
+import '../../services/delivery/driver_client_tracking_pause_state.dart';
+import '../../services/delivery/driver_ops_reporter.dart';
 import '../../services/delivery/delivery_orders_bootstrap.dart';
 import 'available_orders_page.dart';
 import 'my_orders_page.dart';
@@ -310,6 +312,7 @@ class DeliveryHomePage extends ConsumerStatefulWidget {
 class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   int _currentIndex = 0;
   bool _isTogglingStatus = false;
+  bool _locationPrivacyBusy = false;
   bool _hasHandledTokenNavigation = false;
   bool _isCheckingStatus = false;
   bool _hasProcessedFromNotApproved = false;
@@ -331,6 +334,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     _currentIndex = widget.initialTab;
 
     _initConnectivity();
+    unawaited(_syncLocationPrivacyButton());
 
     if (widget.fromNotApproved) {
       _checkStatusAfterVerification();
@@ -538,6 +542,40 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     );
   }
 
+  Future<void> _syncLocationPrivacyButton() async {
+    final hidden = await DriverClientTrackingPauseState.isPausedByUser();
+    if (!mounted) return;
+    ref.read(driverHidesLocationProvider.notifier).state = hidden;
+  }
+
+  Future<void> _toggleLocationPrivacy() async {
+    if (_locationPrivacyBusy) return;
+    setState(() => _locationPrivacyBusy = true);
+    try {
+      final tracker = ref.read(trackingControllerProvider.notifier);
+      final hidden = ref.read(driverHidesLocationProvider);
+      if (!hidden) {
+        await DriverClientTrackingPauseState.markPausedByUser();
+        await tracker.pauseTrackingTemporarily(
+          clearRemote: true,
+          privacyReason: 'button',
+        );
+        ref.read(driverHidesLocationProvider.notifier).state = true;
+        return;
+      }
+
+      await DriverClientTrackingPauseState.clearPausedByUser();
+      ref.read(driverHidesLocationProvider.notifier).state = false;
+      unawaited(DriverOpsReporter.showAgain());
+      final resumed = await tracker.resumeActiveSession();
+      if (!resumed && mounted) {
+        await _resumeTrackingForLatestAcceptedOrder();
+      }
+    } finally {
+      if (mounted) setState(() => _locationPrivacyBusy = false);
+    }
+  }
+
   Future<void> _toggleStatus() async {
     if (_isTogglingStatus) return;
 
@@ -591,7 +629,10 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         if (!isActive) {
           await ref
               .read(trackingControllerProvider.notifier)
-              .pauseTrackingTemporarily(clearRemote: true);
+              .pauseTrackingTemporarily(
+                clearRemote: true,
+                privacyReason: 'offline',
+              );
         }
 
         // Force UI update
@@ -776,6 +817,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     DeliveryManStatus deliveryStatus,
     int deliveryManId,
   ) {
+    final hidesLocation = ref.watch(driverHidesLocationProvider);
     return Scaffold(
       backgroundColor: greyBg,
       appBar: AppBar(
@@ -796,6 +838,17 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
         ),
         iconTheme: const IconThemeData(color: black),
         actions: [
+          TextButton(
+            onPressed: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
+            child: Text(
+              hidesLocation ? 'إظهار الموقع' : 'إخفاء الموقع',
+              style: TextStyle(
+                color: hidesLocation ? secondaryRed : black,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
           AppOnlineStatusToggle(
             isOnline: deliveryStatus == DeliveryManStatus.online,
             isLoading: _isTogglingStatus,
@@ -944,11 +997,23 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
   }
 
   Widget _buildGlobalOfflineState() {
+    final hidesLocation = ref.watch(driverHidesLocationProvider);
     return Scaffold(
       backgroundColor: greyBg,
       appBar: AppChrome.bar(
         title: Text('delivery_home_page.offline_title'.tr()),
         actions: [
+          TextButton(
+            onPressed: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
+            child: Text(
+              hidesLocation ? 'إظهار الموقع' : 'إخفاء الموقع',
+              style: TextStyle(
+                color: hidesLocation ? secondaryRed : black,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
           AppOnlineStatusToggle(
             isOnline: false,
             isLoading: _isTogglingStatus,

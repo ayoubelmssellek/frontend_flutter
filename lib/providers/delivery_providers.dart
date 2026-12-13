@@ -135,6 +135,9 @@ final deliveryManStatusProvider = StateProvider<DeliveryManStatus>(
   (ref) => DeliveryManStatus.offline,
 );
 
+/// True after the driver hides the live pin on purpose (top button or stop-tracking).
+final driverHidesLocationProvider = StateProvider<bool>((ref) => false);
+
 final driverCommentsProvider = FutureProvider.family<Map<String, dynamic>, int>(
   (ref, driverId) async {
     final deliveryRepo = ref.read(deliveryRepositoryProvider);

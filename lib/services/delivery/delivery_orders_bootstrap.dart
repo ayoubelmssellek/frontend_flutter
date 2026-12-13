@@ -31,7 +31,7 @@ class DeliveryOrdersBootstrap {
       if (!isActive) {
         ref
             .read(trackingControllerProvider.notifier)
-            .pauseTrackingTemporarily(clearRemote: true);
+            .pauseTrackingTemporarily(clearRemote: true, privacyReason: 'offline');
       }
     }
   }

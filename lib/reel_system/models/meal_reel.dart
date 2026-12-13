@@ -22,6 +22,8 @@ class MealReel {
   final int comments;
   final int shares;
   final bool isLiked;
+  final DateTime? createdAt;
+  final List<ReelLinkedItem> items;
 
   const MealReel({
     required this.id,
@@ -47,6 +49,8 @@ class MealReel {
     required this.comments,
     required this.shares,
     required this.isLiked,
+    this.createdAt,
+    this.items = const [],
   });
 
   factory MealReel.fromJson(Map<String, dynamic> json) {
@@ -74,6 +78,8 @@ class MealReel {
       comments: (json['comments'] as num?)?.toInt() ?? 0,
       shares: (json['shares'] as num?)?.toInt() ?? 0,
       isLiked: json['is_liked'] == true,
+      createdAt: DateTime.tryParse((json['created_at'] as String?) ?? ''),
+      items: ReelLinkedItem.listFrom(json['items'], json),
     );
   }
 
@@ -108,6 +114,86 @@ class MealReel {
       comments: comments ?? this.comments,
       shares: shares ?? this.shares,
       isLiked: isLiked ?? this.isLiked,
+      createdAt: createdAt,
+      items: items,
+    );
+  }
+}
+
+class ReelLinkedItem {
+  final String kind;
+  final int id;
+  final String name;
+  final String image;
+  final double? price;
+  final double? basePrice;
+  final double? finalPrice;
+  final bool hasOffer;
+  final double discountAmount;
+  final bool isVariablePrice;
+  final String? unit;
+
+  const ReelLinkedItem({
+    required this.kind,
+    required this.id,
+    required this.name,
+    this.image = '',
+    this.price,
+    this.basePrice,
+    this.finalPrice,
+    this.hasOffer = false,
+    this.discountAmount = 0,
+    this.isVariablePrice = false,
+    this.unit,
+  });
+
+  bool get isPack => kind == 'pack';
+
+  bool get canAddToCart => id > 0 && !isVariablePrice;
+
+  static List<ReelLinkedItem> listFrom(dynamic raw, Map<String, dynamic> reelJson) {
+    final parsed = <ReelLinkedItem>[];
+    if (raw is List) {
+      for (final row in raw) {
+        if (row is Map) {
+          final item = ReelLinkedItem.fromJson(Map<String, dynamic>.from(row));
+          if (item.id > 0 && item.name.isNotEmpty) parsed.add(item);
+        }
+      }
+    }
+    if (parsed.isNotEmpty) return parsed;
+
+    final mealId = (reelJson['meal_id'] as num?)?.toInt() ?? 0;
+    if (mealId <= 0) return parsed;
+    return [
+      ReelLinkedItem(
+        kind: 'product',
+        id: mealId,
+        name: (reelJson['meal_name'] as String?) ?? '',
+        image: (reelJson['product_image'] as String?) ?? '',
+        price: (reelJson['meal_price'] as num?)?.toDouble() ?? 0,
+        finalPrice: (reelJson['meal_price'] as num?)?.toDouble() ?? 0,
+      ),
+    ];
+  }
+
+  factory ReelLinkedItem.fromJson(Map<String, dynamic> json) {
+    final variable = json['is_variable_price'] == true ||
+        json['is_variable_price'] == 1 ||
+        json['is_variable_price'] == '1';
+    final priceRaw = json['final_price'] ?? json['price'];
+    return ReelLinkedItem(
+      kind: (json['kind'] as String?) ?? 'product',
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: (json['name'] as String?) ?? '',
+      image: (json['image'] as String?) ?? '',
+      price: variable || priceRaw == null ? null : (priceRaw as num).toDouble(),
+      basePrice: (json['base_price'] as num?)?.toDouble(),
+      finalPrice: variable ? null : (json['final_price'] as num?)?.toDouble(),
+      hasOffer: json['has_offer'] == true,
+      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
+      isVariablePrice: variable,
+      unit: json['unit'] as String?,
     );
   }
 }
