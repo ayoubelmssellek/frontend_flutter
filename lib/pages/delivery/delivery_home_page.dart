@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/error_mapper.dart';
@@ -813,11 +813,61 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     return _buildOnlineState(deliveryStatus, deliveryManId);
   }
 
+  bool get _barIsRtl => Directionality.of(context) == TextDirection.rtl;
+
+  /// Button on the right of the driver bar. The icon is GPS on or GPS off.
+  Widget _hideLocationButton(bool hidesLocation) {
+    final sharing = !hidesLocation;
+    final label = sharing
+        ? 'delivery_home_page.hide_location'.tr()
+        : 'delivery_home_page.show_location'.tr();
+    final iconColor = sharing ? black : Colors.white;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Center(
+        child: FilledButton(
+          onPressed: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
+          style: FilledButton.styleFrom(
+            backgroundColor: sharing ? Colors.white : secondaryRed,
+            foregroundColor: iconColor,
+            disabledBackgroundColor: sharing ? Colors.white : secondaryRed,
+            disabledForegroundColor: iconColor,
+            minimumSize: const Size(48, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(
+                color: sharing ? black : Colors.white,
+                width: 1.4,
+              ),
+            ),
+          ),
+          child: _locationPrivacyBusy
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: iconColor,
+                  ),
+                )
+              : Icon(
+                  sharing ? Icons.gps_fixed : Icons.gps_off,
+                  size: 22,
+                  semanticLabel: label,
+                ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildOnlineState(
     DeliveryManStatus deliveryStatus,
     int deliveryManId,
   ) {
     final hidesLocation = ref.watch(driverHidesLocationProvider);
+    final hideOnRight = _barIsRtl ? _hideLocationButton(hidesLocation) : null;
     return Scaffold(
       backgroundColor: greyBg,
       extendBody: true,
@@ -838,18 +888,9 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           ),
         ),
         iconTheme: const IconThemeData(color: black),
+        automaticallyImplyLeading: false,
+        leading: hideOnRight,
         actions: [
-          TextButton(
-            onPressed: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
-            child: Text(
-              hidesLocation ? 'إظهار الموقع' : 'إخفاء الموقع',
-              style: TextStyle(
-                color: hidesLocation ? secondaryRed : black,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ),
           AppOnlineStatusToggle(
             isOnline: deliveryStatus == DeliveryManStatus.online,
             isLoading: _isTogglingStatus,
@@ -858,6 +899,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
             offlineLabel: 'delivery_home_page.offline'.tr(),
             showLabel: false,
           ),
+          if (!_barIsRtl) _hideLocationButton(hidesLocation),
         ],
       ),
       body: Padding(
@@ -1000,28 +1042,21 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
   Widget _buildGlobalOfflineState() {
     final hidesLocation = ref.watch(driverHidesLocationProvider);
+    final hideOnRight = _barIsRtl ? _hideLocationButton(hidesLocation) : null;
     return Scaffold(
       backgroundColor: greyBg,
       appBar: AppChrome.bar(
         title: Text('delivery_home_page.offline_title'.tr()),
+        leading: hideOnRight,
+        automaticallyImplyLeading: false,
         actions: [
-          TextButton(
-            onPressed: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
-            child: Text(
-              hidesLocation ? 'إظهار الموقع' : 'إخفاء الموقع',
-              style: TextStyle(
-                color: hidesLocation ? secondaryRed : black,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ),
           AppOnlineStatusToggle(
             isOnline: false,
             isLoading: _isTogglingStatus,
             onChanged: (_) => _toggleStatus(),
             showLabel: false,
           ),
+          if (!_barIsRtl) _hideLocationButton(hidesLocation),
         ],
       ),
       body: Center(

@@ -1878,6 +1878,8 @@
     "go_online": "Go Online",
     "offline": "Offline",
     "online": "Online",
+    "hide_location": "Hide location",
+    "show_location": "Show location",
     "busy": "Busy",
     "delivery_status": "Delivery Status",
     "current_status": "Current status: {status}",

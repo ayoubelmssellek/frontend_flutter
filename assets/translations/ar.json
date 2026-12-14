@@ -1881,6 +1881,8 @@
     "go_online": "الاتصال ",
     "offline": "غير متصل",
     "online": "متصل",
+    "hide_location": "إخفاء الموقع",
+    "show_location": "إظهار الموقع",
     "busy": "مشغول",
     "delivery_status": "حالة التوصيل",
     "current_status": "الحالة الحالية: {status}",

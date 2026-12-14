@@ -1870,6 +1870,8 @@
     "go_online": "Passer en ligne",
     "offline": "Hors ligne",
     "online": "En ligne",
+    "hide_location": "Masquer la position",
+    "show_location": "Afficher la position",
     "busy": "Occupé",
     "delivery_status": "Statut de livraison",
     "current_status": "Statut actuel : {status}",
