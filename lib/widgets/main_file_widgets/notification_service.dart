@@ -156,7 +156,15 @@ class NotificationService {
 
   /// Local tap payload: only the fields that open a page. No message text or tokens.
   String _routingPayload(String orderId, Map<String, dynamic>? data) {
-    const keys = ['type', 'screen', 'role', 'id', 'order_id', 'store_id'];
+    const keys = [
+      'type',
+      'screen',
+      'role',
+      'id',
+      'order_id',
+      'store_id',
+      'peer_name',
+    ];
     final payload = <String, String>{};
     final source = data ?? const <String, dynamic>{};
     for (final key in keys) {

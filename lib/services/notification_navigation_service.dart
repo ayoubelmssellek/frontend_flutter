@@ -14,7 +14,10 @@ import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/widgets/home_page/client_order_details_page.dart';
 import 'package:food_app/widgets/home_page/order_helpers.dart';
 import 'package:food_app/pages/notifications/notifications_page.dart';
+import 'package:food_app/models/order_model.dart' hide OrderStatus;
 import 'package:food_app/pages/orders/order_chat_page.dart';
+import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 import 'package:food_app/pages/service_requests/create_service_request_page.dart';
@@ -307,7 +310,12 @@ class NotificationNavigationService {
         case 'order_chat':
           final orderId = _recordId(data);
           if (orderId != null) {
-            await _openOrderChat(navigator, orderId, isDriver: treatAsDriver);
+            await _openOrderChat(
+              navigator,
+              orderId,
+              isDriver: treatAsDriver,
+              data: data,
+            );
           } else if (treatAsDriver) {
             await _openDriverTab(navigator, 1);
           } else {
@@ -472,15 +480,97 @@ class NotificationNavigationService {
     NavigatorState navigator,
     int orderId, {
     required bool isDriver,
+    required Map<String, dynamic> data,
   }) async {
+    final header = await _orderChatHeader(
+      navigator,
+      orderId,
+      isDriver: isDriver,
+      data: data,
+    );
     await _pushUnique(
       navigator,
       ActiveRoute.orderChat(orderId),
       OrderChatPage(
         orderId: orderId,
         isDriver: isDriver,
+        peerName: header.$1,
+        orderLabel: header.$2,
       ),
     );
+  }
+
+  /// Driver header is the client name. The messages list already has it.
+  static Future<(String?, String?)> _orderChatHeader(
+    NavigatorState navigator,
+    int orderId, {
+    required bool isDriver,
+    required Map<String, dynamic> data,
+  }) async {
+    var name = _usableName('${data['peer_name'] ?? ''}');
+    var label = _orderNumberLabel('${data['order_id'] ?? ''}');
+    if (!isDriver) return (name, label);
+
+    final cached = await _cachedDriverOrder(orderId);
+    final live = cached ?? await _fetchedDriverOrder(navigator, orderId);
+    if (live != null) {
+      name ??= _usableName(live.customerName);
+      final cachedLabel = live.displayId.trim();
+      if (cachedLabel.isNotEmpty && cachedLabel != '#') {
+        label = cachedLabel;
+      }
+    }
+    return (name, label);
+  }
+
+  static Future<Order?> _cachedDriverOrder(int orderId) async {
+    final store = OrderChatLocalStore.instance;
+    final lists = await Future.wait([
+      store.loadDriverInbox(),
+      store.loadDriverMine(),
+    ]);
+    for (final list in lists) {
+      for (final order in list) {
+        if (order.id == orderId) return order;
+      }
+    }
+    return null;
+  }
+
+  static Future<Order?> _fetchedDriverOrder(
+    NavigatorState navigator,
+    int orderId,
+  ) async {
+    if (!navigator.mounted) return null;
+    try {
+      final repo = ProviderScope.containerOf(
+        navigator.context,
+      ).read(deliveryRepositoryProvider);
+      final result = await repo.getMyOrders(
+        page: 1,
+        perPage: 30,
+        chatInbox: true,
+      );
+      if (result['success'] != true) return null;
+      final data = result['data'];
+      if (data is! List) return null;
+      for (final item in data) {
+        if (item is Order && item.id == orderId) return item;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static String? _usableName(String raw) {
+    final name = raw.trim();
+    if (name.isEmpty || name == 'N/A') return null;
+    return name;
+  }
+
+  static String? _orderNumberLabel(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty) return null;
+    return value.startsWith('#') ? value : '#$value';
   }
 
   static Future<bool> _shouldTreatAsDriver(bool payloadSaysDriver) async {

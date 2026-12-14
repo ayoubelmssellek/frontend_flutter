@@ -815,48 +815,58 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
 
   bool get _barIsRtl => Directionality.of(context) == TextDirection.rtl;
 
-  /// Button on the right of the driver bar. The icon is GPS on or GPS off.
+  /// White pill on the right of the driver bar. Green GPS while the client
+  /// can see the driver, red GPS-off while it is hidden. Same colors as the
+  /// online switch.
   Widget _hideLocationButton(bool hidesLocation) {
     final sharing = !hidesLocation;
     final label = sharing
         ? 'delivery_home_page.hide_location'.tr()
         : 'delivery_home_page.show_location'.tr();
-    final iconColor = sharing ? black : Colors.white;
+    final iconColor = sharing ? const Color(0xFF1B7F3A) : AppColors.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
       child: Center(
-        child: FilledButton(
-          onPressed: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
-          style: FilledButton.styleFrom(
-            backgroundColor: sharing ? Colors.white : secondaryRed,
-            foregroundColor: iconColor,
-            disabledBackgroundColor: sharing ? Colors.white : secondaryRed,
-            disabledForegroundColor: iconColor,
-            minimumSize: const Size(48, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: BorderSide(
-                color: sharing ? black : Colors.white,
-                width: 1.4,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _locationPrivacyBusy ? null : _toggleLocationPrivacy,
+              child: SizedBox(
+                width: 56,
+                height: 36,
+                child: Center(
+                  child: _locationPrivacyBusy
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: iconColor,
+                          ),
+                        )
+                      : Icon(
+                          sharing ? Icons.gps_fixed : Icons.gps_off,
+                          size: 20,
+                          color: iconColor,
+                          semanticLabel: label,
+                        ),
+                ),
               ),
             ),
           ),
-          child: _locationPrivacyBusy
-              ? SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: iconColor,
-                  ),
-                )
-              : Icon(
-                  sharing ? Icons.gps_fixed : Icons.gps_off,
-                  size: 22,
-                  semanticLabel: label,
-                ),
         ),
       ),
     );

@@ -10,7 +10,6 @@ import 'package:food_app/config/feature_flags_defaults.dart';
 import 'package:food_app/providers/cart/cart_provider.dart';
 import 'package:food_app/services/active_route.dart';
 import 'package:food_app/services/feature_flags_service.dart';
-import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/store_navigation_helper.dart';
 
 import '../models/meal_reel.dart';
@@ -517,7 +516,7 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
     return value;
   }
 
-  Future<void> _addToCart(MealReel reel) async {
+  Future<void> _addToCart(MealReel reel, {Set<int>? onlyIndexes}) async {
     if (reel.restaurantId <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('reels.store_not_linked'.tr())),
@@ -532,7 +531,13 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
       return;
     }
 
-    final linked = reel.items.where((item) => item.canAddToCart).toList();
+    final all = reel.items.where((item) => item.canAddToCart).toList();
+    final linked = onlyIndexes == null
+        ? all
+        : [
+            for (final i in onlyIndexes)
+              if (i >= 0 && i < all.length) all[i],
+          ];
     if (linked.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -629,40 +634,40 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
   Widget build(BuildContext context) {
     if (_errorMessage != null) {
       return Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    color: Colors.redAccent,
-                    size: 34,
-                  ),
-                  const SizedBox(height: 12),
+          backgroundColor: Colors.black,
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Colors.redAccent,
+                      size: 34,
+                    ),
+                    const SizedBox(height: 12),
                   Text(
                     'reels.load_failed'.tr(),
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _errorMessage!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _loadInitial,
+                    const SizedBox(height: 8),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _loadInitial,
                     child: Text('reels.retry'.tr()),
-                  ),
-                ],
+                    ),
+                  ],
               ),
             ),
           ),
@@ -688,8 +693,6 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
                     },
                     itemBuilder: (context, restaurantPage) {
                       final group = _groups[restaurantPage];
-                      final mealIndex =
-                          _mealIndexByRestaurantPage[restaurantPage] ?? 0;
 
                       return Stack(
                         children: [
@@ -715,7 +718,9 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
                               return ReelItem(
                                 reel: group.meals[idx],
                                 isActive: isActive,
-                              videoPool: _videoPool,
+                                videoPool: _videoPool,
+                                segmentCount: group.meals.length,
+                                segmentIndex: idx,
                                 onLikeToggle: (_) =>
                                     _toggleLike(restaurantPage, idx),
                                 onTrackView: (watchSeconds) {
@@ -724,25 +729,21 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
                                     watchSeconds,
                                   );
                                 },
-                              onComment: () =>
-                                  _showCommentsSheet(group.meals[idx]),
-                              onShare: () => _shareReel(group.meals[idx]),
-                              onOpenMenu: () =>
-                                  _openMenu(group.meals[idx]),
-                              onAddToCart: () =>
-                                  _addToCart(group.meals[idx]),
-                              onBack: () => Navigator.of(context).maybePop(),
+                                onComment: () =>
+                                    _showCommentsSheet(group.meals[idx]),
+                                onShare: () => _shareReel(group.meals[idx]),
+                                onOpenMenu: () =>
+                                    _openMenu(group.meals[idx]),
+                                onAddToCart: () =>
+                                    _addToCart(group.meals[idx]),
+                                onAddSelected: (indexes) => _addToCart(
+                                  group.meals[idx],
+                                  onlyIndexes: indexes,
+                                ),
+                                onBack: () =>
+                                    Navigator.of(context).maybePop(),
                               );
                             },
-                          ),
-                          Positioned(
-                            right: 0,
-                            left: 0,
-                          top: 92,
-                            child: _HorizontalDotsIndicator(
-                              count: group.meals.length,
-                              currentIndex: mealIndex,
-                            ),
                           ),
                         ],
                       );
@@ -750,38 +751,6 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
                   ),
         ],
       ),
-    );
-  }
-}
-
-class _HorizontalDotsIndicator extends StatelessWidget {
-  const _HorizontalDotsIndicator({
-    required this.count,
-    required this.currentIndex,
-  });
-
-  final int count;
-  final int currentIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    if (count <= 1) return const SizedBox.shrink();
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < count; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            width: i == currentIndex ? 16 : 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: i == currentIndex ? AppColors.primary : Colors.white30,
-              borderRadius: BorderRadius.circular(20),
-            ),
-          ),
-      ],
     );
   }
 }
