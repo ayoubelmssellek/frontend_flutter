@@ -252,6 +252,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               'discount_amount': data['discount_amount'],
               'delivery_fee': data['delivery_fee'],
               'service_fee': data['service_fee'],
+              'collect_fee': data['collect_fee'],
               'total_price': data['total_price'],
               'promo_code': data['promo_code'],
             },
@@ -1583,14 +1584,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       ),
                       '${order.serviceFee.mad} MAD',
                     ),
-                    if (order.collectFee > 0.009)
-                      _buildPriceRow(
-                        _trSafe(
-                          'order_details_page.collect_fee',
-                          fallback: 'Collect Fee',
-                        ),
-                        '${order.collectFee.mad} MAD',
-                      ),
                     if (order.discountAmount > 0)
                       _buildPriceRow(
                         _trSafe(
@@ -2851,9 +2844,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
   ) {
     final int itemCount =
         order.itemCount > 0 ? order.itemCount : order.topLevelItemCount;
-    final payout = order.deliveryFee > 0
-        ? order.deliveryFee + order.serviceFee
-        : order.totalPrice;
+    final feePayout =
+        order.deliveryFee + order.serviceFee + order.collectFee;
+    final payout = feePayout > 0 ? feePayout : order.totalPrice;
     final pickup = _getBusinessesText(order);
     final deliveryPrimary = _resolveDeliveryPrimaryLabel(order);
     final deliverySecondary = _resolveDeliverySecondaryLine(order);
@@ -3070,11 +3063,6 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                             _metricPill(
                               Icons.route_rounded,
                               '${_trSafe('available_orders_page.trip_distance', fallback: 'Trip')} ${tripKm.toStringAsFixed(1)} km',
-                            ),
-                          if (order.collectFee > 0.01)
-                            _metricPill(
-                              Icons.payments_outlined,
-                              '${_trSafe('available_orders_page.collect_cash', fallback: 'Collect')} ${order.collectFee.toStringAsFixed(0)} MAD',
                             ),
                           if (order.hasNotes)
                             _metricPill(

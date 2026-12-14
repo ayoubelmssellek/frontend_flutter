@@ -325,6 +325,14 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage> {
     );
   }
 
+  Future<void> _zoomTo(LatLng point) async {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    try {
+      await controller.animateCamera(CameraUpdate.newLatLngZoom(point, 17));
+    } catch (_) {}
+  }
+
   Future<void> _fit() async {
     final controller = _controller;
     final points = _points;
@@ -428,6 +436,10 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage> {
                 showYou: _me != null,
                 showFrom: widget.from != null,
                 showTo: widget.to != null,
+                onZoomYou: _me == null ? null : () => _zoomTo(_me!),
+                onZoomFrom:
+                    widget.from == null ? null : () => _zoomTo(widget.from!),
+                onZoomTo: widget.to == null ? null : () => _zoomTo(widget.to!),
               ),
             ),
           ),
@@ -444,6 +456,9 @@ class _TripLegend extends StatelessWidget {
     required this.showYou,
     required this.showFrom,
     required this.showTo,
+    this.onZoomYou,
+    this.onZoomFrom,
+    this.onZoomTo,
   });
 
   final String fromAddress;
@@ -451,6 +466,9 @@ class _TripLegend extends StatelessWidget {
   final bool showYou;
   final bool showFrom;
   final bool showTo;
+  final VoidCallback? onZoomYou;
+  final VoidCallback? onZoomFrom;
+  final VoidCallback? onZoomTo;
 
   @override
   Widget build(BuildContext context) {
@@ -467,18 +485,21 @@ class _TripLegend extends StatelessWidget {
               _LegendRow(
                 color: const Color(0xFF1A73E8),
                 label: srTr('you_are_here', 'You'),
+                onZoom: onZoomYou,
               ),
             if (showFrom)
               _LegendRow(
                 color: const Color(0xFF188038),
                 label: srTr('from_location', 'From'),
                 detail: fromAddress,
+                onZoom: onZoomFrom,
               ),
             if (showTo)
               _LegendRow(
                 color: AppColors.primary,
                 label: srTr('to_location', 'To'),
                 detail: toAddress,
+                onZoom: onZoomTo,
               ),
           ],
         ),
@@ -492,11 +513,13 @@ class _LegendRow extends StatelessWidget {
     required this.color,
     required this.label,
     this.detail,
+    this.onZoom,
   });
 
   final Color color;
   final String label;
   final String? detail;
+  final VoidCallback? onZoom;
 
   @override
   Widget build(BuildContext context) {
@@ -504,7 +527,7 @@ class _LegendRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
             width: 12,
@@ -536,6 +559,17 @@ class _LegendRow extends StatelessWidget {
                   color: AppColors.ink,
                 ),
               ),
+            )
+          else
+            const Spacer(),
+          if (onZoom != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              tooltip: label,
+              onPressed: onZoom,
+              icon: Icon(Icons.center_focus_strong, size: 20, color: color),
             ),
         ],
       ),

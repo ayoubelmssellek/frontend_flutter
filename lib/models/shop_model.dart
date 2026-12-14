@@ -43,7 +43,10 @@ class Shop {
   // Convert from JSON (API response)
   factory Shop.fromJson(Map<String, dynamic> json) {
     final now = DateTime.now();
-    final isAvailable = json['is_available'] as int? ?? 1; // ✅ Get from API (default 1)
+    // The API sends these as true/false. A strict `== 1` made an open store
+    // look closed, while a reel still treated true as open and allowed the add.
+    final isAvailable = _storedFlag(json['is_available']);
+    final isActive = _storedFlag(json['is_active']);
     final rawHasActiveOffers = json['has_active_offers'];
     final hasActiveOffers = rawHasActiveOffers is bool
       ? rawHasActiveOffers
@@ -71,8 +74,8 @@ class Shop {
       rating: double.tryParse(json['rating']?.toString() ?? '0.0') ?? 0.0,
       businessType: json['business_type']?.toString() ?? 'General',
       // ✅ UPDATED: isOpen considers BOTH time-based schedule AND manual availability
-      isOpen: (json['is_active'] == 1) && 
-              (isAvailable == 1) &&  // ✅ Check if owner set as available
+      isOpen: isActive == 1 &&
+              isAvailable == 1 &&
               _isBusinessOpen(
                 json['opening_time']?.toString(),
                 json['closing_time']?.toString(),
@@ -87,7 +90,7 @@ class Shop {
       openingTime: json['opening_time']?.toString(),
       closingTime: json['closing_time']?.toString(),
       phone: json['number_phone']?.toString(),
-      isActive: json['is_active'] as int? ?? 0,
+      isActive: isActive,
       isAvailable: isAvailable, // ✅ Store the value
       hasActiveOffers: hasActiveOffers,
       offerBadgeText: offerBadgeText,

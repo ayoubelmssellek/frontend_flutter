@@ -671,59 +671,59 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
     }
 
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: _isLoading
-          ? const _ReelFeedSkeleton()
-          : Stack(
-              children: [
-                PageView.builder(
-                  controller: _verticalController,
-                  scrollDirection: Axis.vertical,
+        backgroundColor: Colors.black,
+        body: _isLoading
+            ? const _ReelFeedSkeleton()
+            : Stack(
+                children: [
+                  PageView.builder(
+                    controller: _verticalController,
+                    scrollDirection: Axis.vertical,
                   allowImplicitScrolling: true,
-                  itemCount: _groups.length,
-                  onPageChanged: (index) {
-                    setState(() => _activeRestaurantPage = index);
-                    _loadMoreIfNeeded(index);
+                    itemCount: _groups.length,
+                    onPageChanged: (index) {
+                      setState(() => _activeRestaurantPage = index);
+                      _loadMoreIfNeeded(index);
                     _prefetchAround(index);
-                  },
-                  itemBuilder: (context, restaurantPage) {
-                    final group = _groups[restaurantPage];
-                    final mealIndex =
-                        _mealIndexByRestaurantPage[restaurantPage] ?? 0;
+                    },
+                    itemBuilder: (context, restaurantPage) {
+                      final group = _groups[restaurantPage];
+                      final mealIndex =
+                          _mealIndexByRestaurantPage[restaurantPage] ?? 0;
 
-                    return Stack(
-                      children: [
-                        PageView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: group.meals.length,
+                      return Stack(
+                        children: [
+                          PageView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: group.meals.length,
                           allowImplicitScrolling: true,
-                          onPageChanged: (idx) {
-                            setState(() {
-                              _mealIndexByRestaurantPage[restaurantPage] =
-                                  idx;
-                            });
+                            onPageChanged: (idx) {
+                              setState(() {
+                                _mealIndexByRestaurantPage[restaurantPage] =
+                                    idx;
+                              });
                             _prefetchAround(restaurantPage);
-                          },
-                          itemBuilder: (_, idx) {
-                            final isActive =
-                                _activeRestaurantPage == restaurantPage &&
+                            },
+                            itemBuilder: (_, idx) {
+                              final isActive =
+                                  _activeRestaurantPage == restaurantPage &&
                                 ((_mealIndexByRestaurantPage[
                                             restaurantPage] ??
-                                        0) ==
-                                    idx);
+                                          0) ==
+                                      idx);
 
-                            return ReelItem(
-                              reel: group.meals[idx],
-                              isActive: isActive,
+                              return ReelItem(
+                                reel: group.meals[idx],
+                                isActive: isActive,
                               videoPool: _videoPool,
-                              onLikeToggle: (_) =>
-                                  _toggleLike(restaurantPage, idx),
-                              onTrackView: (watchSeconds) {
-                                _repo.trackView(
-                                  group.meals[idx].id,
-                                  watchSeconds,
-                                );
-                              },
+                                onLikeToggle: (_) =>
+                                    _toggleLike(restaurantPage, idx),
+                                onTrackView: (watchSeconds) {
+                                  _repo.trackView(
+                                    group.meals[idx].id,
+                                    watchSeconds,
+                                  );
+                                },
                               onComment: () =>
                                   _showCommentsSheet(group.meals[idx]),
                               onShare: () => _shareReel(group.meals[idx]),
@@ -732,24 +732,24 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
                               onAddToCart: () =>
                                   _addToCart(group.meals[idx]),
                               onBack: () => Navigator.of(context).maybePop(),
-                            );
-                          },
-                        ),
-                        Positioned(
-                          right: 0,
-                          left: 0,
-                          top: 92,
-                          child: _HorizontalDotsIndicator(
-                            count: group.meals.length,
-                            currentIndex: mealIndex,
+                              );
+                            },
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
+                          Positioned(
+                            right: 0,
+                            left: 0,
+                          top: 92,
+                            child: _HorizontalDotsIndicator(
+                              count: group.meals.length,
+                              currentIndex: mealIndex,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+        ],
+      ),
     );
   }
 }

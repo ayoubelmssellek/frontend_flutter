@@ -27,6 +27,7 @@ import 'package:food_app/router/app_router.dart';
 import 'not_approved_page.dart';
 import 'package:food_app/pages/delivery/driver_messages_page.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_status_chrome.dart';
@@ -819,6 +820,7 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
     final hidesLocation = ref.watch(driverHidesLocationProvider);
     return Scaffold(
       backgroundColor: greyBg,
+      extendBody: true,
       appBar: AppBar(
         title: Text(
           'delivery_home_page.delivery_partner'.tr(),
@@ -858,16 +860,17 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           ),
         ],
       ),
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: Padding(
+        padding: const EdgeInsets.only(
+          bottom: ClientFloatingNavBar.contentClearance,
+        ),
+        child: IndexedStack(index: _currentIndex, children: _pages),
+      ),
       bottomNavigationBar: Builder(
         builder: (context) {
-          context.locale; // rebuild on language change
-          return BottomNavigationBar(
+          context.locale;
+          return ClientFloatingNavBar(
             currentIndex: _currentIndex,
-            selectedItemColor: secondaryRed,
-            unselectedItemColor: greyText,
-            backgroundColor: white,
-            type: BottomNavigationBarType.fixed,
             onTap: (index) {
               if (index == 2 && ref.read(myOrdersLoadRequestProvider) == 0) {
                 ref.read(myOrdersLoadRequestProvider.notifier).state = 1;
@@ -877,20 +880,20 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
               }
             },
             items: [
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.list_alt),
+              ClientNavDestination(
+                icon: Icons.list_alt,
                 label: 'delivery_home_page.available'.tr(),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.chat_bubble_outline),
+              ClientNavDestination(
+                icon: Icons.chat_bubble_outline,
                 label: 'service_requests.messages_title'.tr(),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.delivery_dining),
+              ClientNavDestination(
+                icon: Icons.delivery_dining,
                 label: 'delivery_home_page.my_orders'.tr(),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.person),
+              ClientNavDestination(
+                icon: Icons.person,
                 label: 'delivery_home_page.profile'.tr(),
               ),
             ],
