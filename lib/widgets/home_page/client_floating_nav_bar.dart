@@ -58,9 +58,14 @@ class ClientFloatingNavBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(32),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.10),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.08),
+              blurRadius: 1,
+              offset: const Offset(0, 1),
             ),
           ],
         ),
@@ -75,12 +80,12 @@ class ClientFloatingNavBar extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.white.withValues(alpha: 0.42),
-                    Colors.white.withValues(alpha: 0.28),
+                    Colors.white.withValues(alpha: 0.78),
+                    const Color(0xFFF3EFE6).withValues(alpha: 0.62),
                   ],
                 ),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.78),
+                  color: AppColors.ink.withValues(alpha: 0.16),
                 ),
               ),
               child: Padding(
@@ -136,11 +141,11 @@ class _NavSlot extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? Colors.white.withValues(alpha: 0.78)
+                ? AppColors.ink.withValues(alpha: 0.08)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
             border: selected
-                ? Border.all(color: Colors.white.withValues(alpha: 0.9))
+                ? Border.all(color: AppColors.ink.withValues(alpha: 0.12))
                 : null,
           ),
           child: SizedBox(

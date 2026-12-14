@@ -35,6 +35,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_theme.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:food_app/theme/system_inset.dart';
+import 'package:food_app/utils/keyboard_dismiss.dart';
 import 'package:food_app/core/firebase_auth_service.dart';
 import 'package:food_app/services/analytics_service.dart';
 import 'package:food_app/services/meta_ads_service.dart';
@@ -374,7 +375,19 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
               fontWeight: FontWeight.w400,
               color: AppColors.body,
             ),
-            child: _StableNavInset(child: child ?? const SizedBox.shrink()),
+            child: Actions(
+              actions: <Type, Action<Intent>>{
+                // Android leaves a phone pad open on a finger tap.
+                EditableTextTapOutsideIntent:
+                    CallbackAction<EditableTextTapOutsideIntent>(
+                  onInvoke: (EditableTextTapOutsideIntent intent) {
+                    KeyboardDismissOnTap.unfocus();
+                    return null;
+                  },
+                ),
+              },
+              child: _StableNavInset(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         );
       },

@@ -201,6 +201,7 @@ class _Step2PaymentReviewPageState
       backgroundColor: greyBg,
       appBar: _buildAppBar(context),
       body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(
           children: [

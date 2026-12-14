@@ -39,15 +39,21 @@ class AppRouter {
         ),
         GoRoute(
           path: '/home',
-          builder: (_, state) {
+          pageBuilder: (_, state) {
             final extra = state.extra;
-            if (extra is _HomePage) {
-              return TrackingStopListener(
-                key: ValueKey<Object>(extra.token),
-                child: extra.page,
-              );
-            }
-            return const TrackingStopListener(child: ClientHomePage());
+            final home = extra is _HomePage ? extra : null;
+            // A new key drops pages opened with Navigator.push, including
+            // login. The same /home path would leave that page on screen.
+            final token = home?.token ?? 'home';
+            final page = home?.page ?? const ClientHomePage();
+            return MaterialPage<void>(
+              key: ValueKey<Object>(token),
+              name: state.path,
+              child: TrackingStopListener(
+                key: ValueKey<Object>(token),
+                child: page,
+              ),
+            );
           },
         ),
         GoRoute(
