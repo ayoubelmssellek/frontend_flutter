@@ -21,7 +21,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 // Import the new dialog files
 import '../profile_page_dialogs/help_center_dialog.dart';
-import '../profile_page_dialogs/contact_support_dialog.dart';
+import '../contact_support_page.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_chrome.dart';
 
@@ -450,7 +450,7 @@ void _navigateToAdvancedSettings(BuildContext context) {
   }
 
   void _showContactSupport(BuildContext context) {
-    ContactSupportDialog.show(context);
+    ContactSupportPage.open(context);
   }
     void _showPrivacyPolicy(BuildContext context) {
   Navigator.push(

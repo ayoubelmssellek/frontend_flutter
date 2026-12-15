@@ -109,7 +109,7 @@ class _AvailableOpenRequestsSectionState
       builder: (ctx) => AlertDialog(
         title: Text(
           hasPrice
-              ? srTr('confirm_accept_title', 'Accept this price')
+              ? srTr('confirm_accept_price_title', 'Accept this price')
               : srTr('confirm_accept_request_title', 'Accept this request'),
         ),
         content: Text(
@@ -215,9 +215,9 @@ class _AvailableOpenRequestsSectionState
         );
       } else if (key == 'api.already_accepted') {
         await _showGoneDialog(
-          title: srTr('already_taken_title', 'Already taken'),
+          title: srTr('request_taken_title', 'Already taken'),
           body: srTr(
-            'already_taken_body',
+            'request_taken_body',
             'The client already chose a driver.',
           ),
         );

@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:food_app/pages/home/profile_page/profile_page_dialogs/contact_support_dialog.dart';
+import 'package:food_app/pages/home/profile_page/contact_support_page.dart';
 import 'package:food_app/utils/privacy_policy.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/pages/auth/DeliveryDriverRegisterPage.dart';
@@ -425,7 +425,7 @@ void _showPrivacyPolicy(BuildContext context) {
     );
   }
   void _showContactSupport(BuildContext context) {
-    ContactSupportDialog.show(context);
+    ContactSupportPage.open(context);
   }
 
   void _showStandardDialog(BuildContext context, String title, String content, String buttonText) {

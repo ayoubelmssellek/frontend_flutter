@@ -496,12 +496,11 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
       return;
     }
 
+    // Store row only — open the shop, do not auto-open a product sheet.
     await openStoreProfileById(
       context: context,
       ref: ref,
       storeId: reel.restaurantId,
-      initialProductId:
-          reel.mealId > 0 ? reel.mealId.toString() : null,
     );
   }
 

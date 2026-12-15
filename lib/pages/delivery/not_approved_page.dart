@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +10,7 @@ import '../../providers/auth_providers.dart';
 import 'package:food_app/router/app_router.dart';
 import 'delivery_home_page.dart';
 import 'package:food_app/pages/auth/change_phone_page.dart'; // Add this import
+import 'package:food_app/pages/home/profile_page/contact_support_page.dart';
 
 class NotApprovedPage extends ConsumerStatefulWidget {
   final String status;
@@ -889,105 +888,14 @@ Future<void> _refreshStatus() async {
   }
 
   void _contactSupport(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('not_approved_page.contact_support'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com '),
-            const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}:'),
-            Text(
-              '+212 609 054 399',
-              textDirection: ui.TextDirection.ltr,
-            ),
-
-
-            const SizedBox(height: 16),
-            Text(
-              'not_approved_page.support_available'.tr(),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportPage.open(context);
   }
 
   void _contactSupportForReapply(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('not_approved_page.contact_support'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
-            const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}:'),
-                        Text(
-              '+212 609 054 399',
-              textDirection: ui.TextDirection.ltr,
-            ),
-
-
-            const SizedBox(height: 16),
-            Text(
-              'not_approved_page.support_reapply'.tr(),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportPage.open(context);
   }
 
   void _contactSupportForBan(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('not_approved_page.contact_support'.tr()),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${'not_approved_page.email'.tr()}: contact.uniqque@gmail.com'),
-            const SizedBox(height: 8),
-            Text('${'not_approved_page.phone'.tr()}:'),
-                        Text(
-              '+212 609 054 399',
-              textDirection: ui.TextDirection.ltr,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'not_approved_page.support_banned'.tr(),
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportPage.open(context);
   }
 }

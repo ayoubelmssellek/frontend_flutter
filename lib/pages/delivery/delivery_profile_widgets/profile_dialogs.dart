@@ -11,6 +11,7 @@ import 'package:food_app/pages/auth/change_phone_page.dart';
 import 'package:food_app/pages/auth/forgot_password_page.dart';
 
 import 'package:food_app/providers/delivery_providers.dart';
+import 'package:food_app/pages/home/profile_page/contact_support_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:image_picker/image_picker.dart';
@@ -173,21 +174,7 @@ class ProfileDialogs {
   }
 
   static void showContactSupport(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('delivery_profile_page.contact_support'.tr()),
-        content: Text(
-          '${'delivery_profile_page.customer_support'.tr()}\nEmail: contact.uniqque@gmail.com\nPhone: +212 609 054 399',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('common.close'.tr()),
-          ),
-        ],
-      ),
-    );
+    ContactSupportPage.open(context);
   }
 
   static void showFeedback(BuildContext context) {
