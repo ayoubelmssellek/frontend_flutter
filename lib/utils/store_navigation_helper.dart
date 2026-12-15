@@ -186,7 +186,7 @@ Future<void> _openStoreProfile({
     if (result['success'] == true && result['data'] is Map<String, dynamic>) {
       final shop = Shop.fromJson(result['data'] as Map<String, dynamic>);
       if (!context.mounted) return;
-      if (isUniqqueMarketStore(shop)) {
+      if (shopUsesMarketHub(shop)) {
         final routeId = ActiveRoute.store(storeId: shop.id);
         if (!ActiveRoute.tryOpen(routeId)) return;
         if (!context.mounted) {

@@ -50,3 +50,8 @@ int uniqqueMarketNameScore(String? name) {
 }
 
 bool isUniqqueMarketStore(Shop shop) => isUniqqueMarketStoreName(shop.name);
+
+/// The grocery type screen (`UniqqueMarketPage`) is the only store page
+/// for this shop. Search and other store taps must not open `RestaurantProfile`.
+bool shopUsesMarketHub(Shop shop) =>
+    isUniqqueMarketStore(shop) || isMarketStyleBusinessType(shop.businessType);

@@ -10,6 +10,8 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
+import 'package:food_app/pages/restaurant_profile/uniqque_market_page.dart';
+import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -367,7 +369,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => RestaurantProfile(shop: shop, business: null),
+        builder: (_) => shopUsesMarketHub(shop)
+            ? UniqqueMarketPage(shop: shop)
+            : RestaurantProfile(shop: shop, business: null),
       ),
     );
   }
@@ -392,11 +396,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => RestaurantProfile(
-          shop: shop,
-          initialProductId: productId,
-          business: null,
-        ),
+        builder: (_) => shopUsesMarketHub(shop)
+            ? UniqqueMarketPage(shop: shop, initialProduct: product)
+            : RestaurantProfile(
+                shop: shop,
+                initialProductId: productId,
+                business: null,
+              ),
       ),
     );
   }

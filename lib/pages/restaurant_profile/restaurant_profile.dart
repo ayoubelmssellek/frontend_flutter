@@ -18,6 +18,7 @@ import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
 import 'package:food_app/widgets/bussness_profile/uniqque_market_hub.dart';
 import 'package:food_app/pages/restaurant_profile/market_category_browse_page.dart';
 import 'package:food_app/pages/restaurant_profile/uniqque_market_department_page.dart';
+import 'package:food_app/pages/restaurant_profile/uniqque_market_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
@@ -106,6 +107,13 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   late Animation<double> _headerOpacityAnimation;
   late Animation<Offset> _headerSlideAnimation;
 
+  late final bool _handoffToMarketPage;
+
+  bool get _opensProductOrPack =>
+      (widget.initialProductId ?? '').trim().isNotEmpty ||
+      (widget.initialPackId ?? '').trim().isNotEmpty ||
+      widget.initialOpenOffers;
+
   String get _routeId => ActiveRoute.store(
         storeId: widget.shop.id,
         productId: widget.initialProductId,
@@ -116,7 +124,23 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
   @override
   void initState() {
     super.initState();
-    ActiveRoute.enter(_routeId);
+    _handoffToMarketPage =
+        shopUsesMarketHub(widget.shop) && !_opensProductOrPack;
+    if (_handoffToMarketPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            settings: RouteSettings(
+              name: ActiveRoute.store(storeId: widget.shop.id),
+            ),
+            builder: (_) => UniqqueMarketPage(shop: widget.shop),
+          ),
+        );
+      });
+    } else {
+      ActiveRoute.enter(_routeId);
+    }
     _activeSection = widget.initialSection == 1 ? 1 : 0;
 
     // Main content fade animation
@@ -785,6 +809,12 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
 
   @override
   Widget build(BuildContext context) {
+    if (_handoffToMarketPage) {
+      return const Scaffold(
+        backgroundColor: AppColors.pageBg,
+        body: SizedBox.shrink(),
+      );
+    }
     // Keep provider in sync for locked product cards.
     ref.watch(ageVerifiedProvider);
     // Prefetch checkout "You might also like" while browsing / adding in-store.

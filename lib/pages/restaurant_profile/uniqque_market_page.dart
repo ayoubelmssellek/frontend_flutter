@@ -8,6 +8,7 @@ import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/uniqque_market_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/widgets/bussness_profile/cart_bottom_bar.dart';
+import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
 import 'package:food_app/widgets/bussness_profile/restaurant_header.dart';
 import 'package:food_app/widgets/bussness_profile/restaurant_info.dart';
 import 'package:food_app/widgets/bussness_profile/uniqque_market_hub.dart';
@@ -30,6 +31,7 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
     this.shop,
     this.typeId,
     this.typeName,
+    this.initialProduct,
   }) : assert(
           shop != null || (typeId != null && typeName != null),
           'Provide shop or typeId+typeName',
@@ -38,6 +40,7 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
   final Shop? shop;
   final int? typeId;
   final String? typeName;
+  final Map<String, dynamic>? initialProduct;
 
   @override
   ConsumerState<UniqqueMarketPage> createState() => _UniqqueMarketPageState();
@@ -53,6 +56,18 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
     if (shopId > 0) {
       _routeId = ActiveRoute.store(storeId: shopId);
       ActiveRoute.enter(_routeId!);
+    }
+    final product = widget.initialProduct;
+    if (product != null && widget.shop != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        openMarketProductModal(
+          context,
+          product: product,
+          shop: widget.shop!,
+          ref: ref,
+        );
+      });
     }
     // Always re-fetch store card on open (dashboard edits must not stay stuck).
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -84,7 +99,23 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
 
   Future<void> _shareStore(Shop shop) async {
     final url = 'https://uniqque.app/open/${shop.id}';
-    await Share.share('${shop.name}\n$url', subject: shop.name);
+    await Share.share(
+      '${shop.name}\n$url',
+      subject: shop.name,
+      sharePositionOrigin: _sharePositionOrigin(),
+    );
+  }
+
+  Rect _sharePositionOrigin() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is RenderBox &&
+        renderObject.hasSize &&
+        renderObject.size.width > 0 &&
+        renderObject.size.height > 0) {
+      return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+    final fallbackSize = MediaQuery.maybeOf(context)?.size ?? const Size(1, 1);
+    return Rect.fromLTWH(fallbackSize.width / 2, fallbackSize.height / 2, 1, 1);
   }
 
   void _openDepartment(Shop shop, String departmentName) {
@@ -282,7 +313,6 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
                   RestaurantInfo(
                     shop: shop,
                     showHeader: true,
-                    showLocation: false,
                     activeOffers: offers,
                   ),
                 ],

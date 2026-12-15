@@ -156,9 +156,8 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
                   );
                 },
               ),
-              // ✅ UPDATED: Only show opening hours if shop.isAvailable == 1
-              // Hidden when owner manually closed shop (is_available = 0)
-              if (widget.shop.isAvailable == 1) ...[
+              if (_formatTime(widget.shop.openingTime) != null ||
+                  _formatTime(widget.shop.closingTime) != null) ...[
                 const SizedBox(width: 12),
                 const Icon(
                   Icons.access_time_rounded,
@@ -167,7 +166,10 @@ class _RestaurantInfoState extends State<RestaurantInfo> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${_formatTime(widget.shop.openingTime) ?? '09:00'} - ${_formatTime(widget.shop.closingTime) ?? '23:00'}',
+                  [
+                    _formatTime(widget.shop.openingTime),
+                    _formatTime(widget.shop.closingTime),
+                  ].whereType<String>().join(' - '),
                   style: TextStyle(
                     color: Colors.grey.shade700,
                     fontSize: 14,

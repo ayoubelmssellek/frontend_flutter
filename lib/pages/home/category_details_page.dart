@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/pages/restaurant_profile/restaurant_profile.dart';
+import 'package:food_app/pages/restaurant_profile/uniqque_market_page.dart';
+import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/widgets/home_page/ShopCard.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -123,7 +125,9 @@ class _CategoryDetailsPageState extends ConsumerState<CategoryDetailsPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => RestaurantProfile(shop: shop, business: null),
+        builder: (_) => shopUsesMarketHub(shop)
+            ? UniqqueMarketPage(shop: shop)
+            : RestaurantProfile(shop: shop, business: null),
       ),
     );
   }
