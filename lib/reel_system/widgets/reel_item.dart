@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,22 @@ import '../services/reel_session.dart';
 import '../services/reel_video_pool.dart';
 import 'reel_glass.dart';
 import 'reel_items_sheet.dart';
+
+/// Where a ±5s skip lands. Stays at 0 at the start, and stops just
+/// before the end so a looping clip does not jump back to the start.
+Duration reelSeekTarget({
+  required Duration position,
+  required Duration duration,
+  required Duration delta,
+}) {
+  if (duration <= Duration.zero) return Duration.zero;
+  var next = position + delta;
+  if (next < Duration.zero) next = Duration.zero;
+  final max = duration - const Duration(milliseconds: 200);
+  if (max > Duration.zero && next > max) return max;
+  if (next > duration) return duration;
+  return next;
+}
 
 class ReelItem extends StatefulWidget {
   const ReelItem({
@@ -63,6 +80,12 @@ class _ReelItemState extends State<ReelItem> {
   bool _inTree = true;
   bool _showPlayIcon = false;
   DateTime? _lastTapAt;
+  Offset? _tapPosition;
+  Timer? _singleTapTimer;
+  int? _seekHint;
+  Timer? _seekHintTimer;
+  int _queuedSeekMs = 0;
+  bool _seekBusy = false;
 
   @override
   void initState() {
@@ -96,6 +119,7 @@ class _ReelItemState extends State<ReelItem> {
   @override
   void deactivate() {
     _inTree = false;
+    _cancelTapTimers();
     _stopWatchTicker();
     _pauseController();
     super.deactivate();
@@ -128,13 +152,24 @@ class _ReelItemState extends State<ReelItem> {
       _watchSeconds = 0;
       _tracked = false;
       _showPlayIcon = false;
+      _cancelTapTimers();
       _attachController();
       return;
     }
 
     if (oldWidget.isActive != widget.isActive) {
+      if (!widget.isActive) _cancelTapTimers();
       _updatePlayState();
     }
+  }
+
+  void _cancelTapTimers() {
+    _singleTapTimer?.cancel();
+    _singleTapTimer = null;
+    _seekHintTimer?.cancel();
+    _seekHintTimer = null;
+    _seekHint = null;
+    _queuedSeekMs = 0;
   }
 
   Future<void> _attachController() async {
@@ -211,21 +246,114 @@ class _ReelItemState extends State<ReelItem> {
     }
   }
 
+  void _handleTapDown(TapDownDetails details) {
+    _tapPosition = details.localPosition;
+  }
+
   void _handleTap() {
     final now = DateTime.now();
     final last = _lastTapAt;
+    final pos = _tapPosition;
     _lastTapAt = now;
-    if (last != null && now.difference(last) < const Duration(milliseconds: 280)) {
-      _likeWithPop();
+    if (last != null && now.difference(last) < kDoubleTapTimeout) {
+      _singleTapTimer?.cancel();
+      _singleTapTimer = null;
+      _onDoubleTap(pos);
       return;
     }
-    _togglePlay();
+    _singleTapTimer?.cancel();
+    _singleTapTimer = Timer(kDoubleTapTimeout, () {
+      if (!_inTree || !mounted || !widget.isActive) return;
+      _togglePlay();
+    });
+  }
+
+  void _onDoubleTap(Offset? pos) {
+    final width = context.size?.width ?? MediaQuery.sizeOf(context).width;
+    final dx = pos?.dx ?? width / 2;
+    if (dx < width * 0.35) {
+      unawaited(_seekBy(-5));
+      return;
+    }
+    if (dx > width * 0.65) {
+      unawaited(_seekBy(5));
+      return;
+    }
+    _likeWithPop();
+  }
+
+  bool get _canSeek {
+    final controller = _controller;
+    return widget.isActive &&
+        _controllerUsable &&
+        controller != null &&
+        controller.value.isInitialized &&
+        controller.value.duration > Duration.zero;
+  }
+
+  Future<void> _seekBy(int seconds) async {
+    if (!_inTree || !mounted || !widget.isActive) return;
+    if (seconds != 0) {
+      if (!_canSeek) return;
+      _queuedSeekMs += seconds * 1000;
+      _flashSeek(seconds < 0 ? -5 : 5);
+    }
+    if (_seekBusy) return;
+    _seekBusy = true;
+    try {
+      while (_queuedSeekMs != 0) {
+        if (!_inTree || !mounted || !widget.isActive) {
+          _queuedSeekMs = 0;
+          break;
+        }
+        final deltaMs = _queuedSeekMs;
+        _queuedSeekMs = 0;
+        final applied = await _applySeek(Duration(milliseconds: deltaMs));
+        if (!applied) break;
+      }
+    } finally {
+      _seekBusy = false;
+    }
+    if (_queuedSeekMs != 0 && _inTree && mounted && widget.isActive) {
+      unawaited(_seekBy(0));
+    }
+  }
+
+  Future<bool> _applySeek(Duration delta) async {
+    final controller = _controller;
+    if (!_canSeek || controller == null) return false;
+    final next = reelSeekTarget(
+      position: controller.value.position,
+      duration: controller.value.duration,
+      delta: delta,
+    );
+    try {
+      await controller.seekTo(next);
+    } catch (_) {
+      return false;
+    }
+    if (!_inTree || !mounted || !widget.isActive) {
+      try {
+        await controller.seekTo(Duration.zero);
+      } catch (_) {}
+      return false;
+    }
+    return true;
+  }
+
+  void _flashSeek(int seconds) {
+    if (!_inTree || !mounted) return;
+    HapticFeedback.lightImpact();
+    _seekHintTimer?.cancel();
+    setState(() => _seekHint = seconds);
+    _seekHintTimer = Timer(const Duration(milliseconds: 650), () {
+      if (!_inTree || !mounted) return;
+      setState(() => _seekHint = null);
+    });
   }
 
   void _likeWithPop() {
-    if (!widget.reel.isLiked) {
-      widget.onLikeToggle(widget.reel);
-    }
+    widget.onLikeToggle(widget.reel);
     HapticFeedback.lightImpact();
   }
 
@@ -241,6 +369,7 @@ class _ReelItemState extends State<ReelItem> {
   @override
   void dispose() {
     _inTree = false;
+    _cancelTapTimers();
     _controller?.removeListener(_onVideoTick);
     ReelSession.instance.audible.removeListener(_onAudibleChanged);
     _stopWatchTicker();
@@ -250,6 +379,7 @@ class _ReelItemState extends State<ReelItem> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      onTapDown: _handleTapDown,
       onTap: _handleTap,
       behavior: HitTestBehavior.opaque,
       child: Stack(
@@ -283,39 +413,48 @@ class _ReelItemState extends State<ReelItem> {
           Positioned(
             right: 10,
             bottom: MediaQuery.sizeOf(context).height * 0.28,
-            child: _RightRail(
-              liked: widget.reel.isLiked,
-              onLike: _likeWithPop,
-              onShare: widget.onShare,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: _RightRail(
+                liked: widget.reel.isLiked,
+                onLike: _likeWithPop,
+                onShare: widget.onShare,
+              ),
             ),
           ),
+          // Right edge lines up with the like / share icons (right: 10).
           Positioned(
-            left: 28,
-            right: 72,
+            left: 90,
+            right: 10,
             bottom: 0,
             child: SafeArea(
               top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _StoreRow(
-                      reel: widget.reel,
-                      onOpenStore: widget.onOpenMenu,
-                    ),
-                    const SizedBox(height: 10),
-                    _ProductBar(
-                      reel: widget.reel,
-                      onAdd: widget.onAddToCart,
-                      onAddSelected: widget.onAddSelected,
-                    ),
-                    if (_progress > 0) ...[
-                      const SizedBox(height: 8),
-                      _ThinProgress(progress: _progress),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _StoreRow(
+                        reel: widget.reel,
+                        onOpenStore: widget.onOpenMenu,
+                      ),
+                      const SizedBox(height: 10),
+                      _ProductBar(
+                        reel: widget.reel,
+                        onAdd: widget.onAddToCart,
+                        onAddSelected: widget.onAddSelected,
+                      ),
+                      if (_progress > 0) ...[
+                        const SizedBox(height: 8),
+                        _ThinProgress(progress: _progress),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -327,6 +466,11 @@ class _ReelItemState extends State<ReelItem> {
                 size: 78,
                 color: Colors.white70,
               ),
+            ),
+          if (_seekHint != null)
+            _SeekHint(
+              seconds: _seekHint!,
+              alignLeft: _seekHint! < 0,
             ),
         ],
       ),
@@ -383,6 +527,33 @@ class _ReelItemState extends State<ReelItem> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _SeekHint extends StatelessWidget {
+  const _SeekHint({
+    required this.seconds,
+    required this.alignLeft,
+  });
+
+  final int seconds;
+  final bool alignLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Align(
+        alignment: alignLeft ? const Alignment(-0.72, 0) : const Alignment(0.72, 0),
+        child: ReelGlassCircle(
+          size: 64,
+          child: Icon(
+            seconds < 0 ? Icons.replay_5_rounded : Icons.forward_5_rounded,
+            color: Colors.white,
+            size: 32,
+          ),
+        ),
+      ),
     );
   }
 }

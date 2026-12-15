@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shimmer/shimmer.dart';
@@ -304,111 +303,30 @@ class _ReelFeedPageState extends ConsumerState<ReelFeedPage> with RouteAware {
 
   Future<void> _shareReel(MealReel reel) async {
     final link = _reelDeepLink(reel);
-
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF1A1A1A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'reels.share_title'.tr(namedArgs: {'name': reel.mealName}),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'reels.share_opens_app'.tr(),
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0x33FFFFFF),
-                    child: Icon(Icons.link_rounded, color: Colors.white),
-                  ),
-                  title: Text(
-                    'reels.copy_link'.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    link,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
-                  ),
-                  onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: link));
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('reels.link_copied'.tr())),
-                    );
-                    _bumpShareCount(reel);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0x33FFFFFF),
-                    child: Icon(Icons.ios_share_rounded, color: Colors.white),
-                  ),
-                  title: Text(
-                    'reels.share_to'.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'reels.share_to_hint'.tr(),
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
-                  ),
-                  onTap: () async {
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                    final text = [
-                      reel.mealName,
-                      if (reel.restaurantName.isNotEmpty)
-                        reel.restaurantName,
-                      link,
-                    ].join('\n');
-                    await Share.share(text, subject: reel.mealName);
-                    if (!mounted) return;
-                    _bumpShareCount(reel);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    final text = [
+      if (reel.mealName.isNotEmpty) reel.mealName,
+      if (reel.restaurantName.isNotEmpty) reel.restaurantName,
+      link,
+    ].join('\n');
+    await Share.share(
+      text,
+      subject: reel.mealName,
+      sharePositionOrigin: _sharePositionOrigin(),
     );
+    if (!mounted) return;
+    _bumpShareCount(reel);
+  }
+
+  Rect _sharePositionOrigin() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is RenderBox &&
+        renderObject.hasSize &&
+        renderObject.size.width > 0 &&
+        renderObject.size.height > 0) {
+      return renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+    final fallbackSize = MediaQuery.maybeOf(context)?.size ?? const Size(1, 1);
+    return Rect.fromLTWH(fallbackSize.width / 2, fallbackSize.height / 2, 1, 1);
   }
 
   void _bumpShareCount(MealReel reel) {
