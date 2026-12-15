@@ -53,7 +53,7 @@ class ReelItem extends StatefulWidget {
   State<ReelItem> createState() => _ReelItemState();
 }
 
-class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin {
+class _ReelItemState extends State<ReelItem> {
   VideoPlayerController? _controller;
   Timer? _watchTimer;
   int _watchSeconds = 0;
@@ -62,16 +62,11 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
   bool _muted = false;
   bool _inTree = true;
   bool _showPlayIcon = false;
-  late final AnimationController _likePop;
   DateTime? _lastTapAt;
 
   @override
   void initState() {
     super.initState();
-    _likePop = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
     ReelSession.instance.audible.addListener(_onAudibleChanged);
     _attachController();
   }
@@ -232,7 +227,6 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
       widget.onLikeToggle(widget.reel);
     }
     HapticFeedback.lightImpact();
-    _likePop.forward(from: 0);
   }
 
   void _toggleMute() {
@@ -250,7 +244,6 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
     _controller?.removeListener(_onVideoTick);
     ReelSession.instance.audible.removeListener(_onAudibleChanged);
     _stopWatchTicker();
-    _likePop.dispose();
     super.dispose();
   }
 
@@ -297,7 +290,7 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
             ),
           ),
           Positioned(
-            left: 14,
+            left: 28,
             right: 72,
             bottom: 0,
             child: SafeArea(
@@ -335,37 +328,6 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
                 color: Colors.white70,
               ),
             ),
-          IgnorePointer(
-            child: Center(
-              child: ScaleTransition(
-                scale: TweenSequence<double>([
-                  TweenSequenceItem(
-                    tween: Tween(begin: 0.4, end: 1.15)
-                        .chain(CurveTween(curve: Curves.easeOutBack)),
-                    weight: 60,
-                  ),
-                  TweenSequenceItem(
-                    tween: Tween(begin: 1.15, end: 0.0)
-                        .chain(CurveTween(curve: Curves.easeIn)),
-                    weight: 40,
-                  ),
-                ]).animate(_likePop),
-                child: FadeTransition(
-                  opacity: Tween(begin: 1.0, end: 0.0).animate(
-                    CurvedAnimation(
-                      parent: _likePop,
-                      curve: const Interval(0.55, 1),
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.favorite_rounded,
-                    size: 96,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -597,7 +559,7 @@ class _RightRail extends StatelessWidget {
           onTap: onLike,
           child: Icon(
             liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            color: Colors.white,
+            color: liked ? const Color(0xFFFF2D55) : Colors.white,
             size: 22,
           ),
         ),
