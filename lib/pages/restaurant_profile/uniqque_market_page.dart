@@ -31,6 +31,7 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
     this.shop,
     this.typeId,
     this.typeName,
+    this.initialProductId,
     this.initialProduct,
   }) : assert(
           shop != null || (typeId != null && typeName != null),
@@ -40,6 +41,7 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
   final Shop? shop;
   final int? typeId;
   final String? typeName;
+  final String? initialProductId;
   final Map<String, dynamic>? initialProduct;
 
   @override
@@ -54,7 +56,11 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
     super.initState();
     final shopId = widget.shop?.id ?? 0;
     if (shopId > 0) {
-      _routeId = ActiveRoute.store(storeId: shopId);
+      _routeId = ActiveRoute.store(
+        storeId: shopId,
+        productId: widget.initialProductId ??
+            widget.initialProduct?['id']?.toString(),
+      );
       ActiveRoute.enter(_routeId!);
     }
     final product = widget.initialProduct;

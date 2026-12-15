@@ -116,6 +116,7 @@ Future<void> openStoreProfileById({
   bool openOffers = false,
   String? initialProductId,
   String? initialPackId,
+  Map<String, dynamic>? initialProduct,
 }) {
   return _openStoreProfile(
     context: context,
@@ -125,6 +126,7 @@ Future<void> openStoreProfileById({
     openOffers: openOffers,
     initialProductId: initialProductId,
     initialPackId: initialPackId,
+    initialProduct: initialProduct,
   );
 }
 
@@ -149,6 +151,7 @@ Future<void> _openStoreProfile({
   bool openOffers = false,
   String? initialProductId,
   String? initialPackId,
+  Map<String, dynamic>? initialProduct,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   var loadingShown = false;
@@ -187,7 +190,10 @@ Future<void> _openStoreProfile({
       final shop = Shop.fromJson(result['data'] as Map<String, dynamic>);
       if (!context.mounted) return;
       if (shopUsesMarketHub(shop)) {
-        final routeId = ActiveRoute.store(storeId: shop.id);
+        final routeId = ActiveRoute.store(
+          storeId: shop.id,
+          productId: initialProductId,
+        );
         if (!ActiveRoute.tryOpen(routeId)) return;
         if (!context.mounted) {
           ActiveRoute.cancelOpen(routeId);
@@ -196,7 +202,11 @@ Future<void> _openStoreProfile({
         await Navigator.of(context).push(
           MaterialPageRoute(
             settings: RouteSettings(name: routeId),
-            builder: (_) => UniqqueMarketPage(shop: shop),
+            builder: (_) => UniqqueMarketPage(
+              shop: shop,
+              initialProductId: initialProductId,
+              initialProduct: initialProduct,
+            ),
           ),
         );
         return;
@@ -221,6 +231,7 @@ Future<void> _openStoreProfile({
             initialSection: openPacksSection ? 1 : 0,
             initialOpenOffers: openOffers,
             initialProductId: initialProductId,
+            initialProduct: initialProduct,
             initialPackId: initialPackId,
           ),
         ),
