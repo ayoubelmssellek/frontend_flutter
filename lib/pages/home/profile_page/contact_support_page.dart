@@ -190,7 +190,9 @@ class _PlatformStyle {
     required this.fg,
   });
 
-  final IconData icon;
+  /// Font Awesome 11 icons are `FaIconData`, not Material `IconData`
+  /// (Flutter 3.50 made `IconData` final, so FA stopped subclassing it).
+  final FaIconData icon;
   final Color bg;
   final Color fg;
 }
