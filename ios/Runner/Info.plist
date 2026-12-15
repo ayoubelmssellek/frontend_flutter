@@ -57,8 +57,14 @@
 		<array>
 			<string>fb2254892421985865</string>
 			<string>fb-messenger-share-api</string>
-			<string>fb2254892421985865</string>
-			<string>fb2254892421985865</string>
+			<string>tel</string>
+			<string>mailto</string>
+			<string>instagram</string>
+			<string>whatsapp</string>
+			<string>tiktok</string>
+			<string>twitter</string>
+			<string>youtube</string>
+			<string>fb</string>
 		</array>
 		<key>NSCameraUsageDescription</key>
 		<string>Uniqque needs camera access so you can take photos for delivery requests, profile pictures, and chat with drivers or stores.</string>
