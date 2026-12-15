@@ -19,6 +19,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/utils/whole_dirham.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 
 class MyOrdersPage extends ConsumerStatefulWidget {
   const MyOrdersPage({super.key});
@@ -588,7 +589,12 @@ class _MyOrdersPageState extends ConsumerState<MyOrdersPage>
       onRefresh: () => _loadMyOrders(reset: true),
       child: ListView.builder(
         controller: _scrollController,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + ClientFloatingNavBar.contentClearance,
+        ),
         itemCount: myOrders.length + (_isLoadingMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= myOrders.length) {

@@ -9,6 +9,7 @@ import 'package:food_app/providers/delivery_providers.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/services/order_chat_local_store.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -169,6 +170,9 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
                 child: empty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(
+                          bottom: ClientFloatingNavBar.contentClearance,
+                        ),
                         children: [
                           const SizedBox(height: 120),
                           Center(
@@ -184,7 +188,12 @@ class _DriverMessagesPageState extends ConsumerState<DriverMessagesPage> {
                         ],
                       )
                     : ListView(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.fromLTRB(
+                          14,
+                          14,
+                          14,
+                          14 + ClientFloatingNavBar.contentClearance,
+                        ),
                         children: [
                           if (orders.isNotEmpty) ...[
                             Text(

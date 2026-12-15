@@ -244,61 +244,6 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
     });
   }
 
-  Future<void> _onMore() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: const Color(0xF21A1A1A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.restaurant_outlined, color: Colors.white),
-                title: Text(
-                  'reels.menu'.tr(),
-                  style: const TextStyle(color: Colors.white),
-                ),
-                onTap: () => Navigator.pop(sheetContext, 'menu'),
-              ),
-              if (widget.reel.items.length > 1)
-                ListTile(
-                  leading: const Icon(Icons.list_alt_rounded, color: Colors.white),
-                  title: Text(
-                    'reels.show_items'.tr(
-                      namedArgs: {
-                        'count': '${widget.reel.items.length - 1}',
-                      },
-                    ),
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  onTap: () => Navigator.pop(sheetContext, 'items'),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-    if (!mounted) return;
-    if (choice == 'menu') {
-      widget.onOpenMenu();
-    } else if (choice == 'items') {
-      final addable =
-          widget.reel.items.where((item) => item.canAddToCart).toList();
-      final picked = await showReelItemsSheet(
-        context: context,
-        reel: widget.reel,
-        items: addable,
-      );
-      if (picked != null && picked.isNotEmpty) {
-        await widget.onAddSelected?.call(picked);
-      }
-    }
-  }
-
   @override
   void dispose() {
     _inTree = false;
@@ -341,19 +286,19 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
             muted: _muted,
             onToggleMute: _toggleMute,
           ),
-          PositionedDirectional(
-            end: 10,
+          // Physical right, like TikTok / Reels — not flipped in Arabic.
+          Positioned(
+            right: 10,
             bottom: MediaQuery.sizeOf(context).height * 0.28,
             child: _RightRail(
               liked: widget.reel.isLiked,
               onLike: _likeWithPop,
               onShare: widget.onShare,
-              onMore: _onMore,
             ),
           ),
-          PositionedDirectional(
-            start: 14,
-            end: 72,
+          Positioned(
+            left: 14,
+            right: 72,
             bottom: 0,
             child: SafeArea(
               top: false,
@@ -363,12 +308,12 @@ class _ReelItemState extends State<ReelItem> with SingleTickerProviderStateMixin
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _BottomCopy(
+                    _StoreRow(
                       reel: widget.reel,
                       onOpenStore: widget.onOpenMenu,
                     ),
-                    const SizedBox(height: 12),
-                    _AddCapsule(
+                    const SizedBox(height: 10),
+                    _ProductBar(
                       reel: widget.reel,
                       onAdd: widget.onAddToCart,
                       onAddSelected: widget.onAddSelected,
@@ -637,13 +582,11 @@ class _RightRail extends StatelessWidget {
     required this.liked,
     required this.onLike,
     required this.onShare,
-    required this.onMore,
   });
 
   final bool liked;
   final VoidCallback onLike;
   final VoidCallback onShare;
-  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -667,22 +610,13 @@ class _RightRail extends StatelessWidget {
             size: 20,
           ),
         ),
-        const SizedBox(height: 14),
-        ReelGlassCircle(
-          onTap: onMore,
-          child: const Icon(
-            Icons.more_horiz_rounded,
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
       ],
     );
   }
 }
 
-class _BottomCopy extends StatelessWidget {
-  const _BottomCopy({required this.reel, required this.onOpenStore});
+class _StoreRow extends StatelessWidget {
+  const _StoreRow({required this.reel, required this.onOpenStore});
 
   final MealReel reel;
   final VoidCallback onOpenStore;
@@ -697,18 +631,18 @@ class _BottomCopy extends StatelessWidget {
       if (distance.isNotEmpty) distance,
     ].join(' · ');
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          onTap: onOpenStore,
-          behavior: HitTestBehavior.opaque,
-          child: Row(
-            children: [
-              _StoreAvatar(name: reel.restaurantName, url: reel.restaurantLogo),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
+    return GestureDetector(
+      onTap: onOpenStore,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        children: [
+          _StoreAvatar(name: reel.restaurantName, url: reel.restaurantLogo),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   reel.restaurantName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -719,51 +653,23 @@ class _BottomCopy extends StatelessWidget {
                     shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        if (meta.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            meta,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xE6FFFFFF),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                if (meta.isNotEmpty)
+                  Text(
+                    meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xE6FFFFFF),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
-        const SizedBox(height: 6),
-        Text(
-          reel.mealName.isNotEmpty ? reel.mealName : reel.restaurantName,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            height: 1.1,
-            shadows: [Shadow(color: Colors.black87, blurRadius: 8)],
-          ),
-        ),
-        if (reel.mealDescription.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(
-            reel.mealDescription,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xF2FFFFFF),
-              fontSize: 13,
-              shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -796,8 +702,8 @@ class _StoreAvatar extends StatelessWidget {
   }
 }
 
-class _AddCapsule extends ConsumerWidget {
-  const _AddCapsule({
+class _ProductBar extends ConsumerWidget {
+  const _ProductBar({
     required this.reel,
     required this.onAdd,
     this.onAddSelected,
@@ -813,51 +719,147 @@ class _AddCapsule extends ConsumerWidget {
     return '${item.id}_$shopId';
   }
 
+  Future<void> _openItemsSheet(BuildContext context) async {
+    final addable = reel.items.where((item) => item.canAddToCart).toList();
+    final picked = await showReelItemsSheet(
+      context: context,
+      reel: reel,
+      items: addable.isNotEmpty ? addable : reel.items,
+    );
+    if (picked != null && picked.isNotEmpty) {
+      await onAddSelected?.call(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartServiceProvider);
     final open = reel.isStoreOpen;
-    final addable = reel.items.where((item) => item.canAddToCart).toList();
-    final allInCart = addable.isNotEmpty &&
-        addable.every(
-          (item) => item.isPack
-              ? cart.getPackQuantity('${item.id}', '${reel.restaurantId}') > 0
-              : cart.isProductInCart('${item.id}', '${reel.restaurantId}'),
-        );
-    final multi = addable.length > 1;
-    final total = multi
-        ? addable.fold<double>(0, (sum, item) => sum + (item.price ?? 0))
-        : reel.mealPrice;
-    final priceLabel = multi
-        ? 'reels.items_total'.tr(
-            namedArgs: {
-              'count': '${addable.length}',
-              'total': '${total.round()}',
-            },
-          )
-        : '${total.round()} DH';
-
+    final items = reel.items;
+    final multi = items.length > 1;
+    final addable = items.where((item) => item.canAddToCart).toList();
     final closedLabel = reel.openingTime != null && reel.openingTime!.isNotEmpty
         ? 'reels.closed_opens_at'.tr(
             namedArgs: {'time': reel.openingTime!},
           )
         : 'common.closed_now'.tr();
 
+    if (multi) {
+      return ReelGlassSurface(
+        borderRadius: BorderRadius.circular(22),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                open
+                    ? 'reels.products_count'.tr(
+                        namedArgs: {'count': '${items.length}'},
+                      )
+                    : closedLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: open ? Colors.white : const Color(0xFFBDBDBD),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _SolidChip(
+              label: open
+                  ? 'reels.view_and_add'.tr()
+                  : 'common.closed_now'.tr(),
+              enabled: open,
+              onTap: open ? () => unawaited(_openItemsSheet(context)) : onAdd,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final item = addable.isNotEmpty
+        ? addable.first
+        : (items.isNotEmpty ? items.first : null);
+    final name = item?.name.isNotEmpty == true
+        ? item!.name
+        : (reel.mealName.isNotEmpty ? reel.mealName : reel.restaurantName);
+    final imageUrl = (item?.image.isNotEmpty == true
+            ? item!.image
+            : (reel.productImage.isNotEmpty
+                ? reel.productImage
+                : reel.thumbnailUrl))
+        .trim();
+    final price = item?.isVariablePrice == true
+        ? 'reels.price_in_store'.tr()
+        : '${(item?.price ?? reel.mealPrice).round()} DH';
+    final inCart = item != null &&
+        (item.isPack
+            ? cart.getPackQuantity('${item.id}', '${reel.restaurantId}') > 0
+            : cart.isProductInCart('${item.id}', '${reel.restaurantId}'));
+
     return ReelGlassSurface(
-      borderRadius: BorderRadius.circular(28),
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 8, 8),
+      borderRadius: BorderRadius.circular(22),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 8),
       child: Row(
         children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: imageUrl.isEmpty
+                  ? ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      child: const Icon(
+                        Icons.fastfood_rounded,
+                        color: Colors.white70,
+                        size: 22,
+                      ),
+                    )
+                  : Image.network(
+                      ImageHelper.getImageUrl(imageUrl),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => ColoredBox(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        child: const Icon(
+                          Icons.fastfood_rounded,
+                          color: Colors.white70,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              open ? priceLabel : closedLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: open ? Colors.white : const Color(0xFFBDBDBD),
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  open ? price : closedLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: open ? Colors.white : const Color(0xFFBDBDBD),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 8),
@@ -867,58 +869,28 @@ class _AddCapsule extends ConsumerWidget {
               enabled: false,
               onTap: onAdd,
             )
-          else if (allInCart && !multi)
+          else if (inCart)
             _InCartStepper(
-              quantity: addable.first.isPack
+              quantity: item.isPack
                   ? cart.getPackQuantity(
-                      '${addable.first.id}',
+                      '${item.id}',
                       '${reel.restaurantId}',
                     )
                   : cart.getItemQuantity(
-                      '${addable.first.id}',
+                      '${item.id}',
                       '${reel.restaurantId}',
                     ),
               onMinus: () {
-                final key = _cartKey(addable.first);
-                unawaited(cart.decreaseQuantity(key));
+                unawaited(cart.decreaseQuantity(_cartKey(item)));
               },
               onPlus: () {
-                final key = _cartKey(addable.first);
-                unawaited(cart.increaseQuantity(key));
-              },
-            )
-          else if (allInCart)
-            _SolidChip(
-              label: 'reels.in_cart'.tr(),
-              icon: Icons.check_rounded,
-              onTap: () async {
-                final picked = await showReelItemsSheet(
-                  context: context,
-                  reel: reel,
-                  items: addable,
-                );
-                if (picked != null && picked.isNotEmpty) {
-                  await onAddSelected?.call(picked);
-                }
+                unawaited(cart.increaseQuantity(_cartKey(item)));
               },
             )
           else
             _SolidChip(
-              label: multi ? 'reels.add_all'.tr() : 'reels.add_to_cart'.tr(),
-              onTap: () async {
-                if (multi) {
-                  final picked = await showReelItemsSheet(
-                    context: context,
-                    reel: reel,
-                    items: addable,
-                  );
-                  if (picked != null && picked.isNotEmpty) {
-                    await onAddSelected?.call(picked);
-                  }
-                  return;
-                }
-                onAdd();
-              },
+              label: 'reels.add_to_cart'.tr(),
+              onTap: onAdd,
             ),
         ],
       ),
@@ -930,13 +902,11 @@ class _SolidChip extends StatelessWidget {
   const _SolidChip({
     required this.label,
     required this.onTap,
-    this.icon,
     this.enabled = true,
   });
 
   final String label;
   final VoidCallback onTap;
-  final IconData? icon;
   final bool enabled;
 
   @override
@@ -945,26 +915,17 @@ class _SolidChip extends StatelessWidget {
       color: enabled ? Colors.white : const Color(0xFF8A8A8A),
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        onTap: enabled ? onTap : onTap,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 16, color: Colors.black),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: enabled ? Colors.black : Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
-              ),
-            ],
+          child: Text(
+            label,
+            style: TextStyle(
+              color: enabled ? Colors.black : Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
           ),
         ),
       ),

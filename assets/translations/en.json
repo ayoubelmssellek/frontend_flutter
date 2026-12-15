@@ -3026,6 +3026,8 @@
     "add_all": "Add all",
     "add_all_total": "Add all · {total} DH",
     "items_total": "{count} items · {total} DH",
+    "products_count": "{count} products",
+    "view_and_add": "View and add",
     "closed_opens_at": "Closed now · opens at {time}",
     "show_items": "Show {count} more",
     "hide_items": "Hide",

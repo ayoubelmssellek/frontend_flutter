@@ -12,6 +12,7 @@ import 'package:food_app/providers/tracking_provider.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 
 class DeliveryProfileContent extends StatelessWidget {
   final Map<String, dynamic> userData;
@@ -179,6 +180,7 @@ class DeliveryProfileContent extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 20),
+                const SizedBox(height: ClientFloatingNavBar.contentClearance),
               ],
             ),
           ),

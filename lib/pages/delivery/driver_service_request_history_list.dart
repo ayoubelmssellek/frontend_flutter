@@ -5,6 +5,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/providers/service_request_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 
 /// Driver My Orders → Requests tab / history of claimed service requests.
@@ -176,7 +177,12 @@ class _DriverServiceRequestHistoryListPageState
               : ListView.separated(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
+                  padding: const EdgeInsets.fromLTRB(
+                    14,
+                    12,
+                    14,
+                    24 + ClientFloatingNavBar.contentClearance,
+                  ),
                   itemCount: _items.length + (_loadingMore ? 1 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {

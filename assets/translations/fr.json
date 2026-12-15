@@ -3019,6 +3019,8 @@
     "add_all": "Tout ajouter",
     "add_all_total": "Tout ajouter · {total} DH",
     "items_total": "{count} articles · {total} DH",
+    "products_count": "{count} produits",
+    "view_and_add": "Voir et ajouter",
     "closed_opens_at": "Ferme maintenant · ouvre a {time}",
     "show_items": "Voir {count} de plus",
     "hide_items": "Masquer",

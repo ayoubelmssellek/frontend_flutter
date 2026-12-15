@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/home_page/client_floating_nav_bar.dart';
 
 /// Shared list shell for Available Orders (refresh + scroll).
 class AvailableOrdersListShell extends StatelessWidget {
@@ -29,7 +30,12 @@ class AvailableOrdersListShell extends StatelessWidget {
         child: ListView.builder(
           controller: controller,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + ClientFloatingNavBar.contentClearance,
+          ),
           itemCount: itemCount,
           itemBuilder: itemBuilder,
         ),

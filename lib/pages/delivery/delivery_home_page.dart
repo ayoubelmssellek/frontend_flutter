@@ -912,12 +912,9 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
           if (!_barIsRtl) _hideLocationButton(hidesLocation),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.only(
-          bottom: ClientFloatingNavBar.contentClearance,
-        ),
-        child: IndexedStack(index: _currentIndex, children: _pages),
-      ),
+      // extendBody lets the tabs paint under the glass so the page shows
+      // on the left, right, and bottom. Scroll clearance lives on each list.
+      body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: Builder(
         builder: (context) {
           context.locale;

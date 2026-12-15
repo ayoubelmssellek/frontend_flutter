@@ -1,12 +1,13 @@
-import 'dart:ui';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/meal_reel.dart';
+import 'package:food_app/core/image_helper.dart';
 
-/// Frosted sheet for multi-item reels. Glass on the sheet only; rows are flat.
+import '../models/meal_reel.dart';
+import 'reel_glass.dart';
+
+/// Liquid-glass sheet for multi-item reels (frosted, not dark).
 Future<Set<int>?> showReelItemsSheet({
   required BuildContext context,
   required MealReel reel,
@@ -53,51 +54,63 @@ class _ReelItemsSheetState extends ConsumerState<_ReelItemsSheet> {
   @override
   Widget build(BuildContext context) {
     final open = widget.reel.isStoreOpen;
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.72),
-            border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: ReelGlassSurface(
+        borderRadius: BorderRadius.circular(24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    widget.reel.restaurantName,
-                    textAlign: TextAlign.start,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 17,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  for (var i = 0; i < widget.items.length; i++)
-                    _ItemRow(
-                      item: widget.items[i],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                widget.reel.restaurantName,
+                textAlign: TextAlign.start,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 17,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'reels.products_count'.tr(
+                  namedArgs: {'count': '${widget.items.length}'},
+                ),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) {
+                    final item = widget.items[i];
+                    return _ItemRow(
+                      item: item,
                       selected: _selected.contains(i),
-                      enabled: widget.items[i].canAddToCart && open,
+                      enabled: item.canAddToCart && open,
                       onChanged: (value) {
                         setState(() {
                           if (value) {
@@ -107,38 +120,39 @@ class _ReelItemsSheetState extends ConsumerState<_ReelItemsSheet> {
                           }
                         });
                       },
-                    ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: !open || _selected.isEmpty
-                          ? null
-                          : () => Navigator.pop(context, Set<int>.from(_selected)),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        disabledBackgroundColor: Colors.white24,
-                        disabledForegroundColor: Colors.white54,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                      child: Text(
-                        open
-                            ? 'reels.add_all_total'.tr(
-                                namedArgs: {
-                                  'total': '${_total.round()}',
-                                },
-                              )
-                            : 'common.closed_now'.tr(),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  onPressed: !open || _selected.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, Set<int>.from(_selected)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    disabledBackgroundColor: Colors.white24,
+                    disabledForegroundColor: Colors.white54,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
                     ),
                   ),
-                ],
+                  child: Text(
+                    open
+                        ? 'reels.add_all_total'.tr(
+                            namedArgs: {
+                              'total': '${_total.round()}',
+                            },
+                          )
+                        : 'common.closed_now'.tr(),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -167,41 +181,86 @@ class _ItemRow extends StatelessWidget {
     final price = item.isVariablePrice
         ? 'reels.price_in_store'.tr()
         : '${(item.price ?? 0).round()} DH';
+    final imageUrl = item.image.trim();
 
-    return InkWell(
-      onTap: enabled ? () => onChanged(!selected) : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Checkbox(
-              value: selected,
-              onChanged: enabled
-                  ? (value) => onChanged(value ?? false)
-                  : null,
-              activeColor: Colors.white,
-              checkColor: Colors.black,
-              side: const BorderSide(color: Colors.white70),
-            ),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: enabled ? Colors.white : Colors.white54,
-                  fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.white.withValues(alpha: enabled ? 0.14 : 0.08),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: enabled ? () => onChanged(!selected) : null,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: imageUrl.isEmpty
+                      ? ColoredBox(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          child: const Icon(
+                            Icons.fastfood_rounded,
+                            color: Colors.white70,
+                            size: 20,
+                          ),
+                        )
+                      : Image.network(
+                          ImageHelper.getImageUrl(imageUrl),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => ColoredBox(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            child: const Icon(
+                              Icons.fastfood_rounded,
+                              color: Colors.white70,
+                              size: 20,
+                            ),
+                          ),
+                        ),
                 ),
               ),
-            ),
-            Text(
-              price,
-              style: TextStyle(
-                color: enabled ? Colors.white : Colors.white54,
-                fontWeight: FontWeight.w700,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: enabled ? Colors.white : Colors.white54,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      price,
+                      style: TextStyle(
+                        color: enabled ? Colors.white : Colors.white54,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Checkbox(
+                value: selected,
+                onChanged: enabled
+                    ? (value) => onChanged(value ?? false)
+                    : null,
+                activeColor: Colors.white,
+                checkColor: Colors.black,
+                side: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -222,9 +222,10 @@ class _DeliveryProfilePageState extends ConsumerState<DeliveryProfilePage> {
 
     _handleTokenErrors(profileState, context);
 
-    return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      body: profileState.isLoading
+    // No nested Material bar — parent extendBody needs this page under the glass.
+    return Material(
+      color: Colors.grey.shade50,
+      child: profileState.isLoading
           ? _buildSkeletonLoading()
           : profileState.errorMessage != null
               ? _buildErrorState(profileState, context)
