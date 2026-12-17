@@ -95,6 +95,17 @@
                       android:pathPrefix="/open" />
             </intent-filter>
 
+            <!-- www is where the site redirects. Its own filter, so a failed
+                 check on one host does not cancel the other. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https"
+                      android:host="www.uniqque.app"
+                      android:pathPrefix="/open" />
+            </intent-filter>
+
             <!-- Button and in-app browsers. https intents are ignored unless
                  the link is verified, which then sent people to the Play Store. -->
             <intent-filter>

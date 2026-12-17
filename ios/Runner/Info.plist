@@ -42,6 +42,14 @@
 					<string>fb2254892421985865</string>
 				</array>
 			</dict>
+			<dict>
+				<key>CFBundleURLName</key>
+				<string>uniqque.app</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>uniqque</string>
+				</array>
+			</dict>
 		</array>
 		<key>FacebookAppID</key>
 		<string>2254892421985865</string>

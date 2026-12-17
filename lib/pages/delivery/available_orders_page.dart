@@ -1,4 +1,4 @@
-﻿// pages/delivery/available_orders_page.dart (Fixed)
+// pages/delivery/available_orders_page.dart (Fixed)
 // ignore_for_file: empty_catches
 
 import 'dart:async';

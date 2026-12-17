@@ -110,12 +110,14 @@ class DeepLinkService {
   }
 
   Future<void> _handle(Uri uri, {required bool coldStart, int attempt = 0}) async {
+    debugPrint('link_trace received $uri coldStart=$coldStart attempt=$attempt');
     final signature = _normalizeUriSignature(uri);
     final now = DateTime.now();
 
     // App-links may arrive twice on startup (initial link + stream event).
     // Ignore duplicate deliveries of the same link in a short window.
     if (_isHandlingLink && _lastHandledSignature == signature) {
+      debugPrint('link_trace duplicate ignored');
       return;
     }
     if (_lastHandledSignature == signature &&
@@ -126,6 +128,7 @@ class DeepLinkService {
 
     final context = navigatorKey.currentContext;
     if (context == null) {
+      debugPrint('link_trace navigator not ready attempt=$attempt');
       if (attempt < 10) {
         Future<void>.delayed(const Duration(milliseconds: 250), () {
           _handle(uri, coldStart: coldStart, attempt: attempt + 1);
@@ -147,6 +150,7 @@ class DeepLinkService {
             refreshStatus: true,
           );
       if (isMaintenanceBlocked) {
+        debugPrint('link_trace blocked: maintenance');
         return;
       }
 
