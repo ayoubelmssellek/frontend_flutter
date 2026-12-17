@@ -57,7 +57,9 @@ class AppRouter {
           },
         ),
         GoRoute(
-          path: '/open',
+          // Not /open. That path is a shared link (store, product, reel) and
+          // DeepLinkService opens it. This route is only AppRouter.pushPage.
+          path: '/page',
           builder: (_, state) {
             final page = state.extra;
             if (page is Widget) return page;
@@ -73,15 +75,15 @@ class AppRouter {
   }
 
   static void pushPage(Widget page) {
-    router.push('/open', extra: page);
+    router.push('/page', extra: page);
   }
 
   /// Replaces the page the user is looking at. A go_router page stays on the
   /// router. A normal button page stays on the navigator.
   static void replaceTop(BuildContext context, Widget page) {
     final name = ModalRoute.of(context)?.settings.name;
-    if (name == '/open') {
-      router.pushReplacement<void>('/open', extra: page);
+    if (name == '/page') {
+      router.pushReplacement<void>('/page', extra: page);
       return;
     }
     Navigator.of(context).pushReplacement(
