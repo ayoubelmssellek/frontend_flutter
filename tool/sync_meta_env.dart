@@ -73,9 +73,9 @@ FB_URL_SCHEME=fb$appId
   var xml = plist.readAsStringSync();
   xml = _replacePlistString(xml, 'FacebookAppID', appId);
   xml = _replacePlistString(xml, 'FacebookClientToken', token);
-  // fb URL scheme entry
+  // fb + App ID URL scheme only (do not touch bare "fb")
   xml = xml.replaceAllMapped(
-    RegExp(r'<string>fb[0-9A-Za-z_]*</string>'),
+    RegExp(r'<string>fb\d+</string>'),
     (m) => '<string>fb$appId</string>',
   );
   // leftover placeholder

@@ -38,8 +38,7 @@
 			<dict>
 				<key>CFBundleURLSchemes</key>
 				<array>
-					<!-- Replace 2254892421985865 with your Meta App ID (fb + digits) -->
-					<string>fb2254892421985865</string>
+					<string>fb1635589510880043</string>
 				</array>
 			</dict>
 			<dict>
@@ -52,9 +51,9 @@
 			</dict>
 		</array>
 		<key>FacebookAppID</key>
-		<string>2254892421985865</string>
+		<string>1635589510880043</string>
 		<key>FacebookClientToken</key>
-		<string>f1fb3fe0389d2f82de762c84d0702d7c</string>
+		<string>0dc714bf876339668fc47c66fa6df6da</string>
 		<key>FacebookDisplayName</key>
 		<string>Uniqque</string>
 		<key>FacebookAutoLogAppEventsEnabled</key>
@@ -63,7 +62,7 @@
 		<true/>
 		<key>LSApplicationQueriesSchemes</key>
 		<array>
-			<string>fb2254892421985865</string>
+			<string>fb1635589510880043</string>
 			<string>fb-messenger-share-api</string>
 			<string>tel</string>
 			<string>mailto</string>
