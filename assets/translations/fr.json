@@ -21,6 +21,10 @@
   "checkout.invalid_promo": "Code promo invalide ou expiré",
   "checkout.promo_removed": "Code promo supprimé",
   "checkout.promo_empty": "Entrez d'abord un code promo",
+  "checkout.promo_on_store": "Uniquement sur les produits de {store}. Les frais de livraison restent entiers.",
+  "checkout.promo_on_all_products": "Sur tous les produits, pas sur les frais de livraison.",
+  "checkout.promo_all_products": "Tous les produits",
+  "checkout.promo_applies_to": "S'applique à",
   "checkout.apply_promo_before_order": "Veuillez appliquer ou supprimer le code promo avant de créer la commande.",
   "promo_deeplink": {
     "title": "Code promo prêt",

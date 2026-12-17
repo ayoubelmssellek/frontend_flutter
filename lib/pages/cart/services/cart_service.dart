@@ -246,6 +246,30 @@ int get totalItems {
     return ids.toList();
   }
 
+  /// Product total per store, after item offers. Fees are not included.
+  List<Map<String, dynamic>> storeProductSubtotals() {
+    final totals = <int, double>{};
+    final names = <int, String>{};
+    for (final item in _cartItems.values) {
+      final id = int.tryParse(item['business_owner_id']?.toString() ?? '');
+      if (id == null) continue;
+      totals[id] = (totals[id] ?? 0) + _calculateItemTotalPrice(item);
+      final name = (item['restaurantName'] ?? item['business_name'] ?? '')
+          .toString()
+          .trim();
+      if (name.isNotEmpty) names[id] = name;
+    }
+    return [
+      for (final entry in totals.entries)
+        {
+          'business_owner_id': entry.key,
+          'subtotal': entry.value,
+          if ((names[entry.key] ?? '').isNotEmpty)
+            'store_name': names[entry.key],
+        },
+    ];
+  }
+
   /// Shops that have at least one prepaid budget (non-priced) line.
   List<int> getVariableBusinessOwnerIds() {
     return getVariableItemCountsByShop().keys.toList();

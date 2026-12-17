@@ -42,6 +42,9 @@ class ClientOrder {
   final double serviceFee;
   final double collectFee;
   final String? promoCode;
+  final double promoDiscount;
+  final String? promoScope;
+  final String? promoStoreName;
   final String? restaurantName;
   final List<String> storeNames;
   final int itemCount;
@@ -75,6 +78,9 @@ class ClientOrder {
     this.serviceFee = 0.0,
     this.collectFee = 0.0,
     this.promoCode,
+    this.promoDiscount = 0.0,
+    this.promoScope,
+    this.promoStoreName,
     this.restaurantName,
     this.storeNames = const [],
     required this.itemCount,
@@ -389,6 +395,19 @@ class ClientOrder {
             ) ??
             0.0,
         promoCode: (pricing['promo_code'] ?? json['promo_code'])?.toString(),
+        promoDiscount:
+            double.tryParse(
+              (pricing['promo_discount'] ?? json['promo_discount'])
+                      ?.toString() ??
+                  '0',
+            ) ??
+            0.0,
+        promoScope: _parseNullableString(
+          pricing['promo_scope'] ?? json['promo_scope'],
+        ),
+        promoStoreName: _parseNullableString(
+          pricing['promo_store_name'] ?? json['promo_store_name'],
+        ),
         restaurantName: resolvedRestaurantName,
         storeNames: storeNames,
         itemCount: _parseInt(
@@ -491,6 +510,9 @@ class ClientOrder {
       'collect_fee': collectFee,
       'total_price': totalPrice,
       'promo_code': promoCode,
+      'promo_discount': promoDiscount,
+      'promo_scope': promoScope,
+      'promo_store_name': promoStoreName,
     },
     'item_count': itemCount,
     'store_names': storeNames,
@@ -594,6 +616,9 @@ class ClientOrder {
     double? serviceFee,
     double? collectFee,
     String? promoCode,
+    double? promoDiscount,
+    String? promoScope,
+    String? promoStoreName,
     String? restaurantName,
     List<String>? storeNames,
     int? itemCount,
@@ -624,6 +649,9 @@ class ClientOrder {
       serviceFee: serviceFee ?? this.serviceFee,
       collectFee: collectFee ?? this.collectFee,
       promoCode: promoCode ?? this.promoCode,
+      promoDiscount: promoDiscount ?? this.promoDiscount,
+      promoScope: promoScope ?? this.promoScope,
+      promoStoreName: promoStoreName ?? this.promoStoreName,
       restaurantName: restaurantName ?? this.restaurantName,
       storeNames: storeNames ?? this.storeNames,
       itemCount: itemCount ?? this.itemCount,

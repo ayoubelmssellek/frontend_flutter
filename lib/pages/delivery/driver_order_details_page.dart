@@ -18,6 +18,7 @@ import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/utils/promo_pricing.dart';
 import 'package:food_app/utils/whole_dirham.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
@@ -1344,7 +1345,16 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                 const Divider(),
 
                 // Order Totals Breakdown
-                Column(
+                Builder(
+                  builder: (context) {
+                    final promoLines = PromoPriceLines.of(
+                      subtotal: order.subtotalPrice,
+                      discountAmount: order.discountAmount,
+                      promoDiscount: order.promoDiscount,
+                      promoScope: order.promoScope,
+                      promoStoreName: order.promoStoreName,
+                    );
+                    return Column(
                   children: [
                     // Subtotal
                     Padding(
@@ -1353,12 +1363,12 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            order.discountAmount > 0
+                            promoLines.discount > 0
                                 ? 'order_details_page.subtotal_before_discount'
                                       .tr()
                                 : 'order_details_page.subtotal'.tr(),
                           ),
-                          Text('${order.subtotalPrice.mad} MAD'),
+                          Text('${promoLines.subtotal.mad} MAD'),
                         ],
                       ),
                     ),
@@ -1401,7 +1411,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
 
                     // Discount (if any)
-                    if (order.discountAmount > 0)
+                    if (promoLines.discount > 0)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(
@@ -1412,7 +1422,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                               style: const TextStyle(color: Colors.green),
                             ),
                             Text(
-                              '-${order.discountAmount.mad} MAD',
+                              '-${promoLines.discount.mad} MAD',
                               style: const TextStyle(color: Colors.green),
                             ),
                           ],
@@ -1446,7 +1456,9 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                                 ),
                               ),
                               child: Text(
-                                'order_details_page.promo_code_used'.tr(),
+                                promoLines.appliesTo.isEmpty
+                                    ? order.promoCode!.trim()
+                                    : '${order.promoCode!.trim()} · ${promoLines.appliesTo}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.green,
@@ -1485,6 +1497,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
                       ),
                     ),
                   ],
+                    );
+                  },
                 ),
               ],
             ),

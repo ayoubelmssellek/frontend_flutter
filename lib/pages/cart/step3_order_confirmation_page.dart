@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:food_app/providers/order_providers.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/promo_pricing.dart';
 import 'package:food_app/utils/whole_dirham.dart';
 
 String _tr(String key, String fallback) {
@@ -114,10 +115,18 @@ class _Step3OrderConfirmationPageState
     final promoCode = (pricing['promo_code'] ?? order['promo_code'])
         ?.toString()
         .trim();
-    final hasDiscount =
-        discountAmount > 0 ||
-        (discountPercent != null && discountPercent > 0) ||
-        (oldTotal != null && oldTotal > 0 && oldTotal > totalAmount);
+    final promoLines = PromoPriceLines.of(
+      subtotal: subtotal ?? 0,
+      discountAmount: discountAmount,
+      promoDiscount:
+          _parseDouble(pricing['promo_discount'] ?? order['promo_discount']) ??
+          0,
+      promoScope: (pricing['promo_scope'] ?? order['promo_scope'])?.toString(),
+      promoStoreName: (pricing['promo_store_name'] ?? order['promo_store_name'])
+          ?.toString(),
+    );
+    final shownSubtotal = subtotal == null ? null : promoLines.subtotal;
+    final shownDiscount = promoLines.discount;
 
     return Scaffold(
       backgroundColor: greyBg,
@@ -277,15 +286,15 @@ class _Step3OrderConfirmationPageState
                       _tr('order_confirmation.items_count', 'عدد المنتجات'),
                       '$realItemCount ${'common.products'.tr()}',
                     ),
-                    if (subtotal != null && subtotal > 0)
+                    if (shownSubtotal != null && shownSubtotal > 0)
                       _buildSummaryRow(
-                        hasDiscount
+                        shownDiscount > 0
                             ? _tr(
                                 'price_breakdown.subtotal_before_discount',
                                 'Subtotal before discounts',
                               )
                             : _tr('price_breakdown.subtotal', 'المجموع الفرعي'),
-                        '${subtotal.mad} ${'common.currency'.tr()}',
+                        '${shownSubtotal.mad} ${'common.currency'.tr()}',
                       ),
                     if (deliveryFee != null && deliveryFee > 0)
                       _buildSummaryRow(
@@ -302,10 +311,10 @@ class _Step3OrderConfirmationPageState
                         _tr('price_breakdown.collect_fee', 'رسوم الشراء'),
                         '${collectFee.mad} ${'common.currency'.tr()}',
                       ),
-                    if (discountAmount > 0)
+                    if (shownDiscount > 0)
                       _buildSummaryRow(
                         _tr('price_breakdown.discount', 'Discount'),
-                        '-${discountAmount.mad} ${'common.currency'.tr()}',
+                        '-${shownDiscount.mad} ${'common.currency'.tr()}',
                       ),
                     if (discountPercent != null && discountPercent > 0)
                       _buildSummaryRow(
@@ -316,6 +325,11 @@ class _Step3OrderConfirmationPageState
                       _buildSummaryRow(
                         _tr('checkout.promo_code', 'Promo code'),
                         promoCode,
+                      ),
+                    if (promoLines.appliesTo.isNotEmpty)
+                      _buildSummaryRow(
+                        _tr('checkout.promo_applies_to', 'Applies to'),
+                        promoLines.appliesTo,
                       ),
                     const SizedBox(height: 10),
                     // Total price prominently

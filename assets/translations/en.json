@@ -21,6 +21,10 @@
   "checkout.invalid_promo": "Promo code is invalid or expired",
   "checkout.promo_removed": "Promo code removed",
   "checkout.promo_empty": "Enter a promo code first",
+  "checkout.promo_on_store": "On {store} products only. Delivery fees stay full.",
+  "checkout.promo_on_all_products": "On all products, not on delivery fees.",
+  "checkout.promo_all_products": "All products",
+  "checkout.promo_applies_to": "Applies to",
   "checkout.apply_promo_before_order": "Please apply or remove the promo code before creating the order.",
   "promo_deeplink": {
     "title": "Promo Code Ready",

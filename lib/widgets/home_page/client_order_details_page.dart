@@ -14,6 +14,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/utils/product_pricing.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
+import 'package:food_app/utils/promo_pricing.dart';
 import 'package:food_app/utils/whole_dirham.dart';
 
 class OrderDetailsPage extends ConsumerStatefulWidget {
@@ -1368,8 +1369,15 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
 
   Widget _buildSummaryCard() {
     final currency = orderTr('currency.dh', 'DH');
-    final subtotal = _currentOrder.subtotalPrice > 0
-        ? _currentOrder.subtotalPrice
+    final promoLines = PromoPriceLines.of(
+      subtotal: _currentOrder.subtotalPrice,
+      discountAmount: _currentOrder.discountAmount,
+      promoDiscount: _currentOrder.promoDiscount,
+      promoScope: _currentOrder.promoScope,
+      promoStoreName: _currentOrder.promoStoreName,
+    );
+    final subtotal = promoLines.subtotal > 0
+        ? promoLines.subtotal
         : _currentOrder.totalPrice;
 
     return Container(
@@ -1381,7 +1389,7 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
       child: Column(
         children: [
           _buildSummaryRow(
-            _currentOrder.discountAmount > 0
+            promoLines.discount > 0
                 ? orderTr(
                     'order.subtotal_before_discount',
                     'Subtotal before discounts',
@@ -1406,11 +1414,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
               '${_currentOrder.collectFee.mad} $currency',
             ),
           ],
-          if (_currentOrder.discountAmount > 0) ...[
+          if (promoLines.discount > 0) ...[
             const SizedBox(height: 10),
             _buildSummaryRow(
               orderTr('order.discount', 'Discount'),
-              '-${_currentOrder.discountAmount.mad} $currency',
+              '-${promoLines.discount.mad} $currency',
               valueColor: Colors.green.shade700,
             ),
           ],
@@ -1419,6 +1427,14 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             _buildSummaryRow(
               orderTr('order.promo_code', 'Promo code'),
               _currentOrder.promoCode!.trim(),
+              valueColor: Colors.green.shade700,
+            ),
+          ],
+          if (promoLines.appliesTo.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _buildSummaryRow(
+              orderTr('checkout.promo_applies_to', 'Applies to'),
+              promoLines.appliesTo,
               valueColor: Colors.green.shade700,
             ),
           ],

@@ -22,6 +22,7 @@ class PriceBreakdownCard extends StatefulWidget {
   final double discountAmount;
   final double? totalOverride;
   final String? appliedPromoCode;
+  final String? promoScopeNote;
   final bool promoValidated;
   final bool showDeliveryOptions;
   final String? selectedDeliveryOption;
@@ -43,6 +44,7 @@ class PriceBreakdownCard extends StatefulWidget {
     this.discountAmount = 0.0,
     this.totalOverride,
     this.appliedPromoCode,
+    this.promoScopeNote,
     this.promoValidated = false,
     this.showDeliveryOptions = false,
     this.selectedDeliveryOption,
@@ -276,6 +278,17 @@ class _PriceBreakdownCardState extends State<PriceBreakdownCard> {
                     ),
                   ],
                 ),
+                if ((widget.promoScopeNote ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.promoScopeNote!.trim(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.green.shade800,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Align(
                   alignment: Alignment.centerRight,

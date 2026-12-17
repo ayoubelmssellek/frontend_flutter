@@ -38,6 +38,7 @@ import 'package:food_app/pages/service_requests/service_request_chat_page.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_list_shell.dart';
 import 'package:food_app/pages/delivery/widgets/available_orders_states.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:food_app/utils/promo_pricing.dart';
 import 'package:food_app/utils/whole_dirham.dart';
 
 
@@ -255,6 +256,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
               'collect_fee': data['collect_fee'],
               'total_price': data['total_price'],
               'promo_code': data['promo_code'],
+              'promo_discount': data['promo_discount'],
+              'promo_scope': data['promo_scope'],
+              'promo_store_name': data['promo_store_name'],
+              'item_offer_discount': data['item_offer_discount'],
             },
       'items': _itemsForLiveCard(data),
       'item_count': data['item_count'],
@@ -1558,8 +1563,19 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                     const SizedBox(height: 16),
                     const Divider(),
                     const SizedBox(height: 8),
+                    Builder(
+                      builder: (context) {
+                        final promoLines = PromoPriceLines.of(
+                          subtotal: order.subtotalPrice,
+                          discountAmount: order.discountAmount,
+                          promoDiscount: order.promoDiscount,
+                          promoScope: order.promoScope,
+                          promoStoreName: order.promoStoreName,
+                        );
+                        return Column(
+                          children: [
                     _buildPriceRow(
-                      order.discountAmount > 0
+                      promoLines.discount > 0
                           ? _trSafe(
                               'order_details_page.subtotal_before_discount',
                               fallback: 'Subtotal before discounts',
@@ -1568,7 +1584,7 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                               'order_details_page.subtotal',
                               fallback: 'Subtotal',
                             ),
-                      '${order.subtotalPrice.mad} MAD',
+                      '${promoLines.subtotal.mad} MAD',
                     ),
                     _buildPriceRow(
                       _trSafe(
@@ -1584,13 +1600,13 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       ),
                       '${order.serviceFee.mad} MAD',
                     ),
-                    if (order.discountAmount > 0)
+                    if (promoLines.discount > 0)
                       _buildPriceRow(
                         _trSafe(
                           'order_details_page.discount',
                           fallback: 'Discount',
                         ),
-                        '-${order.discountAmount.mad} MAD',
+                        '-${promoLines.discount.mad} MAD',
                         valueColor: Colors.green,
                       ),
                     if ((order.promoCode ?? '').trim().isNotEmpty)
@@ -1599,10 +1615,9 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            _trSafe(
-                              'order.promo_code_used',
-                              fallback: 'Promo code used',
-                            ),
+                            promoLines.appliesTo.isEmpty
+                                ? order.promoCode!.trim()
+                                : '${order.promoCode!.trim()} · ${promoLines.appliesTo}',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1617,6 +1632,10 @@ class _AvailableOrdersPageState extends ConsumerState<AvailableOrdersPage>
                       '${order.totalPrice.mad} MAD',
                       bold: true,
                       valueColor: AppColors.primary,
+                    ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                   const SizedBox(height: 20),

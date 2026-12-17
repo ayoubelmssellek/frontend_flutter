@@ -26,6 +26,7 @@ import 'package:food_app/widgets/checkout/user_info_card.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
 import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/utils/promo_pricing.dart';
 import 'package:food_app/services/analytics_service.dart';
 import 'package:food_app/services/feature_flags_service.dart';
 
@@ -252,6 +253,10 @@ class _Step2PaymentReviewPageState
               discountAmount: _promoResult?.discountAmount ?? 0.0,
               totalOverride: _promoResult?.total,
               appliedPromoCode: _promoResult?.code,
+              promoScopeNote: promoScopeLine(
+                _promoResult?.scope,
+                _promoResult?.storeName,
+              ),
               promoValidated: _promoResult?.validated ?? false,
                   showDeliveryOptions: allowChooseDriver,
               selectedDeliveryOption: _selectedDeliveryOption,
@@ -1236,6 +1241,8 @@ class _PromoResult {
   final double? serviceFee;
   final double? total;
   final double discountAmount;
+  final String? scope;
+  final String? storeName;
 
   const _PromoResult({
     required this.code,
@@ -1245,6 +1252,8 @@ class _PromoResult {
     this.serviceFee,
     this.total,
     this.discountAmount = 0.0,
+    this.scope,
+    this.storeName,
   });
 }
 
@@ -1346,6 +1355,7 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
       'code': code,
       'subtotal': cartService.subtotal,
       'business_owner_ids': businessOwnerIds,
+      'store_subtotals': cartService.storeProductSubtotals(),
     });
 
     if (!mounted) return;
@@ -1357,6 +1367,8 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
       final sv = _pd(pricing['service_fee']);
       final t = _pd(pricing['total_price']);
       final disc = _pd(pricing['discount_amount']);
+      final scope = pricing['promo_scope']?.toString();
+      final storeName = pricing['promo_store_name']?.toString();
 
       final result = _PromoResult(
         code: code,
@@ -1366,6 +1378,8 @@ class _PromoCodeSectionState extends ConsumerState<_PromoCodeSection> {
         serviceFee: sv > 0 ? sv : null,
         total: t > 0 ? t : null,
         discountAmount: disc,
+        scope: scope,
+        storeName: storeName,
       );
       setState(() {
         _isApplying = false;

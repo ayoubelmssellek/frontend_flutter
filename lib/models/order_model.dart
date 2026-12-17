@@ -32,6 +32,9 @@ class Order {
   final double serviceFee;
   final double collectFee;
   final String? promoCode;
+  final double promoDiscount;
+  final String? promoScope;
+  final String? promoStoreName;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? acceptedDate;
@@ -65,6 +68,9 @@ class Order {
     this.serviceFee = 0.0,
     this.collectFee = 0.0,
     this.promoCode,
+    this.promoDiscount = 0.0,
+    this.promoScope,
+    this.promoStoreName,
     this.createdAt,
     this.updatedAt,
     this.acceptedDate,
@@ -217,6 +223,15 @@ class Order {
         promoCode: _parseNullableString(
           pricing['promo_code'] ?? json['promo_code'],
         ),
+        promoDiscount: _parseDouble(
+          pricing['promo_discount'] ?? json['promo_discount'],
+        ),
+        promoScope: _parseNullableString(
+          pricing['promo_scope'] ?? json['promo_scope'],
+        ),
+        promoStoreName: _parseNullableString(
+          pricing['promo_store_name'] ?? json['promo_store_name'],
+        ),
         createdAt: json['created_at'] != null
             ? DateTime.parse(json['created_at'])
             : null,
@@ -303,6 +318,15 @@ class Order {
         promoCode: _parseNullableString(
           pricing['promo_code'] ?? json['promo_code'],
         ),
+        promoDiscount: _parseDouble(
+          pricing['promo_discount'] ?? json['promo_discount'],
+        ),
+        promoScope: _parseNullableString(
+          pricing['promo_scope'] ?? json['promo_scope'],
+        ),
+        promoStoreName: _parseNullableString(
+          pricing['promo_store_name'] ?? json['promo_store_name'],
+        ),
         createdAt: json['created_at'] != null
             ? DateTime.parse(json['created_at'])
             : null,
@@ -354,6 +378,9 @@ class Order {
         'collect_fee': collectFee,
         'total_price': totalPrice,
         'promo_code': promoCode,
+        'promo_discount': promoDiscount,
+        'promo_scope': promoScope,
+        'promo_store_name': promoStoreName,
       },
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
@@ -387,6 +414,9 @@ class Order {
     double? serviceFee,
     double? collectFee,
     String? promoCode,
+    double? promoDiscount,
+    String? promoScope,
+    String? promoStoreName,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? acceptedDate,
@@ -417,6 +447,9 @@ class Order {
       serviceFee: serviceFee ?? this.serviceFee,
       collectFee: collectFee ?? this.collectFee,
       promoCode: promoCode ?? this.promoCode,
+      promoDiscount: promoDiscount ?? this.promoDiscount,
+      promoScope: promoScope ?? this.promoScope,
+      promoStoreName: promoStoreName ?? this.promoStoreName,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       acceptedDate: acceptedDate ?? this.acceptedDate,
