@@ -148,40 +148,24 @@ double computeDeliveryFee({
   return wholeDirham(distanceOrBase + extra).toDouble();
 }
 
-/// Helper to get delivery fee with fallback defaults (no distance → base min).
-double getDeliveryFee(
+/// Delivery fee from the dashboard row. No distance uses that base.
+/// Returns null until `base_delivery_fee` has arrived. Does not invent a fee.
+double? getDeliveryFee(
   AsyncValue<Map<String, dynamic>> feesAsync,
   int numberOfShops, {
   double distanceKm = 0.0,
 }) {
-  return feesAsync.when(
-    data: (result) {
-      final data = _extractFeesData(result);
-      final base = (data?['base_delivery_fee'] ?? 8.0).toDouble();
-      final perKm = (data?['per_km_fee'] ?? 2.6).toDouble();
-      final additional = (data?['additional_shop_fee'] ?? 3.0).toDouble();
-      return computeDeliveryFee(
-        baseMin: base,
-        perKm: perKm,
-        additionalShop: additional,
-        numberOfShops: numberOfShops,
-        distanceKm: distanceKm,
-      );
-    },
-    loading: () => computeDeliveryFee(
-      baseMin: 8.0,
-      perKm: 2.6,
-      additionalShop: 3.0,
-      numberOfShops: numberOfShops,
-      distanceKm: distanceKm,
-    ),
-    error: (error, stack) => computeDeliveryFee(
-      baseMin: 8.0,
-      perKm: 2.6,
-      additionalShop: 3.0,
-      numberOfShops: numberOfShops,
-      distanceKm: distanceKm,
-    ),
+  final data = feesAsync.whenOrNull(data: _extractFeesData);
+  final base = data?['base_delivery_fee'];
+  if (base is! num) return null;
+  final perKm = data?['per_km_fee'];
+  final additional = data?['additional_shop_fee'];
+  return computeDeliveryFee(
+    baseMin: base.toDouble(),
+    perKm: perKm is num ? perKm.toDouble() : 0,
+    additionalShop: additional is num ? additional.toDouble() : 0,
+    numberOfShops: numberOfShops,
+    distanceKm: distanceKm,
   );
 }
 
@@ -254,7 +238,10 @@ CheckoutFeeSnapshot resolveCheckoutFees({
   Map<int, int> variableItemCounts = const {},
   CheckoutFeeSnapshot? previous,
 }) {
-  final dashboardDelivery = getDeliveryFee(feesAsync, numberOfShops);
+  final quotedDelivery = getDeliveryFee(feesAsync, numberOfShops);
+  final dashboardDelivery = quotedDelivery ?? 0.0;
+  final waitingForDashboardFee =
+      numberOfShops >= 1 && quotedDelivery == null;
   final dashboardService = getServiceFee(feesAsync);
   final feesData = feesAsync.whenOrNull(data: _extractFeesData);
   final baseFromConfig =
@@ -308,7 +295,7 @@ CheckoutFeeSnapshot resolveCheckoutFees({
       deliveryFee: numberOfShops < 1 ? 0.0 : dashboardDelivery,
       serviceFee: numberOfShops < 1 ? 0.0 : dashboardService,
       collectFee: numberOfShops < 1 ? 0.0 : dashboardCollect,
-      isLoading: false,
+      isLoading: waitingForDashboardFee,
       isExact: false,
       needsAddress: numberOfShops >= 1,
       baseDeliveryFee: baseFromConfig,
@@ -413,12 +400,12 @@ CheckoutFeeSnapshot resolveCheckoutFees({
     return snap;
   }
 
-  // Quote failed → dashboard minimum.
+  // Quote failed → dashboard base, once that row has arrived.
   final snap = CheckoutFeeSnapshot(
     deliveryFee: dashboardDelivery,
     serviceFee: dashboardService,
     collectFee: dashboardCollect,
-    isLoading: false,
+    isLoading: waitingForDashboardFee,
     isExact: false,
     needsAddress: false,
     baseDeliveryFee: baseFromConfig,
