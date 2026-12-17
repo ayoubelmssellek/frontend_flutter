@@ -50,6 +50,7 @@ class UniqqueMarketPage extends ConsumerStatefulWidget {
 
 class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
   String? _routeId;
+  bool _openedSharedProduct = false;
 
   @override
   void initState() {
@@ -63,16 +64,11 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
       );
       ActiveRoute.enter(_routeId!);
     }
-    final product = widget.initialProduct;
-    if (product != null && widget.shop != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        openMarketProductModal(
-          context,
-          product: product,
-          shop: widget.shop!,
-          ref: ref,
-        );
+    final sharedId = (widget.initialProductId ?? '').trim();
+    if (widget.shop != null &&
+        (widget.initialProduct != null || sharedId.isNotEmpty)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await _openSharedProduct();
       });
     }
     // Always re-fetch store card on open (dashboard edits must not stay stuck).
@@ -101,6 +97,60 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
     final routeId = _routeId;
     if (routeId != null) ActiveRoute.leave(routeId);
     super.dispose();
+  }
+
+  /// A WhatsApp product link only has the id. Search already passes the product.
+  Future<void> _openSharedProduct() async {
+    if (_openedSharedProduct || !mounted) return;
+    final shop = widget.shop;
+    if (shop == null) return;
+
+    Map<String, dynamic>? product = widget.initialProduct == null
+        ? null
+        : Map<String, dynamic>.from(widget.initialProduct!);
+    if (product == null) {
+      final productId = (widget.initialProductId ?? '').trim();
+      if (productId.isEmpty) return;
+      try {
+        final result = await ref.read(
+          businessProductsProvider(shop.id.toString()).future,
+        );
+        if (!mounted) return;
+        final raw = (result['success'] == true && result['data'] is List)
+            ? result['data'] as List<dynamic>
+            : const <dynamic>[];
+        product = _productById(raw, productId);
+      } catch (_) {
+        return;
+      }
+    }
+
+    if (product == null || !mounted || _openedSharedProduct) return;
+    _openedSharedProduct = true;
+    openMarketProductModal(
+      context,
+      product: product,
+      shop: shop,
+      ref: ref,
+    );
+  }
+
+  Map<String, dynamic>? _productById(List<dynamic> products, String productId) {
+    for (final item in products) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      if (map['id']?.toString() == productId) return map;
+      final children = map['child_products'];
+      if (children is! List) continue;
+      for (final child in children) {
+        if (child is! Map) continue;
+        final childMap = Map<String, dynamic>.from(child);
+        if (childMap['id']?.toString() != productId) continue;
+        childMap['product_name'] ??= childMap['name'];
+        return childMap;
+      }
+    }
+    return null;
   }
 
   Future<void> _shareStore(Shop shop) async {

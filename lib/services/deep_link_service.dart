@@ -109,7 +109,7 @@ class DeepLinkService {
     );
   }
 
-  Future<void> _handle(Uri uri, {required bool coldStart}) async {
+  Future<void> _handle(Uri uri, {required bool coldStart, int attempt = 0}) async {
     final signature = _normalizeUriSignature(uri);
     final now = DateTime.now();
 
@@ -124,15 +124,21 @@ class DeepLinkService {
       return;
     }
 
+    final context = navigatorKey.currentContext;
+    if (context == null) {
+      if (attempt < 10) {
+        Future<void>.delayed(const Duration(milliseconds: 250), () {
+          _handle(uri, coldStart: coldStart, attempt: attempt + 1);
+        });
+      }
+      return;
+    }
+
     _isHandlingLink = true;
     _lastHandledSignature = signature;
     _lastHandledAt = now;
 
     try {
-      final context = navigatorKey.currentContext;
-      if (context == null) {
-        return;
-      }
 
       final isMaintenanceBlocked =
           await AppInitializationService.blockIfMaintenanceMode(
