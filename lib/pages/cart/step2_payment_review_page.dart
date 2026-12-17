@@ -256,6 +256,7 @@ class _Step2PaymentReviewPageState
               promoScopeNote: promoScopeLine(
                 _promoResult?.scope,
                 _promoResult?.storeName,
+                amount: _promoResult?.discountAmount ?? 0,
               ),
               promoValidated: _promoResult?.validated ?? false,
                   showDeliveryOptions: allowChooseDriver,

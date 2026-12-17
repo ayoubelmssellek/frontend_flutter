@@ -756,8 +756,11 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
     required String storeLogoUrl,
     required List<Widget> children,
     required double subtotal,
+    double promoOff = 0,
+    String? promoCode,
   }) {
     final resolvedLogoUrl = _resolveImageUrl(storeLogoUrl);
+    final off = promoOff > subtotal ? subtotal : promoOff;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -843,6 +846,8 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
           ),
           const SizedBox(height: 10),
           ...children,
+          if (off > 0)
+            StorePayPanel(products: subtotal, off: off, code: promoCode),
         ],
       ),
     );
@@ -983,6 +988,13 @@ class _OrderDetailsPageState extends ConsumerState<OrderDetailsPage> {
             storeLogoUrl: storeLogos[entry.key] ?? '',
             children: entry.value,
             subtotal: storeTotals[entry.key] ?? 0,
+            promoOff: promoOffForStore(
+              storeName: entry.key,
+              promoScope: order.promoScope,
+              promoStoreName: order.promoStoreName,
+              promoDiscount: order.promoDiscount,
+            ),
+            promoCode: order.promoCode,
           ),
         )
         .toList();
