@@ -59,8 +59,11 @@ class ServiceRequestTripMapPage extends StatefulWidget {
       _ServiceRequestTripMapPageState();
 }
 
-class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage> {
+class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage>
+    with WidgetsBindingObserver {
   GoogleMapController? _controller;
+  int _googleMapGeneration = 0;
+  bool _mapSurfaceLost = false;
   LatLng? _me;
   BitmapDescriptor? _fromIcon;
   BitmapDescriptor? _toIcon;
@@ -75,7 +78,26 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadDriver();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _mapSurfaceLost = true;
+    }
+    if (state == AppLifecycleState.resumed && _mapSurfaceLost) {
+      _mapSurfaceLost = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _googleMapGeneration++;
+          _controller = null;
+        });
+      });
+    }
   }
 
   @override
@@ -259,6 +281,7 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
     super.dispose();
   }
@@ -411,6 +434,7 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage> {
       body: Stack(
         children: [
           GoogleMap(
+            key: ValueKey('trip_map_$_googleMapGeneration'),
             initialCameraPosition: CameraPosition(
               target: _initialTarget,
               zoom: 13,

@@ -122,6 +122,29 @@ class NotificationNavigationService {
     return false;
   }
 
+  /// A tap that brings the app back from Google Maps must wait until the
+  /// activity is resumed. Navigating on the dead map surface leaves a black
+  /// screen.
+  static Future<void> _waitUntilAppVisible() async {
+    final binding = WidgetsBinding.instance;
+    final state = binding.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) {
+      final done = Completer<void>();
+      late final WidgetsBindingObserver observer;
+      observer = _LifecycleResumeObserver(() {
+        if (!done.isCompleted) done.complete();
+      });
+      binding.addObserver(observer);
+      try {
+        await done.future.timeout(const Duration(seconds: 4));
+      } catch (_) {
+      } finally {
+        binding.removeObserver(observer);
+      }
+    }
+    await binding.endOfFrame;
+  }
+
   static Future<void> _go({
     required GlobalKey<NavigatorState> navigatorKey,
     required Map<String, dynamic> data,
@@ -129,6 +152,7 @@ class NotificationNavigationService {
   }) {
     var attempt = 0;
     Future<void> navigate() async {
+      await _waitUntilAppVisible();
       final navigator = navigatorKey.currentState;
       final context = navigatorKey.currentContext;
       if (navigator == null || context == null || !context.mounted) {
@@ -666,5 +690,16 @@ class _OpenedDriverSearchState extends State<_OpenedDriverSearch> {
   @override
   Widget build(BuildContext context) {
     return ServiceRequestWaitingPage(request: widget.request);
+  }
+}
+
+class _LifecycleResumeObserver with WidgetsBindingObserver {
+  _LifecycleResumeObserver(this.onResumed);
+
+  final VoidCallback onResumed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) onResumed();
   }
 }

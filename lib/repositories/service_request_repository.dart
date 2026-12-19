@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:food_app/core/api_client.dart';
+import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/utils/whole_dirham.dart';
@@ -105,6 +106,7 @@ class ServiceRequestRepository {
     required double latitude,
     required double longitude,
   }) async {
+    await TokenRefreshService.ensureFreshToken();
     final result = await _wrap(
       () => ApiClient.dio.post(
         '/service-requests/trip-fee-preview',
@@ -123,7 +125,37 @@ class ServiceRequestRepository {
       result['distance_km'] = _toDouble(map['distance_km']);
       result['estimate_only'] = map['estimate_only'] == true;
     }
+    if (result['success'] == true && result['delivery_fee'] != null) {
+      return result;
+    }
+
+    // Km preview failed → dashboard base + service, same as a normal-order fallback.
+    final fallback = await _tripDashboardFallback();
+    if (fallback != null) return fallback;
     return result;
+  }
+
+  /// Dashboard base + service for the create screen. Null when those rates are missing.
+  Future<Map<String, dynamic>?> _tripDashboardFallback() async {
+    try {
+      final feesRes = await _wrap(() => ApiClient.dio.get('/delivery-fees'));
+      if (feesRes['success'] != true) return null;
+      dynamic data = feesRes['data'];
+      if (data is Map && data['data'] is Map) data = data['data'];
+      if (data is! Map) return null;
+      final delivery = _toDouble(data['base_delivery_fee']);
+      if (delivery == null) return null;
+      final service = _toDouble(data['service_fee']) ?? 0;
+      return {
+        'success': true,
+        'delivery_fee': wholeDirham(delivery).toDouble(),
+        'service_fee': wholeDirham(service).toDouble(),
+        'distance_km': 0,
+        'fee_source': 'dashboard_fallback',
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
   double? _toDouble(dynamic v) {

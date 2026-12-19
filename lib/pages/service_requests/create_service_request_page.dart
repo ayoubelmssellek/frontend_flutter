@@ -1055,7 +1055,7 @@ class _TripFeeBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.hairlineSoft),
       ),
-      child: loading
+      child: loading || deliveryFee == null
           ? Text(
               srTr('delivery_fee_calculating', 'Calculating delivery…'),
               style: const TextStyle(

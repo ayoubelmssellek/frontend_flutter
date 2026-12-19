@@ -84,8 +84,11 @@ class DriverTrackingMapPage extends ConsumerStatefulWidget {
       _DriverTrackingMapPageState();
 }
 
-class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
+class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage>
+    with WidgetsBindingObserver {
   GoogleMapController? _controller;
+  int _googleMapGeneration = 0;
+  bool _mapSurfaceLost = false;
   Set<Polyline> _polylines = {};
   List<LatLng> _decodedRoadPoints = [];
   LatLng? _initialCenter;
@@ -146,6 +149,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _routeId = ActiveRoute.orderTracking(widget.orderId);
     ActiveRoute.enter(_routeId);
     FeatureFlagsService.instance.addListener(_onFlagsChanged);
@@ -182,9 +186,28 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     ActiveRoute.leave(_routeId);
     FeatureFlagsService.instance.removeListener(_onFlagsChanged);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _mapSurfaceLost = true;
+    }
+    if (state == AppLifecycleState.resumed && _mapSurfaceLost) {
+      _mapSurfaceLost = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _googleMapGeneration++;
+          _controller = null;
+        });
+      });
+    }
   }
 
   @override
@@ -667,6 +690,7 @@ class _DriverTrackingMapPageState extends ConsumerState<DriverTrackingMapPage> {
           return Stack(
             children: [
               GoogleMap(
+                key: ValueKey('tracking_map_$_googleMapGeneration'),
                 initialCameraPosition: CameraPosition(
                   target: markerPos ?? _initialCenter ?? _fallbackCenter,
                   zoom: 15,

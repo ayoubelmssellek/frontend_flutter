@@ -79,6 +79,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   bool _isWaitingForGPS = false;
   bool _locationRequestInProgress = false;
   int _googleMapGeneration = 0;
+  bool _mapSurfaceLost = false;
 
   // Route info
   Set<Polyline> _polylines = {};
@@ -187,8 +188,17 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
 
-    if (state == AppLifecycleState.resumed && _isWaitingForGPS) {
-      // Rebuild map after settings — avoids EGL_BAD_ACCESS black screen on Android.
+    // Opening Google Maps, or leaving the app, drops the Android map surface.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _mapSurfaceLost = true;
+    }
+
+    if (state == AppLifecycleState.resumed &&
+        (_mapSurfaceLost || _isWaitingForGPS)) {
+      // Rebuild map after Google Maps / settings — avoids EGL_BAD_ACCESS
+      // black screen on Android.
+      _mapSurfaceLost = false;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         if (_locationRequestInProgress) return;
@@ -198,7 +208,15 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
         });
         await Future<void>.delayed(const Duration(milliseconds: 150));
         if (!mounted) return;
-        await _checkAndFetchLocation();
+        if (_isWaitingForGPS) {
+          await _checkAndFetchLocation();
+          return;
+        }
+        if (_myLocation != null) {
+          _applyNavigationCameraIfNeeded(forceUpdate: true, immediate: true);
+        } else {
+          _fitCamera();
+        }
       });
     }
   }
