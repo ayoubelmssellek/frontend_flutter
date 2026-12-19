@@ -1699,6 +1699,167 @@ class _ServiceRequestWaitingPageState
     super.dispose();
   }
 
+  Widget _requestSummary({
+    required bool compact,
+    required String tripLabel,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(14, compact ? 8 : 12, 14, compact ? 8 : 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.hairlineSoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            srTr('waiting_your_request', 'Your request'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _request.description,
+            maxLines: compact ? 2 : 4,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.start,
+            textDirection: srTextDirection(context),
+            style: TextStyle(
+              fontSize: compact ? 13 : 15,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
+          ),
+          if (_request.handlingLabels.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            HandlingLabelChips(labels: _request.handlingLabels),
+          ],
+          if ((_request.clientOfferAmount ?? 0) > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              srTr(
+                'faster_accept_amount',
+                'Added for a faster accept',
+              ),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.muted,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${_moneyLabel(_request.clientOfferAmount!)} ${srTr('currency_short', 'DH')}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+            if ((((_request.deliveryFee ?? 0) - _request.handlingFee)
+                        .clamp(0, double.infinity) +
+                    (_request.serviceFee ?? 0)) >
+                0) ...[
+              const SizedBox(height: 8),
+              Text(
+                srTr('row_delivery_fee', 'Delivery fee'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${_moneyLabel(((_request.deliveryFee ?? 0) - _request.handlingFee).clamp(0, double.infinity) + (_request.serviceFee ?? 0))} ${srTr('currency_short', 'DH')}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
+            ],
+            if (_request.handlingFee > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                srTr('handling_fee', 'Handling fee'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${_moneyLabel(_request.handlingFee)} ${srTr('currency_short', 'DH')}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
+            ],
+            if (_request.clientPayTotal != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${srTr('you_pay', 'You pay')} ${_moneyLabel(_request.clientPayTotal!)} ${srTr('currency_short', 'DH')}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ],
+          if (tripLabel.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.place_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    tripLabel,
+                    textAlign: TextAlign.start,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _offerCard(ServiceRequestQuote offer) {
+    final clientPrice = _request.clientOfferAmount ?? 0;
+    return _DriverPriceCard(
+      offer: offer,
+      acceptedYourPrice:
+          clientPrice > 0 && (offer.itemsAmount - clientPrice).abs() < 0.01,
+      busy: _actingQuoteId == offer.id,
+      locked: _actingQuoteId != null,
+      onDecline: () => _denyOffer(offer),
+      onAccept: () => _acceptOffer(offer),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cancelled = _cancelledFromRtdb || _request.isCancelled;
@@ -1711,6 +1872,7 @@ class _ServiceRequestWaitingPageState
       if (fromAddress.isNotEmpty) fromAddress,
       if (toAddress.isNotEmpty) toAddress,
     ].join(' → ');
+    final choosing = !cancelled && _offers.isNotEmpty;
 
     return Directionality(
       textDirection: srTextDirection(context),
@@ -1749,228 +1911,37 @@ class _ServiceRequestWaitingPageState
           ],
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              children: [
-                if (_offers.isEmpty) ...[
-                  const SizedBox(height: 8),
-                  ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.06).animate(
-                      CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+          child: choosing
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  children: [
+                    Text(
+                      srTr('choose_offer', 'Choose a driver'),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                        height: 1.25,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
+                    const SizedBox(height: 6),
+                    Text(
+                      srTr(
+                        'waiting_offers_pick_hint',
+                        'Pick one driver. The others are declined.',
                       ),
-                      child: Icon(
-                        cancelled
-                            ? Icons.cancel_outlined
-                            : Icons.delivery_dining_rounded,
-                        size: 32,
-                        color: AppColors.primary,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.body,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                ] else
-                  const SizedBox(height: 4),
-                Text(
-                  cancelled
-                      ? srTr('request_cancelled', 'This request was cancelled')
-                      : (_offers.isEmpty
-                          ? srTr(
-                              'waiting_offers',
-                              'Waiting for drivers…',
-                            )
-                          : srTr(
-                              'choose_offer',
-                              'Choose a driver',
-                            )),
-                  style: TextStyle(
-                    fontSize: _offers.isEmpty ? 20 : 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                    height: 1.25,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                if (!cancelled && _offers.isEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _offers.isEmpty
-                        ? srTr(
-                            'waiting_offers_hint',
-                            'Drivers can accept your price or send another. You choose one.',
-                          )
-                        : srTr(
-                            'waiting_offers_pick_hint',
-                            'Pick one driver. The others are declined.',
-                          ),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: AppColors.body,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(
-                    14,
-                    _offers.isEmpty ? 12 : 8,
-                    14,
-                    _offers.isEmpty ? 12 : 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.hairlineSoft),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        srTr('waiting_your_request', 'Your request'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _request.description,
-                        maxLines: _offers.isEmpty ? 4 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.start,
-                        textDirection: srTextDirection(context),
-                        style: TextStyle(
-                          fontSize: _offers.isEmpty ? 15 : 13,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      if (_request.handlingLabels.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        HandlingLabelChips(labels: _request.handlingLabels),
-                      ],
-                      if ((_request.clientOfferAmount ?? 0) > 0) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          srTr(
-                            'faster_accept_amount',
-                            'Added for a faster accept',
-                          ),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_moneyLabel(_request.clientOfferAmount!)} ${srTr('currency_short', 'DH')}',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                        if ((((_request.deliveryFee ?? 0) - _request.handlingFee)
-                                    .clamp(0, double.infinity) +
-                                (_request.serviceFee ?? 0)) >
-                            0) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            srTr('row_delivery_fee', 'Delivery fee'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_moneyLabel(((_request.deliveryFee ?? 0) - _request.handlingFee).clamp(0, double.infinity) + (_request.serviceFee ?? 0))} ${srTr('currency_short', 'DH')}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                        ],
-                        if (_request.handlingFee > 0) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            srTr('handling_fee', 'Handling fee'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_moneyLabel(_request.handlingFee)} ${srTr('currency_short', 'DH')}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                        ],
-                        if (_request.clientPayTotal != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            '${srTr('you_pay', 'You pay')} ${_moneyLabel(_request.clientPayTotal!)} ${srTr('currency_short', 'DH')}',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ],
-                      if (tripLabel.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.place_outlined,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                tripLabel,
-                                textAlign: TextAlign.start,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  height: 1.35,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (!cancelled) ...[
-                  const SizedBox(height: 16),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
+                    const SizedBox(height: 10),
+                    _requestSummary(compact: true, tripLabel: tripLabel),
+                    const SizedBox(height: 16),
+                    Text(
                       srTr('offers_title', 'Offers'),
                       style: const TextStyle(
                         fontSize: 14,
@@ -1978,11 +1949,93 @@ class _ServiceRequestWaitingPageState
                         color: AppColors.ink,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: _offers.isEmpty
-                        ? Center(
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < _offers.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      _offerCard(_offers[i]),
+                    ],
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 8),
+                      ScaleTransition(
+                        scale: Tween<double>(begin: 0.94, end: 1.06).animate(
+                          CurvedAnimation(
+                            parent: _pulse,
+                            curve: Curves.easeInOut,
+                          ),
+                        ),
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            cancelled
+                                ? Icons.cancel_outlined
+                                : Icons.delivery_dining_rounded,
+                            size: 32,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        cancelled
+                            ? srTr(
+                                'request_cancelled',
+                                'This request was cancelled',
+                              )
+                            : srTr(
+                                'waiting_offers',
+                                'Waiting for drivers…',
+                              ),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1.25,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (!cancelled) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          srTr(
+                            'waiting_offers_hint',
+                            'Drivers can accept your price or send another. You choose one.',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.4,
+                            color: AppColors.body,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      _requestSummary(compact: false, tripLabel: tripLabel),
+                      if (!cancelled) ...[
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            srTr('offers_title', 'Offers'),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: Center(
                             child: Text(
                               srTr(
                                 'no_offers_yet',
@@ -1990,42 +2043,25 @@ class _ServiceRequestWaitingPageState
                               ),
                               style: const TextStyle(color: AppColors.muted),
                             ),
-                          )
-                        : ListView.separated(
-                            itemCount: _offers.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (context, index) {
-                              final offer = _offers[index];
-                              final clientPrice =
-                                  _request.clientOfferAmount ?? 0;
-                              return _DriverPriceCard(
-                                offer: offer,
-                                acceptedYourPrice: clientPrice > 0 &&
-                                    (offer.itemsAmount - clientPrice).abs() <
-                                        0.01,
-                                busy: _actingQuoteId == offer.id,
-                                locked: _actingQuoteId != null,
-                                onDecline: () => _denyOffer(offer),
-                                onAccept: () => _acceptOffer(offer),
-                              );
-                            },
                           ),
+                        ),
+                      ] else ...[
+                        const Spacer(),
+                        Text(
+                          srTr(
+                            'request_cancelled',
+                            'This request was cancelled',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ] else ...[
-                  const Spacer(),
-                  Text(
-                    srTr('request_cancelled', 'This request was cancelled'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+                ),
         ),
       ),
     );
