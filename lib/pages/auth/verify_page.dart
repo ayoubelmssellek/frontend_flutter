@@ -258,6 +258,29 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
     }
   }
 
+  String _localizedOtpSendError(String? raw) {
+    final value = (raw ?? '').trim();
+    if (value.isEmpty) return tr('error.otp_send_failed');
+    if (value.contains('.') && !value.contains(' ')) {
+      final translated = value.tr();
+      if (translated != value) return translated;
+    }
+    return tr('error.otp_send_failed');
+  }
+
+  void _showOtpSendError(String? raw) {
+    if (!mounted || _sessionClosed) return;
+    final text = _localizedOtpSendError(raw);
+    setState(() => _errorMessage = text);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 8),
+      ),
+    );
+  }
+
   Future<void> _logFirebaseSend() async {
     try {
       await ApiClient.dio.post(
@@ -302,8 +325,13 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
       );
       final ok = response.data is Map && response.data['success'] == true;
       if (!ok) {
-        final msg = response.data is Map ? response.data['message'] : null;
-        return (msg is String && msg.isNotEmpty) ? msg : 'OTP send failed';
+        final data = response.data is Map ? response.data as Map : null;
+        final errorKey = (data?['error_key'] ?? data?['message_key'])?.toString();
+        if (errorKey != null && errorKey.isNotEmpty) return errorKey;
+        final msg = data?['message'];
+        return (msg is String && msg.isNotEmpty)
+            ? msg
+            : 'error.otp_send_failed';
       }
       // HTTP succeeded = SMS was accepted. Leaving the page is NOT a send failure.
       String used = provider ?? 'maileroo';
@@ -327,10 +355,14 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
     } on DioException catch (e) {
       final data = e.response?.data;
       final msg = data is Map ? data['message'] : null;
+      final errorKey = data is Map
+          ? (data['error_key'] ?? data['message_key'])?.toString()
+          : null;
+      if (errorKey != null && errorKey.isNotEmpty) return errorKey;
       if (msg is String && msg.isNotEmpty) return msg;
-      return 'OTP send failed (HTTP ${e.response?.statusCode ?? '?'})';
+      return 'error.otp_send_failed';
     } catch (e) {
-      return e.toString();
+      return 'error.otp_send_failed';
     }
   }
 
@@ -397,14 +429,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
     // Firebase failing is expected when we fall back — never toast Firebase's
     // error if Bird/Maileroo accepted the send.
     if (err != null && mounted && !_sessionClosed) {
-      setState(() => _errorMessage = err);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(err),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 8),
-        ),
-      );
+      _showOtpSendError(err);
     }
   }
 
@@ -459,8 +484,7 @@ class _VerifyPageState extends ConsumerState<VerifyPage> {
       // App/network bug — do NOT spend Bird/Maileroo credits.
       debugPrint('[OTP] Non-Firebase error, no paid fallback: $e');
       if (mounted && !_sessionClosed) {
-        setState(() => _errorMessage = e.toString());
-        MessageHandler.showMessage(context, 'error.otp_send_failed');
+        _showOtpSendError('error.otp_send_failed');
       }
     } finally {
       if (mounted && !_sessionClosed) {
@@ -1374,15 +1398,7 @@ Future<void> _handlePhoneChange(String firebaseUid) async {
       _clearOtpField();
       _otpFocusNode.requestFocus();
       } else if (!sent && mounted && !_sessionClosed) {
-        final err = fallbackErr ?? 'error.otp_send_failed';
-        setState(() => _errorMessage = err);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(err),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 8),
-          ),
-        );
+        _showOtpSendError(fallbackErr ?? 'error.otp_send_failed');
       }
     } catch (e) {
       if (mounted && !_sessionClosed) {

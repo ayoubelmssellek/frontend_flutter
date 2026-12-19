@@ -3,6 +3,7 @@ import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/pages/service_requests/service_request_trip_map_page.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/service_requests/handling_label_chips.dart';
 
 /// Driver-facing service request card — aligned with client active-card logic
 /// (status → headline / accent / CTA) and current request lifecycle.
@@ -412,6 +413,10 @@ class DriverServiceRequestCard extends StatelessWidget {
                           text: _preview,
                           collapsedLines: compact ? 1 : 2,
                         ),
+                ],
+                if (request.handlingLabels.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  HandlingLabelChips(labels: request.handlingLabels),
                 ],
 
                 if (!compact) ...[

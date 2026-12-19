@@ -72,6 +72,7 @@
 			<string>twitter</string>
 			<string>youtube</string>
 			<string>fb</string>
+			<string>comgooglemaps</string>
 		</array>
 		<key>NSCameraUsageDescription</key>
 		<string>Uniqque needs camera access so you can take photos for delivery requests, profile pictures, and chat with drivers or stores.</string>

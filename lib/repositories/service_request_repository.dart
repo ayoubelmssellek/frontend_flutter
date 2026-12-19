@@ -65,6 +65,31 @@ class ServiceRequestRepository {
     }
   }
 
+  Future<List<ServiceRequestHandlingLabel>> handlingLabels({
+    String? languageCode,
+  }) async {
+    final result = await _wrap(
+      () => ApiClient.dio.get(
+        '/service-request-handling-labels',
+        options: languageCode == null
+            ? null
+            : Options(headers: {'Accept-Language': languageCode}),
+      ),
+    );
+    if (result['success'] != true) return const [];
+    final data = result['data'];
+    if (data is! List) return const [];
+    final labels = <ServiceRequestHandlingLabel>[];
+    for (final row in data) {
+      if (row is! Map) continue;
+      final label = ServiceRequestHandlingLabel.fromJson(
+        Map<String, dynamic>.from(row),
+      );
+      if (label.id > 0) labels.add(label);
+    }
+    return labels;
+  }
+
   Future<Map<String, dynamic>> create(Map<String, dynamic> payload) async {
     final result = await _wrap(() => ApiClient.dio.post('/service-requests', data: payload));
     if (result['success'] == true) {

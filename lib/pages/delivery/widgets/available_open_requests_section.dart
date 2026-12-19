@@ -149,7 +149,10 @@ class _AvailableOpenRequestsSectionState
     final initial = seed != null && seed > 0 ? _money(seed) : '';
     return showDialog<double>(
       context: context,
-      builder: (ctx) => _CounterPriceDialog(initialText: initial),
+      builder: (ctx) => _CounterPriceDialog(
+        initialText: initial,
+        deliveryFee: req.addedTripFees,
+      ),
     );
   }
 
@@ -482,9 +485,13 @@ class _AvailableOpenRequestsSectionState
 
 /// Owns the price field so it is disposed only after the dialog unmounts.
 class _CounterPriceDialog extends StatefulWidget {
-  const _CounterPriceDialog({required this.initialText});
+  const _CounterPriceDialog({
+    required this.initialText,
+    required this.deliveryFee,
+  });
 
   final String initialText;
+  final double deliveryFee;
 
   @override
   State<_CounterPriceDialog> createState() => _CounterPriceDialogState();
@@ -515,14 +522,48 @@ class _CounterPriceDialogState extends State<_CounterPriceDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(srTr('offer_another_title', 'Your price')),
-      content: TextField(
-        controller: _ctrl,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(
-          labelText: srTr('your_price', 'Your price'),
-          suffixText: srTr('currency_short', 'DH'),
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            srTr(
+              'offer_added_on_km',
+              'This amount is added on the delivery fee. It is not the total.',
+            ),
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+            ),
+          ),
+          if (widget.deliveryFee > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              srTr(
+                'delivery_fee_line',
+                'Delivery {amount} DH',
+                namedArgs: {'amount': srWholeAmount(widget.deliveryFee)},
+              ),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: srTr('your_price', 'Your price'),
+              suffixText: srTr('currency_short', 'DH'),
+            ),
+          ),
+        ],
       ),
       actions: [
         TextButton(

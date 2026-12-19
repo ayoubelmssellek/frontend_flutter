@@ -1,3 +1,41 @@
+class ServiceRequestHandlingLabel {
+  final int id;
+  final String title;
+  final String titleAr;
+  final String titleEn;
+  final String titleFr;
+
+  const ServiceRequestHandlingLabel({
+    required this.id,
+    required this.title,
+    this.titleAr = '',
+    this.titleEn = '',
+    this.titleFr = '',
+  });
+
+  factory ServiceRequestHandlingLabel.fromJson(Map<String, dynamic> json) {
+    return ServiceRequestHandlingLabel(
+      id: int.tryParse('${json['id']}') ?? 0,
+      title: (json['title'] ?? '').toString(),
+      titleAr: (json['title_ar'] ?? '').toString(),
+      titleEn: (json['title_en'] ?? '').toString(),
+      titleFr: (json['title_fr'] ?? '').toString(),
+    );
+  }
+
+  String localizedTitle(String languageCode) {
+    final code = languageCode.toLowerCase();
+    String pick(String value) => value.trim();
+    if (code.startsWith('fr') && pick(titleFr).isNotEmpty) return pick(titleFr);
+    if (code.startsWith('en') && pick(titleEn).isNotEmpty) return pick(titleEn);
+    if (code.startsWith('ar') && pick(titleAr).isNotEmpty) return pick(titleAr);
+    if (pick(title).isNotEmpty) return pick(title);
+    if (pick(titleAr).isNotEmpty) return pick(titleAr);
+    if (pick(titleEn).isNotEmpty) return pick(titleEn);
+    return pick(titleFr);
+  }
+}
+
 double? _toDouble(dynamic value) {
   if (value == null) return null;
   if (value is num) return value.toDouble();
@@ -262,6 +300,7 @@ class ServiceRequestModel {
   final int id;
   final String publicId;
   final String description;
+  final List<ServiceRequestHandlingLabel> handlingLabels;
   /// Price the client pays for the service. Delivery fee is added on top.
   final double? clientOfferAmount;
   final double? deliveryFee;
@@ -309,6 +348,7 @@ class ServiceRequestModel {
     required this.id,
     required this.publicId,
     required this.description,
+    this.handlingLabels = const [],
     this.clientOfferAmount,
     this.deliveryFee,
     this.serviceFee,
@@ -426,6 +466,17 @@ class ServiceRequestModel {
       id: int.tryParse('${json['id']}') ?? 0,
       publicId: (json['public_id'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
+      handlingLabels: () {
+        final raw = json['handling_labels'];
+        if (raw is! List) return const <ServiceRequestHandlingLabel>[];
+        return raw
+            .whereType<Object>()
+            .map((row) => asMap(row))
+            .whereType<Map<String, dynamic>>()
+            .map(ServiceRequestHandlingLabel.fromJson)
+            .where((label) => label.id > 0)
+            .toList();
+      }(),
       clientOfferAmount: _toDouble(json['client_offer_amount']),
       deliveryFee: _toDouble(json['delivery_fee']),
       serviceFee: _toDouble(json['service_fee']),
@@ -489,6 +540,17 @@ class ServiceRequestModel {
         'id': id,
         'public_id': publicId,
         'description': description,
+        'handling_labels': handlingLabels
+            .map(
+              (label) => {
+                'id': label.id,
+                'title': label.title,
+                'title_ar': label.titleAr,
+                'title_en': label.titleEn,
+                'title_fr': label.titleFr,
+              },
+            )
+            .toList(),
         'status': status,
         'photos': photos,
         'items': items,

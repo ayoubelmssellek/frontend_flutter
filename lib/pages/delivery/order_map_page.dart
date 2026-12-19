@@ -126,9 +126,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
   void _showRouteUnavailableMessage() {
     if (!mounted) return;
-    final String message = Platform.isIOS
-        ? 'order_map.route_failed_opening_apple_maps'.tr()
-        : 'order_map.route_failed_opening_maps'.tr();
+    final String message = 'order_map.route_failed_opening_maps'.tr();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -1091,14 +1089,19 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
 
   // ─── External navigation fallback ─────────────────────────────────────────
   Future<void> _openInGoogleMapsBrowser() async {
-    final Uri uri = Platform.isIOS
-        ? Uri.parse(
-            'http://maps.apple.com/?q=${Uri.encodeComponent(widget.address)}',
-          )
-        : Uri.parse(
-            'https://www.google.com/maps/search/?api=1'
-            '&query=${Uri.encodeComponent(widget.address)}',
-          );
+    final query = Uri.encodeComponent(widget.address);
+    if (Platform.isIOS) {
+      final app = Uri.parse('comgooglemaps://?q=$query');
+      try {
+        if (await canLaunchUrl(app)) {
+          await launchUrl(app, mode: LaunchMode.externalApplication);
+          return;
+        }
+      } catch (_) {}
+    }
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$query',
+    );
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}
@@ -1107,20 +1110,45 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
   /// Fallback: opens external Google Maps with origin→destination driving route.
   /// Use only on explicit user action.
   void _openExternalGoogleMapsWithRoute(LatLng origin, LatLng destination) {
-    final url =
-        'https://www.google.com/maps/dir/?api=1'
-        '&origin=${origin.latitude},${origin.longitude}'
-        '&destination=${destination.latitude},${destination.longitude}'
-        '&travelmode=driving';
-    final uri = Uri.parse(url);
-
-    launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) {
-      _openInGoogleMapsBrowser();
-      return false;
-    });
+    unawaited(
+      _launchGoogleMapsDirections(
+        origin: '${origin.latitude},${origin.longitude}',
+        destination: '${destination.latitude},${destination.longitude}',
+      ),
+    );
   }
 
-  /// Opens Apple Maps on iOS or Google Maps on Android for turn-by-turn navigation.
+  /// Opens Google Maps driving directions. Only called on explicit user tap.
+  Future<void> _launchGoogleMapsDirections({
+    String? origin,
+    required String destination,
+  }) async {
+    final web = Uri.parse(
+      origin != null
+          ? 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$destination&travelmode=driving'
+          : 'https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving',
+    );
+    if (Platform.isIOS) {
+      final app = Uri.parse(
+        origin != null
+            ? 'comgooglemaps://?saddr=$origin&daddr=$destination&directionsmode=driving'
+            : 'comgooglemaps://?daddr=$destination&directionsmode=driving',
+      );
+      try {
+        if (await canLaunchUrl(app)) {
+          await launchUrl(app, mode: LaunchMode.externalApplication);
+          return;
+        }
+      } catch (_) {}
+    }
+    try {
+      await launchUrl(web, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      await _openInGoogleMapsBrowser();
+    }
+  }
+
+  /// Opens Google Maps for turn-by-turn navigation on iOS and Android.
   /// Only called on explicit user tap.
   Future<void> _launchExternalNavigation() async {
     if (widget.destinationKind == OrderMapDestinationKind.customer) {
@@ -1143,38 +1171,29 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
         ? '${_myLocation!.latitude},${_myLocation!.longitude}'
         : null;
 
-    Uri deepLink;
-    final Uri webFallback = Uri.parse(
-      origin != null
-          ? 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$lat,$lng&travelmode=driving'
-          : 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
-    );
-
-    if (Platform.isIOS) {
-      // iOS: use Apple Maps with real driver location when available.
-      deepLink = Uri.parse(
+    if (!Platform.isIOS) {
+      final deepLink = Uri.parse('google.navigation:q=$lat,$lng&mode=d');
+      final webFallback = Uri.parse(
         origin != null
-            ? 'http://maps.apple.com/?saddr=$origin&daddr=$lat,$lng&dirflg=d'
-            : 'http://maps.apple.com/?daddr=$lat,$lng&dirflg=d',
+            ? 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$lat,$lng&travelmode=driving'
+            : 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
       );
-    } else {
-      // Android: use Google Maps
-      deepLink = Uri.parse('google.navigation:q=$lat,$lng&mode=d');
-    }
-
-    try {
-      if (Platform.isIOS) {
-        await launchUrl(deepLink, mode: LaunchMode.externalApplication);
-      } else {
+      try {
         if (await canLaunchUrl(deepLink)) {
           await launchUrl(deepLink, mode: LaunchMode.externalApplication);
         } else {
           await launchUrl(webFallback, mode: LaunchMode.externalApplication);
         }
+      } catch (_) {
+        await _openInGoogleMapsBrowser();
       }
-    } catch (_) {
-      await _openInGoogleMapsBrowser();
+      return;
     }
+
+    await _launchGoogleMapsDirections(
+      origin: origin,
+      destination: '$lat,$lng',
+    );
   }
 
   // ─── Build ─────────────────────────────────────────────────────────────────
@@ -1445,9 +1464,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
               onPressed: _launchExternalNavigation,
               icon: const Icon(Icons.navigation_rounded, size: 20),
               label: Text(
-                Platform.isIOS
-                    ? 'order_map.start_navigation_apple_maps'.tr()
-                    : 'order_map.start_navigation'.tr(),
+                'order_map.start_navigation'.tr(),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
@@ -1537,9 +1554,7 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
                 onPressed: _openInGoogleMapsBrowser,
                 icon: const Icon(Icons.open_in_new),
                 label: Text(
-                  Platform.isIOS
-                      ? 'order_map.open_in_apple_maps'.tr()
-                      : 'order_map.open_in_browser'.tr(),
+                  'order_map.open_in_browser'.tr(),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.deepOrange,

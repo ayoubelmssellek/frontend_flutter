@@ -3,6 +3,7 @@ import 'package:food_app/core/image_helper.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/theme/app_colors.dart';
+import 'package:food_app/widgets/service_requests/handling_label_chips.dart';
 
 /// Shared shopping-list + photos block for drivers (and clients) on requests.
 class ServiceRequestShoppingDetails extends StatelessWidget {
@@ -36,6 +37,14 @@ class ServiceRequestShoppingDetails extends StatelessWidget {
               color: AppColors.body,
             ),
           ),
+          if (request.handlingLabels.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            HandlingLabelChips(labels: request.handlingLabels),
+          ],
+          if (hasItems || hasPhotos) const SizedBox(height: 10),
+        ],
+        if (!showDescription && request.handlingLabels.isNotEmpty) ...[
+          HandlingLabelChips(labels: request.handlingLabels),
           if (hasItems || hasPhotos) const SizedBox(height: 10),
         ],
         if (hasItems) ...[

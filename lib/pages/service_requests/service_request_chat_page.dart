@@ -1272,6 +1272,19 @@ class _SendOfferSheetState extends ConsumerState<_SendOfferSheet> {
             controller: _itemsCtrl,
             label: srTr('items_amount', 'Task / purchases (DH)'),
           ),
+          const SizedBox(height: 6),
+          Text(
+            srTr(
+              'offer_added_on_km',
+              'This amount is added on the delivery fee. It is not the total.',
+            ),
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+            ),
+          ),
           const SizedBox(height: 12),
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
@@ -1884,9 +1897,13 @@ String _quoteHeadline(ServiceRequestQuote quote, double? clientOfferAmount) {
   final acceptedYours = clientOfferAmount != null &&
       clientOfferAmount > 0 &&
       (quote.itemsAmount - clientOfferAmount).abs() < 0.01;
-  return acceptedYours
-      ? srTr('accepted_price_line', 'This driver accepted your price')
-      : srTr('offered_price_line', 'This driver offered this price');
+  if (acceptedYours) {
+    return srTr('accepted_price_line', 'This driver accepted your price');
+  }
+  if (quote.itemsAmount <= 0) {
+    return srTr('accepted_request_line', 'This driver accepted the request');
+  }
+  return srTr('offered_price_line', 'This driver offered this price');
 }
 
 String _chatMoney(double value) {
@@ -1907,10 +1924,11 @@ class _QuotePriceBlock extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _row(
-          srTr('service_price_line', 'Price for this service'),
-          _chatMoney(quote.itemsAmount),
-        ),
+        if (quote.itemsAmount > 0)
+          _row(
+            srTr('service_price_line', 'Price for this service'),
+            _chatMoney(quote.itemsAmount),
+          ),
         _row(
           srTr('row_delivery_fee', 'Delivery fee'),
           _chatMoney(quote.deliveryFee + quote.serviceFee),

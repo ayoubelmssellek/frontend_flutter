@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/config/firebase_database_config.dart';
@@ -23,6 +24,7 @@ import 'package:food_app/services/location/address_selection_sheet.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/keyboard_dismiss.dart';
 import 'package:food_app/widgets/location/google_maps_picker.dart';
+import 'package:food_app/widgets/service_requests/handling_label_chips.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:food_app/pages/auth/login_page.dart';
@@ -65,6 +67,8 @@ class _CreateServiceRequestPageState
   final _imagePicker = ImagePicker();
   final List<File> _photos = [];
   static const _maxPhotos = 5;
+  List<ServiceRequestHandlingLabel> _handlingOptions = const [];
+  final Set<int> _selectedHandlingIds = {};
 
   double? _parseOfferPrice(String raw) {
     final cleaned = raw.trim().replaceAll(',', '.');
@@ -112,6 +116,17 @@ class _CreateServiceRequestPageState
   void initState() {
     super.initState();
     _priceCtrl.addListener(_onPriceChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHandlingLabels());
+  }
+
+  Future<void> _loadHandlingLabels() async {
+    if (!mounted) return;
+    final language = context.locale.languageCode;
+    final labels = await ref
+        .read(serviceRequestRepositoryProvider)
+        .handlingLabels(languageCode: language);
+    if (!mounted) return;
+    setState(() => _handlingOptions = labels);
   }
 
   void _onPriceChanged() {
@@ -420,6 +435,8 @@ class _CreateServiceRequestPageState
 
     final result = await repo.create({
       'description': description,
+      if (_selectedHandlingIds.isNotEmpty)
+        'handling_label_ids': _selectedHandlingIds.toList(),
       if (price != null && price >= 1) 'client_offer_amount': price,
       'latitude': to.latitude,
       'longitude': to.longitude,
@@ -723,6 +740,73 @@ class _CreateServiceRequestPageState
                     return null;
                   },
                 ),
+              if (_handlingOptions.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  srTr('handling_labels', 'How should this be handled?'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  srTr(
+                    'handling_labels_hint',
+                    'Optional. Check any that apply.',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.hairlineSoft),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < _handlingOptions.length; i++) ...[
+                        if (i > 0)
+                          const Divider(height: 1, color: AppColors.hairlineSoft),
+                        CheckboxListTile(
+                          value: _selectedHandlingIds.contains(
+                            _handlingOptions[i].id,
+                          ),
+                          onChanged: (checked) {
+                            final id = _handlingOptions[i].id;
+                            setState(() {
+                              if (checked == true) {
+                                _selectedHandlingIds.add(id);
+                              } else {
+                                _selectedHandlingIds.remove(id);
+                              }
+                            });
+                          },
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                          ),
+                          dense: true,
+                          activeColor: AppColors.primary,
+                          title: Text(
+                            _handlingOptions[i].localizedTitle(
+                              context.locale.languageCode,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Text(
                 srTr('add_photos', 'Photos (optional)'),
@@ -1699,6 +1783,10 @@ class _ServiceRequestWaitingPageState
                           color: AppColors.ink,
                         ),
                       ),
+                      if (_request.handlingLabels.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        HandlingLabelChips(labels: _request.handlingLabels),
+                      ],
                       if ((_request.clientOfferAmount ?? 0) > 0) ...[
                         const SizedBox(height: 10),
                         Text(
@@ -1948,10 +2036,15 @@ class _DriverPriceCard extends StatelessWidget {
                     'accepted_faster_amount_line',
                     'This driver accepted the amount you added',
                   )
-                : srTr(
-                    'offered_price_line',
-                    'This driver offered this price',
-                  ),
+                : offer.itemsAmount > 0
+                    ? srTr(
+                        'offered_price_line',
+                        'This driver offered this price',
+                      )
+                    : srTr(
+                        'accepted_request_line',
+                        'This driver accepted the request',
+                      ),
             style: const TextStyle(
               fontSize: 14,
               height: 1.3,
@@ -1960,12 +2053,13 @@ class _DriverPriceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _priceRow(
-            acceptedYourPrice
-                ? srTr('faster_accept_amount', 'Added for a faster accept')
-                : srTr('driver_price_line', "Driver's price"),
-            _srMoney(offer.itemsAmount),
-          ),
+          if (acceptedYourPrice || offer.itemsAmount > 0)
+            _priceRow(
+              acceptedYourPrice
+                  ? srTr('faster_accept_amount', 'Added for a faster accept')
+                  : srTr('driver_price_line', "Driver's price"),
+              _srMoney(offer.itemsAmount),
+            ),
           _priceRow(
             srTr('row_delivery_fee', 'Delivery fee'),
             _srMoney(offer.deliveryFee + offer.serviceFee),

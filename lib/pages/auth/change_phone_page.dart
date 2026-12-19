@@ -87,7 +87,7 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
           ErrorHandlerService.handleApiError(
             error: 'Token not found',
             context: context,
-            customMessage: 'auth.errors.session_expired'.tr(),
+            customMessage: 'auth.session_expired'.tr(),
             skipGuestModeErrors: false,
           );
         }
@@ -99,7 +99,7 @@ class _ChangePhonePageState extends ConsumerState<ChangePhonePage> {
         ErrorHandlerService.handleApiError(
           error: e,
           context: context,
-          customMessage: 'auth.errors.session_expired'.tr(),
+          customMessage: 'auth.session_expired'.tr(),
           skipGuestModeErrors: false,
         );
       }

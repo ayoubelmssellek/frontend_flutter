@@ -116,7 +116,7 @@ Future<void> _navigateToDeliveryHome() async {
           MessageHandler.showMessage(
             context,
             'not_approved_page.still_pending',
-            namedArgs: {'status': newStatus ?? 'unknown'},
+            namedArgs: {'status': _statusLabel(newStatus ?? 'unknown')},
           );
         }
       }
@@ -193,7 +193,7 @@ Future<void> _refreshStatus() async {
           MessageHandler.showMessage(
             context,
             'not_approved_page.success_status_refreshed',
-            namedArgs: {'status': _currentStatus.toUpperCase()},
+            namedArgs: {'status': _statusLabel(_currentStatus)},
           );
         }
       }
@@ -507,7 +507,7 @@ Future<void> _refreshStatus() async {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             _navigateToTokenExpiredPage(
-              'Your session has expired while loading account status.',
+              'auth.session_expired'.tr(),
             );
           }
         });
@@ -523,8 +523,10 @@ Future<void> _refreshStatus() async {
       return _buildUnverifiedContent(currentUser);
     }
 
-    final userName = currentUser['name'] ?? 'Driver';
-    final userPhone = currentUser['number_phone'] ?? 'Not provided';
+    final userName =
+        currentUser['name'] ?? 'not_approved_page.default_driver_name'.tr();
+    final userPhone =
+        currentUser['number_phone'] ?? 'not_approved_page.not_provided'.tr();
 
     return Scaffold(
       appBar: AppBar(
@@ -548,7 +550,7 @@ Future<void> _refreshStatus() async {
                 : IconButton(
                     icon: const Icon(Icons.refresh),
                     onPressed: _refreshStatus,
-                    tooltip: 'Refresh Status',
+                    tooltip: 'not_approved_page.refresh_status'.tr(),
                   ),
         ],
       ),
@@ -621,7 +623,7 @@ Future<void> _refreshStatus() async {
                             ),
                           ),
                           child: Text(
-                            _currentStatus.toUpperCase(),
+                            _statusLabel(_currentStatus),
                             style: TextStyle(
                               color: _getStatusColor(_currentStatus),
                               fontWeight: FontWeight.bold,
@@ -853,6 +855,23 @@ Future<void> _refreshStatus() async {
     }
   }
 
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'approved':
+        return 'not_approved_page.status_approved'.tr();
+      case 'pending':
+        return 'not_approved_page.status_pending'.tr();
+      case 'rejected':
+        return 'not_approved_page.status_rejected'.tr();
+      case 'unverified':
+        return 'not_approved_page.status_unverified'.tr();
+      case 'banned':
+        return 'not_approved_page.status_banned'.tr();
+      default:
+        return 'not_approved_page.status_unknown'.tr();
+    }
+  }
+
   String _getStatusTitle(String status) {
     switch (status.toLowerCase()) {
       case 'approved':
@@ -866,7 +885,7 @@ Future<void> _refreshStatus() async {
       case 'banned':
         return 'not_approved_page.status_title_banned'.tr();
       default:
-        return '${'not_approved_page.account_status'.tr()}: ${status.toUpperCase()}';
+        return '${'not_approved_page.account_status'.tr()}: ${_statusLabel(status)}';
     }
   }
 
