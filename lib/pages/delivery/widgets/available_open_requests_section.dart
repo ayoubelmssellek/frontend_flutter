@@ -11,6 +11,7 @@ import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/gift_delivery_info.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/pages/service_requests/service_request_trip_map_page.dart';
+import 'package:food_app/widgets/service_requests/driver_service_offer_sheet.dart';
 import 'package:food_app/widgets/service_requests/driver_service_request_card.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 
@@ -101,59 +102,16 @@ class _AvailableOpenRequestsSectionState
     return false;
   }
 
-  Future<bool> _confirmAcceptPrice(ServiceRequestModel req) async {
-    final price = req.clientOfferAmount;
-    final hasPrice = price != null && price > 0;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          hasPrice
-              ? srTr('confirm_accept_price_title', 'Accept this price')
-              : srTr('confirm_accept_request_title', 'Accept this request'),
-        ),
-        content: Text(
-          hasPrice
-              ? srTr(
-                  'confirm_accept_price_message',
-                  'Accept {amount} DH? The client will see your offer and choose a driver.',
-                  namedArgs: {'amount': _money(price)},
-                )
-              : srTr(
-                  'confirm_accept_request_message',
-                  'Accept this request? The client will see your offer and choose a driver.',
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(srTr('cancel', 'Cancel')),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(srTr('accept', 'Accept')),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true;
+  Future<bool> _confirmAcceptPrice(ServiceRequestModel req) {
+    return showDriverAcceptConfirmSheet(context: context, request: req);
   }
 
   Future<double?> _askCounterPrice(ServiceRequestModel req) async {
-    final seed = req.clientOfferAmount;
-    final initial = seed != null && seed > 0 ? _money(seed) : '';
-    return showDialog<double>(
+    final result = await showDriverCounterOfferSheet(
       context: context,
-      builder: (ctx) => _CounterPriceDialog(
-        initialText: initial,
-        deliveryFee: req.addedTripFees,
-      ),
+      request: req,
     );
+    return result?.servicePrice;
   }
 
   Future<void> _sendOffer(
@@ -478,113 +436,6 @@ class _AvailableOpenRequestsSectionState
           ),
         ),
         const SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-/// Owns the price field so it is disposed only after the dialog unmounts.
-class _CounterPriceDialog extends StatefulWidget {
-  const _CounterPriceDialog({
-    required this.initialText,
-    required this.deliveryFee,
-  });
-
-  final String initialText;
-  final double deliveryFee;
-
-  @override
-  State<_CounterPriceDialog> createState() => _CounterPriceDialogState();
-}
-
-class _CounterPriceDialogState extends State<_CounterPriceDialog> {
-  late final TextEditingController _ctrl = TextEditingController(
-    text: widget.initialText,
-  );
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final parsed = double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
-    if (parsed == null || parsed < 1) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Navigator.pop(context, parsed);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(srTr('offer_another_title', 'Your price')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            srTr(
-              'offer_added_on_km',
-              'This amount is added on the delivery fee. It is not the total.',
-            ),
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.35,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
-            ),
-          ),
-          if (widget.deliveryFee > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              srTr(
-                'delivery_fee_line',
-                'Delivery {amount} DH',
-                namedArgs: {'amount': srWholeAmount(widget.deliveryFee)},
-              ),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          TextField(
-            controller: _ctrl,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: srTr('your_price', 'Your price'),
-              suffixText: srTr('currency_short', 'DH'),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            FocusManager.instance.primaryFocus?.unfocus();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              Navigator.pop(context);
-            });
-          },
-          child: Text(srTr('cancel', 'Cancel')),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.onPrimary,
-            elevation: 0,
-          ),
-          onPressed: _submit,
-          child: Text(srTr('offer_another_price', 'Offer another price')),
-        ),
       ],
     );
   }

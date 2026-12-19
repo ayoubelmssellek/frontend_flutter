@@ -752,7 +752,8 @@
     "success_order_created_successfully": "Order created successfully",
     "warning_not_a_client": "User is not a client",
     "success_orders_fetched": "Orders fetched successfully",
-    "error_orders_fetch_failed": "Failed to fetch orders"
+    "error_orders_fetch_failed": "Failed to fetch orders",
+    "handling_label_required": "Check one handling option"
   },
   "privacy": {
     "app_bar": "Privacy Policy",
@@ -2718,9 +2719,16 @@
     "offer_another_price": "Offer another price",
     "offer_another_title": "Your price",
     "offer_added_on_km": "This amount is added on the delivery fee. It is not the total.",
+    "driver_fees_price": "Fees",
+    "driver_client_offer": "Client price",
+    "driver_offer_add": "Amount you add",
+    "driver_offer_add_hint": "The amount you add is added on the total.",
+    "driver_offer_total": "Total",
     "accepted_request_line": "This driver accepted the request",
     "handling_labels": "How should this be handled?",
-    "handling_labels_hint": "Optional. Check any that apply.",
+    "handling_labels_hint": "Required. Check one. Tap it again to uncheck.",
+    "handling_labels_required": "Check one",
+    "handling_fee": "Handling fee",
     "delivery_fee_calculating": "Calculating delivery…",
     "confirm_accept_price_title": "Accept this price",
     "confirm_accept_price_message": "Accept {amount} DH? The client will see your offer and choose a driver.",

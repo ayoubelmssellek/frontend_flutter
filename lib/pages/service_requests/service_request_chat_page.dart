@@ -30,6 +30,7 @@ import 'package:food_app/utils/phone_call.dart';
 import 'package:food_app/widgets/gift_delivery_banner.dart';
 import 'package:food_app/widgets/home_page/driver_rating_sheet.dart';
 import 'package:food_app/utils/keyboard_dismiss.dart';
+import 'package:food_app/widgets/service_requests/driver_service_offer_sheet.dart';
 import 'package:food_app/widgets/service_requests/peer_avatar.dart';
 import 'package:food_app/widgets/service_requests/service_request_shopping_details.dart';
 import 'package:geolocator/geolocator.dart';
@@ -579,12 +580,57 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
   }
 
   Future<void> _sendOffer() async {
+    if (widget.isDriver) {
+      final req = _request;
+      if (req == null) return;
+      final result = await showDriverCounterOfferSheet(
+        context: context,
+        request: req,
+        includeNote: true,
+      );
+      if (result == null || !mounted) return;
+
+      double? lat;
+      double? lng;
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
+        lat = pos.latitude;
+        lng = pos.longitude;
+      } catch (_) {}
+      if (!mounted) return;
+
+      setState(() => _acting = true);
+      final api = await ref.read(serviceRequestRepositoryProvider).createQuote(
+            widget.requestId,
+            itemsAmount: result.servicePrice,
+            message: result.note,
+            driverLatitude: lat,
+            driverLongitude: lng,
+            asDriver: true,
+          );
+      if (!mounted) return;
+      setState(() => _acting = false);
+      if (api['success'] == true) {
+        await _refreshRequest();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(api['error_key']?.toString() ?? 'Failed')),
+        );
+      }
+      return;
+    }
+
     final result = await AppBottomSheet.show<_OfferSheetResult>(
       context: context,
       title: srTr('send_price_offer', 'Send price offer'),
       child: _SendOfferSheet(
         requestId: widget.requestId,
-        asDriver: widget.isDriver,
+        asDriver: false,
         request: _request,
       ),
     );
@@ -597,7 +643,7 @@ class _ServiceRequestChatPageState extends ConsumerState<ServiceRequestChatPage>
           message: result.note,
           driverLatitude: result.driverLat,
           driverLongitude: result.driverLng,
-          asDriver: widget.isDriver,
+          asDriver: false,
         );
     if (!mounted) return;
     setState(() => _acting = false);

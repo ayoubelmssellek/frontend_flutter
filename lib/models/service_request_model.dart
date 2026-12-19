@@ -4,6 +4,7 @@ class ServiceRequestHandlingLabel {
   final String titleAr;
   final String titleEn;
   final String titleFr;
+  final double fee;
 
   const ServiceRequestHandlingLabel({
     required this.id,
@@ -11,6 +12,7 @@ class ServiceRequestHandlingLabel {
     this.titleAr = '',
     this.titleEn = '',
     this.titleFr = '',
+    this.fee = 0,
   });
 
   factory ServiceRequestHandlingLabel.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,7 @@ class ServiceRequestHandlingLabel {
       titleAr: (json['title_ar'] ?? '').toString(),
       titleEn: (json['title_en'] ?? '').toString(),
       titleFr: (json['title_fr'] ?? '').toString(),
+      fee: _toDouble(json['fee']) ?? 0,
     );
   }
 
@@ -305,6 +308,7 @@ class ServiceRequestModel {
   final double? clientOfferAmount;
   final double? deliveryFee;
   final double? serviceFee;
+  final double handlingFee;
   final String status;
   final List<String> photos;
   /// Structured shopping list for weighable / no-price requests.
@@ -352,6 +356,7 @@ class ServiceRequestModel {
     this.clientOfferAmount,
     this.deliveryFee,
     this.serviceFee,
+    this.handlingFee = 0,
     required this.status,
     this.photos = const [],
     this.items = const [],
@@ -480,6 +485,7 @@ class ServiceRequestModel {
       clientOfferAmount: _toDouble(json['client_offer_amount']),
       deliveryFee: _toDouble(json['delivery_fee']),
       serviceFee: _toDouble(json['service_fee']),
+      handlingFee: _toDouble(json['handling_fee']) ?? 0,
       status: (json['status'] ?? 'open').toString().toLowerCase().trim(),
       photos: photos,
       items: items,
@@ -548,6 +554,7 @@ class ServiceRequestModel {
                 'title_ar': label.titleAr,
                 'title_en': label.titleEn,
                 'title_fr': label.titleFr,
+                'fee': label.fee,
               },
             )
             .toList(),

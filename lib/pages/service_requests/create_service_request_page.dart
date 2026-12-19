@@ -70,6 +70,16 @@ class _CreateServiceRequestPageState
   List<ServiceRequestHandlingLabel> _handlingOptions = const [];
   final Set<int> _selectedHandlingIds = {};
 
+  double get _selectedHandlingFee {
+    var sum = 0.0;
+    for (final label in _handlingOptions) {
+      if (_selectedHandlingIds.contains(label.id) && label.fee > 0) {
+        sum += label.fee;
+      }
+    }
+    return sum;
+  }
+
   double? _parseOfferPrice(String raw) {
     final cleaned = raw.trim().replaceAll(',', '.');
     if (cleaned.isEmpty) return null;
@@ -131,6 +141,18 @@ class _CreateServiceRequestPageState
 
   void _onPriceChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _toggleHandlingLabel(int id) {
+    setState(() {
+      if (_selectedHandlingIds.contains(id)) {
+        _selectedHandlingIds.clear();
+      } else {
+        _selectedHandlingIds
+          ..clear()
+          ..add(id);
+      }
+    });
   }
 
   Future<void> _refreshTripFee() async {
@@ -648,6 +670,7 @@ class _CreateServiceRequestPageState
                   loading: _feeLoading,
                   deliveryFee: _deliveryFee,
                   serviceFee: _serviceFee,
+                  handlingFee: _selectedHandlingFee,
                   servicePrice: _parseOfferPrice(_priceCtrl.text),
                 ),
               ],
@@ -750,61 +773,89 @@ class _CreateServiceRequestPageState
                     color: AppColors.ink,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  srTr(
-                    'handling_labels_hint',
-                    'Optional. Check any that apply.',
-                  ),
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
                 const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.hairlineSoft),
-                  ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < _handlingOptions.length; i++) ...[
-                        if (i > 0)
-                          const Divider(height: 1, color: AppColors.hairlineSoft),
-                        CheckboxListTile(
-                          value: _selectedHandlingIds.contains(
-                            _handlingOptions[i].id,
-                          ),
-                          onChanged: (checked) {
-                            final id = _handlingOptions[i].id;
-                            setState(() {
-                              if (checked == true) {
-                                _selectedHandlingIds.add(id);
-                              } else {
-                                _selectedHandlingIds.remove(id);
-                              }
-                            });
-                          },
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                          ),
-                          dense: true,
-                          activeColor: AppColors.primary,
-                          title: Text(
-                            _handlingOptions[i].localizedTitle(
-                              context.locale.languageCode,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const gap = 8.0;
+                    final width = (constraints.maxWidth - gap * 2) / 3;
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final label in _handlingOptions)
+                          SizedBox(
+                            width: width,
+                            child: Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => _toggleHandlingLabel(label.id),
+                                child: Container(
+                                  padding: const EdgeInsets.fromLTRB(4, 6, 6, 8),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: _selectedHandlingIds.contains(label.id)
+                                          ? AppColors.primary
+                                          : AppColors.hairlineSoft,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Checkbox(
+                                            value: _selectedHandlingIds.contains(
+                                              label.id,
+                                            ),
+                                            onChanged: (_) =>
+                                                _toggleHandlingLabel(label.id),
+                                            visualDensity: VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize.shrinkWrap,
+                                            activeColor: AppColors.primary,
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              label.localizedTitle(
+                                                context.locale.languageCode,
+                                              ),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (label.fee > 0)
+                                        Padding(
+                                          padding: const EdgeInsetsDirectional.only(
+                                            start: 8,
+                                          ),
+                                          child: Text(
+                                            '+${srWholeAmount(label.fee)} ${srTr('currency_short', 'DH')}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.ink,
-                            ),
                           ),
-                        ),
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ],
               const SizedBox(height: 16),
@@ -977,21 +1028,24 @@ class _TripFeeBox extends StatelessWidget {
     required this.loading,
     required this.deliveryFee,
     required this.serviceFee,
+    required this.handlingFee,
     required this.servicePrice,
   });
 
   final bool loading;
   final double? deliveryFee;
   final double? serviceFee;
+  final double handlingFee;
   final double? servicePrice;
 
   @override
   Widget build(BuildContext context) {
     final delivery = deliveryFee ?? 0;
     final service = serviceFee ?? 0;
+    final handling = handlingFee;
     final offer = servicePrice ?? 0;
     final shownDelivery = delivery + service;
-    final total = offer + delivery + service;
+    final total = offer + delivery + service + handling;
 
     return Container(
       width: double.infinity,
@@ -1029,7 +1083,27 @@ class _TripFeeBox extends StatelessWidget {
                     color: AppColors.ink,
                   ),
                 ),
-                if (offer >= 1) ...[
+                if (handling > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    srTr('handling_fee', 'Handling fee'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${srWholeAmount(handling)} ${srTr('currency_short', 'DH')}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ],
+                if (offer >= 1 || handling > 0) ...[
                   const SizedBox(height: 8),
                   Text(
                     '${srTr('you_pay', 'You pay')} ${srWholeAmount(total)} ${srTr('currency_short', 'DH')}',
@@ -1809,7 +1883,8 @@ class _ServiceRequestWaitingPageState
                             color: AppColors.ink,
                           ),
                         ),
-                        if (((_request.deliveryFee ?? 0) +
+                        if ((((_request.deliveryFee ?? 0) - _request.handlingFee)
+                                    .clamp(0, double.infinity) +
                                 (_request.serviceFee ?? 0)) >
                             0) ...[
                           const SizedBox(height: 8),
@@ -1823,7 +1898,27 @@ class _ServiceRequestWaitingPageState
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${_moneyLabel((_request.deliveryFee ?? 0) + (_request.serviceFee ?? 0))} ${srTr('currency_short', 'DH')}',
+                            '${_moneyLabel(((_request.deliveryFee ?? 0) - _request.handlingFee).clamp(0, double.infinity) + (_request.serviceFee ?? 0))} ${srTr('currency_short', 'DH')}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ],
+                        if (_request.handlingFee > 0) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            srTr('handling_fee', 'Handling fee'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${_moneyLabel(_request.handlingFee)} ${srTr('currency_short', 'DH')}',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,

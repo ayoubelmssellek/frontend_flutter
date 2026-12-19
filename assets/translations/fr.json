@@ -713,7 +713,8 @@
     "success_order_created_successfully": "Commande créée avec succès",
     "warning_not_a_client": "L'utilisateur n'est pas un client",
     "success_orders_fetched": "Commandes récupérées avec succès",
-    "error_orders_fetch_failed": "Échec de la récupération des commandes"
+    "error_orders_fetch_failed": "Échec de la récupération des commandes",
+    "handling_label_required": "Cochez une option de traitement"
   },
   "privacy": {
     "app_bar": "Politique de confidentialité",
@@ -2722,9 +2723,16 @@
     "offer_another_price": "Proposer un autre prix",
     "offer_another_title": "Votre prix",
     "offer_added_on_km": "Ce montant s’ajoute aux frais de livraison. Ce n’est pas le total.",
+    "driver_fees_price": "Frais",
+    "driver_client_offer": "Prix du client",
+    "driver_offer_add": "Montant que vous ajoutez",
+    "driver_offer_add_hint": "Le montant que vous ajoutez s’ajoute au total.",
+    "driver_offer_total": "Total",
     "accepted_request_line": "Ce livreur a accepté la demande",
     "handling_labels": "Comment faut-il traiter cette demande ?",
-    "handling_labels_hint": "Facultatif. Cochez ce qui s’applique.",
+    "handling_labels_hint": "Obligatoire. Cochez une option. Touchez-la encore pour la décocher.",
+    "handling_labels_required": "Cochez une option",
+    "handling_fee": "Frais de traitement",
     "delivery_fee_calculating": "Calcul de la livraison…",
     "confirm_accept_price_title": "Accepter ce prix",
     "confirm_accept_price_message": "Accepter {amount} DH ? Le client verra votre offre et choisira un livreur.",

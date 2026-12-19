@@ -752,7 +752,8 @@
     "success_order_created_successfully": "تم إنشاء الطلب بنجاح",
     "warning_not_a_client": "المستخدم ليس عميلاً",
     "success_orders_fetched": "تم جلب الطلبات بنجاح",
-    "error_orders_fetch_failed": "فشل جلب الطلبات"
+    "error_orders_fetch_failed": "فشل جلب الطلبات",
+    "handling_label_required": "ضع علامة على خيار تعامل واحد"
   },
   "privacy": {
     "app_bar": "سياسة الخصوصية",
@@ -2733,9 +2734,16 @@
     "offer_another_price": "عرض سعر آخر",
     "offer_another_title": "سعرك",
     "offer_added_on_km": "هذا المبلغ يُضاف على رسوم التوصيل حسب الكيلومتر، وليس على المجموع.",
+    "driver_fees_price": "الرسوم",
+    "driver_client_offer": "سعر الزبون",
+    "driver_offer_add": "المبلغ الذي تضيفه",
+    "driver_offer_add_hint": "المبلغ الذي تضيفه يُضاف على المجموع.",
+    "driver_offer_total": "المجموع",
     "accepted_request_line": "هذا السائق قبل الطلب",
     "handling_labels": "كيف تريد التعامل مع هذا الطلب؟",
-    "handling_labels_hint": "اختياري. ضع علامة على ما ينطبق.",
+    "handling_labels_hint": "إلزامي. ضع علامة على واحد. اضغط عليه مرة أخرى لإلغاء التحديد.",
+    "handling_labels_required": "ضع علامة على واحد",
+    "handling_fee": "رسوم التعامل",
     "delivery_fee_calculating": "جاري حساب رسوم التوصيل…",
     "confirm_accept_price_title": "قبول هذا السعر",
     "confirm_accept_price_message": "قبول {amount} درهم؟ الزبون سيرى عرضك ويختار سائقاً.",
