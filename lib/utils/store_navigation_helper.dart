@@ -81,6 +81,19 @@ Future<void> openMarketQuickAccessDepartment({
     if (shop == null || !context.mounted) return;
 
     final marketShop = shop;
+    if (!shopUsesMarketHub(marketShop)) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RestaurantProfile(
+            shop: marketShop,
+            business: null,
+            initialCategory: name,
+          ),
+        ),
+      );
+      return;
+    }
+
     unawaited(
       ref.read(
         marketHubProductsProvider(

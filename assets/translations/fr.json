@@ -66,12 +66,17 @@
     "custom_amount": "Entrez votre prix (DH)"
   },
   "common": {
+    "connect_to_internet_message": "Veuillez vous connecter à Internet pour effectuer cette action.",
+    "password_min_length": "Le mot de passe doit contenir au moins 8 caractères",
+    "password_required": "Le mot de passe est requis",
+    "selected": "Sélectionné",
     "currency": "DH",
     "discount": "Remise",
     "products": "produits",
     "unknown_product": "Produit Inconnu",
     "unknown_store": "Magasin Inconnu",
     "opening_store": "Ouverture du magasin...",
+    "no_offers": "Aucune offre pour le moment",
     "could_not_open_store": "Impossible d'ouvrir le magasin.",
     "from": "De",
     "share": "Partager",
@@ -116,6 +121,7 @@
     "enter_rating": "Entrez une note entre 0 et 5",
     "success.refresh_success": "Données actualisées avec succès",
     "invalid_rating": "Veuillez entrer une note valide entre 0 et 5",
+    "15_35_min": "15-35 minutes",
     "25_35_min": "25-35 minutes",
     "drivers": "Livreurs",
     "20_30_min": "20-30 minutes",
@@ -131,7 +137,9 @@
     "no_internet": "Pas de connexion internet",
     "language_changed": "L'application redémarrera pour appliquer les changements de langue",
     "login_for_full_access": "Parcourez l'application avec des fonctionnalités limitées. Connectez-vous pour un accès complet à toutes les fonctionnalités.",
+    "login_for_full_acces.": "Parcourez l'application avec des fonctionnalités limitées. Connectez-vous pour un accès complet à toutes les fonctionnalités.",
     "continue_as_guest": "Continuer en tant qu'invité",
+    "couninue_as_guest": "Continuer en tant qu'invité",
     "password_confirmation_not_match": "La confirmation du mot de passe ne correspond pas",
     "session_expired_message": "Votre session a expiré. Veuillez vous reconnecter.",
     "add": "Ajouter",
@@ -191,6 +199,8 @@
     "info": "Vos notes seront partagées avec le magasin et le livreur"
   },
   "price_breakdown": {
+    "discount_percent": "Pourcentage de remise",
+    "old_total": "Prix avant remise",
     "title": "Détail des prix",
     "subtotal": "Sous-total",
     "subtotal_before_discount": "Sous-total avant remises",
@@ -442,6 +452,9 @@
     "snackbar_close": "Fermer"
   },
   "tracking": {
+    "notification_stop": "Arrêter le suivi",
+    "notification_text": "Partage de la position en direct pour la livraison",
+    "notification_title": "Suivi du livreur actif",
     "tracking": "Suivi de commande",
     "order_status": "Statut de la commande",
     "estimated_arrival": "Heure d'arrivée estimée",
@@ -589,6 +602,7 @@
     "send_code": "Envoyer le code"
   },
   "api": {
+    "delivery_fees_not_configured": "Les frais de livraison ne sont pas configurés",
     "order_creation_failed": "Échec de la création de la commande. Veuillez réessayer",
     "please_verify_phone_before_ordering": "Veuillez vérifier votre téléphone avant de commander",
     "owner_not_linked_to_product": "Le produit n'est pas lié à ce magasin",
@@ -1067,6 +1081,7 @@
     "message": "L'application est actuellement en maintenance. Veuillez réessayer plus tard."
   },
   "home_page": {
+    "no_categories": "Aucune catégorie pour le moment",
     "home": "Accueil",
     "search": "Recherche",
     "chats": "Messages",
@@ -1091,6 +1106,7 @@
     "failed_update_status": "Échec de la mise à jour du statut",
     "error": "Erreur : {error}",
     "delivery_home_page": {
+    "failed_to_load_user_data": "Échec du chargement des données utilisateur",
       "title": "Interface livreur",
       "welcome_message": "Bienvenue, livreur !"
     },
@@ -1127,6 +1143,7 @@
     "recipient_location": "Adresse de livraison"
   },
   "client_profile_page": {
+    "client": "Client",
     "my_account": "Mon compte",
     "my_orders": "Mes commandes",
     "view_your_order_history": "Voir votre historique de commandes",
@@ -1234,6 +1251,7 @@
     "Highest_rated_businesses_near_you": "Entreprises les mieux notées près de chez vous"
   },
   "delivery_profile_page": {
+    "phone_required": "Le numéro de téléphone est requis",
     "my_account": "Mon compte",
     "my_orders": "Mes commandes",
     "view_your_order_history": "Voir votre historique de commandes",
@@ -1351,6 +1369,7 @@
     "privacy_policy": "Politique de confidentialité"
   },
   "delivery_profile_state": {
+    "check_auth_error": "Échec de la vérification de la connexion",
         "load_user_error": "Erreur de chargement des données utilisateur",
     "failed_check_auth": "Échec de la vérification du statut de connexion",
     "failed_load_user_data": "Échec du chargement des données utilisateur",
@@ -1359,6 +1378,7 @@
     "refreshing_profile": "Actualisation des données du profil..."
   },
   "orders_page": {
+    "delivered": "Livré",
     "title": "Mes commandes",
     "total_orders": "Commandes totales",
     "orders": "Commandes",
@@ -1384,6 +1404,10 @@
     "status": "Statut"
   },
   "order": {
+    "errors": {
+      "unexpected": "Impossible de charger la commande"
+    },
+    "accepted_at": "Acceptée à",
         "additional_notes": "Notes supplémentaires",
     "cancel_order": "Annuler la commande",
     "cancel_reason": "Pourquoi voulez-vous annuler ?",
@@ -1537,9 +1561,11 @@
     "session_expired_message": "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
     "go_to_login": "Aller à la connexion",
     "success": {
-      "login": "Connexion réussie"
+      "login": "Connexion réussie",
+      "logout": "Déconnexion réussie"
     },
     "errors": {
+      "session_expired": "Session expirée",
       "invalid_credentials": "Numéro de téléphone ou mot de passe incorrect",
       "unauthenticated": "Session expirée"
     },
@@ -1555,6 +1581,7 @@
     "send_button": "suivante"
   },
   "validation": {
+    "phone_format": "Format de numéro de téléphone invalide",
     "email_required": "E-mail requis",
     "email_invalid": "E-mail invalide",
     "password_required": "Mot de passe requis",
@@ -1590,10 +1617,14 @@
     "order_cancelled": "Commande annulée avec succès",
     "otp_sent": "Code de vérification envoyé avec succès",
         "password_changed": "Mot de passe changé avec succès",
-    "otp_resent": "Code de vérification renvoyé avec succès"
+    "otp_resent": "Code de vérification renvoyé avec succès",
+    "otp_sent_whatsapp": "Code de vérification envoyé sur WhatsApp",
+    "otp_sent_sms": "Code de vérification envoyé par SMS"
   },
   "cart": {
     "cart": "Panier",
+    "select_location": "Choisir un emplacement",
+    "deliver_to": "Livrer à",
     "empty": "Votre panier est vide",
     "add_items": "Ajoutez des articles pour passer votre commande",
     "browse_menu": "Parcourir le menu",
@@ -1602,6 +1633,11 @@
     "total": "Total",
     "checkout": "Commander",
     "remove": "Supprimer",
+    "location_options": {
+      "title": "Choisissez votre emplacement",
+      "saved_addresses": "Adresses enregistrées",
+      "add_new": "Ajouter une adresse"
+    },
     "quantity": "Quantité",
     "add_to_cart": "Ajouter au panier",
     "item_added": "Ajouté au panier",
@@ -1818,6 +1854,7 @@
     "skip": "Plus tard"
   },
   "admin_profile_page": {
+    "role_admin": "Admin",
     "profile_management": "Gestion du profil",
     "update_profile_info": "Mettre à jour les informations du profil",
     "full_name": "Nom complet",
@@ -1862,6 +1899,7 @@
     "avatar_required": "Avatar (requis)"
   },
   "delivery_home_page": {
+    "failed_to_load_user_data": "Échec du chargement des données utilisateur",
     "failed_to_check_auth": "Échec de la vérification du statut d'authentification",
     "user_id_not_found": "ID utilisateur non trouvé",
     "now_online": "Vous êtes maintenant en ligne",
@@ -1969,6 +2007,12 @@
     "included_in_pack": "Inclus dans le pack"
   },
   "profile_page": {
+    "failed_to_load_user_data": "Échec du chargement des données utilisateur",
+    "find_answers_faqs": "Trouvez des réponses aux questions fréquentes",
+    "get_help_and_faqs": "Aide et FAQ",
+    "help_center": "Centre d'aide",
+    "please_login_again": "Connectez-vous pour continuer.",
+    "refresh": "Actualiser",
     "contact_support": "Contacter le support",
     "customer_support": "Support client 24/7",
     "security": "Sécurité",
@@ -2523,6 +2567,7 @@
     "skip": "Passer"
   },
   "not_supported_page": {
+    "were_expansig_soon": "Nous nous étendons bientôt ! Restez à l'écoute.",
     "not_available": "Service non disponible ici",
     "description": "Désolé, nos services de livraison ne sont pas disponibles à votre emplacement actuel.",
     "detect_location": "Votre localisation",
@@ -2799,6 +2844,9 @@
     "weighable_desc_store": " · {store}",
     "weighable_desc_note": "Note : {note}",
     "create_failed": "Impossible de creer la demande",
+    "claim_failed": "Impossible d'envoyer votre prix",
+    "offer_accept_failed": "Impossible d'accepter l'offre",
+    "offer_deny_failed": "Impossible de refuser l'offre",
     "finding_driver": "Recherche d'un livreur",
     "waiting_accept": "En attente des réponses des livreurs…",
     "waiting_hint": "Les livreurs peuvent accepter votre prix ou en proposer un autre. Vous choisissez.",

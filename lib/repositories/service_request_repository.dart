@@ -144,8 +144,8 @@ class ServiceRequestRepository {
       if (data is Map && data['data'] is Map) data = data['data'];
       if (data is! Map) return null;
       final delivery = _toDouble(data['base_delivery_fee']);
-      if (delivery == null) return null;
-      final service = _toDouble(data['service_fee']) ?? 0;
+      final service = _toDouble(data['service_fee']);
+      if (delivery == null || service == null) return null;
       return {
         'success': true,
         'delivery_fee': wholeDirham(delivery).toDouble(),
@@ -375,37 +375,36 @@ class ServiceRequestRepository {
       }
     }
 
-    // Preview/km failed → manual dashboard fees.
+    // Preview/km failed → dashboard base + service from the server row.
     return _dashboardFeeFallback(itemsAmount);
   }
 
-  Future<Map<String, dynamic>> _dashboardFeeFallback(double itemsAmount) async {
-    double delivery = 8.0;
-    double service = 0.0;
+  Future<Map<String, dynamic>?> _dashboardFeeFallback(double itemsAmount) async {
     try {
       final feesRes = await _wrap(() => ApiClient.dio.get('/delivery-fees'));
-      if (feesRes['success'] == true) {
-        dynamic data = feesRes['data'];
-        if (data is Map && data['data'] is Map) data = data['data'];
-        if (data is Map) {
-          delivery = (data['base_delivery_fee'] as num?)?.toDouble() ?? delivery;
-          service = (data['service_fee'] as num?)?.toDouble() ?? service;
-        }
-      }
-    } catch (_) {}
+      if (feesRes['success'] != true) return null;
+      dynamic data = feesRes['data'];
+      if (data is Map && data['data'] is Map) data = data['data'];
+      if (data is! Map) return null;
+      final delivery = _toDouble(data['base_delivery_fee']);
+      final service = _toDouble(data['service_fee']);
+      if (delivery == null || service == null) return null;
 
-    final items = wholeDirham(itemsAmount).toDouble();
-    final deliveryWhole = wholeDirham(delivery).toDouble();
-    final serviceWhole = wholeDirham(service).toDouble();
-    final total = (items + deliveryWhole + serviceWhole).toDouble();
-    return {
-      'items_amount': items,
-      'delivery_fee': deliveryWhole,
-      'service_fee': serviceWhole,
-      'total': total,
-      'distance_km': 0,
-      'fee_source': 'dashboard_fallback',
-    };
+      final items = wholeDirham(itemsAmount).toDouble();
+      final deliveryWhole = wholeDirham(delivery).toDouble();
+      final serviceWhole = wholeDirham(service).toDouble();
+      final total = (items + deliveryWhole + serviceWhole).toDouble();
+      return {
+        'items_amount': items,
+        'delivery_fee': deliveryWhole,
+        'service_fee': serviceWhole,
+        'total': total,
+        'distance_km': 0,
+        'fee_source': 'dashboard_fallback',
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Map<String, dynamic>> listQuotes(int id) async {

@@ -240,21 +240,22 @@ CheckoutFeeSnapshot resolveCheckoutFees({
 }) {
   final quotedDelivery = getDeliveryFee(feesAsync, numberOfShops);
   final dashboardDelivery = quotedDelivery ?? 0.0;
-  final waitingForDashboardFee =
-      numberOfShops >= 1 && quotedDelivery == null;
-  final dashboardService = getServiceFee(feesAsync);
+  final quotedService = getServiceFee(feesAsync);
+  final dashboardService = quotedService ?? 0.0;
+  final waitingForDashboardFee = numberOfShops >= 1 &&
+      (quotedDelivery == null || quotedService == null);
   final feesData = feesAsync.whenOrNull(data: _extractFeesData);
   final baseFromConfig =
       (feesData?['base_delivery_fee'] as num?)?.toDouble();
   final perKmFromConfig = (feesData?['per_km_fee'] as num?)?.toDouble();
   final collectMin =
-      (feesData?['variable_collect_min_fee'] as num?)?.toDouble() ?? 7.0;
+      (feesData?['variable_collect_min_fee'] as num?)?.toDouble() ?? 0.0;
   final collectBase =
-      (feesData?['variable_collect_base_fee'] as num?)?.toDouble() ?? 5.0;
+      (feesData?['variable_collect_base_fee'] as num?)?.toDouble() ?? 0.0;
   final collectPerItem =
-      (feesData?['variable_collect_per_item_fee'] as num?)?.toDouble() ?? 2.0;
+      (feesData?['variable_collect_per_item_fee'] as num?)?.toDouble() ?? 0.0;
   final collectMax =
-      (feesData?['variable_collect_max_fee'] as num?)?.toDouble() ?? 20.0;
+      (feesData?['variable_collect_max_fee'] as num?)?.toDouble() ?? 0.0;
   final legacyCollectRate =
       (feesData?['variable_collect_fee'] as num?)?.toDouble() ?? 0.0;
 
@@ -352,7 +353,7 @@ CheckoutFeeSnapshot resolveCheckoutFees({
       (data['delivery_fee'] as num?)?.toDouble() ?? dashboardDelivery,
     ).toDouble();
     final service = wholeDirham(
-      (data['service_fee'] as num?)?.toDouble() ?? dashboardService,
+      (data['service_fee'] as num?)?.toDouble() ?? quotedService ?? 0.0,
     ).toDouble();
     final collect = wholeDirham(
       (data['collect_fee'] as num?)?.toDouble() ?? dashboardCollect,
@@ -428,18 +429,10 @@ String formatDeliveryDistance(double? km) {
   return '${km.toStringAsFixed(decimals)} km';
 }
 
-/// Helper to get service fee with fallback to default
-double getServiceFee(AsyncValue<Map<String, dynamic>> feesAsync) {
-  return feesAsync.when(
-    data: (result) {
-      final data = _extractFeesData(result);
-      if (data != null) {
-        return wholeDirham((data['service_fee'] as num?)?.toDouble() ?? 1.0)
-            .toDouble();
-      }
-      return 1.0;
-    },
-    loading: () => 1.0,
-    error: (error, stack) => 1.0,
-  );
+/// Service fee from the dashboard row. Null until `service_fee` has arrived.
+double? getServiceFee(AsyncValue<Map<String, dynamic>> feesAsync) {
+  final data = feesAsync.whenOrNull(data: _extractFeesData);
+  final fee = data?['service_fee'];
+  if (fee is! num) return null;
+  return wholeDirham(fee.toDouble()).toDouble();
 }

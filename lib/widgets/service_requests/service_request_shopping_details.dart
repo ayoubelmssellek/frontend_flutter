@@ -135,14 +135,17 @@ class ServiceRequestShoppingDetails extends StatelessWidget {
               itemCount: request.photos.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: CustomNetworkImage(
-                    imageUrl: request.photos[i],
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
-                    placeholder: 'restaurant',
+                return GestureDetector(
+                  onTap: () => _openRequestPhoto(context, request.photos[i]),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: CustomNetworkImage(
+                      imageUrl: request.photos[i],
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.cover,
+                      placeholder: 'restaurant',
+                    ),
                   ),
                 );
               },
@@ -150,6 +153,30 @@ class ServiceRequestShoppingDetails extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+
+  void _openRequestPhoto(BuildContext context, String photo) {
+    if (ImageHelper.getImageUrl(photo).isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              child: Image.network(
+                ImageHelper.getImageUrl(photo),
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

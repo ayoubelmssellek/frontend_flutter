@@ -43,6 +43,8 @@ class RestaurantProfile extends ConsumerStatefulWidget {
   final String? initialPackId;
   final bool initialOpenOffers;
   final Map<String, dynamic>? business;
+  /// Opens the store already scrolled to this menu category.
+  final String? initialCategory;
 
   const RestaurantProfile({
     super.key,
@@ -53,6 +55,7 @@ class RestaurantProfile extends ConsumerStatefulWidget {
     this.initialPackId,
     this.initialOpenOffers = false,
     this.business,
+    this.initialCategory,
   });
 
   @override
@@ -890,6 +893,22 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   _hasAppliedInitialOffersFilter = true;
                   if (_offerProductCount(products) > 0 || _storeHasOffers) {
                     setState(() => _selectedCategory = _offersFilterKey);
+                  }
+                  return;
+                }
+
+                final initialCategory = widget.initialCategory?.trim() ?? '';
+                if (initialCategory.isNotEmpty) {
+                  _hasHandledInitialDeepLink = true;
+                  String? match;
+                  for (final name in _getCategories(products)) {
+                    if (name.toLowerCase() == initialCategory.toLowerCase()) {
+                      match = name;
+                      break;
+                    }
+                  }
+                  if (match != null && match != 'All') {
+                    _onCategoryChanged(match);
                   }
                   return;
                 }

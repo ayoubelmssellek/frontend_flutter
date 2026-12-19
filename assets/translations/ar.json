@@ -66,12 +66,15 @@
     "custom_amount": "أدخل سعرك (درهم)"
   },
   "common": {
+    "password_min_length": "كلمة المرور يجب أن تكون 8 أحرف على الأقل",
+    "password_required": "كلمة المرور مطلوبة",
         "currency": "درهم",
     "discount": "خصم",
     "products": "منتجات",
     "unknown_product": "منتج غير معروف",
     "unknown_store": "متجر غير معروف",
     "opening_store": "جاري فتح المتجر...",
+    "no_offers": "لا توجد عروض حالياً",
     "could_not_open_store": "تعذر فتح المتجر.",
     "from": "من",
     "share": "مشاركة",
@@ -115,7 +118,8 @@
     "enter_rating": "أدخل تقييماً بين 0 و 5",
     "success.refresh_success": "تم تحديث البيانات بنجاح",
     "invalid_rating": "يرجى إدخال تقييم صحيح بين 0 و 5",
-    "15_35_min": "25-35 دقيقة",
+    "15_35_min": "15-35 دقيقة",
+    "25_35_min": "25-35 دقيقة",
     "drivers": "السائقون",
     "20_30_min": "20-30 دقيقة",
     "15_25_min": "15-25 دقيقة",
@@ -131,7 +135,9 @@
     "check_internet_and_retry": "يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى",
     "language_changed": "سيتم إعادة تشغيل التطبيق لتطبيق تغييرات اللغة",
     "login_for_full_acces.": "تصفح التطبيق بميزات محدودة. قم بتسجيل الدخول للوصول الكامل إلى جميع الوظائف.",
+    "login_for_full_access": "تصفح التطبيق بميزات محدودة. قم بتسجيل الدخول للوصول الكامل إلى جميع الوظائف.",
     "couninue_as_guest": "متابعة كضيف",
+    "continue_as_guest": "متابعة كضيف",
     "password_confirmation_not_match": "تأكيد كلمة المرور غير متطابق",
     "session_expired_message": "انتهت صلاحية الجلسة الخاصة بك. يرجى تسجيل الدخول مرة أخرى.",
     "add": "أضف",
@@ -164,6 +170,9 @@
     "valid_until": "صالح حتى {date}"
   },
     "order_confirmation": {
+    "promo_code": "رمز الترويج",
+    "promo_pending": "بانتظار التحقق",
+    "total_before_discount": "يتم احتساب الخصم من المتجر بعد التحقق من الرمز.",
     "additional_notes": "ملاحظات إضافية",
     "title": "تأكيد الطلب",
     "success_title": "تم تأكيد الطلب!",
@@ -281,6 +290,8 @@
     "info": "سيتم مشاركة ملاحظاتك مع المتجر والموصل"
   },
   "price_breakdown": {
+    "discount_percent": "نسبة الخصم",
+    "old_total": "السعر قبل الخصم",
     "title": "ملخص الأسعار",
     "subtotal": "المجموع الفرعي",
     "subtotal_before_discount": "المجموع الفرعي قبل الخصومات",
@@ -514,6 +525,9 @@
     "snackbar_close": "إغلاق"
   },
   "tracking": {
+    "notification_stop": "إيقاف التتبع",
+    "notification_text": "مشاركة الموقع المباشر للتوصيل",
+    "notification_title": "تتبع السائق نشط",
     "tracking": "تتبع الطلب",
     "order_status": "حالة الطلب",
     "estimated_arrival": "الوقت المتوقع للوصول",
@@ -628,6 +642,7 @@
     "currently_closed": " مغلق حالياً"
   },
   "api": {
+    "delivery_fees_not_configured": "رسوم التوصيل غير مضبوطة",
     "please_verify_phone_before_ordering": "يرجى التحقق من رقم هاتفك قبل الطلب",
     "owner_not_linked_to_product": "المنتج غير مرتبط بهذا المتجر",
     "pack_not_available": "هذه الباقة غير متاحة",
@@ -1066,6 +1081,7 @@
     "dismissed_message": "تم تجاهل الاقتراح بنجاح."
   },
   "home_page": {
+    "no_categories": "لا توجد فئات بعد",
     "home": "الرئيسية",
     "search": "بحث",
     "chats": "المحادثات",
@@ -1090,6 +1106,7 @@
     "failed_update_status": "فشل تحديث الحالة",
     "error": "خطأ: {error}",
     "delivery_home_page": {
+    "failed_to_load_user_data": "فشل تحميل بيانات المستخدم",
       "title": "واجهة السائق",
       "welcome_message": "مرحباً بك، سائق التوصيل!"
     },
@@ -1126,6 +1143,7 @@
     "recipient_location": "موقع التسليم"
   },
   "client_profile_page": {
+    "client": "عميل",
     "my_account": "حسابي",
     "my_orders": "طلباتي",
     "view_your_order_history": "عرض سجل طلباتك",
@@ -1351,6 +1369,7 @@
     "privacy_policy": "سياسة الخصوصية"
   },
   "delivery_profile_state": {
+    "check_auth_error": "فشل التحقق من حالة تسجيل الدخول",
     "load_user_error": "خطأ في تحميل بيانات المستخدم",
     "failed_check_auth": "فشل التحقق من حالة تسجيل الدخول",
     "failed_load_user_data": "فشل تحميل بيانات المستخدم",
@@ -1359,6 +1378,7 @@
     "refreshing_profile": "جاري تحديث بيانات الملف الشخصي..."
   },
   "orders_page": {
+    "delivered": "تم التسليم",
     "title": "طلباتي",
     "total_orders": "إجمالي الطلبات",
     "orders": "طلبات",
@@ -1384,6 +1404,9 @@
     "parapharmacy_beauty": " صحة وجمال "
   },
   "order": {
+    "errors": {
+      "unexpected": "تعذر تحميل الطلب"
+    },
       "additional_notes": "ملاحظات إضافية",
     "cancel_order": "إلغاء الطلب",
     "cancel_reason": "لماذا تريد إلغاء الطلب؟",
@@ -1542,6 +1565,7 @@
       "logout": "تم تسجيل الخروج"
     },
     "errors": {
+      "session_expired": "انتهت الجلسة",
       "invalid_credentials": "رقم الهاتف أو كلمة المرور غير صحيحة",
       "unauthenticated": "انتهت الجلسة"
     },
@@ -1557,6 +1581,7 @@
     "send_button": "التالي"
   },
   "validation": {
+    "phone_format": "صيغة رقم الهاتف غير صحيحة",
     "email_required": "البريد الإلكتروني مطلوب",
     "email_invalid": "البريد الإلكتروني غير صالح",
     "password_required": "كلمة المرور مطلوبة",
@@ -1829,6 +1854,7 @@
     "skip": "لاحقاً"
   },
   "admin_profile_page": {
+    "role_admin": "مسؤول",
     "profile_management": "إدارة الملف الشخصي",
     "update_profile_info": "تحديث معلومات الملف الشخصي",
     "full_name": "الاسم الكامل",
@@ -1873,6 +1899,7 @@
     "avatar_required": "الصورة الشخصية (ضرورية)"
   },
   "delivery_home_page": {
+    "failed_to_load_user_data": "فشل تحميل بيانات المستخدم",
     "failed_to_check_auth": "فشل التحقق من حالة المصادقة",
     "user_id_not_found": "معرف المستخدم غير موجود",
     "now_online": "أنت الآن متصل ",
@@ -1980,6 +2007,12 @@
     "included_in_pack": "مضمن في الباقة"
   },
   "profile_page": {
+    "failed_to_load_user_data": "فشل تحميل بيانات المستخدم",
+    "find_answers_faqs": "اعثر على إجابات للأسئلة الشائعة",
+    "get_help_and_faqs": "احصل على مساعدة وأسئلة شائعة",
+    "help_center": "مركز المساعدة",
+    "please_login_again": "سجّل الدخول للمتابعة",
+    "refresh": "تحديث",
     "contact_support": "اتصل بالدعم",
     "customer_support": "دعم العملاء على مدار 24/7",
     "security": "الأمان",
@@ -2534,6 +2567,7 @@
     "skip": "تخطي"
   },
   "not_supported_page": {
+    "were_expanding_soon": "نحن نتوسع قريباً! ترقبوا التحديثات.",
     "not_available": "الخدمة غير متوفرة هنا",
     "description": "نأسف، خدمات التوصيل لدينا غير متاحة في موقعك الحالي.",
     "detect_location": "موقعك",
@@ -2810,6 +2844,9 @@
     "weighable_desc_store": " · {store}",
     "weighable_desc_note": "ملاحظة: {note}",
     "create_failed": "تعذر إنشاء الطلب",
+    "claim_failed": "تعذر إرسال سعرك",
+    "offer_accept_failed": "تعذر قبول العرض",
+    "offer_deny_failed": "تعذر رفض العرض",
     "finding_driver": "البحث عن سائق",
     "waiting_accept": "بانتظار رد السائقين…",
     "waiting_hint": "السائق يقبل سعرك أو يرسل سعراً آخر. أنت تختار واحداً.",

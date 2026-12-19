@@ -294,6 +294,7 @@ class _Step2PaymentReviewPageState
         _deliverTo == _CheckoutDeliverTo.someoneElse
             ? _recipientLocation
             : selectedLocation,
+        feesLoading: feeSnap.isLoading,
       ),
     );
   }
@@ -424,8 +425,9 @@ class _Step2PaymentReviewPageState
     BuildContext context,
     double total,
     AsyncValue<dynamic> userAsync,
-    LocationModel? selectedLocation,
-  ) {
+    LocationModel? selectedLocation, {
+    required bool feesLoading,
+  }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -444,7 +446,9 @@ class _Step2PaymentReviewPageState
           children: [
             // Place Order Button
             ElevatedButton(
-              onPressed: _isSubmittingOrder || selectedLocation == null
+              onPressed: _isSubmittingOrder ||
+                      selectedLocation == null ||
+                      feesLoading
                   ? null
                   : _processOrder,
               style: ElevatedButton.styleFrom(
