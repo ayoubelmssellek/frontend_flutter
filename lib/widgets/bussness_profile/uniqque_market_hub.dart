@@ -10,11 +10,15 @@ class UniqqueMarketHub extends StatelessWidget {
     super.key,
     required this.hubs,
     required this.onCategoryTap,
+    this.onComingSoonTap,
+    this.comingSoonLabel = 'Coming soon',
   });
 
-  /// Each map: `name` (required), `image` (optional).
+  /// Each map: `name` (required), `image` (optional), `coming_soon` (optional).
   final List<Map<String, dynamic>> hubs;
   final ValueChanged<String> onCategoryTap;
+  final ValueChanged<String>? onComingSoonTap;
+  final String comingSoonLabel;
 
   static const _labelHeight = 34.0;
 
@@ -39,8 +43,11 @@ class UniqqueMarketHub extends StatelessWidget {
           final hub = hubs[index];
           final name = (hub['name']?.toString() ?? '').trim();
           final imageUrl = (hub['image']?.toString() ?? '').trim();
+          final comingSoon = hub['coming_soon'] == true;
           return InkWell(
-            onTap: () => onCategoryTap(name),
+            onTap: () => comingSoon
+                ? onComingSoonTap?.call(name)
+                : onCategoryTap(name),
             borderRadius: BorderRadius.circular(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -48,23 +55,51 @@ class UniqqueMarketHub extends StatelessWidget {
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: ColoredBox(
-                      color: AppColors.canvas,
-                      child: imageUrl.isEmpty
-                          ? const Center(
-                              child: Icon(
-                                Icons.storefront_outlined,
-                                color: AppColors.muted,
-                                size: 32,
-                              ),
-                            )
-                          : CustomNetworkImage(
-                              imageUrl: imageUrl,
-                              fit: BoxFit.cover,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Opacity(
+                          opacity: comingSoon ? 0.45 : 1,
+                          child: ColoredBox(
+                            color: AppColors.canvas,
+                            child: imageUrl.isEmpty
+                                ? const Center(
+                                    child: Icon(
+                                      Icons.storefront_outlined,
+                                      color: AppColors.muted,
+                                      size: 32,
+                                    ),
+                                  )
+                                : CustomNetworkImage(
+                                    imageUrl: imageUrl,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    placeholder: 'restaurant',
+                                  ),
+                          ),
+                        ),
+                        if (comingSoon)
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
                               width: double.infinity,
-                              height: double.infinity,
-                              placeholder: 'restaurant',
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              color: AppColors.ink.withValues(alpha: 0.72),
+                              child: Text(
+                                comingSoonLabel,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.cairo(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -81,7 +116,7 @@ class UniqqueMarketHub extends StatelessWidget {
                       style: AppTextStyles.cairo(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
+                        color: comingSoon ? AppColors.muted : AppColors.ink,
                         height: 1.2,
                       ),
                     ),

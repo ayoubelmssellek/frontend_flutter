@@ -186,6 +186,12 @@ class _UniqqueMarketDepartmentPageState
     final list = key == _allKey
         ? departmentProducts
         : departmentProducts.where((p) => leafKeyOfProduct(p) == key);
+    if (key != _allKey) {
+      for (final p in list) {
+        final url = p['category_image']?.toString().trim() ?? '';
+        if (url.isNotEmpty) return url;
+      }
+    }
     for (final p in list) {
       final url =
           (p['product_image'] ?? p['image'])?.toString().trim() ?? '';

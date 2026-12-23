@@ -361,7 +361,9 @@
     "uniqque_market_missing": "Uniqque Market not found",
     "failed_load_products": "Failed to load products",
     "no_categories": "No categories yet",
-    "all_product_items": "All product items"
+    "all_product_items": "All product items",
+    "coming_soon": "Coming soon",
+    "coming_soon_message": "This section is coming soon. Stay tuned!"
   },
   "delivery_man_card": {
     "driver": "Driver",

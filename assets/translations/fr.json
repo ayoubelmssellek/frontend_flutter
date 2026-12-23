@@ -321,7 +321,9 @@
     "uniqque_market_missing": "Uniqque Market introuvable",
     "failed_load_products": "Échec du chargement des produits",
     "no_categories": "Aucune catégorie pour le moment",
-    "all_product_items": "Tous les produits"
+    "all_product_items": "Tous les produits",
+    "coming_soon": "Bientôt",
+    "coming_soon_message": "Ce rayon arrive bientôt. Restez à l'écoute !"
   },
   "delivery_man_card": {
     "driver": "Livreur",

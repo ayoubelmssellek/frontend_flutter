@@ -412,7 +412,9 @@
     "uniqque_market_missing": "يونيك ماركت غير موجود",
     "failed_load_products": "فشل تحميل المنتجات",
     "no_categories": "لا توجد فئات بعد",
-    "all_product_items": "كل المنتجات"
+    "all_product_items": "كل المنتجات",
+    "coming_soon": "قريباً",
+    "coming_soon_message": "هذا القسم قادم قريباً. ترقّبوا!"
   },
   "delivery_man_card": {
     "driver": "سائق",

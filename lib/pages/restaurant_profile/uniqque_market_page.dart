@@ -405,6 +405,21 @@ class _UniqqueMarketPageState extends ConsumerState<UniqqueMarketPage> {
                     child: UniqqueMarketHub(
                       hubs: hubs,
                       onCategoryTap: (cat) => _openDepartment(shop, cat),
+                      comingSoonLabel: _umTr('coming_soon', 'Coming soon'),
+                      onComingSoonTap: (_) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _umTr(
+                                  'coming_soon_message',
+                                  'This section is coming soon. Stay tuned!',
+                                ),
+                              ),
+                            ),
+                          );
+                      },
                     ),
                   ),
                 );
