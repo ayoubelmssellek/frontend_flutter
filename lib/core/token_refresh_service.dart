@@ -6,6 +6,7 @@ import 'package:food_app/core/device_identity.dart';
 import 'package:food_app/core/jwt_utils.dart';
 import 'package:food_app/core/secure_storage.dart';
 import 'package:food_app/services/account_ban_service.dart';
+import 'package:food_app/services/session_revoked_service.dart';
 
 /// Instagram-style session keep-alive: rotate JWT before/when it expires.
 /// Never clears the stored token — callers must not log the user out on expiry.
@@ -84,6 +85,13 @@ class TokenRefreshService {
               e.response?.statusCode == 403 &&
               AccountBanService.isBannedResponse(e.response?.data)) {
             AccountBanService.show();
+            completer.complete(null);
+            return null;
+          }
+          if (e is DioException &&
+              e.response?.statusCode == 401 &&
+              SessionRevokedService.isRevokedResponse(e.response?.data)) {
+            SessionRevokedService.show();
             completer.complete(null);
             return null;
           }
