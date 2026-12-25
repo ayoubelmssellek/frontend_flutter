@@ -17,7 +17,7 @@ String _qaTr(String key, String fallback) {
   }
 }
 
-/// Home quick-access row: up to 4 Uniqque Market hubs from dashboard API.
+/// Home quick-access row: up to 4 categories from any store, set on the dashboard.
 class MarketQuickAccessSection extends ConsumerWidget {
   const MarketQuickAccessSection({super.key});
 
@@ -38,7 +38,7 @@ class MarketQuickAccessSection extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _qaTr('market_quick_access', 'Market picks'),
+                  _qaTr('market_quick_access', 'Quick access'),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,

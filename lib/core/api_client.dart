@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../config/api_config.dart';
+import '../services/account_ban_service.dart';
 import 'device_identity.dart';
 import 'etag_cache_interceptor.dart';
 import 'secure_storage.dart';
@@ -79,11 +80,20 @@ class ApiClient {
           return handler.next(options);
         },
         onResponse: (response, handler) {
+          if (AccountBanService.isBannedResponse(response.data)) {
+            AccountBanService.show();
+          }
           return handler.next(response);
         },
         onError: (DioException e, handler) async {
           final status = e.response?.statusCode;
           final req = e.requestOptions;
+
+          if (status == 403 &&
+              AccountBanService.isBannedResponse(e.response?.data)) {
+            AccountBanService.show();
+            return handler.next(e);
+          }
 
           if (status != 401 ||
               _isPublic(req.path) ||

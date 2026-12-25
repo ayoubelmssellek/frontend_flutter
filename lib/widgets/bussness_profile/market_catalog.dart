@@ -11,7 +11,9 @@ import 'package:food_app/services/age_verification_store.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/utils/market_style.dart';
 import 'package:food_app/utils/product_pricing.dart';
+import 'package:food_app/providers/product_browse_layout_provider.dart';
 import 'package:food_app/widgets/age_gate_dialog.dart';
+import 'package:food_app/widgets/bussness_profile/product_card.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/utils/whole_dirham.dart';
 
@@ -237,8 +239,8 @@ class MarketShopByCategoryGrid extends StatelessWidget {
   }
 }
 
-/// Category title + chevron + horizontal product carousel.
-class MarketCategoryRail extends StatelessWidget {
+/// Category title + chevron + products. Follows the saved one-row / two-row choice.
+class MarketCategoryRail extends ConsumerWidget {
   const MarketCategoryRail({
     super.key,
     required this.title,
@@ -253,8 +255,12 @@ class MarketCategoryRail extends StatelessWidget {
   final VoidCallback onSeeAll;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (products.isEmpty) return const SizedBox.shrink();
+    final layout = resolveProductBrowseLayout(
+      ref.watch(productBrowseLayoutProvider),
+      fallback: ProductBrowseLayout.grid,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,32 +295,43 @@ class MarketCategoryRail extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(
-          height: 200,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: products.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              return SizedBox(
-                width: 132,
-                child: MarketProductTile(
-                  product: products[index],
-                  shop: shop,
-                  compact: true,
+        if (layout == ProductBrowseLayout.list)
+          Column(
+            children: [
+              for (final product in products.take(6))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                  child: ProductCard(product: product, shop: shop),
                 ),
-              );
-            },
+            ],
+          )
+        else
+          SizedBox(
+            height: 200,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: products.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                return SizedBox(
+                  width: 132,
+                  child: MarketProductTile(
+                    product: products[index],
+                    shop: shop,
+                    compact: true,
+                  ),
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }
 }
 
-/// 2-column vertical product grid (category detail).
-class MarketProductGrid extends StatelessWidget {
+/// Category products. Follows the saved one-row / two-row choice.
+class MarketProductGrid extends ConsumerWidget {
   const MarketProductGrid({
     super.key,
     required this.title,
@@ -327,7 +344,11 @@ class MarketProductGrid extends StatelessWidget {
   final Shop shop;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final layout = resolveProductBrowseLayout(
+      ref.watch(productBrowseLayoutProvider),
+      fallback: ProductBrowseLayout.grid,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: Column(
@@ -342,24 +363,32 @@ class MarketProductGrid extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: products.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 18,
-              crossAxisSpacing: 14,
-              childAspectRatio: 0.72,
+          if (layout == ProductBrowseLayout.list)
+            Column(
+              children: [
+                for (final product in products)
+                  ProductCard(product: product, shop: shop),
+              ],
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: products.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 18,
+                crossAxisSpacing: 14,
+                childAspectRatio: 0.72,
+              ),
+              itemBuilder: (context, index) {
+                return MarketProductTile(
+                  product: products[index],
+                  shop: shop,
+                  compact: false,
+                );
+              },
             ),
-            itemBuilder: (context, index) {
-              return MarketProductTile(
-                product: products[index],
-                shop: shop,
-                compact: false,
-              );
-            },
-          ),
         ],
       ),
     );

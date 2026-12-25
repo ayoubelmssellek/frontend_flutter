@@ -121,6 +121,18 @@ class AuthRepository {
         };
       }
 
+      if (user != null &&
+          user['status']?.toString().toLowerCase() == 'banned') {
+        try {
+          await SecureStorage.deleteToken();
+        } catch (_) {}
+        await _clearUserSnapshot();
+        return {
+          'success': false,
+          'error_key': 'auth.account_banned',
+        };
+      }
+
       await SecureStorage.setToken(token);
       await ApiClient.setAuthHeader();
       await _persistUserSnapshot(user: user);

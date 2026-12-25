@@ -14,6 +14,8 @@ import 'package:food_app/widgets/bussness_profile/restaurant_header.dart';
 import 'package:food_app/widgets/bussness_profile/restaurant_info.dart';
 import 'package:food_app/widgets/bussness_profile/product_modal.dart';
 import 'package:food_app/widgets/bussness_profile/product_card.dart';
+import 'package:food_app/providers/product_browse_layout_provider.dart';
+import 'package:food_app/widgets/bussness_profile/product_browse_layout.dart';
 import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
 import 'package:food_app/widgets/bussness_profile/uniqque_market_hub.dart';
 import 'package:food_app/pages/restaurant_profile/market_category_browse_page.dart';
@@ -1394,11 +1396,24 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
         child: Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-          child: MarketCategoryPills(
-            categories: categories,
-            selected: _selectedCategory,
-            onSelected: _onCategoryChanged,
-            offersKey: _offersFilterKey,
+          child: Column(
+            children: [
+              MarketCategoryPills(
+                categories: categories,
+                selected: _selectedCategory,
+                onSelected: _onCategoryChanged,
+                offersKey: _offersFilterKey,
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ProductBrowseLayoutToggle(
+                    fallback: ProductBrowseLayout.grid,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1729,13 +1744,20 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _tr('common.categories', 'Categories'),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.grey.shade800,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _tr('common.categories', 'Categories'),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.grey.shade800,
+                  ),
+                ),
+              ),
+              const ProductBrowseLayoutToggle(),
+            ],
           ),
           const SizedBox(height: 12),
           // No ScrollController here — sticky header owns it (one controller
@@ -2833,15 +2855,10 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
             ],
           ),
         ),
-        ...products.map(
-          (p) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: ProductCard(
-              product: p,
-              shop: widget.shop,
-              activeOffers: _offers,
-            ),
-          ),
+        ProductBrowseProducts(
+          products: products,
+          shop: widget.shop,
+          activeOffers: _offers,
         ),
         const SizedBox(height: 16),
       ],
@@ -2869,16 +2886,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   filtered.length,
                   isActive: true,
                 ),
-                for (final item in filtered)
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: ProductCard(
-                      product: item,
-                      shop: widget.shop,
-                      activeOffers: _offers,
-                    ),
-                  ),
+                ProductBrowseProducts(
+                  products: filtered,
+                  shop: widget.shop,
+                  activeOffers: _offers,
+                ),
                 const SizedBox(height: 16),
               ],
             ),
@@ -2905,16 +2917,11 @@ class _RestaurantProfilePageState extends ConsumerState<RestaurantProfile>
                   isActive: _selectedCategory != 'All' &&
                       _selectedCategory == entry.key,
                 ),
-                for (final item in entry.value)
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: ProductCard(
-                      product: item,
-                      shop: widget.shop,
-                      activeOffers: _offers,
-                    ),
-                  ),
+                ProductBrowseProducts(
+                  products: entry.value,
+                  shop: widget.shop,
+                  activeOffers: _offers,
+                ),
                 const SizedBox(height: 16),
               ],
             ),

@@ -18,12 +18,15 @@ class ProductCard extends ConsumerWidget {
   final Map<String, dynamic> product;
   final Shop shop;
   final List<dynamic> activeOffers;
+  /// Compact vertical card used when the client picks two products per row.
+  final bool grid;
 
   const ProductCard({
     super.key,
     required this.product,
     required this.shop,
     this.activeOffers = const <dynamic>[],
+    this.grid = false,
   });
 
   bool _hasChildProducts(Map<String, dynamic> product) {
@@ -160,6 +163,24 @@ class ProductCard extends ConsumerWidget {
         product['product_image']?.toString() ??
         product['image']?.toString() ??
         '';
+
+    if (grid) {
+      return _buildGridCard(
+        context,
+        ref,
+        productName: productName.toString(),
+        imageUrl: imageUrl,
+        sellingPrice: sellingPrice,
+        basePrice: basePrice,
+        hasOffer: hasOffer,
+        variablePrice: variablePrice,
+        contentLocked: contentLocked,
+        productId: productId,
+        businessOwnerId: businessOwnerId,
+        quantity: quantity,
+        isBusinessOpen: isBusinessOpen,
+      );
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -348,21 +369,166 @@ class ProductCard extends ConsumerWidget {
     );
   }
 
+  Widget _buildGridCard(
+    BuildContext context,
+    WidgetRef ref, {
+    required String productName,
+    required String imageUrl,
+    required double sellingPrice,
+    required double basePrice,
+    required bool hasOffer,
+    required bool variablePrice,
+    required bool contentLocked,
+    required String productId,
+    required String businessOwnerId,
+    required int quantity,
+    required bool isBusinessOpen,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _onOpen(context, ref),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ColoredBox(
+                            color: Colors.grey.shade50,
+                            child: contentLocked
+                                ? ImageFiltered(
+                                    imageFilter: ImageFilter.blur(
+                                      sigmaX: 8,
+                                      sigmaY: 8,
+                                    ),
+                                    child: CustomNetworkImage(
+                                      imageUrl: imageUrl,
+                                      fit: BoxFit.cover,
+                                      placeholder: 'restaurant',
+                                    ),
+                                  )
+                                : CustomNetworkImage(
+                                    imageUrl: imageUrl,
+                                    fit: BoxFit.cover,
+                                    placeholder: 'restaurant',
+                                  ),
+                          ),
+                        ),
+                      ),
+                      if (contentLocked)
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.lock_outline,
+                            size: 20,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  productName,
+                  style: AppTextStyles.cairo(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: Colors.black,
+                    height: 1.25,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                if (!variablePrice) ...[
+                  Text(
+                    '${sellingPrice.mad} DH',
+                    style: AppTextStyles.cairo(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  if (hasOffer)
+                    Text(
+                      '${basePrice.mad} DH',
+                      style: AppTextStyles.cairo(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                      ).copyWith(
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildQuickAction(
+                      productId,
+                      businessOwnerId,
+                      quantity,
+                      isBusinessOpen,
+                      context,
+                      ref,
+                      compact: true,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickAction(
     String productId,
     String businessOwnerId,
     int quantity,
     bool isBusinessOpen,
     BuildContext context,
-    WidgetRef ref,
-  ) {
+    WidgetRef ref, {
+    bool compact = false,
+  }) {
     final cartService = ref.read(cartServiceProvider);
+    final size = compact ? 32.0 : 36.0;
+    final stepperWidth = compact ? 96.0 : 120.0;
 
     if (quantity > 0) {
       // Show quantity selector if item is in cart
       return Container(
-        width: 120,
-        height: 36,
+        width: stepperWidth,
+        height: size,
         decoration: BoxDecoration(
           color: AppColors.primary,
           borderRadius: BorderRadius.circular(18),
@@ -371,7 +537,7 @@ class ProductCard extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             IconButton(
-              icon: const Icon(Icons.remove, size: 16, color: Colors.white),
+              icon: Icon(Icons.remove, size: compact ? 14 : 16, color: Colors.white),
               onPressed: isBusinessOpen
                   ? () async {
                       final uniqueKey = '${productId}_$businessOwnerId';
@@ -379,18 +545,18 @@ class ProductCard extends ConsumerWidget {
                     }
                   : null,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, maxWidth: 32),
+              constraints: BoxConstraints(minWidth: compact ? 28 : 32, maxWidth: compact ? 28 : 32),
             ),
             Text(
               quantity.toString(),
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
-                fontSize: 14,
+                fontSize: compact ? 13 : 14,
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.add, size: 16, color: Colors.white),
+              icon: Icon(Icons.add, size: compact ? 14 : 16, color: Colors.white),
               onPressed: isBusinessOpen
                   ? () async {
                       final uniqueKey = '${productId}_$businessOwnerId';
@@ -398,7 +564,7 @@ class ProductCard extends ConsumerWidget {
                     }
                   : null,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, maxWidth: 32),
+              constraints: BoxConstraints(minWidth: compact ? 28 : 32, maxWidth: compact ? 28 : 32),
             ),
           ],
         ),
@@ -406,8 +572,8 @@ class ProductCard extends ConsumerWidget {
     } else {
       // Show plus icon if item is not in cart
       return Container(
-        width: 36,
-        height: 36,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           color: isBusinessOpen ? AppColors.primary : Colors.grey.shade300,
           borderRadius: BorderRadius.circular(18),
@@ -415,7 +581,7 @@ class ProductCard extends ConsumerWidget {
         child: IconButton(
           icon: Icon(
             Icons.add,
-            size: 18,
+            size: compact ? 16 : 18,
             color: isBusinessOpen ? Colors.white : Colors.grey.shade500,
           ),
           onPressed:

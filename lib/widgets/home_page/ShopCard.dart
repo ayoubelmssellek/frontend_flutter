@@ -89,7 +89,34 @@ class ShopCard extends StatelessWidget {
             left: AppSpacing.md,
             child: _buildOfferBadge(),
           ),
+        if ((shop.avatarImage ?? '').isNotEmpty &&
+            (shop.coverImage ?? '').isNotEmpty)
+          Positioned(
+            left: AppSpacing.md,
+            bottom: AppSpacing.md,
+            child: _buildLogo(),
+          ),
       ],
+    );
+  }
+
+  Widget _buildLogo() {
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.canvas,
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: AppShadows.float,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: CustomNetworkImage(
+        imageUrl: shop.avatarImage!,
+        width: 52,
+        height: 52,
+        fit: BoxFit.cover,
+      ),
     );
   }
 

@@ -15,6 +15,7 @@ import 'package:food_app/config/role_home_router.dart';
 import 'package:food_app/router/app_router.dart';
 import 'package:food_app/pages/delivery/delivery_home_page.dart';
 import 'package:food_app/pages/welcome/driver_download_dialog.dart';
+import 'package:food_app/services/account_ban_service.dart';
 import 'package:food_app/providers/auth_providers.dart';
 import 'package:food_app/providers/delivery_providers.dart';
 import 'client_register_page.dart';
@@ -156,6 +157,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
           await showDriverDownloadDialog(context);
         } else if (errorKey == 'auth.owner_portal_required' && mounted) {
           MessageHandler.showMessage(context, 'auth.owner_portal_required');
+        } else if (errorKey == AccountBanService.errorKey) {
+          AccountBanService.show();
         } else if (errorKey != null && mounted) {
           MessageHandler.showMessage(context, errorKey);
         } else if (mounted) {
@@ -182,6 +185,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
         if (mounted) {
           MessageHandler.showMessage(context, 'error.unknown');
         }
+        return;
+      }
+
+      if (AccountBanService.isBannedStatus(userData['status'])) {
+        await ref.read(authRepositoryProvider).logout();
+        ref.read(authStateProvider.notifier).state = false;
+        AccountBanService.show();
         return;
       }
 
@@ -230,7 +240,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
     } on DioException catch (e) {
       if (mounted) {
         final errorKey = ErrorMapper.handleDioError(e);
-        MessageHandler.showMessage(context, errorKey);
+        if (errorKey == AccountBanService.errorKey) {
+          AccountBanService.show();
+        } else {
+          MessageHandler.showMessage(context, errorKey);
+        }
       }
       ref.read(authStateProvider.notifier).state = false;
     } catch (e) {

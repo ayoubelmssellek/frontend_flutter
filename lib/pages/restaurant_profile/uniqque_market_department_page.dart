@@ -8,7 +8,7 @@ import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
 import 'package:food_app/theme/app_text_styles.dart';
 import 'package:food_app/widgets/bussness_profile/cart_bottom_bar.dart';
-import 'package:food_app/widgets/bussness_profile/product_card.dart';
+import 'package:food_app/widgets/bussness_profile/product_browse_layout.dart';
 
 String _depTr(String key, String fallback) {
   try {
@@ -356,6 +356,10 @@ class _UniqqueMarketDepartmentPageState
       appBar: AppChrome.bar(
         title: Text(widget.departmentName),
         actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: Center(child: ProductBrowseLayoutToggle()),
+          ),
           IconButton(
             tooltip: _depTr('search_in_category', 'Search in category'),
             onPressed: () {
@@ -453,18 +457,14 @@ class _UniqqueMarketDepartmentPageState
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: results.length,
-      itemBuilder: (context, index) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: ProductCard(
-            product: results[index],
-            shop: widget.shop,
-          ),
-        );
-      },
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
+      children: [
+        ProductBrowseProducts(
+          products: results,
+          shop: widget.shop,
+        ),
+      ],
     );
   }
 
@@ -533,15 +533,9 @@ class _UniqqueMarketDepartmentPageState
                   ],
                 ),
               ),
-              ...entry.value.map(
-                (p) => Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: ProductCard(
-                    product: p,
-                    shop: widget.shop,
-                  ),
-                ),
+              ProductBrowseProducts(
+                products: entry.value,
+                shop: widget.shop,
               ),
               const SizedBox(height: 8),
             ],
@@ -735,6 +729,10 @@ class _UniqqueMarketGlobalSearchPageState
           ),
         ),
         actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: Center(child: ProductBrowseLayoutToggle()),
+          ),
           if (_query.isNotEmpty)
             IconButton(
               onPressed: () {
@@ -762,18 +760,14 @@ class _UniqqueMarketGlobalSearchPageState
                     style: AppTextStyles.cairo(color: AppColors.muted),
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  itemCount: results.length,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: ProductCard(
-                        product: results[index],
-                        shop: widget.shop,
-                      ),
-                    );
-                  },
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
+                  children: [
+                    ProductBrowseProducts(
+                      products: results,
+                      shop: widget.shop,
+                    ),
+                  ],
                 ),
       bottomNavigationBar: CartBottomBar(shop: widget.shop.toJson()),
     );

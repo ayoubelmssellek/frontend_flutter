@@ -11,11 +11,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:food_app/config/google_maps_config.dart';
 import 'package:food_app/providers/tracking_provider.dart';
 import 'package:food_app/services/delivery/driver_client_tracking_flow.dart';
-import 'package:food_app/services/delivery/driver_client_tracking_pause_state.dart';
 import 'package:food_app/services/delivery/driver_live_tracking_preferences.dart';
 import 'package:food_app/services/location/location_permission_handler.dart';
 import 'package:food_app/utils/map_marker_assets.dart';
@@ -1105,115 +1103,6 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
     }
   }
 
-  // ─── External navigation fallback ─────────────────────────────────────────
-  Future<void> _openInGoogleMapsBrowser() async {
-    final query = Uri.encodeComponent(widget.address);
-    if (Platform.isIOS) {
-      final app = Uri.parse('comgooglemaps://?q=$query');
-      try {
-        if (await canLaunchUrl(app)) {
-          await launchUrl(app, mode: LaunchMode.externalApplication);
-          return;
-        }
-      } catch (_) {}
-    }
-    final uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=$query',
-    );
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
-  }
-
-  /// Fallback: opens external Google Maps with origin→destination driving route.
-  /// Use only on explicit user action.
-  void _openExternalGoogleMapsWithRoute(LatLng origin, LatLng destination) {
-    unawaited(
-      _launchGoogleMapsDirections(
-        origin: '${origin.latitude},${origin.longitude}',
-        destination: '${destination.latitude},${destination.longitude}',
-      ),
-    );
-  }
-
-  /// Opens Google Maps driving directions. Only called on explicit user tap.
-  Future<void> _launchGoogleMapsDirections({
-    String? origin,
-    required String destination,
-  }) async {
-    final web = Uri.parse(
-      origin != null
-          ? 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$destination&travelmode=driving'
-          : 'https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving',
-    );
-    if (Platform.isIOS) {
-      final app = Uri.parse(
-        origin != null
-            ? 'comgooglemaps://?saddr=$origin&daddr=$destination&directionsmode=driving'
-            : 'comgooglemaps://?daddr=$destination&directionsmode=driving',
-      );
-      try {
-        if (await canLaunchUrl(app)) {
-          await launchUrl(app, mode: LaunchMode.externalApplication);
-          return;
-        }
-      } catch (_) {}
-    }
-    try {
-      await launchUrl(web, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      await _openInGoogleMapsBrowser();
-    }
-  }
-
-  /// Opens Google Maps for turn-by-turn navigation on iOS and Android.
-  /// Only called on explicit user tap.
-  Future<void> _launchExternalNavigation() async {
-    if (widget.destinationKind == OrderMapDestinationKind.customer) {
-      await DriverClientTrackingFlow.onDeliveryAction(
-        context,
-        ref: ref,
-        orderId: widget.orderId,
-        driverId: widget.driverId,
-        bypassDebounce: true,
-      );
-      if (await DriverClientTrackingPauseState.isPausedByUser()) {
-        return;
-      }
-    }
-
-    if (_destination == null) return;
-    final lat = _destination!.latitude;
-    final lng = _destination!.longitude;
-    final String? origin = _myLocation != null
-        ? '${_myLocation!.latitude},${_myLocation!.longitude}'
-        : null;
-
-    if (!Platform.isIOS) {
-      final deepLink = Uri.parse('google.navigation:q=$lat,$lng&mode=d');
-      final webFallback = Uri.parse(
-        origin != null
-            ? 'https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$lat,$lng&travelmode=driving'
-            : 'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
-      );
-      try {
-        if (await canLaunchUrl(deepLink)) {
-          await launchUrl(deepLink, mode: LaunchMode.externalApplication);
-        } else {
-          await launchUrl(webFallback, mode: LaunchMode.externalApplication);
-        }
-      } catch (_) {
-        await _openInGoogleMapsBrowser();
-      }
-      return;
-    }
-
-    await _launchGoogleMapsDirections(
-      origin: origin,
-      destination: '$lat,$lng',
-    );
-  }
-
   // ─── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -1473,32 +1362,6 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
             ],
           ),
 
-          const SizedBox(height: 16),
-
-          // Navigate button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _launchExternalNavigation,
-              icon: const Icon(Icons.navigation_rounded, size: 20),
-              label: Text(
-                'order_map.start_navigation'.tr(),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepOrange,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 2,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -1566,24 +1429,6 @@ class _OrderMapPageState extends ConsumerState<OrderMapPage>
               style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _openInGoogleMapsBrowser,
-                icon: const Icon(Icons.open_in_new),
-                label: Text(
-                  'order_map.open_in_browser'.tr(),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepOrange,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -6,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:http/http.dart' as http;
+import 'package:food_app/config/google_maps_config.dart';
 import 'package:food_app/models/service_request_model.dart';
 import 'package:food_app/pages/service_requests/service_request_l10n.dart';
 import 'package:food_app/theme/app_colors.dart';
@@ -72,14 +75,19 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage>
   Offset _toAnchor = const Offset(0.5, 0.5);
   Offset _youAnchor = const Offset(0.5, 0.5);
   String? _iconKey;
+  Set<Polyline> _polylines = {};
+  int _routeGeneration = 0;
 
   static const double _pin = 44;
+  static const Color _youToFromColor = Color(0xFF1A73E8);
+  static const Color _fromToColor = Color(0xFF188038);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadDriver();
+    unawaited(_loadRoutes());
   }
 
   @override
@@ -302,6 +310,7 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage>
       if (last != null && mounted) {
         setState(() => _me = LatLng(last.latitude, last.longitude));
         await _fit();
+        unawaited(_loadRoutes());
       }
 
       final pos = await Geolocator.getCurrentPosition(
@@ -313,6 +322,7 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage>
       if (!mounted) return;
       setState(() => _me = LatLng(pos.latitude, pos.longitude));
       await _fit();
+      unawaited(_loadRoutes());
     } catch (_) {}
   }
 
@@ -383,6 +393,125 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage>
     }
   }
 
+  /// Road lines on this map: You → From, then From → To.
+  /// Each leg has its own color. A missing pin skips that leg.
+  Future<void> _loadRoutes() async {
+    final generation = ++_routeGeneration;
+    final me = _me;
+    final from = widget.from;
+    final to = widget.to;
+    final legs = <({String id, LatLng origin, LatLng destination, Color color})>[];
+
+    if (me != null && from != null) {
+      legs.add((
+        id: 'you_to_from',
+        origin: me,
+        destination: from,
+        color: _youToFromColor,
+      ));
+    }
+    if (from != null && to != null) {
+      legs.add((
+        id: 'from_to',
+        origin: from,
+        destination: to,
+        color: _fromToColor,
+      ));
+    } else if (me != null && to != null) {
+      legs.add((
+        id: 'you_to_to',
+        origin: me,
+        destination: to,
+        color: _youToFromColor,
+      ));
+    }
+
+    if (legs.isEmpty) {
+      if (!mounted || generation != _routeGeneration) return;
+      setState(() => _polylines = {});
+      return;
+    }
+
+    final drawn = await Future.wait(legs.map(_roadLine));
+    if (!mounted || generation != _routeGeneration) return;
+    setState(() {
+      _polylines = {
+        for (var i = 0; i < legs.length; i++)
+          Polyline(
+            polylineId: PolylineId(legs[i].id),
+            points: drawn[i],
+            color: legs[i].color,
+            width: 6,
+            geodesic: false,
+            jointType: JointType.round,
+            startCap: Cap.roundCap,
+            endCap: Cap.roundCap,
+            zIndex: 3,
+          ),
+      };
+    });
+  }
+
+  Future<List<LatLng>> _roadLine(
+    ({String id, LatLng origin, LatLng destination, Color color}) leg,
+  ) async {
+    final fallback = [leg.origin, leg.destination];
+    try {
+      if (!GoogleMapsConfig.isConfigured) return fallback;
+      final url = Uri.parse(
+        'https://maps.googleapis.com/maps/api/directions/json'
+        '?origin=${leg.origin.latitude},${leg.origin.longitude}'
+        '&destination=${leg.destination.latitude},${leg.destination.longitude}'
+        '&mode=driving'
+        '&key=${GoogleMapsConfig.apiKey}',
+      );
+      final response = await http
+          .get(url, headers: GoogleMapsConfig.httpHeaders)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return fallback;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['status'] != 'OK') return fallback;
+      final routes = data['routes'] as List;
+      if (routes.isEmpty) return fallback;
+      final route = routes[0] as Map<String, dynamic>;
+      final encoded = route['overview_polyline']?['points']?.toString() ?? '';
+      final decoded = _decodePolyline(encoded);
+      if (decoded.length < 2) return fallback;
+      return decoded;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  List<LatLng> _decodePolyline(String encoded) {
+    final points = <LatLng>[];
+    var index = 0;
+    var lat = 0;
+    var lng = 0;
+    while (index < encoded.length) {
+      var shift = 0;
+      var result = 0;
+      int b;
+      do {
+        b = encoded.codeUnitAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      lat += (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+
+      shift = 0;
+      result = 0;
+      do {
+        b = encoded.codeUnitAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      lng += (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+      points.add(LatLng(lat / 1e5, lng / 1e5));
+    }
+    return points;
+  }
+
   Set<Marker> get _markers {
     return {
       if (widget.from != null)
@@ -440,6 +569,7 @@ class _ServiceRequestTripMapPageState extends State<ServiceRequestTripMapPage>
               zoom: 13,
             ),
             markers: _markers,
+            polylines: _polylines,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
             mapToolbarEnabled: false,

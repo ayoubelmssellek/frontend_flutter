@@ -9,6 +9,7 @@ import 'package:food_app/core/error_mapper.dart';
 import 'package:food_app/core/message_handler.dart';
 import 'package:food_app/core/token_refresh_service.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/services/account_ban_service.dart';
 import 'package:food_app/services/error_handler_service.dart';
 import '../../models/order_model.dart';
 import '../../providers/delivery_providers.dart';
@@ -457,6 +458,9 @@ class _DeliveryHomePageState extends ConsumerState<DeliveryHomePage> {
             return;
           }
         } else {}
+      } else if (result['error_key']?.toString() == AccountBanService.errorKey) {
+        AccountBanService.show();
+        return;
       } else {
         // Handle error case if needed
       }

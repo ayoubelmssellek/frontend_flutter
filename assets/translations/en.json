@@ -363,7 +363,9 @@
     "no_categories": "No categories yet",
     "all_product_items": "All product items",
     "coming_soon": "Coming soon",
-    "coming_soon_message": "This section is coming soon. Stay tuned!"
+    "coming_soon_message": "This section is coming soon. Stay tuned!",
+    "layout_one": "One per row",
+    "layout_two": "Two per row"
   },
   "delivery_man_card": {
     "driver": "Driver",
@@ -1088,7 +1090,7 @@
     "search": "Search",
     "chats": "Chats",
     "confirm_chats_nudge": "Please confirm that you received your order",
-    "market_quick_access": "Market picks",
+    "market_quick_access": "Quick access",
     "cart": "Cart",
     "favorites": "Favorites",
     "you": "You",
@@ -1572,7 +1574,8 @@
       "unauthenticated": "Session expired"
     },
     "driver_app_required": "Please use the Uniqque Driver app to sign in.",
-    "owner_portal_required": "This is a store account. Sign in on the store owner portal, not the client app."
+    "owner_portal_required": "This is a store account. Sign in on the store owner portal, not the client app.",
+    "account_banned": "This account has been banned. Contact support if you think this is a mistake."
   },
   "forgot_password_page": {
     "title": "Forgot Password",
@@ -2712,6 +2715,7 @@
     "to_location": "To",
     "see_on_map": "Map",
     "trip_map_title": "The trip",
+    "trip_directions": "Directions",
     "you_are_here": "You",
     "driver_you_take": "You take {amount} DH",
     "read_more": "Read more",

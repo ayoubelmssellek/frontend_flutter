@@ -17,6 +17,7 @@ import 'package:food_app/pages/cart/cart_checkout_nav.dart';
 import 'package:food_app/pages/home/favorites_page.dart';
 import 'package:food_app/pages/home/profile_page/client_profile_page.dart';
 import 'package:food_app/pages/auth/login_page.dart';
+import 'package:food_app/services/account_ban_service.dart';
 import 'package:food_app/pages/service_requests/client_service_requests_page.dart';
 // import 'package:food_app/pages/home/store_suggestion_bottom_sheet.dart';
 import 'package:food_app/providers/auth_providers.dart';
@@ -211,6 +212,12 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
           .getCurrentUser(caller: 'clientHomeStateNotifier._loadUserData');
 
       if (result['success'] == true && result['data'] != null) {
+        final data = result['data'];
+        if (data is Map && AccountBanService.isBannedStatus(data['status'])) {
+          AccountBanService.show();
+          state = state.copyWith(isLoading: false);
+          return;
+        }
         state = state.copyWith(
           userData: result,
           isLoading: false,
@@ -220,6 +227,11 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
         );
       } else {
         final errorKey = ErrorMapper.extractMessageKey(result) ?? '';
+        if (errorKey == AccountBanService.errorKey) {
+          AccountBanService.show();
+          state = state.copyWith(isLoading: false);
+          return;
+        }
         final message = result['message']?.toString() ?? '';
         if (_isAuthFailure(errorKey, message)) {
           final refreshed =
@@ -229,6 +241,13 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
                   caller: 'clientHomeStateNotifier._loadUserData.afterRefresh',
                 );
             if (retry['success'] == true && retry['data'] != null) {
+              final retryData = retry['data'];
+              if (retryData is Map &&
+                  AccountBanService.isBannedStatus(retryData['status'])) {
+                AccountBanService.show();
+                state = state.copyWith(isLoading: false);
+                return;
+              }
               state = state.copyWith(
                 userData: retry,
                 isLoading: false,
@@ -295,6 +314,10 @@ class ClientHomeStateNotifier extends StateNotifier<ClientHomeState> {
 
   /// Apply /me payload from GET /home (avoids a second /me when BFF succeeded).
   void applyUserFromHome(Map<String, dynamic> me) {
+    if (AccountBanService.isBannedStatus(me['status'])) {
+      AccountBanService.show();
+      return;
+    }
     state = state.copyWith(
       userData: {
         'success': true,

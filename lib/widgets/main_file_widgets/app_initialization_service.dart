@@ -8,8 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:food_app/config/driver_app_migration_config.dart';
 import 'package:food_app/config/role_home_router.dart';
+import 'package:food_app/pages/auth/account_banned_page.dart';
 import 'package:food_app/pages/home/client_home_page.dart';
 import 'package:food_app/providers/auth_providers.dart';
+import 'package:food_app/services/account_ban_service.dart';
 import 'package:food_app/providers/update_providers.dart';
 import 'package:food_app/services/home_bff_coordinator.dart';
 import 'package:food_app/widgets/update_dialog.dart';
@@ -170,6 +172,12 @@ class AppInitializationService {
               userData: null,
             );
           }
+          if (AccountBanService.isBannedStatus(cached.userData!['status'])) {
+            return AuthenticationResult(
+              initialPage: const AccountBannedPage(),
+              userData: cached.userData,
+            );
+          }
           // Client home loads profile via GET /home BFF — don't race GET /me.
           if (role == 'client') {
             HomeBffCoordinator.beginPrime();
@@ -209,7 +217,13 @@ class AppInitializationService {
       if (userResult['success'] == true) {
         final userData = userResult['data'];
         await _storeUserData(userData);
-      } else {}
+        if (userData is Map &&
+            AccountBanService.isBannedStatus(userData['status'])) {
+          AccountBanService.show();
+        }
+      } else if (AccountBanService.isBannedResponse(userResult)) {
+        AccountBanService.show();
+      }
     } catch (e) {}
   }
 
@@ -241,6 +255,14 @@ class AppInitializationService {
           return AuthenticationResult(
             initialPage: const ClientHomePage(),
             userData: null,
+          );
+        }
+
+        if (AccountBanService.isBannedStatus(userData['status'])) {
+          await _storeUserData(userData);
+          return AuthenticationResult(
+            initialPage: const AccountBannedPage(),
+            userData: userData,
           );
         }
 
@@ -305,6 +327,12 @@ class AppInitializationService {
         return AuthenticationResult(
           initialPage: const ClientHomePage(),
           userData: null,
+        );
+      }
+      if (AccountBanService.isBannedStatus(decoded['status'])) {
+        return AuthenticationResult(
+          initialPage: const AccountBannedPage(),
+          userData: decoded,
         );
       }
       final targetPage = _getPageForRole(role);

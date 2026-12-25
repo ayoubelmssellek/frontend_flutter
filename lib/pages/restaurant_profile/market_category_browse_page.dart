@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:food_app/models/shop_model.dart';
 import 'package:food_app/theme/app_chrome.dart';
 import 'package:food_app/theme/app_colors.dart';
-import 'package:food_app/widgets/bussness_profile/market_catalog.dart';
+import 'package:food_app/providers/product_browse_layout_provider.dart';
+import 'package:food_app/widgets/bussness_profile/product_browse_layout.dart';
 
 String _browseTr(String key, String fallback) {
   try {
@@ -187,6 +188,14 @@ class _MarketCategoryBrowsePageState
       appBar: AppChrome.bar(
         title: Text(widget.shop.name),
         actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: Center(
+              child: ProductBrowseLayoutToggle(
+                fallback: ProductBrowseLayout.grid,
+              ),
+            ),
+          ),
           IconButton(
             icon: Icon(_searchOpen ? Icons.close : Icons.search_rounded),
             onPressed: () {
@@ -267,27 +276,11 @@ class _MarketCategoryBrowsePageState
                           ),
                         ),
                       ),
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                        sliver: SliverGrid(
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 18,
-                            crossAxisSpacing: 14,
-                            childAspectRatio: 0.72,
-                          ),
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              return MarketProductTile(
-                                product: products[index],
-                                shop: widget.shop,
-                                compact: false,
-                              );
-                            },
-                            childCount: products.length,
-                          ),
-                        ),
+                      ProductBrowseSliver(
+                        products: products,
+                        shop: widget.shop,
+                        useMarketTiles: true,
+                        fallback: ProductBrowseLayout.grid,
                       ),
                     ],
                   ),

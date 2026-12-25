@@ -323,7 +323,9 @@
     "no_categories": "Aucune catégorie pour le moment",
     "all_product_items": "Tous les produits",
     "coming_soon": "Bientôt",
-    "coming_soon_message": "Ce rayon arrive bientôt. Restez à l'écoute !"
+    "coming_soon_message": "Ce rayon arrive bientôt. Restez à l'écoute !",
+    "layout_one": "Un par ligne",
+    "layout_two": "Deux par ligne"
   },
   "delivery_man_card": {
     "driver": "Livreur",
@@ -1088,7 +1090,7 @@
     "search": "Recherche",
     "chats": "Messages",
     "confirm_chats_nudge": "Veuillez confirmer la réception de votre commande",
-    "market_quick_access": "Sélection marché",
+    "market_quick_access": "Accès rapide",
     "cart": "Panier",
     "favorites": "Favoris",
     "you": "Vous",
@@ -1572,7 +1574,8 @@
       "unauthenticated": "Session expirée"
     },
     "driver_app_required": "Veuillez utiliser l'application Uniqque Driver pour vous connecter.",
-    "owner_portal_required": "Ceci est un compte magasin. Connectez-vous sur le portail propriétaire, pas sur l'app client."
+    "owner_portal_required": "Ceci est un compte magasin. Connectez-vous sur le portail propriétaire, pas sur l'app client.",
+    "account_banned": "Ce compte a été banni. Contactez le support si vous pensez qu'il s'agit d'une erreur."
   },
   "forgot_password_page": {
     "title": "Mot de passe oublié",
@@ -2724,6 +2727,7 @@
     "to_location": "A",
     "see_on_map": "Carte",
     "trip_map_title": "Le trajet",
+    "trip_directions": "Itinéraire",
     "you_are_here": "Vous",
     "driver_you_take": "Vous prenez {amount} DH",
     "read_more": "Lire plus",
